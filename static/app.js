@@ -1,0 +1,386 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let me = null;
+let activeCaseId = null;
+let editingCaseId = null;
+let investigationsCache = [];
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    ...options,
+  });
+  let data = null;
+  try { data = await res.json(); } catch { /* empty */ }
+  if (!res.ok) throw new Error((data && data.detail) || `Σφάλμα ${res.status}`);
+  return data;
+}
+
+/* ------------------------------------------------------------------ auth */
+async function init() {
+  me = await api("/api/me");
+  if (!me.auth_enabled) {
+    $("banner").textContent = "⚠️ Η αυθεντικοποίηση είναι απενεργοποιημένη (AUTH_ENABLED=false). "
+      + "Η εφαρμογή είναι ανοικτή σε όποιον έχει πρόσβαση στον server — μην τη χρησιμοποιείς έτσι δημόσια.";
+    $("banner").classList.remove("hidden");
+  }
+  if (me.auth_enabled && !me.user) {
+    $("authview").classList.remove("hidden");
+    $("app").classList.add("hidden");
+    if (me.needs_setup) {
+      $("authtitle").textContent = "Αρχική ρύθμιση διαχειριστή";
+      $("authnote").textContent = "Δεν υπάρχουν χρήστες. Δημιούργησε τον πρώτο διαχειριστή (κωδικός ≥8 χαρακτήρες).";
+      $("authbtn").textContent = "Δημιουργία διαχειριστή";
+    }
+    return;
+  }
+  $("authview").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  const u = me.user;
+  $("userbox").innerHTML = `<span class="badge">${esc(u.username)} · ${esc(u.role)}</span>
+    ${me.auth_enabled ? '<button id="logout">Αποσύνδεση</button>' : ""}`;
+  if (me.auth_enabled) $("logout").onclick = async () => { await api("/api/auth/logout", { method: "POST" }); location.reload(); };
+  if (u.role === "admin" && me.auth_enabled) { $("admincard").classList.remove("hidden"); loadUsers(); }
+  await loadCases();
+  await loadInvestigations();
+}
+
+$("authbtn").onclick = async () => {
+  $("autherror").textContent = "";
+  const body = JSON.stringify({ username: $("authuser").value, password: $("authpass").value });
+  try {
+    if (me && me.needs_setup) await api("/api/auth/setup", { method: "POST", body });
+    await api("/api/auth/login", { method: "POST", body });
+    await init();
+  } catch (e) { $("autherror").textContent = e.message; }
+};
+$("authpass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("authbtn").click(); });
+
+async function loadUsers() {
+  try {
+    const users = await api("/api/users");
+    $("userlist").innerHTML = users.map((u) =>
+      `<div>${esc(u.username)} — ${esc(u.role)} <span class="muted">(${esc(u.created_at)})</span></div>`).join("");
+  } catch { /* not admin */ }
+}
+$("createuser").onclick = async () => {
+  try {
+    await api("/api/users", { method: "POST", body: JSON.stringify({
+      username: $("new_username").value, password: $("new_password").value, role: $("new_role").value }) });
+    $("new_username").value = ""; $("new_password").value = "";
+    loadUsers();
+  } catch (e) { alert(e.message); }
+};
+
+/* ----------------------------------------------------------------- cases */
+async function loadCases() {
+  const cases = await api("/api/cases");
+  $("caselist").innerHTML =
+    `<div class="caseitem ${activeCaseId === null ? "active" : ""}" data-case="">
+       <b>Χωρίς υπόθεση</b><div class="meta">Γενικές έρευνες</div></div>` +
+    cases.map((c) => `
+      <div class="caseitem ${activeCaseId === c.id ? "active" : ""}" data-case="${c.id}">
+        <b>${esc(c.title)}</b> <span class="badge">${esc(c.status)}</span>
+        <div class="meta">${esc(c.reference || "")} · ${c.investigation_count} έρευνες · ${esc(c.created_by)}</div>
+        <button data-edit="${c.id}">Επεξεργασία / κλείσιμο</button>
+      </div>`).join("");
+  document.querySelectorAll("[data-case]").forEach((el) => {
+    el.onclick = (e) => {
+      if (e.target.dataset.edit) return;
+      activeCaseId = el.dataset.case ? Number(el.dataset.case) : null;
+      refreshCaseViews(cases);
+    };
+  });
+  document.querySelectorAll("[data-edit]").forEach((btn) => {
+    btn.onclick = () => {
+      const c = cases.find((x) => x.id === Number(btn.dataset.edit));
+      editingCaseId = c.id;
+      $("case_title").value = c.title; $("case_reference").value = c.reference || "";
+      $("case_legal").value = c.legal_basis || ""; $("case_desc").value = c.description || "";
+      $("case_status").value = c.status;
+      $("caseform").classList.remove("hidden");
+    };
+  });
+  updateActiveCaseLabel(cases);
+}
+
+function updateActiveCaseLabel(cases) {
+  if (activeCaseId === null) {
+    $("activecase").textContent = "Χωρίς υπόθεση (οι έρευνες αποθηκεύονται χωρίς σύνδεση με υπόθεση)";
+  } else if (cases) {
+    const c = cases.find((x) => x.id === activeCaseId);
+    if (c) $("activecase").textContent = `Ενεργή υπόθεση: ${c.title}${c.reference ? " · " + c.reference : ""}`;
+  }
+}
+
+async function refreshCaseViews(cases) {
+  await loadCases();
+  await loadInvestigations();
+  loadGraph(); loadTimeline(); loadNotes(); loadAudit();
+}
+
+$("newcasebtn").onclick = () => {
+  editingCaseId = null;
+  $("caseform").reset();
+  $("caseform").classList.toggle("hidden");
+};
+$("casecancel").onclick = () => $("caseform").classList.add("hidden");
+$("caseform").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = JSON.stringify({
+    title: $("case_title").value, reference: $("case_reference").value,
+    legal_basis: $("case_legal").value, description: $("case_desc").value,
+    status: $("case_status").value,
+  });
+  try {
+    if (editingCaseId) {
+      await api(`/api/cases/${editingCaseId}`, { method: "PUT", body });
+    } else {
+      const created = await api("/api/cases", { method: "POST", body });
+      activeCaseId = created.id;
+    }
+    $("caseform").classList.add("hidden");
+    await refreshCaseViews();
+  } catch (err) { alert(err.message); }
+};
+
+document.querySelectorAll("[data-report]").forEach((btn) => {
+  btn.onclick = () => {
+    if (activeCaseId === null) { alert("Επίλεξε πρώτα μια υπόθεση."); return; }
+    window.open(`/api/cases/${activeCaseId}/report?format=${btn.dataset.report}`, "_blank");
+  };
+});
+
+/* ------------------------------------------------------------ investigate */
+document.querySelectorAll("[data-example]").forEach((btn) => {
+  btn.onclick = () => { $("target").value = btn.dataset.example; $("type").value = ""; };
+});
+$("target").addEventListener("keydown", (e) => { if (e.key === "Enter") $("run").click(); });
+
+function renderInvestigation(inv) {
+  const r = inv.result;
+  const sections = (r.sections || []).map((s) => {
+    const rows = (s.items || []).map((i) => `<tr><td>${esc(i.label)}</td><td>
+      ${i.status ? `<span class="badge ${esc(i.status)}">${esc(i.value)}</span>` : esc(i.value)}
+      ${i.url ? ` <a href="${esc(i.url)}" target="_blank" rel="noopener">↗</a>` : ""}</td></tr>`).join("");
+    const links = (s.links || []).map((l) =>
+      `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join("");
+    return `<h3>${esc(s.title)}</h3>${rows ? `<table>${rows}</table>` : ""}${links ? `<ul>${links}</ul>` : ""}`;
+  }).join("");
+  const caveats = (r.caveats || []).map((c) => `<div class="caveat">⚠️ ${esc(c)}</div>`).join("");
+  return `<div class="invitem" style="cursor:default">
+    <b>[${inv.id}] ${esc(inv.type.toUpperCase())} — ${esc(inv.target)}</b>
+    <span class="badge ${esc(inv.confidence)}">${esc(inv.confidence)}</span>
+    <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(r.summary || "")}</div>
+    <div class="hash">SHA-256: ${esc(inv.sha256)}</div>
+    <div class="row" style="margin:.5rem 0">
+      <button data-verify="${inv.id}">Επαλήθευση hash</button>
+      <select data-conf="${inv.id}">
+        ${["ανεπιβεβαίωτο", "πιθανό", "επιβεβαιωμένο"].map((c) =>
+          `<option ${c === inv.confidence ? "selected" : ""}>${c}</option>`).join("")}
+      </select>
+      <span data-verifyresult="${inv.id}"></span>
+    </div>
+    ${sections}${caveats}
+    <p class="muted">Πηγές: ${esc((inv.sources || []).join(", "))}</p>
+  </div>`;
+}
+
+function bindInvestigationActions(container) {
+  container.querySelectorAll("[data-verify]").forEach((btn) => {
+    btn.onclick = async () => {
+      const out = container.querySelector(`[data-verifyresult="${btn.dataset.verify}"]`);
+      try {
+        const v = await api(`/api/investigations/${btn.dataset.verify}/verify`, { method: "POST" });
+        out.innerHTML = v.match ? '<span class="badge found">✓ hash ταιριάζει</span>'
+                                : '<span class="badge" style="color:var(--bad)">✗ HASH ΔΕΝ ΤΑΙΡΙΑΖΕΙ</span>';
+      } catch (e) { out.textContent = e.message; }
+    };
+  });
+  container.querySelectorAll("[data-conf]").forEach((sel) => {
+    sel.onchange = async () => {
+      try {
+        await api(`/api/investigations/${sel.dataset.conf}/confidence`,
+          { method: "PUT", body: JSON.stringify({ confidence: sel.value }) });
+        loadInvestigations();
+      } catch (e) { alert(e.message); }
+    };
+  });
+}
+
+$("run").onclick = async () => {
+  $("runerror").textContent = "";
+  $("run").disabled = true; $("run").textContent = "Έρευνα σε εξέλιξη…";
+  try {
+    const inv = await api("/api/investigate", { method: "POST", body: JSON.stringify({
+      target: $("target").value, type: $("type").value || null,
+      case_id: activeCaseId, confidence: $("confidence").value }) });
+    $("result").innerHTML = renderInvestigation(inv);
+    bindInvestigationActions($("result"));
+    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases();
+  } catch (e) { $("runerror").textContent = e.message; }
+  $("run").disabled = false; $("run").textContent = "Έρευνα";
+};
+
+async function loadInvestigations() {
+  const path = activeCaseId ? `/api/investigations?case_id=${activeCaseId}` : "/api/investigations";
+  investigationsCache = await api(path);
+  $("invlist").innerHTML = investigationsCache.length
+    ? investigationsCache.map((inv) => `
+      <div class="invitem" data-inv="${inv.id}">
+        <b>[${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b>
+        <span class="badge ${esc(inv.confidence)}">${esc(inv.confidence)}</span>
+        <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(inv.result.summary || "")}</div>
+      </div>`).join("")
+    : '<p class="muted">Καμία έρευνα ακόμη.</p>';
+  document.querySelectorAll("[data-inv]").forEach((el) => {
+    el.onclick = () => {
+      const inv = investigationsCache.find((i) => i.id === Number(el.dataset.inv));
+      $("result").innerHTML = renderInvestigation(inv);
+      bindInvestigationActions($("result"));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+  });
+}
+
+/* ------------------------------------------------------------------ tabs */
+document.querySelectorAll(".tabs button").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tabpane").forEach((p) =>
+      p.classList.toggle("hidden", p.id !== `tab-${btn.dataset.tab}`));
+    if (btn.dataset.tab === "graph") loadGraph();
+    if (btn.dataset.tab === "timeline") loadTimeline();
+    if (btn.dataset.tab === "notes") loadNotes();
+    if (btn.dataset.tab === "audit") loadAudit();
+  };
+});
+
+/* ----------------------------------------------------------------- graph */
+const TYPE_COLORS = { username: "#2f81f7", email: "#3fb950", domain: "#d29922",
+                      ip: "#f85149", phone: "#bc8cff", image: "#39c5cf" };
+async function loadGraph() {
+  const box = $("graph");
+  if (activeCaseId === null) { box.innerHTML = '<p class="muted">Επίλεξε υπόθεση για γράφημα οντοτήτων.</p>'; return; }
+  const g = await api(`/api/cases/${activeCaseId}/graph`);
+  if (!g.nodes.length) { box.innerHTML = '<p class="muted">Καμία οντότητα ακόμη — τρέξε έρευνες στην υπόθεση.</p>'; return; }
+  const W = 820, H = Math.max(360, g.nodes.length * 34), cx = W / 2, cy = H / 2;
+  const R = Math.min(cx, cy) - 90;
+  const pos = {};
+  g.nodes.forEach((n, i) => {
+    const a = (2 * Math.PI * i) / g.nodes.length - Math.PI / 2;
+    pos[n.id] = g.nodes.length === 1 ? [cx, cy] : [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+  });
+  const edges = g.edges.map((e) => {
+    const [x1, y1] = pos[e.source], [x2, y2] = pos[e.target];
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${e.explicit ? 2.5 : 1}">
+      <title>${esc(e.relation)}</title></line>`;
+  }).join("");
+  const nodes = g.nodes.map((n) => {
+    const [x, y] = pos[n.id];
+    const label = n.value.length > 26 ? n.value.slice(0, 25) + "…" : n.value;
+    return `<g data-node="${esc(n.id)}" style="cursor:pointer">
+      <circle cx="${x}" cy="${y}" r="13" fill="${TYPE_COLORS[n.type] || "#888"}"></circle>
+      <text x="${x}" y="${y + 28}" text-anchor="middle">${esc(label)}</text>
+      <text x="${x}" y="${y + 41}" text-anchor="middle" fill="#8b949e">${esc(n.type)}</text></g>`;
+  }).join("");
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${edges}${nodes}</svg>
+    <p class="muted">${Object.entries(TYPE_COLORS).map(([t, c]) =>
+      `<span style="color:${c}">●</span> ${t}`).join(" · ")}</p>`;
+  box.querySelectorAll("[data-node]").forEach((el) => {
+    el.onclick = () => {
+      const node = g.nodes.find((n) => n.id === el.dataset.node);
+      const invs = investigationsCache.filter((i) => node.investigations.includes(i.id));
+      $("graphdetail").innerHTML = `<h3>${esc(node.type)}: ${esc(node.value)}</h3>` +
+        (invs.length ? invs.map((i) => `<div class="invitem"><b>[${i.id}] ${esc(i.type)} — ${esc(i.target)}</b>
+          <div class="meta">${esc(i.created_at)} UTC · ${esc(i.confidence)}</div></div>`).join("")
+                     : '<p class="muted">Χειροκίνητη οντότητα χωρίς έρευνες.</p>');
+    };
+  });
+}
+$("addlink").onclick = async () => {
+  if (activeCaseId === null) { alert("Επίλεξε υπόθεση."); return; }
+  try {
+    await api(`/api/cases/${activeCaseId}/links`, { method: "POST", body: JSON.stringify({
+      source_entity: $("link_src").value.trim(), target_entity: $("link_dst").value.trim(),
+      relation: $("link_rel").value.trim() || "συνδέεται με" }) });
+    loadGraph();
+  } catch (e) { alert(e.message); }
+};
+
+/* ------------------------------------------------------- timeline / notes */
+async function loadTimeline() {
+  if (activeCaseId === null) { $("timeline").innerHTML = '<p class="muted">Επίλεξε υπόθεση.</p>'; return; }
+  const events = await api(`/api/cases/${activeCaseId}/timeline`);
+  $("timeline").innerHTML = events.map((e) => `
+    <div class="timeline-item"><b>${esc(e.ts)} UTC</b> · ${esc(e.title)}
+    <div class="muted">${esc(e.actor)} · ${esc(e.kind)}</div></div>`).join("");
+}
+async function loadNotes() {
+  if (activeCaseId === null) { $("noteslist").innerHTML = '<p class="muted">Επίλεξε υπόθεση.</p>'; return; }
+  const detail = await api(`/api/cases/${activeCaseId}`);
+  $("noteslist").innerHTML = detail.notes.length
+    ? detail.notes.map((n) => `<div class="invitem" style="cursor:default">
+        ${esc(n.body)}<div class="meta">${esc(n.created_at)} UTC · ${esc(n.author)}</div></div>`).join("")
+    : '<p class="muted">Καμία σημείωση.</p>';
+}
+$("addnote").onclick = async () => {
+  if (activeCaseId === null) { alert("Επίλεξε υπόθεση."); return; }
+  try {
+    await api(`/api/cases/${activeCaseId}/notes`, { method: "POST",
+      body: JSON.stringify({ body: $("notebody").value }) });
+    $("notebody").value = "";
+    loadNotes(); loadTimeline();
+  } catch (e) { alert(e.message); }
+};
+
+/* ------------------------------------------------------------- bulk/image */
+$("runbulk").onclick = async () => {
+  $("runbulk").disabled = true;
+  $("bulkresult").innerHTML = '<p class="muted">Εκτέλεση… οι έρευνες τρέχουν διαδοχικά.</p>';
+  try {
+    const r = await api("/api/bulk", { method: "POST", body: JSON.stringify({
+      text: $("bulktext").value, case_id: activeCaseId }) });
+    $("bulkresult").innerHTML = `<p><b>${r.succeeded}/${r.total}</b> επιτυχείς</p>` +
+      r.results.map((x) => `<div class="invitem" style="cursor:default">
+        ${x.ok ? "✓" : "✗"} ${esc(x.target)} ${x.ok
+          ? `<span class="badge">${esc(x.type)}</span> <span class="muted">${esc(x.summary)}</span>`
+          : `<span class="error">${esc(x.error)}</span>`}</div>`).join("");
+    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases();
+  } catch (e) { $("bulkresult").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  $("runbulk").disabled = false;
+};
+$("runimage").onclick = async () => {
+  const file = $("imagefile").files[0];
+  if (!file) { alert("Επίλεξε εικόνα."); return; }
+  const form = new FormData();
+  form.append("file", file);
+  if (activeCaseId !== null) form.append("case_id", activeCaseId);
+  $("runimage").disabled = true;
+  try {
+    const res = await fetch("/api/image", { method: "POST", body: form, credentials: "same-origin" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `Σφάλμα ${res.status}`);
+    $("imageresult").innerHTML = renderInvestigation(data);
+    bindInvestigationActions($("imageresult"));
+    await loadInvestigations(); loadCases();
+  } catch (e) { $("imageresult").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  $("runimage").disabled = false;
+};
+
+/* ------------------------------------------------------------------ audit */
+async function loadAudit() {
+  const path = activeCaseId ? `/api/audit?case_id=${activeCaseId}` : "/api/audit";
+  const rows = await api(path);
+  $("auditlist").innerHTML = `<table><tr><th>Χρόνος (UTC)</th><th>Χρήστης</th><th>Ενέργεια</th><th>Λεπτομέρειες</th></tr>` +
+    rows.map((a) => `<tr><td>${esc(a.ts)}</td><td>${esc(a.actor)}</td>
+      <td>${esc(a.action)}</td><td>${esc(a.details)}</td></tr>`).join("") + "</table>";
+}
+$("loadaudit").onclick = loadAudit;
+
+init().catch((e) => { document.body.insertAdjacentHTML("beforeend",
+  `<p class="error" style="padding:1rem">${esc(e.message)}</p>`); });

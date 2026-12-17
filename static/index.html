@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSINT Investigator — Εργαλείο Ερευνών</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>🔎 OSINT Investigator</h1>
+    <p class="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</p>
+  </div>
+  <div id="userbox"></div>
+</header>
+<div id="banner" class="banner hidden"></div>
+
+<div id="authview" class="card hidden" style="max-width:420px;margin:2rem auto">
+  <h2 id="authtitle">Σύνδεση</h2>
+  <p id="authnote" class="muted"></p>
+  <label>Όνομα χρήστη <input id="authuser" autocomplete="username"></label>
+  <label>Κωδικός <input id="authpass" type="password" autocomplete="current-password"></label>
+  <button id="authbtn" class="primary" style="width:100%">Σύνδεση</button>
+  <p id="autherror" class="error"></p>
+</div>
+
+<main id="app" class="hidden">
+  <aside>
+    <section class="card">
+      <h2>Υποθέσεις</h2>
+      <div id="caselist"></div>
+      <button id="newcasebtn" class="primary" style="width:100%">+ Νέα υπόθεση</button>
+      <form id="caseform" class="hidden">
+        <label>Τίτλος * <input id="case_title" required maxlength="200"></label>
+        <label>Αριθμός αναφοράς <input id="case_reference" maxlength="100" placeholder="π.χ. ΑΒΜ 123/2026"></label>
+        <label>Νομική βάση / εξουσιοδότηση <input id="case_legal" maxlength="1000" placeholder="π.χ. εισαγγελική παραγγελία, αριθμός…"></label>
+        <label>Περιγραφή <textarea id="case_desc" rows="3" maxlength="4000"></textarea></label>
+        <label>Κατάσταση
+          <select id="case_status">
+            <option>ανοικτή</option><option>σε εξέλιξη</option>
+            <option>κλειστή</option><option>αρχειοθετημένη</option>
+          </select>
+        </label>
+        <button class="primary" type="submit">Αποθήκευση υπόθεσης</button>
+        <button type="button" id="casecancel">Ακύρωση</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Εξαγωγή αναφοράς</h2>
+      <p class="muted">Για την επιλεγμένη υπόθεση:</p>
+      <div class="row">
+        <button data-report="html">HTML</button>
+        <button data-report="pdf">PDF</button>
+        <button data-report="json">JSON</button>
+        <button data-report="txt">TXT</button>
+      </div>
+    </section>
+    <section class="card hidden" id="admincard">
+      <h2>Χρήστες (admin)</h2>
+      <div id="userlist" class="muted"></div>
+      <label>Όνομα <input id="new_username"></label>
+      <label>Κωδικός <input id="new_password" type="password"></label>
+      <label>Ρόλος
+        <select id="new_role">
+          <option value="investigator">investigator (ερευνητής)</option>
+          <option value="viewer">viewer (μόνο ανάγνωση)</option>
+          <option value="admin">admin (διαχειριστής)</option>
+        </select>
+      </label>
+      <button id="createuser" class="primary">Δημιουργία χρήστη</button>
+    </section>
+  </aside>
+
+  <div class="content">
+    <section class="card">
+      <h2>Νέα έρευνα</h2>
+      <p class="muted" id="activecase">Χωρίς υπόθεση (οι έρευνες αποθηκεύονται χωρίς σύνδεση με υπόθεση)</p>
+      <div class="row">
+        <input id="target" placeholder="username, email, domain, IP ή τηλέφωνο…" style="flex:3">
+        <select id="type" style="flex:1">
+          <option value="">Αυτόματη ανίχνευση</option>
+          <option value="username">Username</option>
+          <option value="email">Email</option>
+          <option value="domain">Domain</option>
+          <option value="ip">IP</option>
+          <option value="phone">Τηλέφωνο</option>
+        </select>
+        <select id="confidence" style="flex:1">
+          <option>ανεπιβεβαίωτο</option><option>πιθανό</option><option>επιβεβαιωμένο</option>
+        </select>
+        <button id="run" class="primary">Έρευνα</button>
+      </div>
+      <div class="row examples">
+        <span class="muted">Παραδείγματα:</span>
+        <button data-example="6971234567">6971234567</button>
+        <button data-example="support@github.com">support@github.com</button>
+        <button data-example="wikipedia.org">wikipedia.org</button>
+        <button data-example="8.8.8.8">8.8.8.8</button>
+        <button data-example="torvalds">torvalds</button>
+      </div>
+      <p id="runerror" class="error"></p>
+      <div id="result"></div>
+    </section>
+
+    <nav class="tabs">
+      <button data-tab="investigations" class="active">Έρευνες</button>
+      <button data-tab="graph">Γράφημα οντοτήτων</button>
+      <button data-tab="timeline">Χρονολόγιο</button>
+      <button data-tab="notes">Σημειώσεις</button>
+      <button data-tab="bulk">Μαζική εισαγωγή &amp; εικόνα</button>
+      <button data-tab="audit">Audit log</button>
+    </nav>
+
+    <section class="card tabpane" id="tab-investigations"><div id="invlist"></div></section>
+
+    <section class="card tabpane hidden" id="tab-graph">
+      <p class="muted">Οντότητες της επιλεγμένης υπόθεσης. Κλικ σε κόμβο για τις σχετικές έρευνες.</p>
+      <div id="graph"></div>
+      <div id="graphdetail"></div>
+      <h3>Χειροκίνητη σύνδεση οντοτήτων</h3>
+      <div class="row">
+        <input id="link_src" placeholder="π.χ. phone:+306971234567" style="flex:2">
+        <input id="link_rel" placeholder="σχέση" value="συνδέεται με" style="flex:1">
+        <input id="link_dst" placeholder="π.χ. email:a@b.gr" style="flex:2">
+        <button id="addlink">Σύνδεση</button>
+      </div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-timeline"><div id="timeline"></div></section>
+
+    <section class="card tabpane hidden" id="tab-notes">
+      <div id="noteslist"></div>
+      <textarea id="notebody" rows="3" placeholder="Νέα σημείωση για την επιλεγμένη υπόθεση…" style="width:100%"></textarea>
+      <button id="addnote" class="primary">Προσθήκη σημείωσης</button>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-bulk">
+      <h3>Μαζική εισαγωγή στόχων</h3>
+      <p class="muted">Ένας στόχος ανά γραμμή (έως 50), προαιρετικά <code>στόχος,τύπος</code>. Οι έρευνες τρέχουν διαδοχικά και συνδέονται με την επιλεγμένη υπόθεση.</p>
+      <textarea id="bulktext" rows="6" style="width:100%" placeholder="6971234567&#10;example.com,domain&#10;8.8.8.8,ip"></textarea>
+      <button id="runbulk" class="primary">Εκτέλεση μαζικής έρευνας</button>
+      <div id="bulkresult"></div>
+      <h3>Ανάλυση εικόνας (EXIF)</h3>
+      <p class="muted">Ανέβασε εικόνα για εξαγωγή μεταδεδομένων EXIF/GPS και hash αρχείου. Αποθηκεύεται ως αποδεικτικό υλικό.</p>
+      <div class="row">
+        <input type="file" id="imagefile" accept="image/*" style="flex:3">
+        <button id="runimage" class="primary">Ανάλυση εικόνας</button>
+      </div>
+      <div id="imageresult"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-audit">
+      <p class="muted">Append-only καταγραφή ενεργειών. Δεν υπάρχει δυνατότητα επεξεργασίας ή διαγραφής.</p>
+      <button id="loadaudit">Ανανέωση</button>
+      <div id="auditlist"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="muted">
+  Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

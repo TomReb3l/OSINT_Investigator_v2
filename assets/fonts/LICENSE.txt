@@ -1,0 +1,10 @@
+DejaVu Sans / DejaVu Sans Bold
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is
+a trademark of Bitstream, Inc. DejaVu changes are in the public domain.
+
+The DejaVu fonts are distributed under a permissive license that allows
+use, copying, merging, publishing, distribution and sublicensing, provided
+the copyright and permission notices are included. The fonts are provided
+"as is" without warranty. Full license text: https://dejavu-fonts.github.io/License.html
+
+Included here solely so PDF reports render Greek text correctly on any server.

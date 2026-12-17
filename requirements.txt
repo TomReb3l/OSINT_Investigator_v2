@@ -1,0 +1,8 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+httpx==0.28.1
+dnspython==2.7.0
+phonenumbers==8.13.52
+Pillow==11.0.0
+reportlab==4.2.5
+python-multipart==0.0.20

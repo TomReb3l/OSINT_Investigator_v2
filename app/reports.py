@@ -1,0 +1,217 @@
+"""Case report export: printable HTML, PDF (Greek via embedded DejaVu),
+JSON and TXT. Reports are the court-facing artefact, so they include case
+metadata, methodology, findings with confidence, sources, UTC timestamps,
+evidence SHA-256 hashes and an audit summary."""
+from __future__ import annotations
+
+import html
+import io
+import json
+from pathlib import Path
+
+from .db import utcnow
+
+METHODOLOGY = (
+    "Η έρευνα βασίστηκε αποκλειστικά σε δημόσια διαθέσιμες πηγές (OSINT): δημόσιες σελίδες "
+    "προφίλ, DNS/RDAP, certificate transparency, δημόσιες υπηρεσίες γεωεντοπισμού IP και "
+    "ανάλυση μορφής τηλεφωνικών αριθμών. Δεν έγινε πρόσβαση σε μη δημόσια δεδομένα, δεν "
+    "ταυτοποιείται κάτοχος τηλεφώνου/email και δεν εμφανίζονται κωδικοί ή δεδομένα διαρροών. "
+    "Κάθε εύρημα φέρει βαθμό βεβαιότητας (επιβεβαιωμένο / πιθανό / ανεπιβεβαίωτο) και hash "
+    "SHA-256 του αποθηκευμένου αποτελέσματος για έλεγχο ακεραιότητας (chain of custody)."
+)
+
+
+def _inv_lines(inv: dict) -> list[str]:
+    result = inv["result"]
+    lines = [
+        f"[{inv['id']}] {inv['type'].upper()} — {inv['target']}",
+        f"    Χρόνος (UTC): {inv['created_at']} · Ερευνητής: {inv['created_by']} · Βεβαιότητα: {inv['confidence']}",
+        f"    SHA-256: {inv['sha256']}",
+        f"    Περίληψη: {result.get('summary', '')}",
+    ]
+    for section in result.get("sections", []):
+        lines.append(f"    ## {section['title']}")
+        for item in section.get("items", []):
+            lines.append(f"      - {item['label']}: {item['value']}" + (f" ({item['url']})" if item.get("url") else ""))
+        for link in section.get("links", []):
+            lines.append(f"      - Σύνδεσμος: {link['label']}: {link['url']}")
+    for caveat in result.get("caveats", []):
+        lines.append(f"    ! Επιφύλαξη: {caveat}")
+    if inv.get("sources"):
+        lines.append(f"    Πηγές: {', '.join(inv['sources'])}")
+    return lines
+
+
+def report_txt(case: dict, investigations: list, notes: list, audit: list) -> str:
+    out = [
+        "OSINT INVESTIGATOR — ΑΝΑΦΟΡΑ ΥΠΟΘΕΣΗΣ",
+        "=" * 60,
+        f"Υπόθεση: {case['title']}",
+        f"Αριθμός αναφοράς: {case.get('reference') or '—'}",
+        f"Κατάσταση: {case['status']} · Δημιουργία: {case['created_at']} (UTC) από {case['created_by']}",
+        f"Νομική βάση / εξουσιοδότηση: {case.get('legal_basis') or '—'}",
+        f"Περιγραφή: {case.get('description') or '—'}",
+        f"Εξαγωγή αναφοράς: {utcnow()} (UTC)",
+        "",
+        "ΜΕΘΟΔΟΛΟΓΙΑ",
+        METHODOLOGY,
+        "",
+        f"ΕΡΕΥΝΕΣ / ΑΠΟΔΕΙΚΤΙΚΟ ΥΛΙΚΟ ({len(investigations)})",
+        "-" * 60,
+    ]
+    for inv in investigations:
+        out += _inv_lines(inv) + [""]
+    out += [f"ΣΗΜΕΙΩΣΕΙΣ ({len(notes)})", "-" * 60]
+    for n in notes:
+        out.append(f"- [{n['created_at']}] {n['author']}: {n['body']}")
+    out += ["", f"ΣΥΝΟΨΗ AUDIT LOG ({len(audit)} εγγραφές)", "-" * 60]
+    for a in audit:
+        out.append(f"- [{a['ts']}] {a['actor']} · {a['action']} · {a.get('details', '')}")
+    return "\n".join(out) + "\n"
+
+
+def report_json(case: dict, investigations: list, notes: list, audit: list) -> str:
+    return json.dumps(
+        {"case": case, "methodology": METHODOLOGY, "exported_at_utc": utcnow(),
+         "investigations": investigations, "notes": notes, "audit_log": audit},
+        ensure_ascii=False, indent=2,
+    )
+
+
+def report_html(case: dict, investigations: list, notes: list, audit: list) -> str:
+    e = html.escape
+    inv_html = ""
+    for inv in investigations:
+        result = inv["result"]
+        sections = ""
+        for section in result.get("sections", []):
+            rows = "".join(
+                f"<tr><td>{e(i['label'])}</td><td>{e(i['value'])}"
+                + (f' <a href="{e(i["url"])}">σύνδεσμος</a>' if i.get("url") else "") + "</td></tr>"
+                for i in section.get("items", [])
+            )
+            links = "".join(f'<li><a href="{e(l["url"])}">{e(l["label"])}</a> — {e(l["url"])}</li>'
+                            for l in section.get("links", []))
+            sections += f"<h4>{e(section['title'])}</h4>"
+            if rows:
+                sections += f"<table>{rows}</table>"
+            if links:
+                sections += f"<ul>{links}</ul>"
+        caveats = "".join(f"<li>{e(c)}</li>" for c in result.get("caveats", []))
+        inv_html += f"""
+        <section class="inv">
+          <h3>[{inv['id']}] {e(inv['type'].upper())} — {e(inv['target'])}</h3>
+          <p class="meta">Χρόνος (UTC): {e(inv['created_at'])} · Ερευνητής: {e(inv['created_by'])}
+             · Βεβαιότητα: <b>{e(inv['confidence'])}</b><br>SHA-256: <code>{e(inv['sha256'])}</code></p>
+          <p>{e(result.get('summary', ''))}</p>
+          {sections}
+          {f'<p><b>Επιφυλάξεις:</b></p><ul>{caveats}</ul>' if caveats else ''}
+          <p class="meta">Πηγές: {e(', '.join(inv.get('sources', [])))}</p>
+        </section>"""
+    notes_html = "".join(f"<li>[{e(n['created_at'])}] <b>{e(n['author'])}</b>: {e(n['body'])}</li>" for n in notes)
+    audit_html = "".join(
+        f"<tr><td>{e(a['ts'])}</td><td>{e(a['actor'])}</td><td>{e(a['action'])}</td><td>{e(a.get('details', ''))}</td></tr>"
+        for a in audit)
+    return f"""<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8">
+<title>Αναφορά υπόθεσης — {e(case['title'])}</title>
+<style>
+ body {{ font-family: "DejaVu Sans", sans-serif; margin: 2rem; color: #111; line-height: 1.5; }}
+ table {{ border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; }}
+ td, th {{ border: 1px solid #bbb; padding: .35rem .5rem; vertical-align: top; font-size: .92rem; }}
+ td:first-child {{ width: 30%; font-weight: 600; background: #f4f4f4; }}
+ .inv {{ border: 1px solid #999; border-radius: 6px; padding: 1rem; margin: 1rem 0; page-break-inside: avoid; }}
+ .meta {{ color: #444; font-size: .88rem; }} code {{ word-break: break-all; }}
+ @media print {{ body {{ margin: 1cm; }} a {{ color: #111; text-decoration: none; }} }}
+</style></head><body>
+<h1>OSINT Investigator — Αναφορά υπόθεσης</h1>
+<table>
+ <tr><td>Υπόθεση</td><td>{e(case['title'])}</td></tr>
+ <tr><td>Αριθμός αναφοράς</td><td>{e(case.get('reference') or '—')}</td></tr>
+ <tr><td>Κατάσταση</td><td>{e(case['status'])}</td></tr>
+ <tr><td>Δημιουργία</td><td>{e(case['created_at'])} (UTC) από {e(case['created_by'])}</td></tr>
+ <tr><td>Νομική βάση / εξουσιοδότηση</td><td>{e(case.get('legal_basis') or '—')}</td></tr>
+ <tr><td>Περιγραφή</td><td>{e(case.get('description') or '—')}</td></tr>
+ <tr><td>Εξαγωγή αναφοράς</td><td>{utcnow()} (UTC)</td></tr>
+</table>
+<h2>Μεθοδολογία</h2><p>{e(METHODOLOGY)}</p>
+<h2>Έρευνες / αποδεικτικό υλικό ({len(investigations)})</h2>
+{inv_html or '<p>Καμία έρευνα.</p>'}
+<h2>Σημειώσεις ({len(notes)})</h2><ul>{notes_html or '<li>—</li>'}</ul>
+<h2>Σύνοψη audit log ({len(audit)} εγγραφές)</h2>
+<table><tr><th>Χρόνος (UTC)</th><th>Χρήστης</th><th>Ενέργεια</th><th>Λεπτομέρειες</th></tr>{audit_html}</table>
+</body></html>"""
+
+
+def report_pdf(case: dict, investigations: list, notes: list, audit: list) -> bytes:
+    """PDF with embedded DejaVu Sans so Greek renders correctly anywhere."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import cm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+    # Font lookup: bundled assets first, then system DejaVu (Docker image
+    # installs fonts-dejavu-core), then FONT_DIR env override. This keeps
+    # binary font files out of the Git repository.
+    import os
+    candidates = [
+        Path(__file__).resolve().parent.parent / "assets" / "fonts",
+        Path("/usr/share/fonts/truetype/dejavu"),
+        Path("/usr/share/fonts/dejavu"),
+    ]
+    if os.environ.get("FONT_DIR"):
+        candidates.insert(0, Path(os.environ["FONT_DIR"]))
+    font_dir = next(
+        (d for d in candidates
+         if (d / "DejaVuSans.ttf").exists() and (d / "DejaVuSans-Bold.ttf").exists()),
+        None,
+    )
+    if font_dir is None:
+        raise RuntimeError(
+            "Δεν βρέθηκε γραμματοσειρά DejaVu Sans. Εγκαταστήστε το πακέτο "
+            "fonts-dejavu-core ή τοποθετήστε τα DejaVuSans.ttf / "
+            "DejaVuSans-Bold.ttf στον φάκελο assets/fonts/."
+        )
+    pdfmetrics.registerFont(TTFont("DejaVu", str(font_dir / "DejaVuSans.ttf")))
+    pdfmetrics.registerFont(TTFont("DejaVu-Bold", str(font_dir / "DejaVuSans-Bold.ttf")))
+    pdfmetrics.registerFontFamily("DejaVu", normal="DejaVu", bold="DejaVu-Bold")
+
+    def style(name, size, leading=None, bold=False, space_after=6):
+        return ParagraphStyle(name, fontName="DejaVu-Bold" if bold else "DejaVu",
+                              fontSize=size, leading=leading or size * 1.45, spaceAfter=space_after)
+
+    h1, h2, h3 = style("h1", 17, bold=True, space_after=10), style("h2", 13, bold=True), style("h3", 11, bold=True)
+    body, small = style("body", 9.5), style("small", 8.5)
+    e = lambda s: html.escape(str(s))
+
+    story = [Paragraph("OSINT Investigator — Αναφορά υπόθεσης", h1)]
+    for label, value in [
+        ("Υπόθεση", case["title"]), ("Αριθμός αναφοράς", case.get("reference") or "—"),
+        ("Κατάσταση", case["status"]),
+        ("Δημιουργία", f"{case['created_at']} (UTC) από {case['created_by']}"),
+        ("Νομική βάση / εξουσιοδότηση", case.get("legal_basis") or "—"),
+        ("Περιγραφή", case.get("description") or "—"),
+        ("Εξαγωγή αναφοράς", f"{utcnow()} (UTC)"),
+    ]:
+        story.append(Paragraph(f"<b>{e(label)}:</b> {e(value)}", body))
+    story += [Spacer(1, 8), Paragraph("Μεθοδολογία", h2), Paragraph(e(METHODOLOGY), body),
+              Spacer(1, 8), Paragraph(f"Έρευνες / αποδεικτικό υλικό ({len(investigations)})", h2)]
+    for inv in investigations:
+        story.append(Paragraph(f"[{inv['id']}] {e(inv['type'].upper())} — {e(inv['target'])}", h3))
+        for line in _inv_lines(inv)[1:]:
+            story.append(Paragraph(e(line.strip()), small))
+        story.append(Spacer(1, 8))
+    story.append(Paragraph(f"Σημειώσεις ({len(notes)})", h2))
+    for n in notes:
+        story.append(Paragraph(f"[{e(n['created_at'])}] <b>{e(n['author'])}</b>: {e(n['body'])}", body))
+    story += [Spacer(1, 8), Paragraph(f"Σύνοψη audit log ({len(audit)} εγγραφές)", h2)]
+    for a in audit:
+        story.append(Paragraph(f"[{e(a['ts'])}] {e(a['actor'])} · {e(a['action'])} · {e(a.get('details', ''))}", small))
+
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm,
+                      topMargin=1.8 * cm, bottomMargin=1.8 * cm,
+                      title=f"Αναφορά υπόθεσης — {case['title']}").build(story)
+    return buf.getvalue()

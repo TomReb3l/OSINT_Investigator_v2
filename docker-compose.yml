@@ -1,0 +1,21 @@
+services:
+  osint-investigator:
+    build: .
+    container_name: osint-investigator
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # ΑΛΛΑΞΕ ΤΑ ΠΡΙΝ ΤΗΝ ΠΡΩΤΗ ΕΚΚΙΝΗΣΗ — δημιουργούν τον αρχικό admin
+      ADMIN_USER: "admin"
+      ADMIN_PASS: "change-me-please-123"
+      AUTH_ENABLED: "true"
+      # Προαιρετικά API keys (άφησέ τα κενά αν δεν έχεις)
+      SHODAN_API_KEY: ""
+      VIRUSTOTAL_API_KEY: ""
+      HIBP_API_KEY: ""
+    volumes:
+      - osint-data:/data
+
+volumes:
+  osint-data:

@@ -1,0 +1,13 @@
+data/
+!data/.gitkeep
+.env
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.db
+*.db-wal
+*.db-shm
+
+# Binary fonts are provided by the system / Docker image
+assets/fonts/*.ttf
