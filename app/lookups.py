@@ -31,6 +31,7 @@ import httpx
 import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
+from . import i18n
 from .paths import VERSION, http_client_kwargs
 
 try:
@@ -1400,9 +1401,21 @@ LOOKUP_FUNCS = {
 }
 
 
-async def investigate(target: str, type_: str | None = None) -> dict:
+async def investigate(target: str, type_: str | None = None,
+                      lang: str = "el") -> dict:
+    """Run a lookup; result chrome is in ``lang`` (el default, or en).
+
+    The result records the language it was produced in (``result["lang"]``)
+    and is stored as-is — stored evidence is never re-translated.
+    """
+    lang = i18n.normalize_lang(lang)
     target = (target or "").strip()
     if not target or len(target) > 2048:
-        raise LookupError_("Δώσε στόχο έως 2048 χαρακτήρες.")
+        raise LookupError_(i18n.translate_text(
+            "Δώσε στόχο έως 2048 χαρακτήρες.", lang))
     resolved = type_ if type_ in TYPES else detect_type(target)
-    return await LOOKUP_FUNCS[resolved](target)
+    try:
+        result = await LOOKUP_FUNCS[resolved](target)
+    except LookupError_ as e:
+        raise LookupError_(i18n.translate_text(str(e), lang)) from e
+    return i18n.translate_result(result, lang)

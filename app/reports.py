@@ -10,6 +10,7 @@ import io
 import json
 from pathlib import Path
 
+from . import i18n
 from .db import utcnow
 from .paths import resource_base
 
@@ -28,38 +29,53 @@ METHODOLOGY = (
 )
 
 
-def _inv_lines(inv: dict) -> list[str]:
+def _methodology(lang: str) -> str:
+    text = i18n.translate_text(METHODOLOGY, lang)
+    note = ("Σημείωση γλώσσας: τα ενσωματωμένα αποτελέσματα ερευνών "
+            "παρατίθενται στη γλώσσα που αποθηκεύτηκαν και δεν "
+            "ξαναμεταφράζονται.")
+    return text + " " + i18n.translate_text(note, lang)
+
+
+def _t(text, lang):
+    return i18n.translate_text(text, lang)
+
+
+def _inv_lines(inv: dict, lang: str = "el") -> list[str]:
     result = inv["result"]
     lines = [
         f"[{inv['id']}] {inv['type'].upper()} — {inv['target']}",
-        f"    Χρόνος (UTC): {inv['created_at']} · Ερευνητής: {inv['created_by']} · Βεβαιότητα: {inv['confidence']}",
+        f"    {_t('Χρόνος (UTC)', lang)}: {inv['created_at']} · "
+        f"{_t('Ερευνητής', lang)}: {inv['created_by']} · "
+        f"{_t('Βεβαιότητα', lang)}: {i18n.display_confidence(inv['confidence'], lang)}",
         f"    SHA-256: {inv['sha256']}",
-        f"    Περίληψη: {result.get('summary', '')}",
+        _t("    Περίληψη:", lang) + f" {result.get('summary', '')}",
     ]
     for section in result.get("sections", []):
         lines.append(f"    ## {section['title']}")
         for item in section.get("items", []):
             lines.append(f"      - {item['label']}: {item['value']}" + (f" ({item['url']})" if item.get("url") else ""))
         for link in section.get("links", []):
-            lines.append(f"      - Σύνδεσμος: {link['label']}: {link['url']}")
+            lines.append(_t("      - Σύνδεσμος:", lang) + f" {link['label']}: {link['url']}")
     for caveat in result.get("caveats", []):
-        lines.append(f"    ! Επιφύλαξη: {caveat}")
+        lines.append(_t("    ! Επιφύλαξη:", lang) + f" {caveat}")
     if inv.get("sources"):
-        lines.append(f"    Πηγές: {', '.join(inv['sources'])}")
+        lines.append(_t("    Πηγές:", lang) + f" {', '.join(inv['sources'])}")
     return lines
 
 
-def _evidence_lines(ev: dict) -> list[str]:
+def _evidence_lines(ev: dict, lang: str = "el") -> list[str]:
     return [
-        f"[{ev['id']}] ΚΑΤΑΓΡΑΦΗ WEB — {ev['final_url']}",
-        f"    Τίτλος: {ev.get('title') or '—'}",
-        f"    Ζητήθηκε: {ev['url']} · HTTP {ev.get('status_code')} · "
-        f"Καταγραφή: {ev['captured_at']} (UTC) από {ev['captured_by']}",
+        f"[{ev['id']}] {_t('ΚΑΤΑΓΡΑΦΗ WEB', lang)} — {ev['final_url']}",
+        f"    {_t('Τίτλος', lang)}: {ev.get('title') or '—'}",
+        f"    {_t('Ζητήθηκε', lang)}: {ev['url']} · HTTP {ev.get('status_code')} · "
+        f"{_t('Καταγραφή', lang)}: {ev['captured_at']} (UTC) "
+        f"{_t('από', lang)} {ev['captured_by']}",
         f"    SHA-256 HTML: {ev.get('html_sha256') or '—'}",
-        f"    SHA-256 screenshot: {ev.get('screenshot_sha256') or '— (μη διαθέσιμο)'}",
-        f"    SHA-256 κειμένου: {ev.get('text_sha256') or '—'}",
+        f"    SHA-256 screenshot: {ev.get('screenshot_sha256') or _t('— (μη διαθέσιμο)', lang)}",
+        f"    SHA-256 {_t('κειμένου', lang)}: {ev.get('text_sha256') or '—'}",
         f"    SHA-256 manifest: {ev.get('manifest_sha256') or '—'}",
-        f"    Σημείωση: {ev.get('note') or '—'}",
+        f"    {_t('Σημείωση', lang)}: {ev.get('note') or '—'}",
     ]
 
 
@@ -70,42 +86,44 @@ def _public_evidence(evidence: list | None) -> list[dict]:
 
 
 def report_txt(case: dict, investigations: list, notes: list, audit: list,
-               evidence: list | None = None) -> str:
+               evidence: list | None = None, lang: str = "el") -> str:
+    lang = i18n.normalize_lang(lang)
     out = [
-        "OSINT INVESTIGATOR — ΑΝΑΦΟΡΑ ΥΠΟΘΕΣΗΣ",
+        _t("OSINT INVESTIGATOR — ΑΝΑΦΟΡΑ ΥΠΟΘΕΣΗΣ", lang),
         "=" * 60,
-        f"Υπόθεση: {case['title']}",
-        f"Αριθμός αναφοράς: {case.get('reference') or '—'}",
-        f"Κατάσταση: {case['status']} · Δημιουργία: {case['created_at']} (UTC) από {case['created_by']}",
-        f"Νομική βάση / εξουσιοδότηση: {case.get('legal_basis') or '—'}",
-        f"Περιγραφή: {case.get('description') or '—'}",
-        f"Εξαγωγή αναφοράς: {utcnow()} (UTC)",
+        f"{_t('Υπόθεση', lang)}: {case['title']}",
+        f"{_t('Αριθμός αναφοράς', lang)}: {case.get('reference') or '—'}",
+        f"{_t('Κατάσταση', lang)}: {_t(case['status'], lang)} · {_t('Δημιουργία', lang)}: {case['created_at']} (UTC) {_t('από', lang)} {case['created_by']}",
+        f"{_t('Νομική βάση / εξουσιοδότηση', lang)}: {case.get('legal_basis') or '—'}",
+        f"{_t('Περιγραφή', lang)}: {case.get('description') or '—'}",
+        f"{_t('Εξαγωγή αναφοράς', lang)}: {utcnow()} (UTC)",
         "",
-        "ΜΕΘΟΔΟΛΟΓΙΑ",
-        METHODOLOGY,
+        _t("ΜΕΘΟΔΟΛΟΓΙΑ", lang),
+        _methodology(lang),
         "",
-        f"ΕΡΕΥΝΕΣ / ΑΠΟΔΕΙΚΤΙΚΟ ΥΛΙΚΟ ({len(investigations)})",
+        f"{_t('ΕΡΕΥΝΕΣ / ΑΠΟΔΕΙΚΤΙΚΟ ΥΛΙΚΟ', lang)} ({len(investigations)})",
         "-" * 60,
     ]
     for inv in investigations:
-        out += _inv_lines(inv) + [""]
+        out += _inv_lines(inv, lang) + [""]
     evidence = evidence or []
-    out += [f"ΑΠΟΔΕΙΚΤΙΚΟ ΥΛΙΚΟ WEB ({len(evidence)})", "-" * 60]
+    out += [f"{_t('ΑΠΟΔΕΙΚΤΙΚΟ ΥΛΙΚΟ WEB', lang)} ({len(evidence)})", "-" * 60]
     for ev in evidence:
-        out += _evidence_lines(ev) + [""]
-    out += [f"ΣΗΜΕΙΩΣΕΙΣ ({len(notes)})", "-" * 60]
+        out += _evidence_lines(ev, lang) + [""]
+    out += [f"{_t('ΣΗΜΕΙΩΣΕΙΣ', lang)} ({len(notes)})", "-" * 60]
     for n in notes:
         out.append(f"- [{n['created_at']}] {n['author']}: {n['body']}")
-    out += ["", f"ΣΥΝΟΨΗ AUDIT LOG ({len(audit)} εγγραφές)", "-" * 60]
+    out += ["", f"{_t('ΣΥΝΟΨΗ AUDIT LOG', lang)} ({len(audit)} {_t('εγγραφές', lang)})", "-" * 60]
     for a in audit:
-        out.append(f"- [{a['ts']}] {a['actor']} · {a['action']} · {a.get('details', '')}")
+        out.append(f"- [{a['ts']}] {a['actor']} · {a['action']} · {_t(a.get('details', ''), lang)}")
     return "\n".join(out) + "\n"
 
 
 def report_json(case: dict, investigations: list, notes: list, audit: list,
-                evidence: list | None = None) -> str:
+                evidence: list | None = None, lang: str = "el") -> str:
+    lang = i18n.normalize_lang(lang)
     return json.dumps(
-        {"case": case, "methodology": METHODOLOGY, "exported_at_utc": utcnow(),
+        {"case": case, "lang": lang, "methodology": _methodology(lang), "exported_at_utc": utcnow(),
          "investigations": investigations, "web_evidence": _public_evidence(evidence),
          "notes": notes, "audit_log": audit},
         ensure_ascii=False, indent=2,
@@ -113,7 +131,8 @@ def report_json(case: dict, investigations: list, notes: list, audit: list,
 
 
 def report_html(case: dict, investigations: list, notes: list, audit: list,
-                evidence: list | None = None) -> str:
+                evidence: list | None = None, lang: str = "el") -> str:
+    lang = i18n.normalize_lang(lang)
     e = html.escape
     inv_html = ""
     for inv in investigations:
@@ -122,7 +141,7 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
         for section in result.get("sections", []):
             rows = "".join(
                 f"<tr><td>{e(i['label'])}</td><td>{e(i['value'])}"
-                + (f' <a href="{e(i["url"])}">σύνδεσμος</a>' if i.get("url") else "") + "</td></tr>"
+                + (f' <a href="{e(i["url"])}">{e(_t("σύνδεσμος", lang))}</a>' if i.get("url") else "") + "</td></tr>"
                 for i in section.get("items", [])
             )
             links = "".join(f'<li><a href="{e(l["url"])}">{e(l["label"])}</a> — {e(l["url"])}</li>'
@@ -136,12 +155,12 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
         inv_html += f"""
         <section class="inv">
           <h3>[{inv['id']}] {e(inv['type'].upper())} — {e(inv['target'])}</h3>
-          <p class="meta">Χρόνος (UTC): {e(inv['created_at'])} · Ερευνητής: {e(inv['created_by'])}
-             · Βεβαιότητα: <b>{e(inv['confidence'])}</b><br>SHA-256: <code>{e(inv['sha256'])}</code></p>
+          <p class="meta">{e(_t('Χρόνος (UTC)', lang))}: {e(inv['created_at'])} · {e(_t('Ερευνητής', lang))}: {e(inv['created_by'])}
+             · {e(_t('Βεβαιότητα', lang))}: <b>{e(i18n.display_confidence(inv['confidence'], lang))}</b><br>SHA-256: <code>{e(inv['sha256'])}</code></p>
           <p>{e(result.get('summary', ''))}</p>
           {sections}
-          {f'<p><b>Επιφυλάξεις:</b></p><ul>{caveats}</ul>' if caveats else ''}
-          <p class="meta">Πηγές: {e(', '.join(inv.get('sources', [])))}</p>
+          {f'<p><b>{e(_t("Επιφυλάξεις", lang))}:</b></p><ul>{caveats}</ul>' if caveats else ''}
+          <p class="meta">{e(_t('Πηγές', lang))}: {e(', '.join(inv.get('sources', [])))}</p>
         </section>"""
     evidence = evidence or []
     evidence_html = ""
@@ -152,28 +171,28 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
             try:
                 data = Path(shot_path).read_bytes()
                 if len(data) <= 2 * 1024 * 1024:
-                    shot_html = (f'<p><img alt="Screenshot καταγραφής #{ev["id"]}" '
+                    shot_html = (f'<p><img alt="Screenshot #{ev["id"]}" '
                                  f'style="max-width:100%;border:1px solid #999" '
                                  f'src="data:image/png;base64,{base64.b64encode(data).decode()}"></p>')
             except Exception:
                 shot_html = ""
         rows = "".join(f"<tr><td>{e(line.split(':', 1)[0].strip())}</td>"
                        f"<td>{e(line.split(':', 1)[1].strip()) if ':' in line else ''}</td></tr>"
-                       for line in _evidence_lines(ev)[1:])
+                       for line in _evidence_lines(ev, lang)[1:])
         evidence_html += f"""
         <section class="inv">
-          <h3>[{ev['id']}] Καταγραφή web — {e(ev['final_url'])}</h3>
+          <h3>[{ev['id']}] {e(_t('Καταγραφή web', lang))} — {e(ev['final_url'])}</h3>
           <table>{rows}</table>
           {shot_html}
-          <p class="meta">Απόσπασμα κειμένου: {e((ev.get('text_excerpt') or '')[:600])}</p>
+          <p class="meta">{e(_t('Απόσπασμα κειμένου', lang))}: {e((ev.get('text_excerpt') or '')[:600])}</p>
         </section>"""
     notes_html = "".join(f"<li>[{e(n['created_at'])}] <b>{e(n['author'])}</b>: {e(n['body'])}</li>" for n in notes)
     audit_html = "".join(
-        f"<tr><td>{e(a['ts'])}</td><td>{e(a['actor'])}</td><td>{e(a['action'])}</td><td>{e(a.get('details', ''))}</td></tr>"
+        f"<tr><td>{e(a['ts'])}</td><td>{e(a['actor'])}</td><td>{e(a['action'])}</td><td>{e(_t(a.get('details', ''), lang))}</td></tr>"
         for a in audit)
     return f"""<!DOCTYPE html>
-<html lang="el"><head><meta charset="utf-8">
-<title>Αναφορά υπόθεσης — {e(case['title'])}</title>
+<html lang="{lang}"><head><meta charset="utf-8">
+<title>{e(_t('Αναφορά υπόθεσης', lang))} — {e(case['title'])}</title>
 <style>
  body {{ font-family: "DejaVu Sans", sans-serif; margin: 2rem; color: #111; line-height: 1.5; }}
  table {{ border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; }}
@@ -183,29 +202,30 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
  .meta {{ color: #444; font-size: .88rem; }} code {{ word-break: break-all; }}
  @media print {{ body {{ margin: 1cm; }} a {{ color: #111; text-decoration: none; }} }}
 </style></head><body>
-<h1>OSINT Investigator — Αναφορά υπόθεσης</h1>
+<h1>OSINT Investigator — {e(_t('Αναφορά υπόθεσης', lang))}</h1>
 <table>
- <tr><td>Υπόθεση</td><td>{e(case['title'])}</td></tr>
- <tr><td>Αριθμός αναφοράς</td><td>{e(case.get('reference') or '—')}</td></tr>
- <tr><td>Κατάσταση</td><td>{e(case['status'])}</td></tr>
- <tr><td>Δημιουργία</td><td>{e(case['created_at'])} (UTC) από {e(case['created_by'])}</td></tr>
- <tr><td>Νομική βάση / εξουσιοδότηση</td><td>{e(case.get('legal_basis') or '—')}</td></tr>
- <tr><td>Περιγραφή</td><td>{e(case.get('description') or '—')}</td></tr>
- <tr><td>Εξαγωγή αναφοράς</td><td>{utcnow()} (UTC)</td></tr>
+ <tr><td>{e(_t('Υπόθεση', lang))}</td><td>{e(case['title'])}</td></tr>
+ <tr><td>{e(_t('Αριθμός αναφοράς', lang))}</td><td>{e(case.get('reference') or '—')}</td></tr>
+ <tr><td>{e(_t('Κατάσταση', lang))}</td><td>{e(_t(case['status'], lang))}</td></tr>
+ <tr><td>{e(_t('Δημιουργία', lang))}</td><td>{e(case['created_at'])} (UTC) {e(_t('από', lang))} {e(case['created_by'])}</td></tr>
+ <tr><td>{e(_t('Νομική βάση / εξουσιοδότηση', lang))}</td><td>{e(case.get('legal_basis') or '—')}</td></tr>
+ <tr><td>{e(_t('Περιγραφή', lang))}</td><td>{e(case.get('description') or '—')}</td></tr>
+ <tr><td>{e(_t('Εξαγωγή αναφοράς', lang))}</td><td>{utcnow()} (UTC)</td></tr>
 </table>
-<h2>Μεθοδολογία</h2><p>{e(METHODOLOGY)}</p>
-<h2>Έρευνες / αποδεικτικό υλικό ({len(investigations)})</h2>
-{inv_html or '<p>Καμία έρευνα.</p>'}
-<h2>Αποδεικτικό υλικό web ({len(evidence)})</h2>
-{evidence_html or '<p>Καμία καταγραφή web.</p>'}
-<h2>Σημειώσεις ({len(notes)})</h2><ul>{notes_html or '<li>—</li>'}</ul>
-<h2>Σύνοψη audit log ({len(audit)} εγγραφές)</h2>
-<table><tr><th>Χρόνος (UTC)</th><th>Χρήστης</th><th>Ενέργεια</th><th>Λεπτομέρειες</th></tr>{audit_html}</table>
+<h2>{e(_t('Μεθοδολογία', lang))}</h2><p>{e(_methodology(lang))}</p>
+<h2>{e(_t('Έρευνες / αποδεικτικό υλικό', lang))} ({len(investigations)})</h2>
+{inv_html or f'<p>{e(_t("Καμία έρευνα.", lang))}</p>'}
+<h2>{e(_t('Αποδεικτικό υλικό web', lang))} ({len(evidence)})</h2>
+{evidence_html or f'<p>{e(_t("Καμία καταγραφή web.", lang))}</p>'}
+<h2>{e(_t('Σημειώσεις', lang))} ({len(notes)})</h2><ul>{notes_html or '<li>—</li>'}</ul>
+<h2>{e(_t('Σύνοψη audit log', lang))} ({len(audit)} {e(_t('εγγραφές', lang))})</h2>
+<table><tr><th>{e(_t('Χρόνος (UTC)', lang))}</th><th>{e(_t('Χρήστης', lang))}</th><th>{e(_t('Ενέργεια', lang))}</th><th>{e(_t('Λεπτομέρειες', lang))}</th></tr>{audit_html}</table>
 </body></html>"""
 
 
 def report_pdf(case: dict, investigations: list, notes: list, audit: list,
-               evidence: list | None = None) -> bytes:
+               evidence: list | None = None, lang: str = "el") -> bytes:
+    lang = i18n.normalize_lang(lang)
     """PDF with embedded DejaVu Sans so Greek renders correctly anywhere."""
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -257,28 +277,30 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
     body, small = style("body", 9.5), style("small", 8.5)
     e = lambda s: html.escape(str(s))
 
-    story = [Paragraph("OSINT Investigator — Αναφορά υπόθεσης", h1)]
+    story = [Paragraph(f"OSINT Investigator — {_t('Αναφορά υπόθεσης', lang)}", h1)]
     for label, value in [
         ("Υπόθεση", case["title"]), ("Αριθμός αναφοράς", case.get("reference") or "—"),
-        ("Κατάσταση", case["status"]),
-        ("Δημιουργία", f"{case['created_at']} (UTC) από {case['created_by']}"),
+        ("Κατάσταση", _t(case["status"], lang)),
+        ("Δημιουργία", f"{case['created_at']} (UTC) {_t('από', lang)} {case['created_by']}"),
         ("Νομική βάση / εξουσιοδότηση", case.get("legal_basis") or "—"),
         ("Περιγραφή", case.get("description") or "—"),
         ("Εξαγωγή αναφοράς", f"{utcnow()} (UTC)"),
     ]:
-        story.append(Paragraph(f"<b>{e(label)}:</b> {e(value)}", body))
-    story += [Spacer(1, 8), Paragraph("Μεθοδολογία", h2), Paragraph(e(METHODOLOGY), body),
-              Spacer(1, 8), Paragraph(f"Έρευνες / αποδεικτικό υλικό ({len(investigations)})", h2)]
+        story.append(Paragraph(f"<b>{e(_t(label, lang))}:</b> {e(value)}", body))
+    story += [Spacer(1, 8), Paragraph(_t("Μεθοδολογία", lang), h2),
+              Paragraph(e(_methodology(lang)), body),
+              Spacer(1, 8),
+              Paragraph(f"{_t('Έρευνες / αποδεικτικό υλικό', lang)} ({len(investigations)})", h2)]
     for inv in investigations:
         story.append(Paragraph(f"[{inv['id']}] {e(inv['type'].upper())} — {e(inv['target'])}", h3))
-        for line in _inv_lines(inv)[1:]:
+        for line in _inv_lines(inv, lang)[1:]:
             story.append(Paragraph(e(line.strip()), small))
         story.append(Spacer(1, 8))
     evidence = evidence or []
-    story.append(Paragraph(f"Αποδεικτικό υλικό web ({len(evidence)})", h2))
+    story.append(Paragraph(f"{_t('Αποδεικτικό υλικό web', lang)} ({len(evidence)})", h2))
     for ev in evidence:
-        story.append(Paragraph(f"[{ev['id']}] Καταγραφή web — {e(ev['final_url'])}", h3))
-        for line in _evidence_lines(ev)[1:]:
+        story.append(Paragraph(f"[{ev['id']}] {_t('Καταγραφή web', lang)} — {e(ev['final_url'])}", h3))
+        for line in _evidence_lines(ev, lang)[1:]:
             story.append(Paragraph(e(line.strip()), small))
         shot_path = ev.get("_screenshot_path") or ""
         if shot_path and Path(shot_path).exists():
@@ -292,20 +314,20 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
                 story.append(RLImage(shot_path, width=width_px * scale,
                                      height=height_px * scale))
                 story.append(Paragraph(
-                    f"Screenshot καταγραφής #{ev['id']} · {e(ev['captured_at'])} (UTC) · "
+                    f"Screenshot #{ev['id']} · {e(ev['captured_at'])} (UTC) · "
                     f"SHA-256: {e(ev.get('screenshot_sha256') or '—')}", small))
             except Exception:
-                story.append(Paragraph("Screenshot: δεν ήταν δυνατή η ενσωμάτωση στο PDF.", small))
+                story.append(Paragraph(_t("Screenshot: δεν ήταν δυνατή η ενσωμάτωση στο PDF.", lang), small))
         story.append(Spacer(1, 8))
-    story.append(Paragraph(f"Σημειώσεις ({len(notes)})", h2))
+    story.append(Paragraph(f"{_t('Σημειώσεις', lang)} ({len(notes)})", h2))
     for n in notes:
         story.append(Paragraph(f"[{e(n['created_at'])}] <b>{e(n['author'])}</b>: {e(n['body'])}", body))
-    story += [Spacer(1, 8), Paragraph(f"Σύνοψη audit log ({len(audit)} εγγραφές)", h2)]
+    story += [Spacer(1, 8), Paragraph(f"{_t('Σύνοψη audit log', lang)} ({len(audit)} {_t('εγγραφές', lang)})", h2)]
     for a in audit:
-        story.append(Paragraph(f"[{e(a['ts'])}] {e(a['actor'])} · {e(a['action'])} · {e(a.get('details', ''))}", small))
+        story.append(Paragraph(f"[{e(a['ts'])}] {e(a['actor'])} · {e(a['action'])} · {e(_t(a.get('details', ''), lang))}", small))
 
     buf = io.BytesIO()
     SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm,
                       topMargin=1.8 * cm, bottomMargin=1.8 * cm,
-                      title=f"Αναφορά υπόθεσης — {case['title']}").build(story)
+                      title=f"{_t('Αναφορά υπόθεσης', lang)} — {case['title']}").build(story)
     return buf.getvalue()

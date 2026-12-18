@@ -65,3 +65,4 @@ svg line { stroke: #484f58; }
   border: 1px solid var(--border); border-radius: 8px; margin: .6rem 0; display: block; }
 .excerpt { white-space: pre-wrap; word-break: break-word; background: var(--panel2);
   border-radius: 8px; padding: .7rem; max-height: 300px; overflow: auto; font-size: .85rem; }
+#langselect { width: auto; margin-top: 0; padding: .5rem .6rem; vertical-align: middle; }

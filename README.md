@@ -1,16 +1,55 @@
-# OSINT Investigator v2.2.1 (Python)
+# OSINT Investigator v2.3.0 (Python)
 
 Εργαλείο ερευνών ανοικτών πηγών (OSINT) για επαγγελματίες ερευνητές. Από το
 Sprint 2 τρέχει **τοπικά στον υπολογιστή του κάθε ερευνητή** (Windows/Linux/macOS,
 χωρίς Docker), με προϋπόθεση σύνδεση στο διαδίκτυο για τις πηγές έρευνας.
-Παραμένει δυνατή και η φιλοξενία σε δικό σου server με Docker. Ελληνικό
-περιβάλλον, υποθέσεις, αποδεικτικό υλικό με hash ακεραιότητας, audit log,
+Παραμένει δυνατή και η φιλοξενία σε δικό σου server με Docker. Δίγλωσσο
+περιβάλλον **ελληνικά/αγγλικά** (προεπιλογή ελληνικά), υποθέσεις, αποδεικτικό
+υλικό με hash ακεραιότητας, audit log,
 γράφημα οντοτήτων και αναφορές έτοιμες για φάκελο.
 
 > **Σημαντικό:** Το εργαλείο χρησιμοποιεί αποκλειστικά δημόσιες πηγές. Δεν ταυτοποιεί
 > κατόχους τηλεφώνων/email, δεν εμφανίζει κωδικούς ή δεδομένα διαρροών και κάθε εύρημα
 > χρειάζεται επαλήθευση. Η χρήση του πρέπει να γίνεται με νόμιμη εξουσιοδότηση και
 > τεκμηριωμένη νομική βάση (υπάρχει σχετικό πεδίο σε κάθε υπόθεση).
+
+## English summary
+
+OSINT Investigator is a local-first open-source intelligence tool for
+professional investigators. It runs on each investigator's own computer
+(Windows/Linux/macOS, no Docker required) and only queries public sources
+over the internet: username, email, domain, IP, phone, URL, crypto wallet
+(BTC/ETH), IBAN and image EXIF investigations, with cases, evidence hashing
+(SHA-256 chain of custody), web evidence capture with screenshots, automatic
+pivoting, cross-case search, an entity graph, an append-only audit log and
+case reports (HTML/PDF/JSON/TXT + ZIP export). Findings carry an honest
+status (found / probable / unknown / not found) and a confidence grade; a
+source that does not answer is reported as unknown, never as "not found".
+The interface is bilingual Greek/English (Greek by default); stored
+evidence keeps the language it was produced in. It does not identify
+phone/email/IBAN/wallet owners and shows no passwords or breach data. Use
+only with lawful authorisation and a documented legal basis.
+
+## Δίγλωσση λειτουργία (ελληνικά / αγγλικά)
+
+- **Επιλογέας EL/EN** στο header της εφαρμογής· η επιλογή αποθηκεύεται στον
+  browser (`localStorage`) και η αλλαγή γίνεται χωρίς reload.
+  **Προεπιλογή: ελληνικά** — οι υπάρχοντες χρήστες δεν βλέπουν καμία αλλαγή.
+- Σε EN mode μεταφράζονται όλο το περιβάλλον, τα αποτελέσματα νέων ερευνών
+  (summary, ενότητες, ετικέτες, επιφυλάξεις, πηγές), τα σφάλματα, η ένδειξη
+  online/offline και οι αναφορές (HTML/PDF/TXT/JSON και ZIP).
+- **Αποθηκευμένο αποδεικτικό υλικό δεν ξαναγράφεται:** κάθε έρευνα
+  αποθηκεύεται στη γλώσσα που παρήχθη (καταγράφεται `lang` στο αποτέλεσμα)
+  και εμφανίζεται ως έχει, ακόμη κι αν αλλάξεις γλώσσα μετά. Το ίδιο ισχύει
+  για τα ενσωματωμένα αποτελέσματα μέσα σε αναφορές — η μεθοδολογία της
+  αναφοράς το δηλώνει ρητά.
+- Οι βαθμοί βεβαιότητας αποθηκεύονται κανονικά στα ελληνικά
+  (επιβεβαιωμένο/πιθανό/ανεπιβεβαίωτο)· το API δέχεται και αγγλικές τιμές
+  (`confirmed`/`probable`/`unverified`) και τις αντιστοιχίζει.
+- API: πεδίο `lang` (`el`/`en`) στα investigate/bulk/capture, query
+  `?lang=` σε report/export.zip/connectivity, header `X-Lang` παντού.
+- Κονσόλα τοπικής εκκίνησης: `python run_local.py --lang en` ή μεταβλητή
+  περιβάλλοντος `OSINT_LANG=en` (προεπιλογή `el`).
 
 ## Λειτουργίες
 
@@ -256,6 +295,9 @@ git push -u origin main
 προτίμησε **private** repository.
 
 ## API (σύνοψη)
+
+Όλα τα endpoints δέχονται γλώσσα `lang=el|en` (body/query) ή header
+`X-Lang`· προεπιλογή `el`. Οι έρευνες επιστρέφουν `result.lang`.
 
 | Μέθοδος | Διαδρομή | Περιγραφή |
 |---|---|---|

@@ -13,7 +13,8 @@
 - Στην πρώτη εκκίνηση η εφαρμογή ζητά δημιουργία διαχειριστή (login) —
   σημαντικό σε κοινόχρηστο υπολογιστή υπηρεσίας.
 
-Χρήση:  python run_local.py [--port 3000] [--no-browser]
+Χρήση:  python run_local.py [--port 3000] [--no-browser] [--lang el|en]
+Γλώσσα κονσόλας: --lang ή μεταβλητή OSINT_LANG (προεπιλογή el).
 """
 from __future__ import annotations
 
@@ -49,13 +50,62 @@ def _force_utf8_stdio() -> None:
 _force_utf8_stdio()
 
 
+MESSAGES = {
+    "el": {
+        "desc": "OSINT Investigator — τοπική λειτουργία (127.0.0.1)",
+        "port_help": "Πρώτη θύρα προς δοκιμή (προεπιλογή 3000)",
+        "nobrowser_help": "Να μην ανοίξει αυτόματα ο browser",
+        "lang_help": "Γλώσσα κονσόλας: el ή en (προεπιλογή el / OSINT_LANG)",
+        "error": "Σφάλμα",
+        "title": "τοπική λειτουργία",
+        "address": "Διεύθυνση",
+        "data_dir": "Φάκελος δεδομένων",
+        "local_only": "Η εφαρμογή ακούει μόνο τοπικά (127.0.0.1), όχι στο δίκτυο.",
+        "internet1": "Οι έρευνες απαιτούν σύνδεση στο διαδίκτυο· οι υποθέσεις και",
+        "internet2": "το αποθηκευμένο υλικό είναι διαθέσιμα και χωρίς σύνδεση.",
+        "stop": "Για τερματισμό: Ctrl+C σε αυτό το παράθυρο.",
+        "shutdown": "Τερματισμός. Τα δεδομένα σου είναι στον φάκελο:",
+    },
+    "en": {
+        "desc": "OSINT Investigator — local mode (127.0.0.1)",
+        "port_help": "First port to try (default 3000)",
+        "nobrowser_help": "Do not open the browser automatically",
+        "lang_help": "Console language: el or en (default el / OSINT_LANG)",
+        "error": "Error",
+        "title": "local mode",
+        "address": "Address",
+        "data_dir": "Data folder",
+        "local_only": "The app listens locally only (127.0.0.1), not on the network.",
+        "internet1": "Investigations require an internet connection; cases and",
+        "internet2": "stored evidence remain available offline.",
+        "stop": "To stop: Ctrl+C in this window.",
+        "shutdown": "Shutting down. Your data is in the folder:",
+    },
+}
+
+
+def _console_lang(argv: list[str] | None) -> str:
+    """--lang wins, then OSINT_LANG, then Greek (existing behaviour)."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    for i, arg in enumerate(argv):
+        if arg == "--lang" and i + 1 < len(argv):
+            return argv[i + 1] if argv[i + 1] in MESSAGES else "el"
+        if arg.startswith("--lang="):
+            value = arg.split("=", 1)[1]
+            return value if value in MESSAGES else "el"
+    env = os.environ.get("OSINT_LANG", "").strip().lower()
+    return env if env in MESSAGES else "el"
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="OSINT Investigator — τοπική λειτουργία (127.0.0.1)")
-    parser.add_argument("--port", type=int, default=3000,
-                        help="Πρώτη θύρα προς δοκιμή (προεπιλογή 3000)")
+    lang = _console_lang(argv)
+    m = MESSAGES[lang]
+    parser = argparse.ArgumentParser(description=m["desc"])
+    parser.add_argument("--port", type=int, default=3000, help=m["port_help"])
     parser.add_argument("--no-browser", action="store_true",
-                        help="Να μην ανοίξει αυτόματα ο browser")
+                        help=m["nobrowser_help"])
+    parser.add_argument("--lang", choices=("el", "en"), default=lang,
+                        help=m["lang_help"])
     args = parser.parse_args(argv)
 
     data_dir = local_data_dir()
@@ -68,19 +118,19 @@ def main(argv: list[str] | None = None) -> int:
     try:
         port = find_free_port(args.port, host="127.0.0.1")
     except OSError as e:
-        print(f"Σφάλμα: {e}")
+        print(f"{m['error']}: {e}")
         return 1
     url = f"http://127.0.0.1:{port}"
 
     print("=" * 64)
-    print(f"  OSINT Investigator v{VERSION} — τοπική λειτουργία")
+    print(f"  OSINT Investigator v{VERSION} — {m['title']}")
     print("=" * 64)
-    print(f"  Διεύθυνση:      {url}")
-    print(f"  Φάκελος δεδομένων: {data_dir}")
-    print("  Η εφαρμογή ακούει μόνο τοπικά (127.0.0.1), όχι στο δίκτυο.")
-    print("  Οι έρευνες απαιτούν σύνδεση στο διαδίκτυο· οι υποθέσεις και")
-    print("  το αποθηκευμένο υλικό είναι διαθέσιμα και χωρίς σύνδεση.")
-    print("  Για τερματισμό: Ctrl+C σε αυτό το παράθυρο.")
+    print(f"  {m['address']}:      {url}")
+    print(f"  {m['data_dir']}: {data_dir}")
+    print(f"  {m['local_only']}")
+    print(f"  {m['internet1']}")
+    print(f"  {m['internet2']}")
+    print(f"  {m['stop']}")
     print("=" * 64)
 
     if not args.no_browser:
@@ -93,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")
     except KeyboardInterrupt:
-        print("\nΤερματισμός. Τα δεδομένα σου είναι στον φάκελο:")
+        print(f"\n{m['shutdown']}")
         print(f"  {data_dir}")
     return 0
 

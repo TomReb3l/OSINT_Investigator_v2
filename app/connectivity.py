@@ -12,6 +12,7 @@ import time
 
 import httpx
 
+from . import i18n
 from .db import utcnow
 from .paths import VERSION, http_client_kwargs
 
@@ -39,12 +40,20 @@ async def _probe(client: httpx.AsyncClient, name: str, url: str) -> dict:
 
 
 async def check_connectivity(transport: httpx.AsyncBaseTransport | None = None,
-                             force: bool = False) -> dict:
-    """Return {online, checked_at, endpoints[], message}. Cached ~15 s."""
+                             force: bool = False, lang: str = "el") -> dict:
+    """Return {online, checked_at, endpoints[], message}. Cached ~15 s.
+
+    The cache holds the Greek message; translation happens on the way
+    out so both languages share one probe result.
+    """
+    lang = i18n.normalize_lang(lang)
     now = time.monotonic()
     if not force and transport is None and _cache["result"] is not None \
             and now - _cache["at"] < CACHE_SECONDS:
-        return _cache["result"]
+        cached = dict(_cache["result"])
+        cached["message"] = i18n.translate_text(cached["message"], lang)
+        cached["lang"] = lang
+        return cached
     async with httpx.AsyncClient(
             timeout=TIMEOUT, transport=transport,
             **({} if transport is not None else http_client_kwargs()),
@@ -66,5 +75,7 @@ async def check_connectivity(transport: httpx.AsyncBaseTransport | None = None,
         ),
     }
     if transport is None:
-        _cache.update(at=now, result=result)
+        _cache.update(at=now, result=dict(result))
+    result["message"] = i18n.translate_text(result["message"], lang)
+    result["lang"] = lang
     return result
