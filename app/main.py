@@ -1187,7 +1187,7 @@ def add_link(case_id: int, body: LinkIn, request: Request):
     user = require_write(request)
     get_case_or_404(case_id)
     for entity in (body.source_entity, body.target_entity):
-        if not re.match(r"^(username|email|domain|ip|phone|image|file|url|wallet|iban|taxid|company|hash|plate|vin):.+", entity):
+        if not re.match(r"^(username|email|domain|ip|phone|image|file|url|wallet|iban|taxid|company|hash|plate|vin|person):.+", entity):
             raise HTTPException(400, "Οι οντότητες έχουν μορφή «τύπος:τιμή», π.χ. email:a@b.gr.")
     with db.connect() as conn:
         conn.execute(
@@ -1908,7 +1908,7 @@ def global_search(request: Request, q: str = ""):
     # Normalized variants for exact-target highlighting.
     exact_norms = {entities.normalize_target(t, query)
                    for t in ("email", "domain", "username", "phone", "ip", "url",
-                             "wallet", "iban", "taxid", "company", "hash")}
+                             "wallet", "iban", "taxid", "company", "hash", "person", "plate", "vin")}
     results: list[dict] = []
 
     def add(kind, case_id, case_title, title, context, exact=False, ref_id=None, ts=""):

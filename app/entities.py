@@ -72,7 +72,10 @@ PLATFORM_HOSTS = {
     "keybase.io", "mastodon.social", "bsky.app", "about.me",
     "patreon.com", "www.patreon.com", "hub.docker.com", "facebook.com",
     "www.facebook.com", "linkedin.com", "www.linkedin.com",
-    "telegram.me", "discord.com", "discord.gg", "snapchat.com",
+    "telegram.me", "discord.com", "discord.gg", "snapchat.com", "vk.com",
+    "ok.ru", "linktr.ee", "beacons.ai", "onlyfans.com", "fansly.com",
+    "chess.com", "www.chess.com", "roblox.com", "www.roblox.com",
+    "strava.com", "www.strava.com", "untappd.com",
     "www.snapchat.com", "threads.net", "www.threads.net",
     "codeberg.org", "bitbucket.org", "www.npmjs.com", "pypi.org",
     "www.behance.net", "tumblr.com", "wordpress.com",
@@ -99,6 +102,11 @@ PROFILE_PATTERNS = [
     (r"codeberg\.org/([A-Za-z0-9._-]{2,64})(?:[/?#]|$)",),
     (r"([A-Za-z0-9-]{2,64})\.tumblr\.com(?:[/?#]|$)",),
     (r"([A-Za-z0-9-]{2,64})\.wordpress\.com(?:[/?#]|$)",),
+    (r"vk\.com/([A-Za-z0-9._]{2,64})(?:[/?#]|$)",),
+    (r"linktr\.ee/([A-Za-z0-9._]{2,64})(?:[/?#]|$)",),
+    (r"beacons\.ai/([A-Za-z0-9._]{2,64})(?:[/?#]|$)",),
+    (r"chess\.com/member/([A-Za-z0-9_-]{2,64})(?:[/?#]|$)",),
+    (r"untappd\.com/user/([A-Za-z0-9_-]{2,64})(?:[/?#]|$)",),
 ]
 _PROFILE_RES = [re.compile(p[0], re.IGNORECASE) for p in PROFILE_PATTERNS]
 _RESERVED_USERNAMES = {
@@ -161,7 +169,7 @@ def normalize_target(type_: str, value: str) -> str:
         except Exception:
             pass
         return re.sub(r"[\s.\-]", "", v).upper()
-    if type_ == "company":
+    if type_ in ("company", "person"):
         return " ".join(v.casefold().split())
     if type_ == "hash":
         return re.sub(r"\s", "", v).lower()
@@ -347,7 +355,7 @@ def extract_entities(text: str, exclude: set[tuple[str, str]] | None = None,
         pass
 
     # Prefer actionable types first when capping.
-    order = {"email": 0, "phone": 1, "taxid": 2, "company": 3, "username": 4,
+    order = {"email": 0, "phone": 1, "taxid": 2, "company": 3, "person": 3, "username": 4,
              "domain": 5, "ip": 6, "url": 7, "wallet": 8, "iban": 9, "hash": 10,
              "plate": 2, "vin": 3}
     items = sorted(found.values(), key=lambda e: order.get(e["type"], 9))

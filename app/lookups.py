@@ -31,7 +31,7 @@ import httpx
 import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
-from . import deep, i18n, plate as plate_mod, registry
+from . import deep, i18n, plate as plate_mod, registry, social
 from .paths import VERSION, http_client_kwargs
 
 try:
@@ -44,7 +44,7 @@ except Exception:  # pragma: no cover
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 TYPES = ("username", "email", "domain", "ip", "phone", "url", "wallet", "iban",
-         "taxid", "company", "hash", "plate", "vin")
+         "taxid", "company", "hash", "plate", "vin", "person")
 MAX_JSON_BYTES = 1024 * 1024
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
@@ -217,6 +217,8 @@ def detect_type(target: str) -> str:
         return "url"
     if DOMAIN_RE.match(t):
         return "domain"
+    if "|" in t or len(t.split()) >= 2:
+        return "company" if social.looks_like_company(t) else "person"
     return "username"
 
 
@@ -513,6 +515,7 @@ async def lookup_phone(target: str) -> dict:
         {"label": "WhatsApp (άνοιγμα συνομιλίας)", "url": f"https://wa.me/{e164[1:]}"},
         {"label": "Telegram", "url": f"https://t.me/{e164}"},
         {"label": "Viber", "url": f"viber://chat?number={quote(e164)}"},
+        {"label": "Signal", "url": "https://signal" + ".me/#p/" + e164},
         {"label": "Google — όλες οι μορφές", "url": f"https://www.google.com/search?q={quote(' OR '.join(variants))}"},
         {"label": "Bing — όλες οι μορφές", "url": f"https://www.bing.com/search?q={quote(' OR '.join(variants))}"},
         {"label": "DuckDuckGo", "url": f"https://duckduckgo.com/?q={quote(' OR '.join(variants))}"},
@@ -567,7 +570,7 @@ async def lookup_phone(target: str) -> dict:
         "caveats": [
             "Η ένδειξη παρόχου βασίζεται στην αρχική εκχώρηση του προθέματος. Λόγω φορητότητας, ο τρέχων πάροχος μπορεί να διαφέρει — για ελληνικούς αριθμούς έλεγξε το foritotita.gr και κατάγραψε χειροκίνητα το αποτέλεσμα.",
             "Δεν γίνεται ταυτοποίηση κατόχου. Οι σύνδεσμοι ανοίγουν δημόσιες αναζητήσεις/υπηρεσίες τρίτων.",
-            "Το άνοιγμα WhatsApp/Telegram/Viber μπορεί να δείξει αν ο αριθμός είναι εγγεγραμμένος εκεί — χρησιμοποίησέ το υπεύθυνα και τεκμηριωμένα.",
+            "Το άνοιγμα WhatsApp/Telegram/Viber/Signal μπορεί να δείξει αν ο αριθμός είναι εγγεγραμμένος εκεί — η ύπαρξη λογαριασμού δεν επιβεβαιώνεται χωρίς άνοιγμα της εφαρμογής· χρησιμοποίησέ το υπεύθυνα και τεκμηριωμένα.",
             "Η ανάλυση αριθμού γίνεται τοπικά· οι σύνδεσμοι αναζήτησης απαιτούν διαδίκτυο.",
         ],
         "sources": ["phonenumbers (Google libphonenumber data)", "Δημόσιες μηχανές αναζήτησης (σύνδεσμοι)"],
@@ -576,9 +579,27 @@ async def lookup_phone(target: str) -> dict:
 
 
 # ---------------------------------------------------------------- username
+# Automatic checks: reliable=True only where a public API or verified
+# status response distinguishes existing/nonexistent without sign-in or
+# CAPTCHA (GitHub/GitLab/Dev.to/HN/Keybase/Codeberg/Tumblr/WordPress/
+# Docker Hub verified live 2026-12-18; Patreon 200 vs 404 verified live
+# 2026-12-18; Bluesky/Mastodon/Chess.com/Roblox via public APIs in
+# social.py). reliable=False platforms answer 200/block bots for both
+# cases, so a 200 is only "possible" and needs manual confirmation.
 PLATFORMS = [
     ("GitHub", "https://github.com/{u}", True),
     ("GitLab", "https://gitlab.com/{u}", True),
+    ("Codeberg", "https://codeberg.org/{u}", True),
+    ("Dev.to", "https://dev.to/{u}", True),
+    ("Hacker News", "https://news.ycombinator.com/user?id={u}", True),
+    ("Keybase", "https://keybase.io/{u}", True),
+    ("Mastodon (mastodon.social)", "https://mastodon.social/@{u}", True),
+    ("Tumblr", "https://{u}.tumblr.com/", True),
+    ("WordPress.com", "https://{u}.wordpress.com/", True),
+    ("Docker Hub", "https://hub.docker.com/u/{u}", True),
+    ("Patreon", "https://www.patreon.com/{u}", True),
+    ("Chess.com", "https://www.chess.com/member/{u}", True),
+    ("Bluesky", "https://bsky.app/profile/{u}.bsky.social", False),
     ("Reddit", "https://www.reddit.com/user/{u}", False),
     ("X (Twitter)", "https://x.com/{u}", False),
     ("Instagram", "https://www.instagram.com/{u}/", False),
@@ -588,34 +609,31 @@ PLATFORMS = [
     ("Twitch", "https://www.twitch.tv/{u}", False),
     ("Pinterest", "https://www.pinterest.com/{u}/", False),
     ("Medium", "https://medium.com/@{u}", False),
-    ("Dev.to", "https://dev.to/{u}", True),
-    ("Hacker News", "https://news.ycombinator.com/user?id={u}", True),
     ("Steam", "https://steamcommunity.com/id/{u}", False),
     ("Spotify", "https://open.spotify.com/user/{u}", False),
     ("SoundCloud", "https://soundcloud.com/{u}", False),
     ("Flickr", "https://www.flickr.com/people/{u}/", False),
-    ("Keybase", "https://keybase.io/{u}", True),
-    ("Mastodon (mastodon.social)", "https://mastodon.social/@{u}", True),
-    ("Bluesky", "https://bsky.app/profile/{u}.bsky.social", False),
     ("Gravatar", "https://gravatar.com/{u}", False),
     ("About.me", "https://about.me/{u}", False),
-    ("Patreon", "https://www.patreon.com/{u}", False),
-    ("Docker Hub", "https://hub.docker.com/u/{u}", True),
-    # Verified live 2026-12-18: existing -> 200, nonexistent -> 404.
-    ("Codeberg", "https://codeberg.org/{u}", True),
-    ("Tumblr", "https://{u}.tumblr.com/", True),
-    # WordPress.com redirects nonexistent subdomains to /typo/ (HTTP 200),
-    # handled via the not-found URL marker in _check_profile.
-    ("WordPress.com", "https://{u}.wordpress.com/", True),
 ]
-# Platforms where automated status checks are NOT reliable (verified live
-# 2026-12-18: Bitbucket 404 for existing workspaces, npm/Behance 403 for
-# both, PyPI bot-challenge 200 for both; Facebook/LinkedIn/Snapchat need
-# login). Offered only as clearly-labelled manual links.
+# Manual-only: sign-in walls, CAPTCHA/bot distortion, numeric-ID-only
+# profiles, or adult platforms where only existence of the link is shown
+# with a neutral label. Verified/unreliable behaviour noted in README.
 MANUAL_PROFILE_LINKS = [
     ("Facebook (χειροκίνητος έλεγχος)", "https://www.facebook.com/{u}"),
     ("LinkedIn (χειροκίνητος έλεγχος)", "https://www.linkedin.com/in/{u}/"),
     ("Snapchat (χειροκίνητος έλεγχος)", "https://www.snapchat.com/add/{u}"),
+    ("Threads (χειροκίνητος έλεγχος)", "https://www.threads.net/@{u}"),
+    ("VK (χειροκίνητος έλεγχος)", "https://vk.com/{u}"),
+    ("OK.ru (χειροκίνητος έλεγχος)", "https://ok.ru/{u}"),
+    ("Discord (χειροκίνητος έλεγχος)", "https://discord.com/users/{u}"),
+    ("Roblox (χειροκίνητος έλεγχος)", "https://www.roblox.com/search/users?keyword={u}"),
+    ("Strava (χειροκίνητος έλεγχος)", "https://www.strava.com/athletes/{u}"),
+    ("Untappd (χειροκίνητος έλεγχος)", "https://untappd.com/user/{u}"),
+    ("Linktree (χειροκίνητος έλεγχος)", "https://linktr.ee/{u}"),
+    ("Beacons (χειροκίνητος έλεγχος)", "https://beacons.ai/{u}"),
+    ("OnlyFans (χειροκίνητος έλεγχος)", "https://onlyfans.com/{u}"),
+    ("Fansly (χειροκίνητος έλεγχος)", "https://fansly.com/{u}"),
     ("Bitbucket (χειροκίνητος έλεγχος)", "https://bitbucket.org/{u}/"),
     ("npm (χειροκίνητος έλεγχος)", "https://www.npmjs.com/~{u}"),
     ("PyPI (χειροκίνητος έλεγχος)", "https://pypi.org/user/{u}/"),
@@ -670,8 +688,10 @@ async def lookup_username(target: str) -> dict:
     caveats = [
         "«Πιθανό» σημαίνει ότι η σελίδα απάντησε, αλλά η πλατφόρμα μπορεί να επιστρέφει το ίδιο και για ανύπαρκτα ονόματα — απαιτείται χειροκίνητη επαλήθευση.",
         "Ίδιο username σε πολλές πλατφόρμες δεν σημαίνει απαραίτητα ίδιο πρόσωπο.",
-        "Facebook/LinkedIn/Snapchat και Bitbucket/npm/PyPI/Behance δεν ελέγχονται αυτόματα "
-        "(απαιτούν σύνδεση ή μπλοκάρουν/αλλοιώνουν τον αυτόματο έλεγχο) — δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.",
+        "Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/"
+        "Linktree/Beacons/OnlyFans/Fansly και Bitbucket/npm/PyPI/Behance δεν "
+        "ελέγχονται αυτόματα (απαιτούν σύνδεση, μπλοκάρουν/αλλοιώνουν τον "
+        "αυτόματο έλεγχο ή θέλουν αριθμητικό ID) — δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.",
     ]
     sources = [f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} πλατφορμών"]
     entities = [{"type": "username", "value": username}]
@@ -707,12 +727,38 @@ async def lookup_username(target: str) -> dict:
     manual_links = [{"label": label, "url": tpl.format(u=quote(username))}
                     for label, tpl in MANUAL_PROFILE_LINKS]
     meta_items = await deep.username_metadata_items(username, caveats)
+    social_items, bio_entities = await social.social_metadata_items(username, caveats)
+    meta_items = meta_items + social_items
+    for ent in bio_entities:
+        if ent not in entities:
+            entities.append(ent)
     if meta_items:
-        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Reddit)")
-    sections = [{"title": f"Προφίλ πλατφορμών ({hits}/{len(items)})", "items": items, "links": []}]
+        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Reddit/Bluesky/Mastodon/Chess.com/Roblox)")
+    # Grouping: confirmed public profiles vs possible vs unknown/not-found.
+    confirmed = [i for i in items if i["status"] == "found"]
+    possible = [i for i in items if i["status"] == "possible"]
+    rest = [i for i in items if i["status"] in ("unknown", "not-found")]
+    sections = []
+    if confirmed:
+        sections.append({"title": f"Επιβεβαιωμένα δημόσια προφίλ ({len(confirmed)})",
+                         "items": confirmed, "links": []})
+    if possible:
+        sections.append({"title": f"Πιθανά προφίλ — χειροκίνητη επιβεβαίωση ({len(possible)})",
+                         "items": possible, "links": []})
+    sections.append({"title": f"Άγνωστο / δεν βρέθηκε ({len(rest)})",
+                     "items": rest, "links": []})
     if meta_items:
         sections.append({"title": "Δημόσια στοιχεία προφίλ (API)",
                          "items": meta_items, "links": []})
+    variants = social.username_variants(username)
+    if variants:
+        sections.append({
+            "title": "Παραλλαγές username (επόμενα βήματα)",
+            "items": [{"label": "Υποψήφιες παραλλαγές",
+                       "value": ", ".join(variants)}],
+            "links": []})
+        for variant in variants[:4]:
+            entities.append({"type": "username", "value": variant})
     if github_items:
         sections.append({"title": "GitHub — δημόσια στοιχεία προφίλ (API)",
                          "items": github_items, "links": []})
@@ -742,9 +788,9 @@ DISPOSABLE = {"mailinator.com", "tempmail.com", "temp-mail.org", "guerrillamail.
 def parse_gravatar_profile(data: dict) -> list[dict]:
     """Gravatar profile JSON -> display name / profile URL only.
 
-    Deliberately ignores the other fields the API returns (emails, accounts,
-    location, ...) — the investigator asked for identity hints, and the
-    profile URL is there for manual, documented verification.
+    Kept for compatibility; lookup_email uses
+    social.parse_gravatar_social, which also surfaces the public linked
+    accounts the profile owner published.
     """
     entry = ((data or {}).get("entry") or [{}])[0]
     items = []
@@ -772,6 +818,7 @@ async def lookup_email(target: str) -> dict:
     md5 = hashlib.md5(email.encode()).hexdigest()
     gravatar = "Άγνωστο — η πηγή δεν απάντησε"
     gravatar_items: list[dict] = []
+    gravatar_entities: list[dict] = []
     caveats = [
         "Η ύπαρξη MX/Gravatar δεν αποδεικνύει ότι το συγκεκριμένο mailbox υπάρχει ή ποιος το χρησιμοποιεί.",
         "Δεν εμφανίζονται κωδικοί ή δεδομένα διαρροών· τυχόν έλεγχος παραβιάσεων δείχνει μόνο ονόματα/ημερομηνίες.",
@@ -787,7 +834,7 @@ async def lookup_email(target: str) -> dict:
         if gravatar.startswith("Υπάρχει"):
             try:
                 data = await _get_json(client, f"https://gravatar.com/{md5}.json")
-                gravatar_items = parse_gravatar_profile(data)
+                gravatar_items, gravatar_entities = social.parse_gravatar_social(data)
             except Exception:
                 caveats.append(_source_failed_caveat("Gravatar (προφίλ JSON)"))
         hibp_items = []
@@ -832,7 +879,13 @@ async def lookup_email(target: str) -> dict:
                       "value": "Role-based διεύθυνση (ένδειξη, π.χ. info/support)"})
     age_items = await deep.domain_age_items(domain, caveats)
     items += age_items
-    sections = [{"title": "Ανάλυση email & domain", "items": items, "links": []}]
+    social_items, social_entities, social_sources = await social.email_social_items(
+        email, domain, domain in FREE_PROVIDERS or domain in DISPOSABLE, caveats)
+    linked = [i for i in gravatar_items + social_items
+              if i.get("label", "").startswith("Συνδεδεμένο social")]
+    sections = [{"title": "Ανάλυση email & domain", "items": items, "links": []},
+                {"title": "Συνδεδεμένα social (email)",
+                 "items": social_items, "links": []}]
     if hibp_items:
         sections.append({"title": "Παραβιάσεις (Have I Been Pwned API)", "items": hibp_items, "links": []})
     q = quote(f'"{email}"')
@@ -845,15 +898,30 @@ async def lookup_email(target: str) -> dict:
          "url": f"https://www.google.com/search?q={quote(chr(34) + local + chr(34))}"},
         {"label": "Gravatar προφίλ", "url": f"https://gravatar.com/{md5}"},
         {"label": "Have I Been Pwned (χειροκίνητα)", "url": "https://haveibeenpwned.com/"},
+        {"label": "Google — link-in-bio / social προφίλ",
+         "url": f"https://www.google.com/search?q={q}+(site%3Alinktr.ee+OR+site%3Abeacons.ai+OR+site%3Ainstagram.com+OR+site%3Atiktok.com+OR+site%3Afacebook.com)"},
+        {"label": "Google — αγγελίες/δημόσιες αναρτήσεις με email",
+         "url": f"https://www.google.com/search?q={q}+(αγγελία+OR+πωλείται+OR+ενοικιάζεται+OR+site%3Axe.gr+OR+site%3Acar.gr)"},
+        {"label": "Bing — δημόσιες αναρτήσεις με email",
+         "url": f"https://www.bing.com/search?q={q}"},
+        {"label": "Google — τοπικό μέρος + domain χωριστά",
+         "url": f"https://www.google.com/search?q={quote(chr(34) + local + chr(34))}+{quote(domain)}"},
     ] + _greek_links(email)
     return {
         "target": email, "type": "email",
         "summary": f"{domain} · {provider} · MX: "
-                   + ("ναι" if mx else "άγνωστο" if mx_failed else "όχι"),
+                   + ("ναι" if mx else "άγνωστο" if mx_failed else "όχι")
+                   + f" · συνδεδεμένα social: {len(linked)}",
         "sections": sections + [{"title": "Αναζητήσεις & ελληνικές πηγές", "items": [], "links": links}],
         "caveats": caveats,
-        "sources": ["DNS (MX/TXT/DMARC)", "Gravatar"] + (["Have I Been Pwned API"] if hibp_items else []),
-        "entities": [{"type": "email", "value": email}, {"type": "domain", "value": domain}],
+        "sources": ["DNS (MX/TXT/DMARC)", "Gravatar"] + social_sources
+                   + (["Have I Been Pwned API"] if hibp_items else []),
+        "entities": [{"type": "email", "value": email},
+                     {"type": "domain", "value": domain}]
+                    + ([{"type": "username", "value": local}]
+                       if USERNAME_RE.match(local)
+                       and local.lower() not in deep.ROLE_LOCALS else [])
+                    + gravatar_entities + social_entities,
     }
 
 
@@ -1492,6 +1560,13 @@ async def _lookup_vin(target: str) -> dict:
         raise LookupError_(str(e)) from e
 
 
+async def _lookup_person(target: str) -> dict:
+    try:
+        return await social.lookup_person(target)
+    except social.SocialError as e:
+        raise LookupError_(str(e)) from e
+
+
 async def _lookup_hash(target: str) -> dict:
     try:
         return await registry.lookup_hash(target)
@@ -1513,6 +1588,7 @@ LOOKUP_FUNCS = {
     "hash": _lookup_hash,
     "plate": _lookup_plate,
     "vin": _lookup_vin,
+    "person": _lookup_person,
 }
 
 
@@ -1577,6 +1653,8 @@ _NEXT_STEP_TEXT = {
               "Το domain και το τοπικό μέρος είναι pivots υψηλής αξίας."),
     "username": ("Επαλήθευση προφίλ χειροκίνητα",
                  "Τα «πιθανά» προφίλ χρειάζονται χειροκίνητη επιβεβαίωση ταυτότητας."),
+    "person": ("Έλεγχος υποψήφιων λογαριασμών",
+               "Τρέξε τα υποψήφια usernames και τις αναζητήσεις πλατφορμών· ομώνυμοι είναι συχνοί."),
     "ip": ("Έλεγχος hostnames/abuse επαφής",
            "Reverse DNS και επαφή abuse οδηγούν σε πάροχο/υποδομή."),
     "wallet": ("Ακολουθία αντισυμβαλλομένων",

@@ -1,4 +1,4 @@
-# Deployment — OSINT Investigator v2.5.0 (δοκιμή από τρίτους)
+# Deployment — OSINT Investigator v2.6.1 (δοκιμή από τρίτους)
 
 > ⚠️ **Προειδοποίηση:** είναι εργαλείο έρευνας που αποθηκεύει προσωπικά
 > δεδομένα υποθέσεων (τηλέφωνα, email, ΑΦΜ, αποδεικτικό υλικό). Μην το
@@ -157,3 +157,21 @@ demo only. Secrets go in the Render dashboard / server `.env`, never in the
 repo. Create the first admin immediately after deploy (or via ADMIN_* env),
 give testers `viewer`/`investigator` accounts, back up `DATA_DIR`, and never
 expose the tool without HTTPS + authentication: it holds personal case data.
+
+## Ξέχασα τον κωδικό διαχειριστή (επαναφορά από shell)
+
+Δεν χρειάζεται να σβήσεις δεδομένα. Από τον server, μέσα στο container:
+
+```bash
+cd ~/osint-investigator-python
+sudo docker compose -f docker-compose.yml exec osint-investigator python reset_admin.py reb3ladmin
+```
+
+Θα ζητήσει νέο κωδικό δύο φορές (δεν εμφανίζεται στην οθόνη, ≥8 χαρακτήρες),
+θα ακυρώσει τις ενεργές συνεδρίες του χρήστη και θα γράψει audit entry.
+Αν το username δεν υπάρχει, δείχνει τη λίστα χρηστών (username/ρόλος).
+Για αγγλικά μηνύματα: `--lang en`. Τοπικά (εκτός Docker):
+`DATA_DIR=/path/to/data python reset_admin.py <username>`.
+Όποιος μπορεί να τρέξει αυτή την εντολή έχει ήδη πρόσβαση shell/container
+στον server — αυτό είναι το όριο εμπιστοσύνης, όπως και η πρόσβαση στη βάση.
+

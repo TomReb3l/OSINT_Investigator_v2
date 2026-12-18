@@ -25,7 +25,7 @@ RUN pip install --no-cache-dir -r requirements-capture.txt \
 COPY app ./app
 COPY static ./static
 COPY assets ./assets
-COPY run_local.py README.md docker-entrypoint.py ./
+COPY run_local.py reset_admin.py README.md docker-entrypoint.py ./
 
 RUN useradd --create-home appuser && mkdir -p /data && chown -R appuser:appuser /app /data
 # Starts as root only to fix DATA_DIR ownership on mounted disks,

@@ -961,6 +961,107 @@ EN.update({
     'Χιλιόμετρα ΚΤΕΟ': 'KTEO mileage',
 })
 
+
+EN.update({
+    # v2.6.0 social / person
+    'Επιβεβαιωμένα δημόσια προφίλ ({})': 'Confirmed public profiles ({})',
+    'Πιθανά προφίλ — χειροκίνητη επιβεβαίωση ({})': 'Possible profiles — manual confirmation ({})',
+    'Άγνωστο / δεν βρέθηκε ({})': 'Unknown / not found ({})',
+    'Παραλλαγές username (επόμενα βήματα)': 'Username variants (next steps)',
+    'Υποψήφιες παραλλαγές': 'Candidate variants',
+    'Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Reddit/Bluesky/Mastodon/Chess.com/Roblox)':
+        'Public profile APIs (GitLab/Keybase/Hacker News/Reddit/Bluesky/Mastodon/Chess.com/Roblox)',
+    'Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/Linktree/Beacons/OnlyFans/Fansly και Bitbucket/npm/PyPI/Behance δεν ελέγχονται αυτόματα (απαιτούν σύνδεση, μπλοκάρουν/αλλοιώνουν τον αυτόματο έλεγχο ή θέλουν αριθμητικό ID) — δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.':
+        'Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/Linktree/Beacons/OnlyFans/Fansly and Bitbucket/npm/PyPI/Behance are not checked automatically (they require sign-in, block/distort automated checks, or need a numeric ID) — they are provided only as manual links.',
+    'Bluesky — δημόσια στοιχεία': 'Bluesky — public data',
+    'Mastodon (mastodon.social) — δημόσια στοιχεία': 'Mastodon (mastodon.social) — public data',
+    'Chess.com — δημόσια στοιχεία': 'Chess.com — public data',
+    'Roblox — δημόσια στοιχεία': 'Roblox — public data',
+    'Telegram — δημόσια προεπισκόπηση': 'Telegram — public preview',
+    'Η πηγή «Bluesky API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».':
+        'The “Bluesky API” source did not answer — the result is unknown, not “not found”.',
+    'Η πηγή «Mastodon API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».':
+        'The “Mastodon API” source did not answer — the result is unknown, not “not found”.',
+    'Η πηγή «Chess.com API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».':
+        'The “Chess.com API” source did not answer — the result is unknown, not “not found”.',
+    'Η πηγή «Roblox API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».':
+        'The “Roblox API” source did not answer — the result is unknown, not “not found”.',
+    'ακόλουθοι {}': 'followers {}', 'αναρτήσεις {}': 'posts {}', 'από {}': 'since {}',
+    'Πρόσωπο: {}': 'Person: {}',
+    'Λατινικές εκδοχές ονόματος': 'Latin name variants',
+    'Πόλη (φίλτρο ερευνητή)': 'City (investigator filter)',
+    'Επάγγελμα (φίλτρο ερευνητή)': 'Profession (investigator filter)',
+    'Ηλικία/εύρος (φίλτρο ερευνητή)': 'Age/range (investigator filter)',
+    'Υποψήφια usernames (pivots)': 'Candidate usernames (pivots)',
+    'Ανάλυση ονόματος & υποψήφιοι λογαριασμοί': 'Name analysis & candidate accounts',
+    'Αναζητήσεις ανά πλατφόρμα (χειροκίνητα)': 'Per-platform searches (manual)',
+    'Dorks & δημόσιες αναφορές': 'Dorks & public mentions',
+    'Ελληνικές πηγές': 'Greek sources',
+    'Διαύγεια — αναζήτηση ονόματος': 'Diavgeia — name search',
+    'ΓΕΜΗ — Δημοσιότητα (εταιρικό σκέλος, χειροκίνητα)': 'GEMI — Publicity (company side, manual)',
+    'Αναζητήσεις πλατφορμών/social (σύνδεσμοι)': 'Platform/social searches (links)',
+    'Transliteration ονόματος (τοπικά)': 'Name transliteration (local)',
+    'Προειδοποίηση ομωνύμων: ίδιο ονοματεπώνυμο δεν σημαίνει ίδιο πρόσωπο. Κανένα αποτέλεσμα εδώ δεν ταυτοποιεί πρόσωπο χωρίς επιβεβαίωση του ερευνητή από ανεξάρτητα στοιχεία (φωτογραφία, πόλη, επάγγελμα, γνωστούς).':
+        'Namesake warning: the same full name does not mean the same person. Nothing here identifies a person without investigator confirmation from independent elements (photo, city, profession, acquaintances).',
+    'Μόνο δημόσιες πηγές και έτοιμοι σύνδεσμοι αναζήτησης· καμία παράκαμψη σύνδεσης/CAPTCHA, κανένα δεδομένο διαρροών, καμία αναγνώριση προσώπου από φωτογραφία.':
+        'Public sources and ready search links only; no sign-in/CAPTCHA bypass, no breach data, no facial recognition from photos.',
+    'Οι υποψήφιοι λογαριασμοί (usernames) είναι παραγόμενες εκδοχές ονόματος, όχι ευρήματα — έλεγξέ τους ως ξεχωριστές έρευνες username.':
+        'Candidate accounts (usernames) are generated name variants, not findings — check them as separate username investigations.',
+    'Δώσε ονοματεπώνυμο (προαιρετικά «Όνομα Επώνυμο | Πόλη | Επάγγελμα»).':
+        'Enter a full name (optionally “First Last | City | Profession”).',
+    'Έλεγχος υποψήφιων λογαριασμών': 'Check candidate accounts',
+    'Τρέξε τα υποψήφια usernames και τις αναζητήσεις πλατφορμών· ομώνυμοι είναι συχνοί.':
+        'Run the candidate usernames and platform searches; namesakes are common.',
+    'Google — αγγελίες/δημόσιες αναρτήσεις': 'Google — listings/public posts',
+    'Google — link-in-bio / social προφίλ': 'Google — link-in-bio / social profiles',
+    'Το άνοιγμα WhatsApp/Telegram/Viber/Signal μπορεί να δείξει αν ο αριθμός είναι εγγεγραμμένος εκεί — η ύπαρξη λογαριασμού δεν επιβεβαιώνεται χωρίς άνοιγμα της εφαρμογής· χρησιμοποίησέ το υπεύθυνα και τεκμηριωμένα.':
+        'Opening WhatsApp/Telegram/Viber/Signal may show whether the number is registered there — account existence is not confirmed without opening the app; use responsibly and documented.',
+})
+
+EN.update({
+    # v2.6.1 email -> social
+    'Συνδεδεμένα social (email)': 'Linked social accounts (email)',
+    'συνδεδεμένα social: {}': 'linked social: {}',
+    'Gravatar — username': 'Gravatar — username',
+    'Gravatar — βιογραφικό': 'Gravatar — bio',
+    'Gravatar — τοποθεσία (δηλωμένη)': 'Gravatar — location (declared)',
+    'Gravatar — θέση εργασίας (δηλωμένη)': 'Gravatar — job title (declared)',
+    'Gravatar — εταιρεία (δηλωμένη)': 'Gravatar — company (declared)',
+    'Gravatar — δημόσιος σύνδεσμος': 'Gravatar — public link',
+    'Συνδεδεμένο social — {}': 'Linked social — {}',
+    '{} · βεβαιότητα: επιβεβαιωμένο από Gravatar': '{} · confidence: verified by Gravatar',
+    '{} · βεβαιότητα: δηλωμένο, μη επαληθευμένο': '{} · confidence: declared, unverified',
+    'GitHub — αναζήτηση με email': 'GitHub — search by email',
+    'Άγνωστο — όριο ρυθμού GitHub API': 'Unknown — GitHub API rate limit',
+    'Δεν βρέθηκε δημόσιο προφίλ με αυτό το email': 'No public profile found with this email',
+    '@{} · βεβαιότητα: ισχυρή ένδειξη — το δημόσιο email του προφίλ ταυτίζεται':
+        '@{} · confidence: strong indication — the profile public email matches',
+    '@{} · βεβαιότητα: πιθανό — υποψήφιο από αναζήτηση, το δημόσιο email δεν ταυτίστηκε':
+        '@{} · confidence: probable — search candidate, public email did not match',
+    'Η πηγή «GitHub API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».':
+        'The “GitHub API” source did not answer — the result is unknown, not “not found”.',
+    'Η πηγή «Keybase API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».':
+        'The “Keybase API” source did not answer — the result is unknown, not “not found”.',
+    'Keybase — απόδειξη domain': 'Keybase — domain proof',
+    'Δεν βρέθηκε λογαριασμός με απόδειξη για αυτό το domain':
+        'No account found with a proof for this domain',
+    '@{} · βεβαιότητα: πιθανό — απόδειξη ιδιοκτησίας domain, όχι του mailbox':
+        '@{} · confidence: probable — domain ownership proof, not mailbox proof',
+    ' · αποδείξεις: {}': ' · proofs: {}',
+    'Gmail — ισοδύναμες παραλλαγές': 'Gmail — equivalent variants',
+    '{} · οι τελείες και το +tag αγνοούνται από το Gmail — ίδιο mailbox, χρήσιμο για αναζητήσεις':
+        '{} · dots and +tag are ignored by Gmail — same mailbox, useful for searches',
+    'Έλεγχοι εγγραφής σε υπηρεσίες': 'Service registration checks',
+    'Δεν εκτελούνται (Holehe-style): βασίζονται σε ροές εγγραφής/ανάκτησης κωδικού, είναι συχνά αναξιόπιστοι και μπορεί να ειδοποιήσουν τον κάτοχο. Μόνο δημόσια API και έτοιμες αναζητήσεις.':
+        'Not performed (Holehe-style): they rely on registration/password-reset flows, are often unreliable, and may alert the owner. Public APIs and ready searches only.',
+    'Google — αγγελίες/δημόσιες αναρτήσεις με email': 'Google — listings/public posts with email',
+    'Bing — δημόσιες αναρτήσεις με email': 'Bing — public posts with email',
+    'Google — τοπικό μέρος + domain χωριστά': 'Google — local part + domain separately',
+    'GitHub API (αναζήτηση email)': 'GitHub API (email search)',
+    'Keybase API (απόδειξη domain)': 'Keybase API (domain proof)',
+})
+
+
 # Curated phrase replacements for composite strings (concatenations and
 # values embedding a known Greek phrase inside dynamic data). Applied
 # longest-first, only when exact/template matching did not fire.

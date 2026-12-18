@@ -1,4 +1,4 @@
-# OSINT Investigator v2.5.0 (Python)
+# OSINT Investigator v2.6.1 (Python)
 
 Εργαλείο ερευνών ανοικτών πηγών (OSINT) για επαγγελματίες ερευνητές. Από το
 Sprint 2 τρέχει **τοπικά στον υπολογιστή του κάθε ερευνητή** (Windows/Linux/macOS,
@@ -51,6 +51,45 @@ only with lawful authorisation and a documented legal basis.
   `?lang=` σε report/export.zip/connectivity, header `X-Lang` παντού.
 - Κονσόλα τοπικής εκκίνησης: `python run_local.py --lang en` ή μεταβλητή
   περιβάλλοντος `OSINT_LANG=en` (προεπιλογή `el`).
+
+## Τι νέο στη v2.6.1 (email → social + επαναφορά κωδικού)
+
+- **Email → συνδεδεμένα social:** νέα ενότητα στο αποτέλεσμα email. Από το
+  δημόσιο Gravatar profile JSON εξάγονται τα συνδεδεμένα accounts που ο
+  κάτοχος δημοσίευσε (verified/μη επαληθευμένα με σήμανση βεβαιότητας),
+  όνομα, βιογραφικό, τοποθεσία, θέση/εταιρεία και δημόσιοι σύνδεσμοι ως
+  pivots. GitHub: δημόσια αναζήτηση με email, με επιβεβαίωση μόνο όταν το
+  δημόσιο email του προφίλ ταυτίζεται (η αναζήτηση μόνη της δίνει false
+  positives). Keybase: δεν υπάρχει email lookup· για ιδιωτικά domain
+  γίνεται έλεγχος απόδειξης domain. Παραλλαγές Gmail (τελείες/+tag) και
+  ενισχυμένα dorks αγγελιών/δημόσιων αναρτήσεων. Έλεγχοι εγγραφής
+  Holehe-style **δεν** εκτελούνται, επίτηδες.
+- **Επαναφορά κωδικού διαχειριστή:** `reset_admin.py` από shell/container
+  (δες DEPLOY.md). Νέος κωδικός με getpass, ακύρωση συνεδριών, audit log.
+
+## Τι νέο στη v2.6.0 (social sprint)
+
+- **Username βαθύτερα:** 28 πλατφόρμες αυτόματου ελέγχου ομαδοποιημένες σε
+  «επιβεβαιωμένα δημόσια προφίλ» / «πιθανά — χειροκίνητη επιβεβαίωση» /
+  «άγνωστο / δεν βρέθηκε», + 18 χειροκίνητοι σύνδεσμοι (Facebook, LinkedIn,
+  Snapchat, Threads, VK, OK.ru, Discord, Roblox, Strava, Untappd, Linktree,
+  Beacons, OnlyFans/Fansly με ουδέτερη ετικέτα κ.λπ.). Αυτόματος έλεγχος
+  μόνο όπου δημόσιο API ή επαληθευμένη απάντηση κατάστασης διακρίνει
+  αξιόπιστα ύπαρξη χωρίς σύνδεση/CAPTCHA· timeout = άγνωστο.
+- **Δημόσια metadata** από δημόσια API: GitHub, GitLab, Keybase, Hacker
+  News, Reddit, **Bluesky, Mastodon, Chess.com, Roblox** και προεπισκόπηση
+  Telegram (display name, bio, ακόλουθοι, ημερομηνία, σύνδεσμοι bio → pivots).
+- **Παραλλαγές username** ως επόμενα βήματα με ένα κλικ.
+- **Νέος τύπος: πρόσωπο (social)** — ονοματεπώνυμο με προαιρετικά
+  «| Πόλη | Επάγγελμα | ηλικία», transliteration ελληνικά↔λατινικά με
+  εκδοχές (Παπαδόπουλος → Papadopoulos/Papadopulos…), υποψήφια usernames
+  ως pivots, έτοιμες αναζητήσεις ανά πλατφόρμα EL+EN, dorks, Διαύγεια
+  ζωντανά, προειδοποίηση ομωνύμων. Εταιρικές επωνυμίες (ΑΕ/ΙΚΕ/LTD…)
+  ανιχνεύονται ως εταιρεία.
+- **Email/τηλέφωνο social ενδείξεις:** local-part ως username pivot,
+  link-in-bio/social dorks, Signal σύνδεσμος, αγγελίες/δημόσιες αναρτήσεις.
+- Μόνο δημόσια δεδομένα· καμία παράκαμψη προστασίας, κανένα breach data,
+  καμία αναγνώριση προσώπου. Ίδιο username/όνομα ≠ ίδιο πρόσωπο.
 
 ## Τι νέο στη v2.5.0 (γρήγορη αναζήτηση + πινακίδα οχήματος)
 

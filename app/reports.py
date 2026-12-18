@@ -363,6 +363,9 @@ _MASK_PATTERNS = [
      lambda m: m.group(0)[:5] + "***" + m.group(0)[-2:]),
     (_re.compile(r"\b[ABEHIKMNOPTXYZ]{3}[\s\-]?\d{4}\b"),
      lambda m: m.group(0)[:3] + "-***" + m.group(0)[-2:]),
+    # Social handle @username (keep first char)
+    (_re.compile(r"(?<![A-Za-z0-9._%+-])@([A-Za-z0-9._]{2,64})\b"),
+     lambda m: "@" + m.group(1)[:1] + "***"),
     # VIN
     (_re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b"),
      lambda m: m.group(0)[:3] + "************" + m.group(0)[-2:]),

@@ -172,10 +172,11 @@ const I18N = {
     audit_time: "Χρόνος (UTC)",
     audit_user: "Χρήστης",
     audit_action: "Ενέργεια",
-        paste_anything: "Επικόλλησε οτιδήποτε: τηλέφωνο, email, ΑΦΜ/VAT, domain, IP, URL, wallet, IBAN, hash, εταιρεία ή username…",
+        paste_anything: "Επικόλλησε οτιδήποτε: τηλέφωνο, email, ΑΦΜ/VAT, domain, IP, URL, wallet, IBAN, hash, εταιρεία, πρόσωπο ή username…",
     detected_type: "Ανίχνευση: {type}",
     type_taxid: "ΑΦΜ / VAT",
     type_company: "Εταιρεία/όνομα",
+    type_person: "Πρόσωπο (social)",
     type_hash: "Hash",
     case_select_label: "Υπόθεση",
     quick_case: "+ Γρήγορη υπόθεση",
@@ -454,10 +455,11 @@ const I18N = {
     audit_time: "Time (UTC)",
     audit_user: "User",
     audit_action: "Action",
-        paste_anything: "Paste anything: phone, email, tax ID/VAT, domain, IP, URL, wallet, IBAN, hash, company or username…",
+        paste_anything: "Paste anything: phone, email, tax ID/VAT, domain, IP, URL, wallet, IBAN, hash, company, person or username…",
     detected_type: "Detected: {type}",
     type_taxid: "Tax ID / VAT",
     type_company: "Company/name",
+    type_person: "Person (social)",
     type_hash: "Hash",
     case_select_label: "Case",
     quick_case: "+ Quick case",
@@ -970,12 +972,13 @@ function detectTypeJS(raw) {
   if (/^(\d{2}[A-Z]{3}\d|[A-Z]{2}\d{3}[A-Z]|\d[A-Z]{3}\d{2})$/.test(latin)) return "plate";
   if (/^\+?[\d\s().-]{7,}$/.test(v) && (v.replace(/\D/g, "").length >= 10)) return "phone";
   if (/^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/i.test(v)) return "domain";
-  if (/\s/.test(v)) return "company";
+  if (/\|/.test(v)) return "person";
+  if (/\s/.test(v)) return /\b(ΑΕ|ΟΕ|ΕΕ|ΙΚΕ|LTD|LLC|GMBH|INC|GROUP|ΕΤΑΙΡΕΙΑ)\b/i.test(v) ? "company" : "person";
   return "username";
 }
 function typeLabel(type) {
   return { taxid: t("type_taxid"), company: t("type_company"), hash: t("type_hash"),
-           phone: t("type_phone"), plate: t("type_plate") }[type] || type.toUpperCase();
+           phone: t("type_phone"), plate: t("type_plate"), person: t("type_person") }[type] || type.toUpperCase();
 }
 $("target").addEventListener("input", () => {
   const badge = $("detectedtype");
@@ -1580,7 +1583,7 @@ const TYPE_COLORS = { username: "#2f81f7", email: "#3fb950", domain: "#d29922",
     taxid: "#ffa657",
                       company: "#7ee787",
     hash: "#a5d6ff",
-    file: "#d2a8ff", plate: "#f778ba", vin: "#ffa657" };
+    file: "#d2a8ff", plate: "#f778ba", vin: "#ffa657", person: "#ff9e64" };
 function renderGraphDetail() {
   const node = graphCache && graphCache.nodes.find((n) => n.id === selectedGraphNodeId);
   if (!node) { $("graphdetail").innerHTML = ""; return; }
