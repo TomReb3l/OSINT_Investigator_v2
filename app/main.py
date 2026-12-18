@@ -1,7 +1,7 @@
-"""OSINT Investigator v2 — FastAPI application.
+"""OSINT Investigator v2.2 — FastAPI application.
 
-Run:  uvicorn app.main:app --host 0.0.0.0 --port 3000
-or:   python -m app.main
+Local-first (per investigator computer):  python run_local.py
+Server/Docker:  python -m app.main   (HOST/PORT env, default 0.0.0.0:3000)
 """
 from __future__ import annotations
 
@@ -24,14 +24,15 @@ from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
 from pydantic import BaseModel, Field
 
-from . import auth, capture, db, entities, lookups, reports
+from . import auth, capture, connectivity, db, entities, lookups, reports
+from .paths import VERSION, resource_base
 
-BASE = Path(__file__).resolve().parent.parent
+BASE = resource_base()
 CONFIDENCE = ("επιβεβαιωμένο", "πιθανό", "ανεπιβεβαίωτο")
 MAX_UPLOAD = 15 * 1024 * 1024
 RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "30"))
 
-app = FastAPI(title="OSINT Investigator", version="2.1.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="OSINT Investigator", version=VERSION, docs_url=None, redoc_url=None)
 
 _rate: dict[str, deque] = defaultdict(deque)
 
@@ -262,7 +263,7 @@ class CaseIn(BaseModel):
 
 
 class InvestigateIn(BaseModel):
-    target: str = Field(min_length=1, max_length=320)
+    target: str = Field(min_length=1, max_length=2048)
     type: str | None = Field(default=None, max_length=20)
     case_id: int | None = None
     confidence: str = Field(default="ανεπιβεβαίωτο", max_length=30)
@@ -297,7 +298,19 @@ class CaptureIn(BaseModel):
 # ---------------------------------------------------------------------- auth
 @app.get("/api/health")
 def health():
-    return {"ok": True, "version": "2.1.0", "auth_enabled": auth.auth_enabled()}
+    return {"ok": True, "version": VERSION, "auth_enabled": auth.auth_enabled()}
+
+
+@app.get("/api/connectivity")
+async def connectivity_check(request: Request, force: bool = False):
+    """Online/offline for research sources (fixed public endpoints only).
+
+    Unauthenticated so the login screen can warn too; result is cached and
+    a forced recheck requires a logged-in user.
+    """
+    if force and current_user(request) is None:
+        force = False
+    return await connectivity.check_connectivity(force=force)
 
 
 @app.get("/api/me")
@@ -459,6 +472,11 @@ async def investigate(body: InvestigateIn, request: Request):
         result = await lookups.investigate(body.target, body.type)
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(
+            502, f"Η έρευνα απέτυχε λόγω σφάλματος πηγής/δικτύου ({type(e).__name__}). "
+                 "Έλεγξε τη σύνδεση στο διαδίκτυο και ξαναδοκίμασε — δεν καταγράφηκε "
+                 "ως «δεν βρέθηκε».")
     return store_investigation(result, body.case_id, body.confidence, user["username"])
 
 
@@ -575,7 +593,7 @@ def add_link(case_id: int, body: LinkIn, request: Request):
     user = require_write(request)
     get_case_or_404(case_id)
     for entity in (body.source_entity, body.target_entity):
-        if not re.match(r"^(username|email|domain|ip|phone|image|url):.+", entity):
+        if not re.match(r"^(username|email|domain|ip|phone|image|url|wallet|iban):.+", entity):
             raise HTTPException(400, "Οι οντότητες έχουν μορφή «τύπος:τιμή», π.χ. email:a@b.gr.")
     with db.connect() as conn:
         conn.execute(
@@ -815,10 +833,15 @@ async def bulk_import(body: BulkIn, request: Request):
         if not line or line.lower().startswith(("target", "στόχος")):
             continue
         parts = next(csv.reader(io.StringIO(line)))
-        target = parts[0].strip()
-        type_ = parts[1].strip().lower() if len(parts) > 1 else None
+        # Optional trailing ",type" column; URLs may contain commas, so only
+        # treat the last field as a type when it really is one.
+        type_ = None
+        if len(parts) > 1 and parts[-1].strip().lower() in lookups.TYPES:
+            type_ = parts[-1].strip().lower()
+            parts = parts[:-1]
+        target = ",".join(parts).strip()
         if target:
-            rows.append((target, type_ if type_ in lookups.TYPES else None))
+            rows.append((target, type_))
     if not rows:
         raise HTTPException(400, "Δεν βρέθηκαν στόχοι. Ένας στόχος ανά γραμμή, προαιρετικά «στόχος,τύπος».")
     if len(rows) > 50:
@@ -1129,7 +1152,8 @@ def global_search(request: Request, q: str = ""):
     qfold = query.casefold()
     # Normalized variants for exact-target highlighting.
     exact_norms = {entities.normalize_target(t, query)
-                   for t in ("email", "domain", "username", "phone", "ip", "url")}
+                   for t in ("email", "domain", "username", "phone", "ip", "url",
+                             "wallet", "iban")}
     results: list[dict] = []
 
     def add(kind, case_id, case_title, title, context, exact=False, ref_id=None, ts=""):

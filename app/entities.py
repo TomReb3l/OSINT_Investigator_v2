@@ -17,6 +17,11 @@ import phonenumbers
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 URL_RE = re.compile(r"https?://[^\s<>\"'\)\]}]+", re.IGNORECASE)
 IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+ETH_RE = re.compile(r"\b0x[0-9a-fA-F]{40}\b")
+BTC_RE = re.compile(
+    r"\b(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}"
+    r"|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b", re.IGNORECASE)
+IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b")
 # Bare domains only for well-known TLDs, to avoid matching filenames etc.
 _TLDS = ("gr", "com", "net", "org", "eu", "io", "info", "biz", "gov", "edu",
          "co", "me", "tv", "cc", "online", "site", "xyz", "top", "club",
@@ -44,6 +49,10 @@ DENY_DOMAINS = {
     "haveibeenpwned.com", "lens.google.com", "tineye.com", "yandex.com",
     "grweb.ics.forth.gr", "dns.google", "api.shodan.io",
     "www.virustotal.com", "localhost",
+    # Sprint 2 lookup services appearing in our own result links.
+    "internetdb.shodan.io", "mempool.space", "blockstream.info",
+    "blockchair.com", "etherscan.io", "eth.blockscout.com",
+    "blockscout.com", "api.github.com", "iban.com", "www.iban.com",
     # Mail infrastructure that shows up in MX/SPF records — low pivot value.
     "protection.outlook.com", "mcsv.net", "mktomail.com", "sendgrid.net",
     "mail.zendesk.com", "zendesk.com", "mailgun.org", "amazonses.com",
@@ -63,6 +72,8 @@ PLATFORM_HOSTS = {
     "www.facebook.com", "linkedin.com", "www.linkedin.com",
     "telegram.me", "discord.com", "discord.gg", "snapchat.com",
     "www.snapchat.com", "threads.net", "www.threads.net",
+    "codeberg.org", "bitbucket.org", "www.npmjs.com", "pypi.org",
+    "www.behance.net", "tumblr.com", "wordpress.com",
 }
 
 # Profile URL patterns -> username capture group.
@@ -83,6 +94,9 @@ PROFILE_PATTERNS = [
     (r"linkedin\.com/in/([A-Za-z0-9-]{3,100})(?:[/?#]|$)",),
     (r"threads\.net/@([A-Za-z0-9._]{1,30})(?:[/?#]|$)",),
     (r"bsky\.app/profile/([A-Za-z0-9.-]{3,64})(?:[/?#]|$)",),
+    (r"codeberg\.org/([A-Za-z0-9._-]{2,64})(?:[/?#]|$)",),
+    (r"([A-Za-z0-9-]{2,64})\.tumblr\.com(?:[/?#]|$)",),
+    (r"([A-Za-z0-9-]{2,64})\.wordpress\.com(?:[/?#]|$)",),
 ]
 _PROFILE_RES = [re.compile(p[0], re.IGNORECASE) for p in PROFILE_PATTERNS]
 _RESERVED_USERNAMES = {
@@ -129,6 +143,13 @@ def normalize_target(type_: str, value: str) -> str:
             return f"{p.scheme.lower()}://{host}{port}{path}" + (f"?{p.query}" if p.query else "")
         except Exception:
             return v.lower()
+    if type_ == "wallet":
+        # ETH and bech32 BTC are case-insensitive; legacy BTC is not.
+        if v.lower().startswith(("0x", "bc1")):
+            return v.lower()
+        return v
+    if type_ == "iban":
+        return re.sub(r"[\s\-]", "", v).upper()
     return v.lower()
 
 
@@ -141,7 +162,8 @@ def _denied_domain(domain: str) -> bool:
     # unless the parent is a lookup service).
     parts = d.split(".")
     for i in range(1, len(parts) - 1):
-        if ".".join(parts[i:]) in DENY_DOMAINS:
+        parent = ".".join(parts[i:])
+        if parent in DENY_DOMAINS or parent in PLATFORM_HOSTS:
             return True
     return False
 
@@ -161,7 +183,8 @@ def extract_entities(text: str, exclude: set[tuple[str, str]] | None = None,
     """Extract candidate pivot entities from free text / HTML / JSON.
 
     Returns [{type, value, normalized}] deduplicated, target excluded.
-    Types: email, phone, domain, ip, url, username.
+    Types: email, phone, domain, ip, url, username, wallet, iban.
+    Wallet/IBAN candidates are checksum-validated before becoming pivots.
     """
     exclude = exclude or set()
     found: dict[tuple[str, str], dict] = {}
@@ -238,6 +261,19 @@ def extract_entities(text: str, exclude: set[tuple[str, str]] | None = None,
         if _valid_domain(d):
             add("domain", d)
 
+    # Wallets & IBANs: only checksum-valid candidates (mod-97 / base58 /
+    # bech32), so random hex/digit strings do not become junk pivots.
+    try:
+        from .lookups import classify_wallet, is_valid_iban, normalize_iban
+        for addr in ETH_RE.findall(text) + BTC_RE.findall(text):
+            if classify_wallet(addr):
+                add("wallet", addr)
+        for candidate in IBAN_RE.findall(text):
+            if is_valid_iban(candidate):
+                add("iban", normalize_iban(candidate))
+    except Exception:
+        pass
+
     # Phone numbers: libphonenumber matcher with Greek default region also
     # catches +CC international formats. Keep only valid numbers to limit
     # false positives from dates/IDs.
@@ -257,7 +293,8 @@ def extract_entities(text: str, exclude: set[tuple[str, str]] | None = None,
         pass
 
     # Prefer actionable types first when capping.
-    order = {"email": 0, "phone": 1, "username": 2, "domain": 3, "ip": 4, "url": 5}
+    order = {"email": 0, "phone": 1, "username": 2, "domain": 3, "ip": 4,
+             "url": 5, "wallet": 6, "iban": 7}
     items = sorted(found.values(), key=lambda e: order.get(e["type"], 9))
     return items[:limit]
 

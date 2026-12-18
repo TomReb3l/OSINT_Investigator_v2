@@ -1,8 +1,11 @@
-# OSINT Investigator v2 (Python)
+# OSINT Investigator v2.2.0 (Python)
 
-Εργαλείο ερευνών ανοικτών πηγών (OSINT) για επαγγελματίες ερευνητές, σχεδιασμένο για
-φιλοξενία στον δικό σου server. Ελληνικό περιβάλλον, υποθέσεις, αποδεικτικό υλικό με
-hash ακεραιότητας, audit log, γράφημα οντοτήτων και αναφορές έτοιμες για φάκελο.
+Εργαλείο ερευνών ανοικτών πηγών (OSINT) για επαγγελματίες ερευνητές. Από το
+Sprint 2 τρέχει **τοπικά στον υπολογιστή του κάθε ερευνητή** (Windows/Linux/macOS,
+χωρίς Docker), με προϋπόθεση σύνδεση στο διαδίκτυο για τις πηγές έρευνας.
+Παραμένει δυνατή και η φιλοξενία σε δικό σου server με Docker. Ελληνικό
+περιβάλλον, υποθέσεις, αποδεικτικό υλικό με hash ακεραιότητας, audit log,
+γράφημα οντοτήτων και αναφορές έτοιμες για φάκελο.
 
 > **Σημαντικό:** Το εργαλείο χρησιμοποιεί αποκλειστικά δημόσιες πηγές. Δεν ταυτοποιεί
 > κατόχους τηλεφώνων/email, δεν εμφανίζει κωδικούς ή δεδομένα διαρροών και κάθε εύρημα
@@ -12,12 +15,30 @@ hash ακεραιότητας, audit log, γράφημα οντοτήτων κα
 ## Λειτουργίες
 
 **Έρευνες (αυτόματη ανίχνευση τύπου ή χειροκίνητη επιλογή):**
-- **Username** — έλεγχος σε 24 πλατφόρμες με ειλικρινείς καταστάσεις
-  βρέθηκε / πιθανό / άγνωστο / δεν βρέθηκε.
-- **Email** — MX/SPF/DMARC, ένδειξη disposable/δωρεάν παρόχου, Gravatar.
-- **Domain** — DNS (A/AAAA/MX/NS/TXT/CNAME), RDAP/WHOIS, υποτομείς από
-  certificate transparency (crt.sh).
-- **IP** — γεωεντοπισμός, ASN/ISP (ipwho.is), reverse DNS, αναγνώριση ιδιωτικών IP.
+- **Username** — έλεγχος σε 27 πλατφόρμες με ειλικρινείς καταστάσεις
+  βρέθηκε / πιθανό / άγνωστο / δεν βρέθηκε (περιλαμβάνει Codeberg, Tumblr,
+  WordPress.com, επαληθευμένες ζωντανά). Όταν βρεθεί GitHub, δημόσια στοιχεία
+  προφίλ από το GitHub API. Facebook/LinkedIn/Snapchat και
+  Bitbucket/npm/PyPI/Behance μόνο ως χειροκίνητοι σύνδεσμοι, δηλωμένοι ως τέτοιοι
+  (απαιτούν σύνδεση ή μπλοκάρουν τον αυτόματο έλεγχο).
+- **Email** — MX/SPF/DMARC, ένδειξη disposable/δωρεάν παρόχου, Gravatar
+  (avatar + εμφανιζόμενο όνομα/URL προφίλ), επιπλέον dork links, pivot στο domain.
+- **Domain** — DNS (A/AAAA/MX/NS/TXT/CNAME/CAA και DS/DNSKEY για DNSSEC),
+  RDAP/WHOIS, υποτομείς από certificate transparency (crt.sh), σύνοψη
+  Wayback Machine (πρώτη/τελευταία καταγραφή, πλήθος) και urlscan.io.
+- **IP** — γεωεντοπισμός, ASN/ISP (ipwho.is), reverse DNS, αναγνώριση ιδιωτικών IP,
+  **Shodan InternetDB** (δωρεάν, χωρίς key: ανοικτές θύρες/tags/hostnames/CVEs)
+  και **RIPEstat** (πρόθεμα δικτύου, ASN, επαφή abuse, αρμόδιο RIR).
+- **URL** — ανάλυση δομής (host/domain ή IP ως οντότητες, path, query keys),
+  Wayback Machine και urlscan.io σύνοψη. Η έρευνα **δεν επισκέπτεται** τη σελίδα·
+  για διατήρηση περιεχομένου προτείνεται η καταγραφή web αποδεικτικού ως επόμενο βήμα.
+- **Wallet** — BTC (legacy/SegWit/Taproot με έλεγχο checksum) και ETH (0x):
+  δημόσια on-chain στοιχεία χωρίς key (mempool.space/Blockstream για BTC,
+  Blockscout για ETH: υπόλοιπο, πλήθος συναλλαγών), links σε explorers.
+  Διεύθυνση ≠ ταυτότητα προσώπου.
+- **IBAN** — τοπική επικύρωση mod-97 (ISO 13616), χώρα, μορφοποίηση και για
+  ελληνικά IBAN κωδικός τράπεζας (Εθνική/Alpha/Piraeus/Eurobank/CrediaBank/
+  Optima/ΤτΕ) + κατάστημα. Καμία δήλωση κατόχου, κανένας δικτυακός έλεγχος.
 - **Τηλέφωνο** — ανάλυση με τη βιβλιοθήκη `phonenumbers` (E.164/εθνική/διεθνής μορφή,
   χώρα, κινητό/σταθερό), ελληνικό πρόθεμα παρόχου με επιφύλαξη φορητότητας, περιοχή
   σταθερού, σύνδεσμοι δημόσιας αναζήτησης και WhatsApp/Telegram/Viber/11888.
@@ -40,9 +61,13 @@ hash ακεραιότητας, audit log, γράφημα οντοτήτων κα
   Όταν ένας στόχος έχει ξαναερευνηθεί, εμφανίζεται ειδοποίηση
   «έχει ξαναεμφανιστεί» με υπόθεση και ημερομηνία.
 - Ελληνικές δημόσιες πηγές ως έτοιμοι σύνδεσμοι: ΓΕΜΗ, Διαύγεια, 11888, μητρώο .gr.
-- Προαιρετικές ενσωματώσεις με δικά σου API keys: Shodan (IP), VirusTotal (domain),
-  Have I Been Pwned (email — μόνο ονόματα/ημερομηνίες παραβιάσεων). Χωρίς keys
-  απλώς δεν εμφανίζονται.
+- Προαιρετικές ενσωματώσεις με δικά σου API keys: Shodan API (IP — ξεχωριστό από
+  το δωρεάν InternetDB), VirusTotal (domain), Have I Been Pwned (email — μόνο
+  ονόματα/ημερομηνίες παραβιάσεων). Χωρίς keys απλώς δεν εμφανίζονται.
+- **Έλεγχος συνδεσιμότητας**: badge online/offline στην κορυφή με επανέλεγχο.
+  Οι έρευνες/πηγές απαιτούν διαδίκτυο· υποθέσεις, σημειώσεις, αναφορές και
+  αποθηκευμένο υλικό παραμένουν διαθέσιμα τοπικά. Όταν μια πηγή δεν απαντά,
+  το αποτέλεσμα δηλώνεται «άγνωστο — η πηγή δεν απάντησε», ποτέ «δεν βρέθηκε».
 
 **Διαχείριση υποθέσεων & τεκμηρίωση:**
 - Υποθέσεις με αριθμό αναφοράς, κατάσταση, νομική βάση/εξουσιοδότηση, σημειώσεις.
@@ -51,7 +76,7 @@ hash ακεραιότητας, audit log, γράφημα οντοτήτων κα
   (chain of custody). Οι έρευνες δεν διαγράφονται/επεξεργάζονται από το API.
 - **Βαθμός βεβαιότητας** ανά εύρημα: επιβεβαιωμένο / πιθανό / ανεπιβεβαίωτο.
 - **Audit log** append-only (ποιος, τι, πότε) — χωρίς δυνατότητα επεξεργασίας/διαγραφής.
-- **Γράφημα οντοτήτων** ανά υπόθεση (τηλέφωνο/email/username/domain/IP) με
+- **Γράφημα οντοτήτων** ανά υπόθεση (τηλέφωνο/email/username/domain/IP/URL/wallet/IBAN) με
   χειροκίνητες συνδέσεις, και **χρονολόγιο** γεγονότων.
 - **Αναφορά υπόθεσης** σε HTML (εκτυπώσιμη), **PDF** (ελληνικά με ενσωματωμένη
   γραμματοσειρά DejaVu), JSON και TXT — με μεθοδολογία, ευρήματα, πηγές, hashes,
@@ -76,9 +101,73 @@ hash ακεραιότητας, audit log, γράφημα οντοτήτων κα
   DNS-rebinding μεταξύ ελέγχου και σύνδεσης — για εχθρικούς στόχους τρέξε την
   εφαρμογή σε δίκτυο με egress filtering.
 
-## Γρήγορη εκκίνηση
+## Τοπική εγκατάσταση σε υπολογιστή ερευνητή
 
-### Με Docker (προτείνεται για server)
+Η εφαρμογή τρέχει τοπικά και ακούει **μόνο στο 127.0.0.1** — δεν εκτίθεται στο
+δίκτυο. **Προϋπόθεση για τις έρευνες είναι η σύνδεση στο διαδίκτυο** (οι πηγές
+είναι δημόσιες υπηρεσίες στο internet). Χωρίς σύνδεση, οι υποθέσεις, οι
+σημειώσεις, οι αναφορές και το αποθηκευμένο αποδεικτικό υλικό παραμένουν
+διαθέσιμα τοπικά· το badge στην κορυφή δείχνει online/offline.
+
+**Πού μένουν τα δεδομένα** (εκτός φακέλου εγκατάστασης, ώστε να επιβιώνουν
+αναβαθμίσεων):
+
+| Σύστημα | Φάκελος δεδομένων |
+|---|---|
+| Windows | `%LOCALAPPDATA%\OSINT Investigator` |
+| macOS | `~/Library/Application Support/OSINT Investigator` |
+| Linux | `~/.local/share/osint-investigator` (ή `$XDG_DATA_HOME/osint-investigator`) |
+
+**Backup = αντίγραφο του φακέλου δεδομένων** (βάση SQLite, uploads, evidence).
+Κράτα αντίγραφα σε ασφαλές/κρυπτογραφημένο μέσο, σύμφωνα με την πολιτική της
+υπηρεσίας σου. Με ρητό `DATA_DIR` μπορείς να ορίσεις άλλο φάκελο.
+
+**Σύνδεση χρήστη:** στην πρώτη εκκίνηση η εφαρμογή ζητά δημιουργία διαχειριστή
+και μετά απαιτεί login σε κάθε χρήση. Αυτό είναι σκόπιμο και τοπικά — σε
+κοινόχρηστο υπολογιστή υπηρεσίας, κάθε ερευνητής πρέπει να έχει δικό του
+λογαριασμό (ρόλοι admin/investigator/viewer) ώστε το audit log να δείχνει ποιος
+έκανε τι.
+
+### Τρόπος 1: εκτελέσιμο (χωρίς Python)
+
+Από τα GitHub Actions artifacts (`build-local.yml`) ή από release με tag `v*`:
+κατέβασε το `OSINT-Investigator.exe` (Windows) ή `OSINT-Investigator` (Linux)
+και τρέξ' το. Ανοίγει ο browser στη διεύθυνση που τυπώνει η κονσόλα
+(`http://127.0.0.1:3000` ή επόμενη ελεύθερη θύρα).
+
+> **SmartScreen:** το `.exe` **δεν είναι υπογεγραμμένο** (δεν υπάρχει ακόμη
+> πιστοποιητικό code signing), οπότε τα Windows εμφανίζουν προειδοποίηση
+> «Windows protected your PC». Μέχρι να υπάρξει υπογραφή, επαλήθευσε ότι το
+> αρχείο προέρχεται από το επίσημο repo/artifact πριν πατήσεις
+> «More info → Run anyway». Το ίδιο ισχύει για τυχόν Gatekeeper προειδοποίηση
+> σε macOS build.
+
+### Τρόπος 2: launcher scripts (με Python 3.11+)
+
+Διπλό κλικ / εκτέλεση, χωρίς Docker και χωρίς κατέβασμα Chromium:
+
+- **Windows:** `start-windows.bat`
+- **Linux:** `./start-linux.sh` (αν κατέβασες τον κώδικα από GitHub και δεν είναι εκτελέσιμο: `chmod +x start-linux.sh` μία φορά, ή τρέξ' το με `bash start-linux.sh`)
+- **macOS:** διπλό κλικ στο `start-macos.command` (αν δεν ανοίγει: `chmod +x start-macos.command` μία φορά από Terminal)
+
+Τα scripts δημιουργούν `venv` μία φορά, εγκαθιστούν μόνο τα core requirements
+(`requirements.txt`) και τρέχουν `run_local.py`. Ισοδύναμα χειροκίνητα:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt   # Windows: .venv\Scripts\python
+.venv/bin/python run_local.py                          # ανοίγει browser στο 127.0.0.1
+```
+
+**Screenshots καταγραφής τοπικά:** προαιρετικά εγκατάστησε το Playwright
+(`pip install -r requirements-capture.txt`). Τότε χρησιμοποιείται αυτόματα ο
+**εγκατεστημένος Chrome/Edge/Chromium** του υπολογιστή — δεν χρειάζεται
+κατέβασμα browser. Αν δεν υπάρχει ούτε αυτό, οι καταγραφές ολοκληρώνονται
+κανονικά με ειλικρινή ένδειξη «screenshot μη διαθέσιμο».
+
+## Γρήγορη εκκίνηση (server)
+
+### Με Docker (για server/ομάδα)
 
 ```bash
 # 1. Άλλαξε ADMIN_USER / ADMIN_PASS στο docker-compose.yml
@@ -90,35 +179,35 @@ docker compose up -d --build
 named volume `osint-data`. Η εικόνα Docker περιλαμβάνει Chromium για τα
 screenshots καταγραφής, οπότε είναι μεγαλύτερη (~400 MB επιπλέον).
 
-### Χωρίς Docker (Python 3.11+)
+### Χωρίς Docker σε server (Python 3.11+)
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-capture.txt   # core + Playwright για screenshots
 cp .env.example .env        # συμπλήρωσε ADMIN_USER / ADMIN_PASS
 export $(grep -v '^#' .env | xargs)
-python -m app.main          # http://localhost:3000
+python -m app.main          # http://localhost:3000 (HOST/PORT από env)
 ```
 
 Αν δεν ορίσεις `ADMIN_USER`/`ADMIN_PASS` και δεν υπάρχουν χρήστες, η πρώτη επίσκεψη
 σου ζητά να δημιουργήσεις τον αρχικό διαχειριστή.
 
-Για screenshots χωρίς Docker χρειάζεται και ο browser του Playwright:
+Για screenshots σε server χωρίς εγκατεστημένο Chrome/Chromium:
 
 ```bash
 playwright install --with-deps chromium   # μία φορά (θέλει sudo για deps)
 ```
 
-Χωρίς αυτόν, οι καταγραφές web δουλεύουν κανονικά αλλά χωρίς screenshot.
-Εναλλακτικά όρισε `CHROMIUM_EXECUTABLE_PATH` σε υπάρχον Chromium/Chrome.
+Εναλλακτικά όρισε `CHROMIUM_EXECUTABLE_PATH` σε υπάρχον Chromium/Chrome/Edge —
+αυτό δοκιμάζεται πρώτο, πριν το bundled Chromium του Playwright.
 
 ## Ρυθμίσεις (μεταβλητές περιβάλλοντος)
 
 | Μεταβλητή | Προεπιλογή | Περιγραφή |
 |---|---|---|
-| `PORT` / `HOST` | `3000` / `0.0.0.0` | Θύρα και διεύθυνση ακρόασης |
-| `DATA_DIR` | `data` | Φάκελος βάσης SQLite και uploads |
+| `PORT` / `HOST` | `3000` / `0.0.0.0` | Θύρα/διεύθυνση για server mode (`python -m app.main`). Το `run_local.py` δένει πάντα μόνο `127.0.0.1` και βρίσκει ελεύθερη θύρα από την `--port` |
+| `DATA_DIR` | `data` (server) / φάκελος χρήστη (τοπικά) | Φάκελος βάσης SQLite, uploads και evidence. Τοπικά προεπιλέγεται ο φάκελος χρήστη του πίνακα παραπάνω |
 | `AUTH_ENABLED` | `true` | `false` = ανοικτή λειτουργία χωρίς σύνδεση (μόνο τοπικά!) |
 | `ADMIN_USER` / `ADMIN_PASS` | — | Αρχικός διαχειριστής (μόνο αν δεν υπάρχουν χρήστες) |
 | `COOKIE_SECURE` | `false` | `true` πίσω από HTTPS reverse proxy |
@@ -129,8 +218,9 @@ playwright install --with-deps chromium   # μία φορά (θέλει sudo γ�
 | `CAPTURE_MAX_BYTES` | `5242880` | Όριο μεγέθους HTML καταγραφής |
 | `CAPTURE_MAX_SCREENSHOT_BYTES` | `10485760` | Όριο μεγέθους screenshot |
 | `CAPTURE_TIMEOUT_SECONDS` | `30` | Timeout καταγραφής web |
+| `OSINT_PROXY_URL` | — | Egress proxy για πηγές έρευνας/συνδεσιμότητα (αλλιώς τιμώνται τα `HTTPS_PROXY`/`HTTP_PROXY` του συστήματος· χρήσιμο σε δίκτυο υπηρεσίας) |
 | `CAPTURE_PROXY_URL` | — | Egress proxy μόνο για καταγραφές (βλ. SSRF σημείωση) |
-| `CHROMIUM_EXECUTABLE_PATH` | — | Δικό σου Chromium αντί για του Playwright |
+| `CHROMIUM_EXECUTABLE_PATH` | — | Δικό σου Chrome/Edge/Chromium για screenshots (προηγείται του αυτόματου εντοπισμού και του bundled Chromium) |
 | `CAPTURE_NO_SANDBOX` | `false` | `true` μόνο αν το Chromium δεν ξεκινά με sandbox |
 
 ## Δημοσίευση πίσω από reverse proxy (HTTPS)
@@ -170,11 +260,12 @@ git push -u origin main
 | Μέθοδος | Διαδρομή | Περιγραφή |
 |---|---|---|
 | GET | `/api/health`, `/api/me` | Κατάσταση, τρέχων χρήστης |
+| GET | `/api/connectivity` | Online/offline πηγών (σταθερά δημόσια endpoints, cache ~15s· `?force=true` με login) |
 | POST | `/api/auth/setup`, `/api/auth/login`, `/api/auth/logout` | Αυθεντικοποίηση |
 | GET/POST | `/api/users` | Χρήστες (μόνο admin) |
 | GET/POST | `/api/cases`, GET/PUT `/api/cases/{id}` | Υποθέσεις |
 | POST | `/api/cases/{id}/notes` | Σημείωση |
-| POST | `/api/investigate` | Νέα έρευνα `{target, type?, case_id?, confidence?}` |
+| POST | `/api/investigate` | Νέα έρευνα `{target, type?, case_id?, confidence?}` — τύποι: username/email/domain/ip/phone/url/wallet/iban |
 | GET | `/api/investigations`, `/api/investigations/{id}` | Έρευνες |
 | PUT | `/api/investigations/{id}/confidence` | Βαθμός βεβαιότητας |
 | POST | `/api/investigations/{id}/verify` | Επαλήθευση SHA-256 |
@@ -196,24 +287,40 @@ git push -u origin main
 ## Δομή project
 
 ```
+run_local.py    Τοπική εκκίνηση (127.0.0.1, ελεύθερη θύρα, φάκελος χρήστη, browser)
+start-windows.bat / start-linux.sh / start-macos.command   Launchers για ερευνητή
+osint-investigator.spec   PyInstaller build τοπικού εκτελέσιμου
+.github/workflows/build-local.yml   CI: Windows .exe + Linux binary artifacts
 app/
   main.py       FastAPI εφαρμογή, routes, auth enforcement, rate limiting
+  paths.py      Τοπικοί φάκελοι δεδομένων, resources (και frozen/PyInstaller), θύρες
+  connectivity.py Έλεγχος σύνδεσης στο διαδίκτυο (σταθερά δημόσια endpoints)
   db.py         SQLite σχήμα, audit, canonical SHA-256
   auth.py       Χρήστες, PBKDF2, sessions, bootstrap admin
-  lookups.py    Έρευνες username/email/domain/IP/τηλέφωνο
-  capture.py    Καταγραφή web αποδεικτικού (SSRF προστασία, Playwright screenshot)
+  lookups.py    Έρευνες username/email/domain/IP/τηλέφωνο/URL/wallet/IBAN
+  capture.py    Καταγραφή web αποδεικτικού (SSRF προστασία, system Chrome/Edge ή Playwright screenshot)
   entities.py   Εξαγωγή/κανονικοποίηση οντοτήτων για pivoting & αναζήτηση
   reports.py    Αναφορές HTML/PDF/JSON/TXT
 static/         Ελληνικό UI (HTML/CSS/JS, χωρίς build step, χωρίς CDN)
 assets/fonts/   DejaVu Sans για ελληνικά στα PDF (+ LICENSE.txt)
-data/           Βάση SQLite, uploads και evidence/<id>/ καταγραφές web (εκτός git)
-Dockerfile, docker-compose.yml, requirements.txt, .env.example
+tests/          Unit tests (unittest): νέοι τύποι, parsers, τοπική λειτουργία, API
+data/           Βάση SQLite, uploads και evidence/<id>/ καταγραφές web (εκτός git, server mode)
+Dockerfile, docker-compose.yml, requirements.txt (core),
+requirements-capture.txt (core + Playwright), .env.example
 ```
+
+Εκτέλεση tests: `python -m unittest discover -s tests -v`
 
 ## Περιορισμοί & roadmap
 
 - Πλατφόρμες όπως Instagram/X/TikTok μπλοκάρουν bots ή απαντούν 200 παντού —
-  γι' αυτό «πιθανό/άγνωστο» αντί για βεβαιότητα.
+  γι' αυτό «πιθανό/άγνωστο» αντί για βεβαιότητα. Bitbucket/npm/PyPI/Behance
+  επαληθεύτηκαν ότι δεν ξεχωρίζουν αξιόπιστα υπάρχον/ανύπαρκτο προφίλ σε
+  αυτόματο έλεγχο, γι' αυτό δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.
+- Το τοπικό εκτελέσιμο δεν είναι υπογεγραμμένο (SmartScreen/Gatekeeper
+  προειδοποίηση) μέχρι να υπάρξει πιστοποιητικό code signing. Το screenshot
+  με system Chrome/Edge χρειάζεται επαλήθευση σε πραγματικό Windows/macOS
+  υπολογιστή ερευνητή· χωρίς browser η καταγραφή δηλώνει «screenshot μη διαθέσιμο».
 - Το crt.sh και το RDAP ορισμένων TLD (π.χ. .org) είναι ασταθή· η εφαρμογή το
   δηλώνει και δίνει συνδέσμους χειροκίνητης επαλήθευσης.
 - Γεωεντοπισμός IP κατά προσέγγιση· πάροχος τηλεφώνου μόνο αρχική εκχώρηση

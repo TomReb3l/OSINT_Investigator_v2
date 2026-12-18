@@ -11,3 +11,8 @@ venv/
 
 # Binary fonts are provided by the system / Docker image
 assets/fonts/*.ttf
+
+# PyInstaller / local builds
+dist/
+build/
+*.egg-info/

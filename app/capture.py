@@ -29,14 +29,19 @@ import html as html_lib
 import ipaddress
 import os
 import re
+import shutil
 import socket
+import sys
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urljoin, urlparse, unquote
 
 import httpx
 
+from .paths import VERSION
+
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
-      "Chrome/131.0 Safari/537.36 OSINT-Investigator/2.1")
+      f"Chrome/131.0 Safari/537.36 OSINT-Investigator/{VERSION}")
 MAX_BYTES = int(os.environ.get("CAPTURE_MAX_BYTES", str(5 * 1024 * 1024)))
 MAX_SCREENSHOT_BYTES = int(os.environ.get("CAPTURE_MAX_SCREENSHOT_BYTES", str(10 * 1024 * 1024)))
 TIMEOUT_S = float(os.environ.get("CAPTURE_TIMEOUT_SECONDS", "30"))
@@ -301,15 +306,67 @@ async def _host_is_public(host: str) -> bool:
     return ok
 
 
+def find_system_browser(platform: str | None = None,
+                        env: dict | None = None) -> str | None:
+    """Locate an installed Chrome/Edge/Chromium executable, if any.
+
+    Local installs should not need a Playwright Chromium download when the
+    investigator's computer already has Chrome or Edge. An explicit
+    CHROMIUM_EXECUTABLE_PATH always wins.
+    """
+    env = os.environ if env is None else env
+    explicit = (env.get("CHROMIUM_EXECUTABLE_PATH") or "").strip()
+    if explicit:
+        return explicit
+    platform = platform or sys.platform
+    candidates: list[str] = []
+    if platform.startswith("win"):
+        roots = [env.get("PROGRAMFILES", r"C:\Program Files"),
+                 env.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"),
+                 env.get("LOCALAPPDATA", "")]
+        for root in roots:
+            if not root:
+                continue
+            candidates += [
+                str(Path(root) / "Google" / "Chrome" / "Application" / "chrome.exe"),
+                str(Path(root) / "Microsoft" / "Edge" / "Application" / "msedge.exe"),
+                str(Path(root) / "Chromium" / "Application" / "chrome.exe"),
+            ]
+    elif platform == "darwin":
+        candidates = [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        ]
+    else:
+        for name in ("google-chrome", "google-chrome-stable", "chromium",
+                     "chromium-browser", "microsoft-edge", "microsoft-edge-stable"):
+            found = shutil.which(name)
+            if found:
+                candidates.append(found)
+        candidates += ["/usr/bin/google-chrome", "/usr/bin/chromium",
+                       "/usr/bin/chromium-browser", "/usr/bin/microsoft-edge"]
+    for candidate in candidates:
+        if candidate and Path(candidate).exists():
+            return candidate
+    return None
+
+
 async def screenshot_url(url: str) -> tuple[bytes | None, str]:
     """Playwright screenshot. Returns (png_bytes|None, status_message).
 
-    Never raises: a missing browser must not fail the whole capture.
+    Browser preference: explicit CHROMIUM_EXECUTABLE_PATH, then system
+    Chrome/Edge/Chromium, then Playwright's bundled Chromium. Never raises:
+    a missing browser must not fail the whole capture — it is reported
+    honestly as "screenshot μη διαθέσιμο".
     """
     try:
         from playwright.async_api import async_playwright
     except Exception:
-        return None, "Το Playwright δεν είναι εγκατεστημένο στον server."
+        return None, ("Screenshot μη διαθέσιμο: το Playwright δεν είναι "
+                      "εγκατεστημένο (τοπική εγκατάσταση χωρίς "
+                      "requirements-capture.txt). Η καταγραφή HTML/κειμένου "
+                      "ολοκληρώθηκε κανονικά.")
     proxy = None
     if proxy_url():
         parsed = urlparse(proxy_url())
@@ -320,17 +377,31 @@ async def screenshot_url(url: str) -> tuple[bytes | None, str]:
     launch_kwargs: dict = {
         "args": ["--disable-dev-shm-usage", "--disable-gpu"],
     }
-    executable = os.environ.get("CHROMIUM_EXECUTABLE_PATH", "").strip()
-    if executable:
-        launch_kwargs["executable_path"] = executable
     if os.environ.get("CAPTURE_NO_SANDBOX", "").lower() in ("true", "1", "yes") \
             or (hasattr(os, "geteuid") and os.geteuid() == 0):
         launch_kwargs["args"].append("--no-sandbox")
     if proxy:
         launch_kwargs["proxy"] = proxy
+    # System Chrome/Edge first (no download on a local install), then the
+    # Playwright-bundled Chromium (Docker image / explicit install).
+    launch_attempts: list[dict] = []
+    system_browser = find_system_browser()
+    if system_browser:
+        launch_attempts.append({**launch_kwargs, "executable_path": system_browser})
+    launch_attempts.append(dict(launch_kwargs))
     try:
         async with async_playwright() as pw:
-            browser = await pw.chromium.launch(**launch_kwargs)
+            browser = None
+            last_error = ""
+            for attempt in launch_attempts:
+                try:
+                    browser = await pw.chromium.launch(**attempt)
+                    break
+                except Exception as e:
+                    last_error = str(e).split("\n")[0][:250]
+            if browser is None:
+                return None, (f"Screenshot μη διαθέσιμο (δεν ξεκίνησε browser: "
+                              f"{last_error})")
             try:
                 context = await browser.new_context(
                     viewport={"width": 1280, "height": 800},

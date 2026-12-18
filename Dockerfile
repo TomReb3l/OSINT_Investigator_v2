@@ -15,15 +15,17 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
+# Docker/server mode keeps screenshots: core + capture requirements and the
+# Playwright Chromium. Local installs use only requirements.txt.
+COPY requirements.txt requirements-capture.txt ./
+RUN pip install --no-cache-dir -r requirements-capture.txt \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* \
     && chmod -R a+rX /ms-playwright
 COPY app ./app
 COPY static ./static
 COPY assets ./assets
-COPY README.md .
+COPY run_local.py README.md ./
 
 RUN useradd --create-home appuser && mkdir -p /data && chown -R appuser:appuser /app /data
 USER appuser

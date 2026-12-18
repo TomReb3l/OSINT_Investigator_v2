@@ -1,0 +1,7 @@
+# Optional: web-evidence screenshots via Playwright.
+# Locally, an installed Chrome/Edge is used automatically when present;
+# otherwise run once:  playwright install chromium
+# Without this file the app still works — captures simply report
+# "screenshot μη διαθέσιμο" honestly.
+-r requirements.txt
+playwright==1.49.1

@@ -11,12 +11,16 @@ import json
 from pathlib import Path
 
 from .db import utcnow
+from .paths import resource_base
 
 METHODOLOGY = (
     "Η έρευνα βασίστηκε αποκλειστικά σε δημόσια διαθέσιμες πηγές (OSINT): δημόσιες σελίδες "
-    "προφίλ, DNS/RDAP, certificate transparency, δημόσιες υπηρεσίες γεωεντοπισμού IP και "
-    "ανάλυση μορφής τηλεφωνικών αριθμών. Δεν έγινε πρόσβαση σε μη δημόσια δεδομένα, δεν "
-    "ταυτοποιείται κάτοχος τηλεφώνου/email και δεν εμφανίζονται κωδικοί ή δεδομένα διαρροών. "
+    "προφίλ, DNS/RDAP, certificate transparency, δημόσιες υπηρεσίες γεωεντοπισμού IP, "
+    "Wayback Machine, urlscan.io, Shodan InternetDB, RIPEstat, δημόσια on-chain δεδομένα "
+    "wallet και ανάλυση μορφής τηλεφωνικών αριθμών/IBAN. Δεν έγινε πρόσβαση σε μη δημόσια "
+    "δεδομένα, δεν ταυτοποιείται κάτοχος τηλεφώνου/email/IBAN/wallet και δεν εμφανίζονται "
+    "κωδικοί ή δεδομένα διαρροών. Όταν μια πηγή δεν απάντησε, αυτό δηλώνεται ρητά ως "
+    "«άγνωστο» και όχι ως απουσία ευρήματος. "
     "Κάθε εύρημα φέρει βαθμό βεβαιότητας (επιβεβαιωμένο / πιθανό / ανεπιβεβαίωτο) και hash "
     "SHA-256 του αποθηκευμένου αποτελέσματος για έλεγχο ακεραιότητας (chain of custody). "
     "Οι καταγραφές web διατηρούν HTML, κείμενο και screenshot της σελίδας όπως εμφανίστηκε "
@@ -215,7 +219,7 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
     # binary font files out of the Git repository.
     import os
     candidates = [
-        Path(__file__).resolve().parent.parent / "assets" / "fonts",
+        resource_base() / "assets" / "fonts",
         Path("/usr/share/fonts/truetype/dejavu"),
         Path("/usr/share/fonts/dejavu"),
     ]

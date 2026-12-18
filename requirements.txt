@@ -1,3 +1,5 @@
+# Core requirements — enough for local operation on an investigator's
+# computer (no Docker, no Chromium/Playwright download).
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 httpx==0.28.1
@@ -6,4 +8,3 @@ phonenumbers==8.13.52
 Pillow==11.0.0
 reportlab==4.2.5
 python-multipart==0.0.20
-playwright==1.49.1

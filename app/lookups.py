@@ -5,11 +5,18 @@ Every lookup returns a uniform structure:
      caveats[], sources[], entities[{type, value}]}
 Items: {label, value, status?, url?}. Links: {label, url}.
 
-Safety: we never fetch arbitrary user-supplied URLs. All outbound requests go
-to fixed public services (platform profile patterns, RDAP, crt.sh, ipwho.is,
-Gravatar, DNS-over-HTTPS) with validated inputs, timeouts and size caps.
-No owner identification is claimed for phone/email; no breach/password data
-is shown (the optional HIBP integration shows breach names/dates only).
+Safety: we never fetch arbitrary user-supplied URLs in a lookup (that is what
+the SSRF-protected capture feature is for). All outbound requests go to fixed
+public services (platform profile patterns, RDAP, crt.sh, ipwho.is, Gravatar,
+DNS-over-HTTPS, Wayback Machine, urlscan.io search, Shodan InternetDB,
+RIPEstat, mempool.space/Blockstream, Blockscout, GitHub API) with validated
+inputs, timeouts and size caps. No owner identification is claimed for
+phone/email/IBAN/wallet; no breach/password data is shown (the optional HIBP
+integration shows breach names/dates only).
+
+Offline honesty: when a source does not answer, the result says so
+("άγνωστο — η πηγή δεν απάντησε") with a caveat. A source failure is never
+reported as "not found".
 """
 from __future__ import annotations
 
@@ -18,33 +25,167 @@ import hashlib
 import ipaddress
 import os
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import httpx
 import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
+from .paths import VERSION, http_client_kwargs
+
 try:
     import dns.asyncresolver
     import dns.exception
+    import dns.resolver
 except Exception:  # pragma: no cover
     dns = None
 
-UA = {"User-Agent": "OSINT-Investigator/2.0 (public-source research tool)"}
+UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
-TYPES = ("username", "email", "domain", "ip", "phone")
+TYPES = ("username", "email", "domain", "ip", "phone", "url", "wallet", "iban")
+MAX_JSON_BYTES = 1024 * 1024
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._\-]{2,64}$")
+ETH_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+BTC_BECH32_RE = re.compile(r"^bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}$", re.IGNORECASE)
+BTC_LEGACY_RE = re.compile(r"^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$")
 
 
 class LookupError_(ValueError):
     """User-facing validation error (HTTP 400)."""
 
 
+# ------------------------------------------------------- wallet validation
+_B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+_BECH32_CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+
+
+def _base58check_valid(address: str) -> bool:
+    """Legacy/P2SH BTC address: 25-byte payload, double-SHA256 checksum."""
+    try:
+        n = 0
+        for ch in address:
+            n = n * 58 + _B58_ALPHABET.index(ch)
+        raw = n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b""
+        pad = len(address) - len(address.lstrip("1"))
+        raw = b"\x00" * pad + raw
+    except Exception:
+        return False
+    if len(raw) != 25 or raw[0] not in (0x00, 0x05):
+        return False
+    payload, checksum = raw[:21], raw[21:]
+    digest = hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+    return digest[:4] == checksum
+
+
+def _bech32_polymod(values) -> int:
+    generators = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
+    chk = 1
+    for value in values:
+        top = chk >> 25
+        chk = ((chk & 0x1ffffff) << 5) ^ value
+        for i in range(5):
+            if (top >> i) & 1:
+                chk ^= generators[i]
+    return chk
+
+
+def _bech32_valid(address: str) -> bool:
+    """SegWit/Taproot BTC address (BIP-173 bech32 / BIP-350 bech32m)."""
+    addr = address.lower()
+    if not addr.startswith("bc1") or len(addr) < 14 or len(addr) > 74:
+        return False
+    data_part = addr[3:]
+    if any(c not in _BECH32_CHARSET for c in data_part):
+        return False
+    hrp_expand = [ord(c) >> 5 for c in "bc"] + [0] + [ord(c) & 31 for c in "bc"]
+    values = [_BECH32_CHARSET.index(c) for c in data_part]
+    # First data value is the witness version: 0 -> bech32 (const 1),
+    # 1 (taproot) -> bech32m (const 0x2bc830a3).
+    polymod = _bech32_polymod(hrp_expand + values)
+    if values and values[0] == 0:
+        return polymod == 1
+    if values and values[0] == 1:
+        return polymod == 0x2bc830a3
+    return False
+
+
+def classify_wallet(target: str) -> str | None:
+    """'btc' / 'eth' if the target is a checksum-valid wallet address."""
+    t = target.strip()
+    if ETH_RE.match(t):
+        return "eth"
+    if BTC_BECH32_RE.match(t) and _bech32_valid(t):
+        return "btc"
+    if BTC_LEGACY_RE.match(t) and _base58check_valid(t):
+        return "btc"
+    return None
+
+
+# --------------------------------------------------------- IBAN validation
+# IBAN total lengths for common countries (ISO 13616 registry subset).
+IBAN_LENGTHS = {
+    "GR": 27, "CY": 28, "DE": 22, "GB": 22, "FR": 27, "IT": 27, "ES": 24,
+    "NL": 18, "BE": 16, "CH": 21, "AT": 20, "IE": 22, "PT": 25, "LU": 20,
+    "MT": 31, "AL": 28, "BG": 22, "RO": 24, "HR": 21, "TR": 26, "PL": 28,
+    "CZ": 24, "SK": 24, "HU": 28, "DK": 18, "SE": 24, "NO": 15, "FI": 18,
+}
+# Greek institution codes (positions 5-7 of a GR IBAN) for well-known banks.
+GR_BANK_CODES = {
+    "010": "Τράπεζα της Ελλάδος",
+    "011": "Εθνική Τράπεζα της Ελλάδος",
+    "014": "Alpha Bank",
+    "016": "CrediaBank (πρώην Attica Bank)",
+    "017": "Τράπεζα Πειραιώς",
+    "026": "Eurobank",
+    "034": "Optima Bank",
+}
+COUNTRY_EL = {
+    "GR": "Ελλάδα", "CY": "Κύπρος", "DE": "Γερμανία", "GB": "Ηνωμένο Βασίλειο",
+    "FR": "Γαλλία", "IT": "Ιταλία", "ES": "Ισπανία", "NL": "Ολλανδία",
+    "BE": "Βέλγιο", "CH": "Ελβετία", "AT": "Αυστρία", "IE": "Ιρλανδία",
+    "PT": "Πορτογαλία", "LU": "Λουξεμβούργο", "MT": "Μάλτα", "AL": "Αλβανία",
+    "BG": "Βουλγαρία", "RO": "Ρουμανία", "HR": "Κροατία", "TR": "Τουρκία",
+    "PL": "Πολωνία", "CZ": "Τσεχία", "SK": "Σλοβακία", "HU": "Ουγγαρία",
+    "DK": "Δανία", "SE": "Σουηδία", "NO": "Νορβηγία", "FI": "Φινλανδία",
+}
+
+
+def normalize_iban(target: str) -> str:
+    return re.sub(r"[\s\-]", "", target or "").upper()
+
+
+def iban_mod97_valid(iban: str) -> bool:
+    """ISO 13616 mod-97 check (rearranged IBAN mod 97 == 1)."""
+    if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban or ""):
+        return False
+    rearranged = iban[4:] + iban[:4]
+    remainder = 0
+    for ch in rearranged:
+        digits = ch if ch.isdigit() else str(ord(ch) - 55)  # A=10 … Z=35
+        for d in digits:
+            remainder = (remainder * 10 + int(d)) % 97
+    return remainder == 1
+
+
+def is_valid_iban(target: str) -> bool:
+    iban = normalize_iban(target)
+    expected = IBAN_LENGTHS.get(iban[:2])
+    if expected is not None and len(iban) != expected:
+        return False
+    return iban_mod97_valid(iban)
+
+
+def format_iban(iban: str) -> str:
+    return " ".join(iban[i:i + 4] for i in range(0, len(iban), 4))
+
+
 def detect_type(target: str) -> str:
     t = target.strip()
+    if re.match(r"^https?://", t, re.IGNORECASE) and urlparse(t).hostname:
+        return "url"
     if EMAIL_RE.match(t):
         return "email"
     try:
@@ -52,11 +193,18 @@ def detect_type(target: str) -> str:
         return "ip"
     except ValueError:
         pass
+    if classify_wallet(t):
+        return "wallet"
+    if is_valid_iban(t):
+        return "iban"
     digits = re.sub(r"\D", "", t)
     if re.fullmatch(r"\+?[\d\s().\-/]+", t) and 7 <= len(digits) <= 15 and (
         t.startswith("+") or (len(digits) == 10 and digits[0] in "62") or digits.startswith("30")
     ):
         return "phone"
+    # Bare host/path (example.com/some/page) is a URL, not a domain.
+    if "/" in t and DOMAIN_RE.match(t.split("/")[0]):
+        return "url"
     if DOMAIN_RE.match(t):
         return "domain"
     return "username"
@@ -83,13 +231,147 @@ def _greek_links(query: str) -> list[dict]:
 async def _get_json(client: httpx.AsyncClient, url: str, **kw):
     r = await client.get(url, **kw)
     r.raise_for_status()
+    if len(r.content) > MAX_JSON_BYTES:
+        raise ValueError("Η απάντηση της πηγής ξεπερνά το όριο μεγέθους.")
     return r.json()
 
 
+def _source_failed_caveat(source: str) -> str:
+    return (f"Η πηγή «{source}» δεν απάντησε (δίκτυο/timeout/σφάλμα υπηρεσίας) — "
+            "το αντίστοιχο αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε». "
+            "Οι έρευνες απαιτούν σύνδεση στο διαδίκτυο.")
+
+
+def _fmt_ts14(ts: str) -> str:
+    """Wayback CDX timestamp YYYYMMDDHHMMSS -> readable UTC."""
+    ts = re.sub(r"\D", "", ts or "")
+    if len(ts) >= 8:
+        return f"{ts[0:4]}-{ts[4:6]}-{ts[6:8]}" + (
+            f" {ts[8:10]}:{ts[10:12]}:{ts[12:14]} UTC" if len(ts) >= 14 else "")
+    return ts or "—"
+
+
+def parse_wayback_cdx(rows) -> dict:
+    """CDX JSON rows [[timestamp, original, statuscode], ...] -> summary."""
+    data = [r for r in (rows or []) if isinstance(r, (list, tuple)) and len(r) >= 1
+            and str(r[0]).isdigit()]
+    if not data:
+        return {"count": 0, "first": "", "last": ""}
+    stamps = sorted(str(r[0]) for r in data)
+    return {"count": len(data), "first": stamps[0], "last": stamps[-1]}
+
+
+def parse_urlscan(data: dict) -> dict:
+    """urlscan.io public search response -> small honest summary."""
+    results = (data or {}).get("results") or []
+    first = results[0] if results else {}
+    task = first.get("task") or {}
+    page = first.get("page") or {}
+    return {
+        "total": (data or {}).get("total"),
+        "latest_time": task.get("time", ""),
+        "latest_url": page.get("url") or task.get("url", ""),
+        "latest_ip": page.get("ip", ""),
+        "latest_title": page.get("title", ""),
+        "latest_uuid": task.get("uuid", ""),
+    }
+
+
+async def _wayback_items(client: httpx.AsyncClient, target_url: str,
+                         caveats: list[str]) -> list[dict]:
+    """Wayback availability + CDX first/last/count (capped count)."""
+    items = []
+    try:
+        data = await _get_json(
+            client, "https://archive.org/wayback/available",
+            params={"url": target_url})
+        closest = ((data or {}).get("archived_snapshots") or {}).get("closest") or {}
+        if closest.get("available"):
+            items.append({
+                "label": "Wayback — πλησιέστερη καταγραφή",
+                "value": f"{_fmt_ts14(str(closest.get('timestamp', '')))} · HTTP {closest.get('status', '?')}",
+                "url": closest.get("url", ""),
+            })
+        else:
+            items.append({"label": "Wayback — πλησιέστερη καταγραφή",
+                          "value": "Δεν βρέθηκε καταγραφή στο Wayback Machine"})
+    except Exception:
+        items.append({"label": "Wayback Machine",
+                      "value": "Άγνωστο — η πηγή δεν απάντησε"})
+        caveats.append(_source_failed_caveat("Wayback Machine (availability)"))
+    try:
+        rows = await _get_json(
+            client, "https://web.archive.org/cdx/search/cdx",
+            params={"url": target_url, "output": "json",
+                    "fl": "timestamp,original,statuscode", "limit": "1001"})
+        summary = parse_wayback_cdx(rows)
+        if summary["count"]:
+            count_text = ("≥1001 (όριο ελέγχου)" if summary["count"] > 1000
+                          else str(summary["count"]))
+            last = summary["last"]
+            if summary["count"] > 1000:
+                # First page was capped; ask CDX for the very last capture.
+                try:
+                    last_rows = await _get_json(
+                        client, "https://web.archive.org/cdx/search/cdx",
+                        params={"url": target_url, "output": "json",
+                                "fl": "timestamp,original,statuscode",
+                                "limit": "-1"})
+                    last_summary = parse_wayback_cdx(last_rows)
+                    if last_summary["last"]:
+                        last = last_summary["last"]
+                except Exception:
+                    pass
+            items.append({"label": "Wayback — καταγραφές (CDX)",
+                          "value": f"Πλήθος: {count_text} · πρώτη: {_fmt_ts14(summary['first'])}"
+                                   f" · τελευταία: {_fmt_ts14(last)}"})
+        else:
+            items.append({"label": "Wayback — καταγραφές (CDX)",
+                          "value": "Καμία καταγραφή"})
+    except Exception:
+        items.append({"label": "Wayback — καταγραφές (CDX)",
+                      "value": "Άγνωστο — η πηγή δεν απάντησε"})
+        caveats.append(_source_failed_caveat("Wayback Machine (CDX)"))
+    return items
+
+
+async def _urlscan_items(client: httpx.AsyncClient, query: str,
+                         caveats: list[str]) -> list[dict]:
+    """urlscan.io public search summary (no API key, read-only search)."""
+    try:
+        data = await _get_json(
+            client, "https://urlscan.io/api/v1/search/",
+            params={"q": query, "size": "3"})
+    except Exception:
+        caveats.append(_source_failed_caveat("urlscan.io"))
+        return [{"label": "urlscan.io (δημόσια αναζήτηση)",
+                 "value": "Άγνωστο — η πηγή δεν απάντησε"}]
+    summary = parse_urlscan(data)
+    if not summary["total"]:
+        return [{"label": "urlscan.io (δημόσια αναζήτηση)",
+                 "value": "Δεν βρέθηκαν δημόσιες σαρώσεις"}]
+    value = f"{summary['total']} δημόσιες σαρώσεις"
+    if summary["latest_time"]:
+        value += f" · τελευταία: {summary['latest_time']}"
+    if summary["latest_ip"]:
+        value += f" · IP τότε: {summary['latest_ip']}"
+    if summary["latest_title"]:
+        value += f" · τίτλος: {summary['latest_title'][:80]}"
+    item = {"label": "urlscan.io (δημόσια αναζήτηση)", "value": value}
+    if summary["latest_uuid"]:
+        item["url"] = f"https://urlscan.io/result/{summary['latest_uuid']}/"
+    return [item]
+
+
 # ---------------------------------------------------------------- DNS helpers
-async def dns_records(domain: str, rtype: str) -> list[str]:
-    """Resolve via dnspython, falling back to DNS-over-HTTPS (dns.google)."""
+async def dns_records_status(domain: str, rtype: str) -> tuple[list[str], bool]:
+    """(records, source_failed). NXDOMAIN/no-answer is a real empty result;
+    a resolver/network failure is flagged so callers can say "unknown"
+    instead of falsely reporting that no records exist."""
+    no_answer = ()
     if dns is not None:
+        no_answer = (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer,
+                     dns.resolver.NoNameservers)
         try:
             resolver = dns.asyncresolver.Resolver()
             resolver.lifetime = 6
@@ -102,19 +384,29 @@ async def dns_records(domain: str, rtype: str) -> list[str]:
                     out.append("".join(s.decode(errors="ignore") for s in rdata.strings))
                 else:
                     out.append(str(rdata).rstrip("."))
-            return out
+            return out, False
+        except no_answer:
+            return [], False
         except Exception:
-            pass
+            pass  # fall through to DNS-over-HTTPS
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA) as client:
+        async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
             data = await _get_json(
                 client, "https://dns.google/resolve",
                 params={"name": domain, "type": rtype},
                 headers={"Accept": "application/dns-json"},
             )
-        return [a["data"].strip('"') for a in data.get("Answer", [])]
+        # Status 0 = NOERROR, 3 = NXDOMAIN: both are real answers.
+        if data.get("Status") not in (0, 3):
+            return [], True
+        return [a["data"].strip('"') for a in data.get("Answer", [])], False
     except Exception:
-        return []
+        return [], True
+
+
+async def dns_records(domain: str, rtype: str) -> list[str]:
+    records, _failed = await dns_records_status(domain, rtype)
+    return records
 
 
 # ------------------------------------------------------------------- phone
@@ -234,6 +526,7 @@ async def lookup_phone(target: str) -> dict:
             "Η ένδειξη παρόχου βασίζεται στην αρχική εκχώρηση του προθέματος. Λόγω φορητότητας, ο τρέχων πάροχος μπορεί να διαφέρει.",
             "Δεν γίνεται ταυτοποίηση κατόχου. Οι σύνδεσμοι ανοίγουν δημόσιες αναζητήσεις/υπηρεσίες τρίτων.",
             "Το άνοιγμα WhatsApp/Telegram/Viber μπορεί να δείξει αν ο αριθμός είναι εγγεγραμμένος εκεί — χρησιμοποίησέ το υπεύθυνα και τεκμηριωμένα.",
+            "Η ανάλυση αριθμού γίνεται τοπικά· οι σύνδεσμοι αναζήτησης απαιτούν διαδίκτυο.",
         ],
         "sources": ["phonenumbers (Google libphonenumber data)", "Δημόσιες μηχανές αναζήτησης (σύνδεσμοι)"],
         "entities": [{"type": "phone", "value": e164}],
@@ -266,6 +559,25 @@ PLATFORMS = [
     ("About.me", "https://about.me/{u}", False),
     ("Patreon", "https://www.patreon.com/{u}", False),
     ("Docker Hub", "https://hub.docker.com/u/{u}", True),
+    # Verified live 2026-12-18: existing -> 200, nonexistent -> 404.
+    ("Codeberg", "https://codeberg.org/{u}", True),
+    ("Tumblr", "https://{u}.tumblr.com/", True),
+    # WordPress.com redirects nonexistent subdomains to /typo/ (HTTP 200),
+    # handled via the not-found URL marker in _check_profile.
+    ("WordPress.com", "https://{u}.wordpress.com/", True),
+]
+# Platforms where automated status checks are NOT reliable (verified live
+# 2026-12-18: Bitbucket 404 for existing workspaces, npm/Behance 403 for
+# both, PyPI bot-challenge 200 for both; Facebook/LinkedIn/Snapchat need
+# login). Offered only as clearly-labelled manual links.
+MANUAL_PROFILE_LINKS = [
+    ("Facebook (χειροκίνητος έλεγχος)", "https://www.facebook.com/{u}"),
+    ("LinkedIn (χειροκίνητος έλεγχος)", "https://www.linkedin.com/in/{u}/"),
+    ("Snapchat (χειροκίνητος έλεγχος)", "https://www.snapchat.com/add/{u}"),
+    ("Bitbucket (χειροκίνητος έλεγχος)", "https://bitbucket.org/{u}/"),
+    ("npm (χειροκίνητος έλεγχος)", "https://www.npmjs.com/~{u}"),
+    ("PyPI (χειροκίνητος έλεγχος)", "https://pypi.org/user/{u}/"),
+    ("Behance (χειροκίνητος έλεγχος)", "https://www.behance.net/{u}"),
 ]
 STATUS_EL = {"found": "Βρέθηκε", "possible": "Πιθανό", "unknown": "Άγνωστο", "not-found": "Δεν βρέθηκε"}
 
@@ -273,6 +585,10 @@ STATUS_EL = {"found": "Βρέθηκε", "possible": "Πιθανό", "unknown": "
 async def _check_profile(client, name, url, reliable):
     try:
         r = await client.get(url, follow_redirects=True)
+        if name == "WordPress.com" and "/typo/" in str(r.url):
+            # Nonexistent subdomain redirected to the typo page (HTTP 200).
+            return {"label": name, "value": "Δεν βρέθηκε", "status": "not-found",
+                    "url": url}
         if r.status_code == 200:
             status = "found" if reliable else "possible"
             note = "Βρέθηκε" if reliable else "Πιθανό (η πλατφόρμα απαντά 200 ακόμη και για ανύπαρκτα προφίλ ή μπλοκάρει bots)"
@@ -287,34 +603,81 @@ async def _check_profile(client, name, url, reliable):
     return {"label": name, "value": note, "status": status, "url": url}
 
 
+def parse_github_profile(data: dict) -> list[dict]:
+    """Public GitHub API user object -> display items (verified fields)."""
+    fields = [
+        ("Όνομα (GitHub)", data.get("name")),
+        ("Εταιρεία/οργανισμός (GitHub)", data.get("company")),
+        ("Τοποθεσία (GitHub)", data.get("location")),
+        ("Ιστότοπος (GitHub)", data.get("blog")),
+        ("Δημόσια repositories", data.get("public_repos")),
+        ("Ακόλουθοι / ακολουθεί",
+         f"{data.get('followers')} / {data.get('following')}"
+         if data.get("followers") is not None else None),
+        ("Λογαριασμός από", (data.get("created_at") or "")[:10] or None),
+        ("Τύπος λογαριασμού", data.get("type")),
+    ]
+    return [{"label": label, "value": str(value)}
+            for label, value in fields if value not in (None, "")]
+
+
 async def lookup_username(target: str) -> dict:
     username = target.strip().lstrip("@")
     if not USERNAME_RE.match(username):
         raise LookupError_("Μη έγκυρο username (γράμματα, αριθμοί, τελεία, παύλα, κάτω παύλα· 2–64 χαρακτήρες).")
-    async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=5.0), headers=UA) as client:
+    caveats = [
+        "«Πιθανό» σημαίνει ότι η σελίδα απάντησε, αλλά η πλατφόρμα μπορεί να επιστρέφει το ίδιο και για ανύπαρκτα ονόματα — απαιτείται χειροκίνητη επαλήθευση.",
+        "Ίδιο username σε πολλές πλατφόρμες δεν σημαίνει απαραίτητα ίδιο πρόσωπο.",
+        "Facebook/LinkedIn/Snapchat και Bitbucket/npm/PyPI/Behance δεν ελέγχονται αυτόματα "
+        "(απαιτούν σύνδεση ή μπλοκάρουν/αλλοιώνουν τον αυτόματο έλεγχο) — δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.",
+    ]
+    sources = [f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} πλατφορμών"]
+    entities = [{"type": "username", "value": username}]
+    github_items: list[dict] = []
+    async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=5.0), headers=UA, **http_client_kwargs()) as client:
         items = await asyncio.gather(*[
             _check_profile(client, name, tpl.format(u=quote(username)), reliable)
             for name, tpl, reliable in PLATFORMS
         ])
+        github = next((i for i in items if i["label"] == "GitHub"), None)
+        if github and github["status"] == "found":
+            try:
+                data = await _get_json(
+                    client, f"https://api.github.com/users/{quote(username)}",
+                    headers={"Accept": "application/vnd.github+json"})
+                github_items = parse_github_profile(data)
+                sources.append("GitHub API (δημόσια στοιχεία προφίλ)")
+                blog = (data.get("blog") or "").strip()
+                if blog:
+                    host = urlparse(blog if "://" in blog else f"https://{blog}").hostname
+                    if host and DOMAIN_RE.match(host):
+                        entities.append({"type": "domain", "value": host.lower()})
+            except Exception:
+                caveats.append(_source_failed_caveat("GitHub API"))
     order = {"found": 0, "possible": 1, "unknown": 2, "not-found": 3}
     items = sorted(items, key=lambda i: order[i["status"]])
+    if items and all(i["status"] == "unknown" for i in items):
+        caveats.append(_source_failed_caveat("πλατφόρμες προφίλ (όλες)"))
     hits = sum(1 for i in items if i["status"] in ("found", "possible"))
     links = _links_search(f'"{username}"') + [
         {"label": "Google — προφίλ (site:)", "url": f"https://www.google.com/search?q={quote(chr(34)+username+chr(34)+' (site:github.com OR site:reddit.com OR site:instagram.com OR site:x.com OR site:tiktok.com)')}"},
     ] + _greek_links(username)
+    manual_links = [{"label": label, "url": tpl.format(u=quote(username))}
+                    for label, tpl in MANUAL_PROFILE_LINKS]
+    sections = [{"title": f"Προφίλ πλατφορμών ({hits}/{len(items)})", "items": items, "links": []}]
+    if github_items:
+        sections.append({"title": "GitHub — δημόσια στοιχεία προφίλ (API)",
+                         "items": github_items, "links": []})
+    sections.append({"title": "Χειροκίνητοι έλεγχοι (δεν ελέγχονται αυτόματα)",
+                     "items": [], "links": manual_links})
+    sections.append({"title": "Αναζητήσεις στο web & ελληνικές πηγές", "items": [], "links": links})
     return {
         "target": username, "type": "username",
         "summary": f"{hits} πιθανά/βρέθηκαν προφίλ σε {len(items)} πλατφόρμες",
-        "sections": [
-            {"title": f"Προφίλ πλατφορμών ({hits}/{len(items)})", "items": items, "links": []},
-            {"title": "Αναζητήσεις στο web & ελληνικές πηγές", "items": [], "links": links},
-        ],
-        "caveats": [
-            "«Πιθανό» σημαίνει ότι η σελίδα απάντησε, αλλά η πλατφόρμα μπορεί να επιστρέφει το ίδιο και για ανύπαρκτα ονόματα — απαιτείται χειροκίνητη επαλήθευση.",
-            "Ίδιο username σε πολλές πλατφόρμες δεν σημαίνει απαραίτητα ίδιο πρόσωπο.",
-        ],
-        "sources": [f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} πλατφορμών"],
-        "entities": [{"type": "username", "value": username}],
+        "sections": sections,
+        "caveats": caveats,
+        "sources": sources,
+        "entities": entities,
     }
 
 
@@ -328,24 +691,57 @@ DISPOSABLE = {"mailinator.com", "tempmail.com", "temp-mail.org", "guerrillamail.
               "trashmail.com", "mohmal.com", "emailondeck.com"}
 
 
+def parse_gravatar_profile(data: dict) -> list[dict]:
+    """Gravatar profile JSON -> display name / profile URL only.
+
+    Deliberately ignores the other fields the API returns (emails, accounts,
+    location, ...) — the investigator asked for identity hints, and the
+    profile URL is there for manual, documented verification.
+    """
+    entry = ((data or {}).get("entry") or [{}])[0]
+    items = []
+    if entry.get("displayName"):
+        items.append({"label": "Gravatar — εμφανιζόμενο όνομα",
+                      "value": str(entry["displayName"])[:120]})
+    if entry.get("profileUrl"):
+        items.append({"label": "Gravatar — προφίλ",
+                      "value": str(entry["profileUrl"]),
+                      "url": str(entry["profileUrl"])})
+    return items
+
+
 async def lookup_email(target: str) -> dict:
     email = target.strip().lower()
     if not EMAIL_RE.match(email) or len(email) > 254:
         raise LookupError_("Μη έγκυρη μορφή email.")
     local, domain = email.rsplit("@", 1)
-    mx, txt, dmarc = await asyncio.gather(
-        dns_records(domain, "MX"), dns_records(domain, "TXT"),
-        dns_records(f"_dmarc.{domain}", "TXT"),
+    (mx, mx_failed), (txt, txt_failed), (dmarc, dmarc_failed) = await asyncio.gather(
+        dns_records_status(domain, "MX"), dns_records_status(domain, "TXT"),
+        dns_records_status(f"_dmarc.{domain}", "TXT"),
     )
+    dns_failed = mx_failed or txt_failed or dmarc_failed
     spf = [t for t in txt if t.lower().startswith("v=spf1")]
     md5 = hashlib.md5(email.encode()).hexdigest()
-    gravatar = "Άγνωστο"
-    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA) as client:
+    gravatar = "Άγνωστο — η πηγή δεν απάντησε"
+    gravatar_items: list[dict] = []
+    caveats = [
+        "Η ύπαρξη MX/Gravatar δεν αποδεικνύει ότι το συγκεκριμένο mailbox υπάρχει ή ποιος το χρησιμοποιεί.",
+        "Δεν εμφανίζονται κωδικοί ή δεδομένα διαρροών· τυχόν έλεγχος παραβιάσεων δείχνει μόνο ονόματα/ημερομηνίες.",
+    ]
+    if dns_failed:
+        caveats.append(_source_failed_caveat("DNS"))
+    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
         try:
             r = await client.get(f"https://gravatar.com/avatar/{md5}?d=404")
             gravatar = "Υπάρχει avatar/προφίλ" if r.status_code == 200 else "Δεν βρέθηκε"
         except Exception:
-            pass
+            caveats.append(_source_failed_caveat("Gravatar"))
+        if gravatar.startswith("Υπάρχει"):
+            try:
+                data = await _get_json(client, f"https://gravatar.com/{md5}.json")
+                gravatar_items = parse_gravatar_profile(data)
+            except Exception:
+                caveats.append(_source_failed_caveat("Gravatar (προφίλ JSON)"))
         hibp_items = []
         hibp_key = os.environ.get("HIBP_API_KEY", "").strip()
         if hibp_key:
@@ -371,26 +767,35 @@ async def lookup_email(target: str) -> dict:
         {"label": "Τοπικό μέρος", "value": local},
         {"label": "Domain", "value": domain},
         {"label": "Τύπος παρόχου", "value": provider},
-        {"label": "MX εγγραφές", "value": "; ".join(mx) if mx else "Καμία — το domain ίσως δεν δέχεται email"},
-        {"label": "SPF", "value": spf[0] if spf else "Δεν βρέθηκε"},
-        {"label": "DMARC", "value": dmarc[0] if dmarc else "Δεν βρέθηκε"},
+        {"label": "MX εγγραφές", "value": "; ".join(mx) if mx else
+         "Άγνωστο — η DNS πηγή δεν απάντησε" if mx_failed else
+         "Καμία — το domain ίσως δεν δέχεται email"},
+        {"label": "SPF", "value": spf[0] if spf else
+         "Άγνωστο — η DNS πηγή δεν απάντησε" if txt_failed else "Δεν βρέθηκε"},
+        {"label": "DMARC", "value": dmarc[0] if dmarc else
+         "Άγνωστο — η DNS πηγή δεν απάντησε" if dmarc_failed else "Δεν βρέθηκε"},
         {"label": "Gravatar", "value": gravatar, "url": f"https://gravatar.com/{md5}"},
-    ]
+    ] + gravatar_items
     sections = [{"title": "Ανάλυση email & domain", "items": items, "links": []}]
     if hibp_items:
         sections.append({"title": "Παραβιάσεις (Have I Been Pwned API)", "items": hibp_items, "links": []})
+    q = quote(f'"{email}"')
     links = _links_search(f'"{email}"') + [
+        {"label": "Google — έγγραφα (filetype:pdf/doc)",
+         "url": f"https://www.google.com/search?q={q}+(filetype%3Apdf+OR+filetype%3Adoc+OR+filetype%3Axls)"},
+        {"label": "Google — GitHub/LinkedIn/Facebook",
+         "url": f"https://www.google.com/search?q={q}+(site%3Agithub.com+OR+site%3Alinkedin.com+OR+site%3Afacebook.com)"},
+        {"label": "Google — τοπικό μέρος ως username",
+         "url": f"https://www.google.com/search?q={quote(chr(34) + local + chr(34))}"},
         {"label": "Gravatar προφίλ", "url": f"https://gravatar.com/{md5}"},
         {"label": "Have I Been Pwned (χειροκίνητα)", "url": "https://haveibeenpwned.com/"},
     ] + _greek_links(email)
     return {
         "target": email, "type": "email",
-        "summary": f"{domain} · {provider} · MX: {'ναι' if mx else 'όχι'}",
+        "summary": f"{domain} · {provider} · MX: "
+                   + ("ναι" if mx else "άγνωστο" if mx_failed else "όχι"),
         "sections": sections + [{"title": "Αναζητήσεις & ελληνικές πηγές", "items": [], "links": links}],
-        "caveats": [
-            "Η ύπαρξη MX/Gravatar δεν αποδεικνύει ότι το συγκεκριμένο mailbox υπάρχει ή ποιος το χρησιμοποιεί.",
-            "Δεν εμφανίζονται κωδικοί ή δεδομένα διαρροών· τυχόν έλεγχος παραβιάσεων δείχνει μόνο ονόματα/ημερομηνίες.",
-        ],
+        "caveats": caveats,
         "sources": ["DNS (MX/TXT/DMARC)", "Gravatar"] + (["Have I Been Pwned API"] if hibp_items else []),
         "entities": [{"type": "email", "value": email}, {"type": "domain", "value": domain}],
     }
@@ -401,12 +806,27 @@ async def lookup_domain(target: str) -> dict:
     domain = target.strip().lower().removeprefix("http://").removeprefix("https://").split("/")[0].rstrip(".")
     if not DOMAIN_RE.match(domain):
         raise LookupError_("Μη έγκυρο domain (π.χ. example.com).")
-    types = ["A", "AAAA", "MX", "NS", "TXT", "CNAME"]
-    results = await asyncio.gather(*[dns_records(domain, t) for t in types])
+    types = ["A", "AAAA", "MX", "NS", "TXT", "CNAME", "CAA", "DS", "DNSKEY"]
+    status_results = await asyncio.gather(
+        *[dns_records_status(domain, t) for t in types])
+    results = [vals for vals, _failed in status_results]
+    dns_failed = any(failed for _vals, failed in status_results)
     dns_items = [
-        {"label": t, "value": "; ".join(vals[:10]) if vals else "—"}
-        for t, vals in zip(types, results)
+        {"label": t, "value": "; ".join(v[:220] for v in vals[:10]) if vals else
+         "Άγνωστο — η DNS πηγή δεν απάντησε" if failed else "—"}
+        for t, (vals, failed) in zip(types, status_results)
     ]
+    ds_vals, dnskey_vals = results[7], results[8]
+    if ds_vals or dnskey_vals:
+        dnssec = "Ενδείξεις ενεργού DNSSEC (υπάρχουν εγγραφές DS/DNSKEY)"
+    elif dns_failed:
+        dnssec = "Άγνωστο — η DNS πηγή δεν απάντησε"
+    else:
+        dnssec = "Δεν βρέθηκαν εγγραφές DS/DNSKEY (πιθανώς χωρίς DNSSEC)"
+    dns_items.append({"label": "DNSSEC", "value": dnssec})
+    caveats = ["Τα στοιχεία RDAP μπορεί να είναι περιορισμένα λόγω GDPR/privacy υπηρεσιών καταχωρητή."]
+    if dns_failed:
+        caveats.append(_source_failed_caveat("DNS"))
     entities = [{"type": "domain", "value": domain}]
     for ip in results[0][:5] + results[1][:5]:
         try:
@@ -415,9 +835,10 @@ async def lookup_domain(target: str) -> dict:
         except ValueError:
             pass
 
-    rdap_items, sub_items = [], []
-    sources = ["DNS", "RDAP (rdap.org)", "crt.sh (πιστοποιητικά)"]
-    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), headers=UA, follow_redirects=True) as client:
+    rdap_items, sub_items, history_items = [], [], []
+    sources = ["DNS", "RDAP (rdap.org)", "crt.sh (πιστοποιητικά)",
+               "Wayback Machine", "urlscan.io (δημόσια αναζήτηση)"]
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), headers=UA, follow_redirects=True, **http_client_kwargs()) as client:
         try:
             data = await _get_json(client, f"https://rdap.org/domain/{quote(domain)}")
             events = {e.get("eventAction"): e.get("eventDate", "")[:10] for e in data.get("events", [])}
@@ -435,7 +856,8 @@ async def lookup_domain(target: str) -> dict:
                 {"label": "Καταστάσεις", "value": ", ".join(data.get("status", [])) or "—"},
             ]
         except Exception as e:
-            rdap_items = [{"label": "RDAP", "value": f"Μη διαθέσιμο αυτή τη στιγμή ({type(e).__name__}) — έλεγξε χειροκίνητα από τους συνδέσμους."}]
+            rdap_items = [{"label": "RDAP", "value": f"Άγνωστο — η πηγή δεν απάντησε ({type(e).__name__}) — έλεγξε χειροκίνητα από τους συνδέσμους."}]
+            caveats.append(_source_failed_caveat("RDAP"))
         try:
             data = await _get_json(client, "https://crt.sh/", params={"q": f"%.{domain}", "output": "json"})
             subs = sorted({s.strip().lower() for entry in data for s in str(entry.get("name_value", "")).split("\n") if s.strip()})
@@ -443,7 +865,10 @@ async def lookup_domain(target: str) -> dict:
                           "value": ", ".join(subs[:50]) + (" …" if len(subs) > 50 else "")}] if subs else \
                         [{"label": "Υποτομείς", "value": "Δεν βρέθηκαν πιστοποιητικά"}]
         except Exception:
-            sub_items = [{"label": "crt.sh", "value": "Η υπηρεσία δεν απάντησε (συχνό φαινόμενο) — δοκίμασε τον σύνδεσμο χειροκίνητα."}]
+            sub_items = [{"label": "crt.sh", "value": "Άγνωστο — η υπηρεσία δεν απάντησε (συχνό φαινόμενο) — δοκίμασε τον σύνδεσμο χειροκίνητα."}]
+            caveats.append(_source_failed_caveat("crt.sh"))
+        history_items = await _wayback_items(client, domain, caveats)
+        history_items += await _urlscan_items(client, f"domain:{domain}", caveats)
         vt_key = os.environ.get("VIRUSTOTAL_API_KEY", "").strip()
         vt_items = []
         if vt_key:
@@ -473,6 +898,8 @@ async def lookup_domain(target: str) -> dict:
         {"title": "DNS εγγραφές", "items": dns_items, "links": []},
         {"title": "Καταχώρηση (RDAP/WHOIS)", "items": rdap_items, "links": []},
         {"title": "Υποτομείς (certificate transparency)", "items": sub_items, "links": []},
+        {"title": "Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io)",
+         "items": history_items, "links": []},
     ]
     if vt_items:
         sections.append({"title": "Φήμη (VirusTotal API)", "items": vt_items, "links": []})
@@ -481,13 +908,59 @@ async def lookup_domain(target: str) -> dict:
         "target": domain, "type": "domain",
         "summary": f"A: {', '.join(results[0][:3]) or '—'} · NS: {len(results[3])}",
         "sections": sections,
-        "caveats": ["Τα στοιχεία RDAP μπορεί να είναι περιορισμένα λόγω GDPR/privacy υπηρεσιών καταχωρητή."],
+        "caveats": caveats,
         "sources": sources,
         "entities": entities,
     }
 
 
 # ---------------------------------------------------------------------- IP
+def parse_internetdb(data: dict) -> list[dict]:
+    """Shodan InternetDB (free, no key) response -> items.
+
+    Verified live fields: ip, ports[], hostnames[], tags[], vulns[], cpes[].
+    """
+    items = [
+        {"label": "InternetDB — ανοικτές θύρες",
+         "value": ", ".join(str(p) for p in (data or {}).get("ports", [])) or "Καμία γνωστή"},
+        {"label": "InternetDB — hostnames",
+         "value": ", ".join((data or {}).get("hostnames", [])) or "—"},
+    ]
+    if (data or {}).get("tags"):
+        items.append({"label": "InternetDB — tags",
+                      "value": ", ".join(data["tags"])})
+    if (data or {}).get("vulns"):
+        items.append({"label": "InternetDB — γνωστά CVEs",
+                      "value": ", ".join(data["vulns"][:20])})
+    if (data or {}).get("cpes"):
+        items.append({"label": "InternetDB — CPEs",
+                      "value": ", ".join(data["cpes"][:10])})
+    return items
+
+
+def parse_ripestat(network_data: dict, abuse_data: dict) -> list[dict]:
+    """RIPEstat network-info + abuse-contact-finder -> items.
+
+    Verified live: data.asns[], data.prefix, data.abuse_contacts[],
+    data.authoritative_rir.
+    """
+    items = []
+    net = (network_data or {}).get("data") or {}
+    abuse = (abuse_data or {}).get("data") or {}
+    if net.get("prefix"):
+        items.append({"label": "RIPEstat — πρόθεμα δικτύου", "value": net["prefix"]})
+    if net.get("asns"):
+        items.append({"label": "RIPEstat — ASN",
+                      "value": ", ".join(f"AS{a}" for a in net["asns"])})
+    if abuse.get("abuse_contacts"):
+        items.append({"label": "RIPEstat — επαφή abuse",
+                      "value": ", ".join(abuse["abuse_contacts"])})
+    if abuse.get("authoritative_rir"):
+        items.append({"label": "RIPEstat — αρμόδιο RIR",
+                      "value": str(abuse["authoritative_rir"]).upper()})
+    return items
+
+
 async def lookup_ip(target: str) -> dict:
     raw = target.strip()
     try:
@@ -509,14 +982,20 @@ async def lookup_ip(target: str) -> dict:
             "sources": ["Ταξινόμηση IANA (τοπικά)"],
             "entities": [{"type": "ip", "value": str(ip)}],
         }
-    items, sources = [], ["ipwho.is", "Reverse DNS"]
+    items = []
+    sources = ["ipwho.is", "Reverse DNS", "Shodan InternetDB (δωρεάν, χωρίς key)",
+               "RIPEstat"]
+    caveats = ["Ο γεωεντοπισμός IP είναι κατά προσέγγιση και συχνά δείχνει το κέντρο του παρόχου, όχι το πρόσωπο. VPN/proxy/Tor αλλοιώνουν την εικόνα.",
+               "Τα στοιχεία InternetDB/RIPEstat προέρχονται από δημόσιες σαρώσεις/μητρώα και μπορεί να είναι παλιά ή ελλιπή· ανοικτή θύρα δεν σημαίνει ευπάθεια."]
+    internetdb_items: list[dict] = []
+    ripestat_items: list[dict] = []
     hostname = ""
     try:
         import socket
         hostname = await asyncio.to_thread(lambda: socket.gethostbyaddr(str(ip))[0])
     except Exception:
         hostname = ""
-    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA) as client:
+    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
         try:
             data = await _get_json(client, f"https://ipwho.is/{quote(str(ip))}")
             if data.get("success"):
@@ -535,7 +1014,37 @@ async def lookup_ip(target: str) -> dict:
             else:
                 items = [{"label": "ipwho.is", "value": data.get("message", "Δεν βρέθηκαν στοιχεία")}]
         except Exception:
-            items = [{"label": "Γεωεντοπισμός", "value": "Η υπηρεσία ipwho.is δεν απάντησε — έλεγξε χειροκίνητα."}]
+            items = [{"label": "Γεωεντοπισμός", "value": "Άγνωστο — η υπηρεσία ipwho.is δεν απάντησε· έλεγξε χειροκίνητα."}]
+            caveats.append(_source_failed_caveat("ipwho.is"))
+        # Shodan InternetDB: free, no API key (distinct from Shodan API below).
+        try:
+            r = await client.get(f"https://internetdb.shodan.io/{quote(str(ip))}")
+            if r.status_code == 404:
+                internetdb_items = [{"label": "Shodan InternetDB",
+                                     "value": "Δεν υπάρχουν δημόσια δεδομένα για αυτή την IP"}]
+            else:
+                r.raise_for_status()
+                if len(r.content) > MAX_JSON_BYTES:
+                    raise ValueError("oversized response")
+                internetdb_items = parse_internetdb(r.json())
+        except Exception:
+            internetdb_items = [{"label": "Shodan InternetDB",
+                                 "value": "Άγνωστο — η πηγή δεν απάντησε"}]
+            caveats.append(_source_failed_caveat("Shodan InternetDB"))
+        # RIPEstat network + abuse contact (no key).
+        try:
+            network_data = await _get_json(
+                client, "https://stat.ripe.net/data/network-info/data.json",
+                params={"resource": str(ip)})
+            abuse_data = await _get_json(
+                client, "https://stat.ripe.net/data/abuse-contact-finder/data.json",
+                params={"resource": str(ip)})
+            ripestat_items = parse_ripestat(network_data, abuse_data) or [
+                {"label": "RIPEstat", "value": "Δεν βρέθηκαν στοιχεία δικτύου/abuse"}]
+        except Exception:
+            ripestat_items = [{"label": "RIPEstat",
+                               "value": "Άγνωστο — η πηγή δεν απάντησε"}]
+            caveats.append(_source_failed_caveat("RIPEstat"))
         shodan_key = os.environ.get("SHODAN_API_KEY", "").strip()
         shodan_items = []
         if shodan_key:
@@ -561,20 +1070,321 @@ async def lookup_ip(target: str) -> dict:
         {"label": "BGP / ASN (bgp.tools)", "url": f"https://bgp.tools/search?q={quote(str(ip))}"},
         {"label": "RIPEstat", "url": f"https://stat.ripe.net/{quote(str(ip))}"},
     ]
-    sections = [{"title": "Γεωεντοπισμός & δίκτυο", "items": items, "links": []}]
+    sections = [{"title": "Γεωεντοπισμός & δίκτυο", "items": items, "links": []},
+                {"title": "Εκτεθειμένες υπηρεσίες (Shodan InternetDB, χωρίς key)",
+                 "items": internetdb_items, "links": []},
+                {"title": "Δίκτυο & επαφή abuse (RIPEstat)",
+                 "items": ripestat_items, "links": []}]
     if shodan_items:
-        sections.append({"title": "Εκτεθειμένες υπηρεσίες (Shodan API)", "items": shodan_items, "links": []})
+        sections.append({"title": "Εκτεθειμένες υπηρεσίες (Shodan API, με key)", "items": shodan_items, "links": []})
     sections.append({"title": "Σύνδεσμοι επαλήθευσης", "items": [], "links": links})
     entities = [{"type": "ip", "value": str(ip)}]
     if hostname and DOMAIN_RE.match(hostname):
         entities.append({"type": "domain", "value": hostname})
+    for item in ripestat_items:
+        if item["label"].endswith("επαφή abuse"):
+            for addr in item["value"].split(", "):
+                if EMAIL_RE.match(addr):
+                    entities.append({"type": "email", "value": addr})
     return {
         "target": str(ip), "type": "ip",
         "summary": next((i["value"] for i in items if i["label"] == "Χώρα"), str(ip)),
         "sections": sections,
-        "caveats": ["Ο γεωεντοπισμός IP είναι κατά προσέγγιση και συχνά δείχνει το κέντρο του παρόχου, όχι το πρόσωπο. VPN/proxy/Tor αλλοιώνουν την εικόνα."],
+        "caveats": caveats,
         "sources": sources,
         "entities": entities,
+    }
+
+
+# --------------------------------------------------------------------- URL
+async def lookup_url(target: str) -> dict:
+    """Analyse a URL WITHOUT fetching it: structure + archive/scan history.
+
+    Fetching the page itself is the capture feature's job (SSRF-protected,
+    hashed evidence). Here we only ask Wayback/urlscan about the URL.
+    """
+    raw = target.strip()
+    if "://" not in raw:
+        raw = "https://" + raw
+    parsed = urlparse(raw)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise LookupError_("Μη έγκυρο URL (απαιτείται http:// ή https:// με host).")
+    host = parsed.hostname.lower().rstrip(".")
+    try:
+        port = parsed.port
+    except ValueError:
+        raise LookupError_("Μη έγκυρη θύρα στο URL.")
+    caveats = [
+        "Η έρευνα URL δεν επισκέπτεται τη σελίδα. Για διατήρηση του περιεχομένου "
+        "ως αποδεικτικό υλικό, χρησιμοποίησε την «Καταγραφή web αποδεικτικού υλικού» "
+        "(HTML/screenshot με SHA-256) ως επόμενο βήμα.",
+        "Τα στοιχεία Wayback/urlscan αφορούν παρελθούσες καταγραφές/σαρώσεις τρίτων, "
+        "όχι την τρέχουσα κατάσταση της σελίδας.",
+    ]
+    if parsed.username or parsed.password:
+        caveats.append("Το URL περιείχε ενσωματωμένα διαπιστευτήρια — αφαιρέθηκαν "
+                       "και δεν αποθηκεύτηκαν.")
+    # Rebuild without credentials/fragment; keep path+query as given.
+    netloc = host + (f":{port}" if port else "")
+    clean_url = f"{parsed.scheme.lower()}://{netloc}{parsed.path or '/'}"
+    if parsed.query:
+        clean_url += f"?{parsed.query}"
+    try:
+        ip = ipaddress.ip_address(host)
+        host_entity = {"type": "ip", "value": str(ip)}
+        host_kind = f"IP ({'δημόσια' if ip.is_global else 'ιδιωτική/δεσμευμένη'})"
+    except ValueError:
+        if not DOMAIN_RE.match(host):
+            raise LookupError_("Το host του URL δεν είναι έγκυρο domain ή IP.")
+        host_entity = {"type": "domain", "value": host}
+        host_kind = "domain"
+    query_keys = sorted({kv.split("=", 1)[0] for kv in parsed.query.split("&") if kv})
+    items = [
+        {"label": "URL (καθαρισμένο)", "value": clean_url},
+        {"label": "Σχήμα", "value": parsed.scheme.lower()},
+        {"label": "Host", "value": f"{host} ({host_kind})"},
+        {"label": "Θύρα", "value": str(port) if port else "προεπιλεγμένη"},
+        {"label": "Διαδρομή (path)", "value": parsed.path or "/"},
+    ]
+    if query_keys:
+        items.append({"label": "Παράμετροι query (κλειδιά)",
+                      "value": ", ".join(query_keys[:20])})
+    if parsed.fragment:
+        items.append({"label": "Fragment", "value": parsed.fragment[:120]})
+    history_items: list[dict] = []
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
+                                 headers=UA, follow_redirects=True,
+                                 **http_client_kwargs()) as client:
+        history_items += await _wayback_items(client, clean_url, caveats)
+        history_items += await _urlscan_items(
+            client, f'page.url:"{clean_url}"', caveats)
+    links = [
+        {"label": "Wayback Machine — καταγραφές",
+         "url": f"https://web.archive.org/web/*/{quote(clean_url)}"},
+        {"label": "urlscan.io — αναζήτηση",
+         "url": f"https://urlscan.io/search/#page.url%3A%22{quote(clean_url)}%22"},
+        {"label": "VirusTotal — URL (χειροκίνητα)",
+         "url": "https://www.virustotal.com/gui/home/url"},
+    ] + _links_search(f'"{clean_url}"')
+    return {
+        "target": clean_url, "type": "url",
+        "summary": f"{host}{parsed.path or '/'} · {parsed.scheme.lower()}",
+        "sections": [
+            {"title": "Ανάλυση URL (χωρίς επίσκεψη στη σελίδα)",
+             "items": items, "links": []},
+            {"title": "Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io)",
+             "items": history_items, "links": []},
+            {"title": "Επόμενο βήμα & σύνδεσμοι",
+             "items": [{"label": "Καταγραφή ως αποδεικτικό",
+                        "value": "Χρησιμοποίησε την κάρτα «Καταγραφή web αποδεικτικού "
+                                 "υλικού» με αυτό το URL για HTML/screenshot με hashes."}],
+             "links": links},
+        ],
+        "caveats": caveats,
+        "sources": ["Ανάλυση δομής URL (τοπικά)", "Wayback Machine",
+                    "urlscan.io (δημόσια αναζήτηση)"],
+        "entities": [{"type": "url", "value": clean_url}, host_entity],
+    }
+
+
+# ------------------------------------------------------------------ wallet
+def parse_btc_address(data: dict) -> list[dict]:
+    """mempool.space / Blockstream address response -> items.
+
+    Verified live fields: chain_stats.{funded,spent}_txo_sum (satoshis),
+    chain_stats.tx_count, mempool_stats.tx_count.
+    """
+    chain = (data or {}).get("chain_stats") or {}
+    mempool = (data or {}).get("mempool_stats") or {}
+    funded = int(chain.get("funded_txo_sum") or 0)
+    spent = int(chain.get("spent_txo_sum") or 0)
+    balance_sat = funded - spent
+    items = [
+        {"label": "Υπόλοιπο (on-chain)",
+         "value": f"{balance_sat / 1e8:.8f} BTC ({balance_sat} sat)"},
+        {"label": "Σύνολο εισροών", "value": f"{funded / 1e8:.8f} BTC"},
+        {"label": "Σύνολο εκροών", "value": f"{spent / 1e8:.8f} BTC"},
+        {"label": "Πλήθος συναλλαγών", "value": str(chain.get("tx_count", "—"))},
+    ]
+    if mempool.get("tx_count"):
+        items.append({"label": "Εκκρεμείς συναλλαγές (mempool)",
+                      "value": str(mempool["tx_count"])})
+    return items
+
+
+def parse_eth_address(data: dict, counters: dict | None = None) -> list[dict]:
+    """Blockscout (eth.blockscout.com) address response -> items.
+
+    Verified live fields: coin_balance (wei string), is_contract,
+    ens_domain_name, name; counters.transactions_count.
+    """
+    items = []
+    wei = (data or {}).get("coin_balance")
+    if wei is not None:
+        try:
+            items.append({"label": "Υπόλοιπο (on-chain)",
+                          "value": f"{int(wei) / 1e18:.6f} ETH"})
+        except (TypeError, ValueError):
+            pass
+    if counters and counters.get("transactions_count") is not None:
+        items.append({"label": "Πλήθος συναλλαγών",
+                      "value": str(counters["transactions_count"])})
+    items.append({"label": "Τύπος διεύθυνσης",
+                  "value": "Smart contract" if (data or {}).get("is_contract")
+                           else "Λογαριασμός (EOA) — ένδειξη"})
+    if (data or {}).get("ens_domain_name"):
+        items.append({"label": "ENS όνομα", "value": str(data["ens_domain_name"])})
+    if (data or {}).get("name"):
+        items.append({"label": "Όνομα contract (Blockscout)",
+                      "value": str(data["name"])[:120]})
+    return items
+
+
+async def lookup_wallet(target: str) -> dict:
+    address = target.strip()
+    kind = classify_wallet(address)
+    if kind is None:
+        raise LookupError_(
+            "Μη έγκυρη διεύθυνση wallet. Υποστηρίζονται BTC (legacy 1…/3…, "
+            "SegWit/Taproot bc1…) με έλεγχο checksum και ETH (0x + 40 hex).")
+    caveats = [
+        "Μια διεύθυνση wallet δεν ταυτοποιεί πρόσωπο. Το ίδιο πρόσωπο μπορεί να "
+        "ελέγχει πολλές διευθύνσεις και μια διεύθυνση μπορεί να ανήκει σε "
+        "ανταλλακτήριο/υπηρεσία με πολλούς χρήστες.",
+        "Υπόλοιπα/συναλλαγές είναι δημόσια on-chain δεδομένα τη στιγμή της έρευνας.",
+    ]
+    if kind == "btc":
+        addr = address.lower() if address.lower().startswith("bc1") else address
+        fmt = ("SegWit/Taproot (bech32)" if addr.startswith("bc1")
+               else "P2SH (3…)" if addr.startswith("3") else "Legacy P2PKH (1…)")
+        items = [{"label": "Διεύθυνση BTC", "value": addr},
+                 {"label": "Μορφή", "value": fmt},
+                 {"label": "Checksum", "value": "Έγκυρο"}]
+        sources = ["Επικύρωση μορφής/checksum (τοπικά)"]
+        chain_items: list[dict] = []
+        async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
+            for name, base in (("mempool.space", "https://mempool.space/api/address/"),
+                               ("Blockstream", "https://blockstream.info/api/address/")):
+                try:
+                    data = await _get_json(client, base + quote(addr))
+                    chain_items = parse_btc_address(data)
+                    sources.append(f"{name} API (δημόσιο)")
+                    break
+                except Exception:
+                    continue
+            if not chain_items:
+                chain_items = [{"label": "On-chain στοιχεία",
+                                "value": "Άγνωστο — καμία πηγή δεν απάντησε"}]
+                caveats.append(_source_failed_caveat("mempool.space / Blockstream"))
+        links = [
+            {"label": "mempool.space", "url": f"https://mempool.space/address/{quote(addr)}"},
+            {"label": "Blockstream explorer",
+             "url": f"https://blockstream.info/address/{quote(addr)}"},
+            {"label": "Blockchair", "url": f"https://blockchair.com/bitcoin/address/{quote(addr)}"},
+        ] + _links_search(f'"{addr}"')
+        return {
+            "target": addr, "type": "wallet",
+            "summary": f"BTC {fmt} · {addr[:12]}…{addr[-6:]}",
+            "sections": [
+                {"title": "Διεύθυνση Bitcoin", "items": items, "links": []},
+                {"title": "On-chain στοιχεία (δημόσια)", "items": chain_items, "links": []},
+                {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
+            ],
+            "caveats": caveats, "sources": sources,
+            "entities": [{"type": "wallet", "value": addr}],
+        }
+    # Ethereum
+    addr = "0x" + address[2:].lower()
+    items = [{"label": "Διεύθυνση ETH", "value": addr},
+             {"label": "Μορφή", "value": "Ethereum (0x + 40 hex)"}]
+    sources = ["Επικύρωση μορφής (τοπικά)"]
+    chain_items = []
+    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
+        try:
+            data = await _get_json(
+                client, f"https://eth.blockscout.com/api/v2/addresses/{addr}")
+            counters = None
+            try:
+                counters = await _get_json(
+                    client, f"https://eth.blockscout.com/api/v2/addresses/{addr}/counters")
+            except Exception:
+                counters = None
+            chain_items = parse_eth_address(data, counters)
+            sources.append("Blockscout API (eth.blockscout.com, δημόσιο)")
+        except Exception:
+            chain_items = [{"label": "On-chain στοιχεία",
+                            "value": "Άγνωστο — η πηγή Blockscout δεν απάντησε· "
+                                     "έλεγξε χειροκίνητα από τους explorers"}]
+            caveats.append(_source_failed_caveat("Blockscout"))
+    links = [
+        {"label": "Etherscan", "url": f"https://etherscan.io/address/{addr}"},
+        {"label": "Blockscout", "url": f"https://eth.blockscout.com/address/{addr}"},
+        {"label": "Blockchair", "url": f"https://blockchair.com/ethereum/address/{addr}"},
+    ] + _links_search(f'"{addr}"')
+    return {
+        "target": addr, "type": "wallet",
+        "summary": f"ETH · {addr[:10]}…{addr[-6:]}",
+        "sections": [
+            {"title": "Διεύθυνση Ethereum", "items": items, "links": []},
+            {"title": "On-chain στοιχεία (δημόσια)", "items": chain_items, "links": []},
+            {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
+        ],
+        "caveats": caveats, "sources": sources,
+        "entities": [{"type": "wallet", "value": addr}],
+    }
+
+
+# -------------------------------------------------------------------- IBAN
+async def lookup_iban(target: str) -> dict:
+    """Local IBAN validation only — no network call, no owner claim."""
+    iban = normalize_iban(target)
+    if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban):
+        raise LookupError_("Μη έγκυρη μορφή IBAN (χώρα 2 γράμματα + 2 ψηφία ελέγχου + BBAN).")
+    country = iban[:2]
+    expected = IBAN_LENGTHS.get(country)
+    if expected is not None and len(iban) != expected:
+        raise LookupError_(
+            f"Το IBAN {country} πρέπει να έχει {expected} χαρακτήρες (δόθηκαν {len(iban)}).")
+    if not iban_mod97_valid(iban):
+        raise LookupError_("Το IBAN απέτυχε στον έλεγχο mod-97 — πιθανό τυπογραφικό λάθος.")
+    items = [
+        {"label": "IBAN (μορφοποιημένο)", "value": format_iban(iban)},
+        {"label": "Χώρα", "value": f"{COUNTRY_EL.get(country, country)} ({country})"},
+        {"label": "Ψηφία ελέγχου", "value": iban[2:4]},
+        {"label": "Επικύρωση mod-97", "value": "Έγκυρο"},
+        {"label": "Μήκος", "value": f"{len(iban)} χαρακτήρες"},
+    ]
+    bank = ""
+    if country == "GR":
+        bank_code, branch = iban[4:7], iban[7:11]
+        bank = GR_BANK_CODES.get(bank_code, "")
+        items.append({"label": "Κωδικός τράπεζας (HEBIC)",
+                      "value": f"{bank_code}" + (f" — {bank}" if bank
+                                                  else " — άγνωστος/μη καταχωρημένος στη λίστα")})
+        items.append({"label": "Κωδικός καταστήματος", "value": branch})
+    links = _links_search(f'"{format_iban(iban)}"') + _links_search(f'"{iban}"')[:1] + [
+        {"label": "IBAN checker (χειροκίνητα)", "url": "https://www.iban.com/iban-checker"},
+    ]
+    if country == "GR":
+        links += _greek_links(iban)
+    return {
+        "target": iban, "type": "iban",
+        "summary": f"IBAN {country}" + (f" · {bank}" if bank else "")
+                   + f" · …{iban[-4:]}",
+        "sections": [
+            {"title": "Ανάλυση IBAN (τοπική επικύρωση)", "items": items, "links": []},
+            {"title": "Αναζητήσεις & σύνδεσμοι", "items": [], "links": links},
+        ],
+        "caveats": [
+            "Η επικύρωση mod-97 επιβεβαιώνει μόνο ότι ο αριθμός είναι σωστά "
+            "σχηματισμένος — όχι ότι ο λογαριασμός υπάρχει, είναι ενεργός ή ποιος "
+            "είναι ο κάτοχός του. Καμία ταυτοποίηση κατόχου δεν γίνεται.",
+            "Ο κωδικός τράπεζας δείχνει το ίδρυμα έκδοσης του IBAN· λόγω συγχωνεύσεων "
+            "η τρέχουσα επωνυμία μπορεί να διαφέρει.",
+            "Η ανάλυση γίνεται τοπικά χωρίς διαδίκτυο· οι σύνδεσμοι αναζήτησης το απαιτούν.",
+        ],
+        "sources": ["Επικύρωση ISO 13616 mod-97 (τοπικά)"],
+        "entities": [{"type": "iban", "value": iban}],
     }
 
 
@@ -584,12 +1394,15 @@ LOOKUP_FUNCS = {
     "email": lookup_email,
     "domain": lookup_domain,
     "ip": lookup_ip,
+    "url": lookup_url,
+    "wallet": lookup_wallet,
+    "iban": lookup_iban,
 }
 
 
 async def investigate(target: str, type_: str | None = None) -> dict:
     target = (target or "").strip()
-    if not target or len(target) > 320:
-        raise LookupError_("Δώσε στόχο έως 320 χαρακτήρες.")
+    if not target or len(target) > 2048:
+        raise LookupError_("Δώσε στόχο έως 2048 χαρακτήρες.")
     resolved = type_ if type_ in TYPES else detect_type(target)
     return await LOOKUP_FUNCS[resolved](target)

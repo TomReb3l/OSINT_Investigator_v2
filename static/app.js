@@ -20,8 +20,36 @@ async function api(path, options = {}) {
   return data;
 }
 
+/* ---------------------------------------------------------- connectivity */
+async function checkConnectivity(force = false) {
+  const badge = $("connectivity");
+  try {
+    const r = await api(`/api/connectivity${force ? "?force=true" : ""}`);
+    badge.textContent = r.online ? "● Online — πηγές διαθέσιμες"
+                                 : "● Offline — χωρίς διαδίκτυο";
+    badge.className = `badge ${r.online ? "found" : "unknown"}`;
+    badge.title = r.message;
+    if (!r.online) {
+      $("banner").textContent = "⚠️ " + r.message;
+      $("banner").classList.remove("hidden");
+    } else if (me && me.auth_enabled) {
+      $("banner").classList.add("hidden");
+    }
+    return r;
+  } catch {
+    badge.textContent = "● Άγνωστη σύνδεση";
+    badge.className = "badge unknown";
+    return null;
+  }
+}
+$("recheck").onclick = () => checkConnectivity(true);
+window.addEventListener("online", () => checkConnectivity(true));
+window.addEventListener("offline", () => checkConnectivity(true));
+setInterval(() => checkConnectivity(false), 60000);
+
 /* ------------------------------------------------------------------ auth */
 async function init() {
+  checkConnectivity(false);
   me = await api("/api/me");
   if (!me.auth_enabled) {
     $("banner").textContent = "⚠️ Η αυθεντικοποίηση είναι απενεργοποιημένη (AUTH_ENABLED=false). "
@@ -187,6 +215,7 @@ function renderInvestigation(inv) {
     <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(r.summary || "")}</div>
     <div class="hash">SHA-256: ${esc(inv.sha256)}</div>
     <div class="row" style="margin:.5rem 0">
+      ${inv.type === "url" ? `<button data-capturefill="${esc(inv.target)}" class="primary">Καταγραφή ως αποδεικτικό →</button>` : ""}
       <button data-verify="${inv.id}">Επαλήθευση hash</button>
       <select data-conf="${inv.id}">
         ${["ανεπιβεβαίωτο", "πιθανό", "επιβεβαιωμένο"].map((c) =>
@@ -270,6 +299,13 @@ async function loadPivots() {
 
 function bindInvestigationActions(container) {
   bindPivotActions(container);
+  container.querySelectorAll("[data-capturefill]").forEach((btn) => {
+    btn.onclick = () => {
+      $("captureurl").value = btn.dataset.capturefill;
+      $("captureurl").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("captureurl").focus();
+    };
+  });
   container.querySelectorAll("[data-verify]").forEach((btn) => {
     btn.onclick = async () => {
       const out = container.querySelector(`[data-verifyresult="${btn.dataset.verify}"]`);
@@ -343,7 +379,8 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
 
 /* ----------------------------------------------------------------- graph */
 const TYPE_COLORS = { username: "#2f81f7", email: "#3fb950", domain: "#d29922",
-                      ip: "#f85149", phone: "#bc8cff", image: "#39c5cf", url: "#ff7b72" };
+                      ip: "#f85149", phone: "#bc8cff", image: "#39c5cf", url: "#ff7b72",
+                      wallet: "#e3b341", iban: "#79c0ff" };
 async function loadGraph() {
   const box = $("graph");
   if (activeCaseId === null) { box.innerHTML = '<p class="muted">Επίλεξε υπόθεση για γράφημα οντοτήτων.</p>'; return; }

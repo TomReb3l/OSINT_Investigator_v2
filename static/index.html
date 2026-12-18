@@ -12,7 +12,11 @@
     <h1>🔎 OSINT Investigator</h1>
     <p class="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</p>
   </div>
-  <div id="userbox"></div>
+  <div>
+    <span id="connectivity" class="badge unknown" title="Οι έρευνες απαιτούν διαδίκτυο">Έλεγχος σύνδεσης…</span>
+    <button id="recheck" title="Επανέλεγχος σύνδεσης στο διαδίκτυο">Επανέλεγχος</button>
+    <span id="userbox"></span>
+  </div>
 </header>
 <div id="banner" class="banner hidden"></div>
 
@@ -30,7 +34,7 @@
     <section class="card">
       <h2>Αναζήτηση σε όλες τις υποθέσεις</h2>
       <div class="row">
-        <input id="globalsearch" placeholder="τηλέφωνο, email, username, λέξη…" style="flex:3">
+        <input id="globalsearch" placeholder="τηλέφωνο, email, username, wallet, IBAN, λέξη…" style="flex:3">
         <button id="runsearch" class="primary">Αναζήτηση</button>
       </div>
       <div id="searchresults"></div>
@@ -87,7 +91,7 @@
       <h2>Νέα έρευνα</h2>
       <p class="muted" id="activecase">Χωρίς υπόθεση (οι έρευνες αποθηκεύονται χωρίς σύνδεση με υπόθεση)</p>
       <div class="row">
-        <input id="target" placeholder="username, email, domain, IP ή τηλέφωνο…" style="flex:3">
+        <input id="target" placeholder="username, email, domain, IP, τηλέφωνο, URL, wallet ή IBAN…" style="flex:3">
         <select id="type" style="flex:1">
           <option value="">Αυτόματη ανίχνευση</option>
           <option value="username">Username</option>
@@ -95,6 +99,9 @@
           <option value="domain">Domain</option>
           <option value="ip">IP</option>
           <option value="phone">Τηλέφωνο</option>
+          <option value="url">URL</option>
+          <option value="wallet">Wallet (BTC/ETH)</option>
+          <option value="iban">IBAN</option>
         </select>
         <select id="confidence" style="flex:1">
           <option>ανεπιβεβαίωτο</option><option>πιθανό</option><option>επιβεβαιωμένο</option>
@@ -108,6 +115,8 @@
         <button data-example="wikipedia.org">wikipedia.org</button>
         <button data-example="8.8.8.8">8.8.8.8</button>
         <button data-example="torvalds">torvalds</button>
+        <button data-example="https://example.com/">https://example.com/</button>
+        <button data-example="GR1601101250000000012300695">GR16 0110… (IBAN)</button>
       </div>
       <p id="runerror" class="error"></p>
       <div id="result"></div>
@@ -174,7 +183,7 @@
     <section class="card tabpane hidden" id="tab-bulk">
       <h3>Μαζική εισαγωγή στόχων</h3>
       <p class="muted">Ένας στόχος ανά γραμμή (έως 50), προαιρετικά <code>στόχος,τύπος</code>. Οι έρευνες τρέχουν διαδοχικά και συνδέονται με την επιλεγμένη υπόθεση.</p>
-      <textarea id="bulktext" rows="6" style="width:100%" placeholder="6971234567&#10;example.com,domain&#10;8.8.8.8,ip"></textarea>
+      <textarea id="bulktext" rows="6" style="width:100%" placeholder="6971234567&#10;example.com,domain&#10;8.8.8.8,ip&#10;https://example.com/,url"></textarea>
       <button id="runbulk" class="primary">Εκτέλεση μαζικής έρευνας</button>
       <div id="bulkresult"></div>
       <h3>Ανάλυση εικόνας (EXIF)</h3>
