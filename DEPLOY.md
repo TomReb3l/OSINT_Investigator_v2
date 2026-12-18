@@ -1,0 +1,159 @@
+# Deployment — OSINT Investigator v2.5.0 (δοκιμή από τρίτους)
+
+> ⚠️ **Προειδοποίηση:** είναι εργαλείο έρευνας που αποθηκεύει προσωπικά
+> δεδομένα υποθέσεων (τηλέφωνα, email, ΑΦΜ, αποδεικτικό υλικό). Μην το
+> εκθέσεις ποτέ χωρίς HTTPS, χωρίς αυθεντικοποίηση (`AUTH_ENABLED=true`)
+> και χωρίς ισχυρούς, μοναδικούς κωδικούς. Δώσε στους δοκιμαστές ρόλο
+> `viewer` ή `investigator` ανάλογα με την ανάγκη, όχι `admin`. Μην βάζεις
+> πραγματικά δεδομένα υπόθεσης σε free/ephemeral hosting.
+
+Και στις δύο επιλογές η εφαρμογή ακούει στο `$PORT` (προεπιλογή 3000),
+κρατά όλα τα δεδομένα στο `DATA_DIR` (SQLite + uploads + αποδεικτικά web)
+και εκθέτει health check στο `/api/health`. Δεν υπάρχουν προεπιλεγμένα
+credentials: ο πρώτος admin δημιουργείται είτε από `ADMIN_USER`/`ADMIN_PASS`
+(μόνο αν δεν υπάρχουν χρήστες) είτε από το setup screen στην πρώτη επίσκεψη.
+
+## Επιλογή Α: δικός σου server με Docker Compose
+
+Προϋποθέσεις: Docker + Compose plugin, domain που δείχνει στον server.
+
+```bash
+git clone <private-repo> osint-investigator
+cd osint-investigator
+cp .env.example .env
+# Συμπλήρωσε στο .env: ADMIN_USER/ADMIN_PASS (ή άφησέ τα κενά για setup
+# screen), COOKIE_SECURE=true (πίσω από HTTPS), τυχόν API keys.
+docker compose up -d --build
+docker compose logs -f   # έλεγχος εκκίνησης
+curl http://127.0.0.1:3000/api/health
+```
+
+Το compose δένει την εφαρμογή μόνο στο `127.0.0.1:3000`. Βάλε reverse proxy
+με HTTPS μπροστά, π.χ. Caddy:
+
+```
+osint.example.gr {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+ή Nginx με Let's Encrypt (`proxy_pass http://127.0.0.1:3000;` +
+`proxy_set_header X-Forwarded-Proto $scheme;`). Η εφαρμογή σέβεται το
+`X-Forwarded-Proto: https` για Secure cookies και HSTS.
+
+Ενημέρωση: `git pull && docker compose up -d --build` (τα δεδομένα μένουν
+στο volume `osint-data`).
+
+### Χωρίς δικό σου domain: DuckDNS + Caddy (έτοιμο στο repo)
+
+Αν δεν έχεις domain, φτιάξε δωρεάν subdomain στο
+[duckdns.org](https://www.duckdns.org) που να δείχνει στην IP του server.
+Στο repo υπάρχουν έτοιμα `docker-compose.caddy.yml` και `Caddyfile`: το Caddy
+εκδίδει και ανανεώνει μόνο του πιστοποιητικό Let's Encrypt (HTTP challenge,
+δεν χρειάζεται DuckDNS token) και σερβίρει σε συγκεκριμένη πόρτα.
+
+```bash
+# Στο .env:
+#   OSINT_DOMAIN=το-όνομά-σου.duckdns.org
+#   HTTPS_PORT=8443        # ή 443 αν είναι ελεύθερη
+#   COOKIE_SECURE=true
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+```
+
+Προϋποθέσεις: το subdomain δείχνει στην IP του server και οι πόρτες **80**
+(έλεγχος Let's Encrypt) και **HTTPS_PORT** είναι ανοιχτές στο firewall/router.
+Η εφαρμογή μένει δεμένη στο `127.0.0.1:3000`· προς τα έξω φαίνεται μόνο το
+Caddy. Διεύθυνση δοκιμαστών: `https://το-όνομά-σου.duckdns.org:8443`.
+Αν η IP του server αλλάζει, βάλε cron που ενημερώνει το DuckDNS με το token
+σου (το token μένει μόνο στον server, ποτέ στο repo).
+
+## Επιλογή Β: Render από private GitHub repo
+
+Στο repo υπάρχει `render.yaml` (Blueprint): Docker web service, health check
+`/api/health`, persistent disk 5 GB στο `/data` (= `DATA_DIR`), region
+Frankfurt, `autoDeploy: false` (deploy χειροκίνητα, ελεγχόμενα).
+
+**Τι πρέπει να ξέρεις για το Render (τεκμηρίωση Render, Δεκ 2026):**
+
+- Το filesystem είναι **εφήμερο** από προεπιλογή· persistent disk γίνεται
+  attach **μόνο σε paid instance**. Στο free tier δεν υπάρχει disk, η
+  υπηρεσία **κοιμάται μετά από ~15 λεπτά αδράνειας** και ό,τι γράφτηκε
+  (υποθέσεις, έρευνες, χρήστες) **χάνεται** σε redeploy/restart/ύπνο.
+  Άρα: free tier μόνο για επίδειξη UI χωρίς δεδομένα· για δοκιμή από
+  τρίτους με αποθήκευση χρειάζεται **paid instance + disk**.
+- Το persistent disk δένεται σε **ένα** instance: δεν γίνεται horizontal
+  scaling και τα deploys έχουν σύντομο downtime.
+- Το Render δίνει HTTPS URL αυτόματα· γι' αυτό `COOKIE_SECURE=true`.
+
+Βήματα:
+
+1. Render Dashboard → New → Blueprint → σύνδεσε το **private** GitHub repo
+   (δώσε πρόσβαση μόνο σε αυτό το repo).
+2. Επιβεβαίωσε plan **paid** (π.χ. starter) ώστε να γίνει attach το disk.
+3. Συμπλήρωσε τα secrets στο dashboard (`ADMIN_USER`, `ADMIN_PASS`,
+   προαιρετικά API keys) — στο `render.yaml` είναι `sync: false`, δεν
+   μπαίνουν ποτέ στο repo. Αν αφήσεις τα ADMIN_* κενά, δημιούργησε τον
+   admin από το setup screen **αμέσως** μετά το πρώτο deploy, πριν δώσεις
+   το URL σε οποιονδήποτε (όποιος προλάβει το setup γίνεται admin).
+4. Deploy και έλεγχος: `https://<service>.onrender.com/api/health`.
+5. Δημιούργησε χρήστες δοκιμαστών (δες παρακάτω) και μοίρασε το URL.
+
+## Χρήστες δοκιμαστών
+
+Ως admin, από την κάρτα «Χρήστες (admin)» στην αριστερή στήλη:
+
+- `viewer`: μόνο ανάγνωση — κατάλληλος για επίδειξη/αξιολόγηση.
+- `investigator`: έρευνες, υποθέσεις, εξαγωγές.
+- `admin`: + διαχείριση χρηστών. Μην δίνεις admin σε δοκιμαστές.
+
+Κάθε δοκιμαστής δικό του username/κωδικό (≥8 χαρακτήρες, μοναδικός), ώστε
+το audit log να δείχνει ποιος έκανε τι. Στο τέλος της δοκιμής απενεργοποίησε
+ή άλλαξε τους κωδικούς.
+
+## Backup / restore του DATA_DIR
+
+Το `DATA_DIR` περιέχει τα πάντα: `osint.db` (SQLite), `uploads/`,
+`evidence/`. Backup = αντίγραφο όλου του φακέλου. Για συνεπές αντίγραφο
+σταμάτα στιγμιαία την εφαρμογή ή χρησιμοποίησε το online backup της SQLite.
+
+Docker Compose (server):
+
+```bash
+docker compose stop
+docker run --rm -v osint-investigator_osint-data:/data -v "$PWD":/backup \
+  alpine tar czf /backup/osint-backup-$(date +%F).tar.gz -C /data .
+docker compose start
+# Restore: αντίστροφο, σε άδειο volume, πριν την εκκίνηση.
+```
+
+Render: το disk δεν έχει αυτόματο snapshot στο Blueprint· πάρε backup μέσω
+Shell (paid instances) με `tar` του `/data` και κατέβασέ το, ή εξήγαγε
+τακτικά ZIP φακέλου ανά υπόθεση από την εφαρμογή. Δοκίμασε restore πριν
+χρειαστεί πραγματικά.
+
+## Ασφάλεια έκθεσης (τι ήδη κάνει η εφαρμογή)
+
+- Login με PBKDF2 hashes, session cookie HttpOnly + SameSite=Lax, Secure
+  όταν HTTPS/`COOKIE_SECURE=true`, HSTS πίσω από HTTPS.
+- Rate limiting ανά IP (γενικό + αυστηρότερο στο login).
+- Security headers (CSP, X-Content-Type-Options, X-Frame-Options κ.ά.).
+- Όριο upload 15 MB· SSRF guards σε κάθε fetch (μόνο δημόσιες διευθύνσεις,
+  επανέλεγχος σε ανακατευθύνσεις)· καμία αυτόματη κλήση σε CAPTCHA φόρμες.
+- Audit log append-only για ενέργειες χρηστών.
+
+Δικά σου: HTTPS, ισχυροί κωδικοί, ενημερώσεις, backup, περιορισμένη
+πρόσβαση (π.χ. VPN/IP allowlist στον reverse proxy για δοκιμαστική περίοδο),
+και σαφής οδηγία στους δοκιμαστές να μην ανεβάζουν πραγματικά δεδομένα
+υπόθεσης στη δοκιμαστική εγκατάσταση.
+
+## English summary
+
+Two routes: (A) your own server with Docker Compose behind an HTTPS reverse
+proxy (app bound to 127.0.0.1:3000, data in the `osint-data` volume), or
+(B) Render via the included `render.yaml` Blueprint. On Render, persistent
+disks require a paid instance; the free tier sleeps after ~15 min and its
+filesystem is ephemeral, so stored cases/users would be lost — free is for UI
+demo only. Secrets go in the Render dashboard / server `.env`, never in the
+repo. Create the first admin immediately after deploy (or via ADMIN_* env),
+give testers `viewer`/`investigator` accounts, back up `DATA_DIR`, and never
+expose the tool without HTTPS + authentication: it holds personal case data.

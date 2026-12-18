@@ -19,7 +19,7 @@ METHODOLOGY = (
     "προφίλ, DNS/RDAP, certificate transparency, δημόσιες υπηρεσίες γεωεντοπισμού IP, "
     "Wayback Machine, urlscan.io, Shodan InternetDB, RIPEstat, δημόσια on-chain δεδομένα "
     "wallet και ανάλυση μορφής τηλεφωνικών αριθμών/IBAN. Δεν έγινε πρόσβαση σε μη δημόσια "
-    "δεδομένα, δεν ταυτοποιείται κάτοχος τηλεφώνου/email/IBAN/wallet και δεν εμφανίζονται "
+    "δεδομένα, δεν ταυτοποιείται κάτοχος τηλεφώνου/email/IBAN/wallet/πινακίδας οχήματος και δεν εμφανίζονται "
     "κωδικοί ή δεδομένα διαρροών. Όταν μια πηγή δεν απάντησε, αυτό δηλώνεται ρητά ως "
     "«άγνωστο» και όχι ως απουσία ευρήματος. "
     "Κάθε εύρημα φέρει βαθμό βεβαιότητας (επιβεβαιωμένο / πιθανό / ανεπιβεβαίωτο) και hash "
@@ -331,3 +331,278 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
                       topMargin=1.8 * cm, bottomMargin=1.8 * cm,
                       title=f"{_t('Αναφορά υπόθεσης', lang)} — {case['title']}").build(story)
     return buf.getvalue()
+
+
+# ------------------------------------------------------- redaction (Sprint 6)
+import re as _re
+
+_MASK_PATTERNS = [
+    # IBAN
+    (_re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b"),
+     lambda m: m.group(0)[:4] + " **** **** **** " + m.group(0)[-4:]),
+    # ETH wallet
+    (_re.compile(r"\b0x[0-9a-fA-F]{40}\b"),
+     lambda m: m.group(0)[:6] + "…" + m.group(0)[-4:]),
+    # BTC wallet
+    (_re.compile(r"\b(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b",
+                 _re.IGNORECASE),
+     lambda m: m.group(0)[:6] + "…" + m.group(0)[-4:]),
+    # Email
+    (_re.compile(r"\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b"),
+     lambda m: m.group(1) + "***@" + m.group(2)),
+    # Greek/international phone (10-15 digits with optional +30 / separators)
+    (_re.compile(r"(?<!\d)(?:\+30[\s-]?)?(?:69\d|2\d{2})[\s-]?\d{3}[\s-]?\d{4}(?!\d)"),
+     lambda m: m.group(0)[:4] + " *** **" + m.group(0)[-2:]),
+    # ΑΦΜ / EU VAT (EL/GR + 9, or bare 9-digit in tax context handled below)
+    (_re.compile(r"\b(?:EL|GR)\d{9}\b"),
+     lambda m: m.group(0)[:4] + "*****" + m.group(0)[-2:]),
+    (_re.compile(r"\b(?:DE|FR|IT|ES|NL|BE|AT|CY|BG|RO|PL|GB)\d{8,12}\b"),
+     lambda m: m.group(0)[:4] + "*****" + m.group(0)[-2:]),
+    # Vehicle plate (canonical CC:PLATE and Greek XXX-0000 / XXX0000)
+    (_re.compile(r"\b[A-Z]{2}:[A-Z0-9]{4,10}\b"),
+     lambda m: m.group(0)[:5] + "***" + m.group(0)[-2:]),
+    (_re.compile(r"\b[ABEHIKMNOPTXYZ]{3}[\s\-]?\d{4}\b"),
+     lambda m: m.group(0)[:3] + "-***" + m.group(0)[-2:]),
+    # VIN
+    (_re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b"),
+     lambda m: m.group(0)[:3] + "************" + m.group(0)[-2:]),
+]
+
+
+def mask_identifiers(text: str) -> str:
+    """Mask personal identifiers for a redacted export. SHA-256 hashes
+    (64 hex) and dates are deliberately left untouched."""
+    if not isinstance(text, str):
+        return text
+    out = text
+    for pattern, repl in _MASK_PATTERNS:
+        out = pattern.sub(repl, out)
+    # Phone numbers embedded in URLs (wa.me/30697..., %2B30697..., %22697...%22)
+    # and any remaining long digit run (10-15 digits) that is not part of a
+    # hex hash. Dates/timestamps use separators and are unaffected.
+    out = _re.sub(r"%2B(\d{10,15})",
+                  lambda m: "%2B" + m.group(1)[:3] + " *** **" + m.group(1)[-2:],
+                  out, flags=_re.IGNORECASE)
+    out = _re.sub(r"(?<![0-9a-fA-F])\d{10,15}(?![0-9a-fA-F])",
+                  lambda m: m.group(0)[:3] + " *** **" + m.group(0)[-2:], out)
+    return out
+
+
+def _redact_text(text, redacted: bool):
+    return mask_identifiers(text) if redacted and isinstance(text, str) else text
+
+
+def dossier_html(case: dict, investigations: list, notes: list, audit: list,
+                 evidence: list | None = None, lang: str = "el",
+                 redacted: bool = False, integrity: dict | None = None,
+                 checklist: list | None = None,
+                 watch_checks: list | None = None,
+                 entities: list | None = None) -> str:
+    """Print-ready case dossier (Sprint 6): cover, contents, executive
+    summary, key findings, entities, timeline, annexes, evidence inventory,
+    watch history, integrity, audit, methodology, declaration."""
+    lang = i18n.normalize_lang(lang)
+    e = html.escape
+
+    def R(text):
+        return e(_redact_text(str(text), redacted))
+
+    evidence = evidence or []
+    watch_checks = watch_checks or []
+    starred = []
+    for inv in investigations:
+        for finding in inv.get("starred_findings") or []:
+            starred.append((inv, finding))
+    manual = []
+    for inv in investigations:
+        for check in inv.get("manual_checks") or []:
+            manual.append((inv, check))
+    summary_text = (case.get("executive_summary") or "").strip()
+    if not summary_text:
+        summary_text = _t(
+            "Αυτόματο προσχέδιο: η υπόθεση περιλαμβάνει {n} έρευνες και {m} "
+            "καταγραφές web. Συμπλήρωσε την εκτελεστική σύνοψη από την "
+            "εφαρμογή πριν την παράδοση.", lang).format(
+                n=len(investigations), m=len(evidence)) \
+            if lang == "en" else (
+                f"Αυτόματο προσχέδιο: η υπόθεση περιλαμβάνει "
+                f"{len(investigations)} έρευνες και {len(evidence)} καταγραφές "
+                "web. Συμπλήρωσε την εκτελεστική σύνοψη από την εφαρμογή "
+                "πριν την παράδοση.")
+    watermark = ""
+    if redacted:
+        watermark = (f'<div class="watermark">{e(_t("ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΟ", lang))} / REDACTED</div>'
+                     f'<p class="redacted-note">{e(_t("Αντίγραφο με κάλυψη προσωπικών αναγνωριστικών (τηλέφωνο/email/IBAN/wallet/ΑΦΜ-VAT/πινακίδα/VIN). Τα αποθηκευμένα δεδομένα δεν άλλαξαν.", lang))}</p>')
+    findings_rows = "".join(
+        f"<tr><td>[{inv['id']}] {R(inv['type'])} — {R(inv['target'])}</td>"
+        f"<td>{R(f.get('label', ''))}: {R(f.get('value', ''))}</td>"
+        f"<td>{e(i18n.display_confidence(f.get('confidence') or inv['confidence'], lang))}</td></tr>"
+        for inv, f in starred) or \
+        f'<tr><td colspan="3">{e(_t("Δεν έχουν σημανθεί βασικά ευρήματα (αστέρια).", lang))}</td></tr>'
+    entity_rows = "".join(
+        f"<tr><td>{R(en.get('type', ''))}</td><td>{R(en.get('value', ''))}</td></tr>"
+        for en in (entities or [])) or \
+        f'<tr><td colspan="2">{e(_t("Καμία οντότητα.", lang))}</td></tr>'
+    timeline = []
+    for inv in investigations:
+        timeline.append((inv["created_at"],
+                         f"[{inv['id']}] {inv['type']}: {inv['target']}"))
+    for ev in evidence:
+        timeline.append((ev["captured_at"],
+                         f"{_t('Καταγραφή web', lang)}: {ev['final_url']}"))
+    for inv, check in manual:
+        timeline.append((check.get("checked_at", ""),
+                         f"{_t('Χειροκίνητος έλεγχος', lang)} "
+                         f"{check.get('source', '')}: {inv['target']}"))
+    timeline.sort()
+    timeline_rows = "".join(
+        f"<tr><td>{e(ts)} UTC</td><td>{R(title)}</td></tr>"
+        for ts, title in timeline)
+    annexes = ""
+    for inv in investigations:
+        lines = _inv_lines(inv, lang)
+        body = "<br>".join(R(line.strip()) for line in lines[1:])
+        annexes += (f'<section class="inv"><h3>{R(lines[0])}</h3>'
+                    f"<p>{body}</p></section>")
+    inventory_rows = ""
+    for inv in investigations:
+        inventory_rows += (
+            f"<tr><td>[{inv['id']}] {R(inv['type'])}</td><td>{R(inv['target'])}</td>"
+            f"<td><code>{e(inv['sha256'])}</code></td></tr>")
+    for ev in evidence:
+        inventory_rows += (
+            f"<tr><td>{e(_t('Καταγραφή web', lang))} #{ev['id']}</td>"
+            f"<td>{R(ev['final_url'])}</td>"
+            f"<td><code>{e(ev.get('manifest_sha256') or '—')}</code></td></tr>")
+    watch_rows = "".join(
+        f"<tr><td>{e(w.get('checked_at', ''))} UTC</td>"
+        f"<td>#{w.get('investigation_id')}</td>"
+        f"<td>{e(_t('Αλλαγές', lang) if w.get('changed') else _t('Χωρίς αλλαγές', lang))}</td>"
+        f"<td>{R(w.get('summary', ''))}</td></tr>"
+        for w in watch_checks) or \
+        f'<tr><td colspan="4">{e(_t("Κανένας επανέλεγχος παρακολούθησης.", lang))}</td></tr>'
+    integrity_html = ""
+    if integrity:
+        rows = "".join(
+            f"<tr><td>{R(item.get('label', ''))}</td>"
+            f"<td>{e(_t('OK', lang) if item.get('match') else _t('ΑΠΟΤΥΧΙΑ/ΑΓΝΩΣΤΟ', lang))}</td>"
+            f"<td><code>{e(item.get('sha256', ''))}</code></td></tr>"
+            for item in integrity.get("items", []))
+        integrity_html = (
+            f"<p>{e(_t('Έλεγχος ακεραιότητας', lang))}: "
+            f"<b>{e(_t('ΕΠΙΤΥΧΗΣ', lang) if integrity.get('match') else _t('ΜΕ ΠΡΟΒΛΗΜΑΤΑ', lang))}</b> "
+            f"({integrity.get('passed', 0)}/{integrity.get('total', 0)}) · "
+            f"{e(integrity.get('checked_at', ''))} UTC</p>"
+            f"<table>{rows}</table>")
+    else:
+        integrity_html = f"<p>{e(_t('Δεν έχει εκτελεστεί έλεγχος ακεραιότητας για αυτόν τον φάκελο.', lang))}</p>"
+    checklist_html = ""
+    if checklist:
+        checklist_html = "<ul>" + "".join(
+            f"<li>{'✓' if item.get('done') else '☐'} "
+            f"{e(_t(item.get('label', ''), lang))}</li>"
+            for item in checklist) + "</ul>"
+    def _manual_detail(c):
+        parts = []
+        labels = [("portability_provider", "Πάροχος φορητότητας"),
+                  ("original_provider", "Πάροχος αρχικής εκχώρησης"),
+                  ("vehicle_status", "Κατάσταση οχήματος"),
+                  ("insured", "Ασφάλιση"), ("insurance_from", "Ασφάλιση από"),
+                  ("insurance_to", "Ασφάλιση έως"), ("make", "Κατασκευαστής"),
+                  ("model", "Τύπος/μοντέλο"), ("color", "Χρώμα"),
+                  ("vin", "VIN"), ("first_registration", "Πρώτη ταξινόμηση"),
+                  ("kteo_result", "ΚΤΕΟ"), ("kteo_date", "Ημερομηνία ΚΤΕΟ"),
+                  ("kteo_next", "Επόμενο ΚΤΕΟ"), ("mileage", "Χιλιόμετρα ΚΤΕΟ")]
+        for key, label in labels:
+            if c.get(key):
+                parts.append(f"{_t(label, lang)}: {c[key]}")
+        if c.get("ported") not in (None, "", False):
+            parts.append(f"{_t('Σε φορητότητα', lang)}: "
+                         f"{_t('Ναι', lang) if c.get('ported') in (True, 'yes') else _t('Όχι', lang)}")
+        return " · ".join(parts) or "—"
+    manual_rows = "".join(
+        f"<tr><td>{R(inv['target'])}</td><td>{R(c.get('source', ''))}</td>"
+        f"<td colspan=\"3\">{R(_manual_detail(c))}</td>"
+        f"<td>{e(c.get('checked_at') or c.get('checked_date', ''))}</td>"
+        f"<td>{R(c.get('note', ''))}</td></tr>"
+        for inv, c in manual)
+    audit_rows = "".join(
+        f"<tr><td>{e(a['ts'])}</td><td>{R(a['actor'])}</td>"
+        f"<td>{e(a['action'])}</td><td>{R(_t(a.get('details', ''), lang))}</td></tr>"
+        for a in audit)
+    notes_html = "".join(
+        f"<li>[{e(n['created_at'])}] <b>{R(n['author'])}</b>: {R(n['body'])}</li>"
+        for n in notes) or "<li>—</li>"
+    toc = [
+        "Εκτελεστική σύνοψη", "Βασικά ευρήματα", "Οντότητες", "Χρονολόγιο",
+        "Παραρτήματα ερευνών", "Απογραφή αποδεικτικού υλικού",
+        "Χειροκίνητοι έλεγχοι (foritotita.gr / OpenCar)", "Παρακολούθηση αλλαγών",
+        "Έλεγχος ακεραιότητας", "Λίστα πληρότητας", "Σημειώσεις",
+        "Audit log", "Μεθοδολογία & περιορισμοί", "Δήλωση ερευνητή",
+    ]
+    toc_html = "<ol>" + "".join(f"<li>{e(_t(item, lang))}</li>" for item in toc) + "</ol>"
+    return f"""<!DOCTYPE html>
+<html lang="{lang}"><head><meta charset="utf-8">
+<title>{e(_t('Φάκελος υπόθεσης', lang))} — {R(case['title'])}</title>
+<style>
+ body {{ font-family: "DejaVu Sans", sans-serif; margin: 2rem; color: #111; line-height: 1.5; }}
+ table {{ border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; }}
+ td, th {{ border: 1px solid #bbb; padding: .35rem .5rem; vertical-align: top; font-size: .92rem; }}
+ td:first-child {{ font-weight: 600; background: #f4f4f4; }}
+ .cover {{ text-align: center; margin: 4rem 0; page-break-after: always; }}
+ .cover h1 {{ font-size: 1.8rem; }}
+ .inv {{ border: 1px solid #999; border-radius: 6px; padding: 1rem; margin: 1rem 0; page-break-inside: avoid; }}
+ .meta {{ color: #444; font-size: .88rem; }} code {{ word-break: break-all; font-size: .8rem; }}
+ .watermark {{ position: fixed; top: 40%; left: 0; right: 0; text-align: center;
+   font-size: 3rem; font-weight: 700; color: rgba(200,0,0,.18); transform: rotate(-24deg);
+   pointer-events: none; }}
+ .redacted-note {{ border: 2px solid #c00; padding: .6rem; font-weight: 600; }}
+ h2 {{ page-break-before: auto; border-bottom: 2px solid #333; padding-bottom: .2rem; }}
+ @media print {{ body {{ margin: 1.2cm; }} a {{ color: #111; text-decoration: none; }}
+   @page {{ margin: 1.5cm; @bottom-center {{ content: counter(page); }} }} }}
+</style></head><body>
+{watermark}
+<div class="cover">
+ <h1>OSINT Investigator</h1>
+ <h2 style="border:none">{e(_t('Φάκελος υπόθεσης', lang))}</h2>
+ <p><b>{R(case['title'])}</b></p>
+ <p>{e(_t('Αριθμός αναφοράς', lang))}: {R(case.get('reference') or '—')}<br>
+ {e(_t('Κατάσταση', lang))}: {e(_t(case['status'], lang))} ·
+ {e(_t('Προτεραιότητα', lang))}: {e(_t(case.get('priority') or 'κανονική', lang))}<br>
+ {e(_t('Ερευνητής', lang))}: {R(case.get('investigator_name') or case['created_by'])}
+ {('· ' + R(case.get('investigator_unit'))) if case.get('investigator_unit') else ''}<br>
+ {e(_t('Δημιουργία', lang))}: {e(case['created_at'])} (UTC)<br>
+ {e(_t('Εξαγωγή φακέλου', lang))}: {utcnow()} (UTC)</p>
+ <p class="meta">{e(_t('Νομική βάση / εξουσιοδότηση', lang))}: {R(case.get('legal_basis') or '—')}</p>
+</div>
+<h2>{e(_t('Περιεχόμενα', lang))}</h2>{toc_html}
+<h2>{e(_t('Εκτελεστική σύνοψη', lang))}</h2><p>{R(summary_text)}</p>
+<p>{R(case.get('description') or '')}</p>
+<h2>{e(_t('Βασικά ευρήματα', lang))}</h2>
+<table><tr><th>{e(_t('Έρευνα', lang))}</th><th>{e(_t('Εύρημα', lang))}</th><th>{e(_t('Βεβαιότητα', lang))}</th></tr>{findings_rows}</table>
+<h2>{e(_t('Οντότητες', lang))}</h2>
+<table><tr><th>{e(_t('Τύπος', lang))}</th><th>{e(_t('Τιμή', lang))}</th></tr>{entity_rows}</table>
+<h2>{e(_t('Χρονολόγιο', lang))}</h2>
+<table><tr><th>{e(_t('Χρόνος (UTC)', lang))}</th><th>{e(_t('Γεγονός', lang))}</th></tr>{timeline_rows}</table>
+<h2>{e(_t('Παραρτήματα ερευνών', lang))} ({len(investigations)})</h2>
+{annexes or f"<p>{e(_t('Καμία έρευνα.', lang))}</p>"}
+<h2>{e(_t('Απογραφή αποδεικτικού υλικού', lang))}</h2>
+<table><tr><th>{e(_t('Στοιχείο', lang))}</th><th>{e(_t('Στόχος/URL', lang))}</th><th>SHA-256</th></tr>{inventory_rows}</table>
+<h2>{e(_t('Χειροκίνητοι έλεγχοι (foritotita.gr / OpenCar)', lang))}</h2>
+{f'''<table><tr><th>{e(_t('Αριθμός', lang))}</th><th>{e(_t('Πηγή', lang))}</th><th>{e(_t('Πάροχος φορητότητας', lang))}</th><th>{e(_t('Πάροχος αρχικής εκχώρησης', lang))}</th><th>{e(_t('Σε φορητότητα', lang))}</th><th>{e(_t('Ημερομηνία ελέγχου', lang))}</th><th>{e(_t('Σημείωση', lang))}</th></tr>{manual_rows}</table>
+<p class="meta">{e(_t('Χειροκίνητα καταγεγραμμένο από τον ερευνητή (foritotita.gr ΕΕΤΤ/ΕΒΔΑΦ ή OpenCar gov.gr)· δεν έγινε αυτόματη κλήση.', lang))}</p>''' if manual_rows else f"<p>{e(_t('Κανένας χειροκίνητος έλεγχος.', lang))}</p>"}
+<h2>{e(_t('Παρακολούθηση αλλαγών', lang))}</h2>
+<table><tr><th>{e(_t('Χρόνος (UTC)', lang))}</th><th>{e(_t('Έρευνα', lang))}</th><th>{e(_t('Αποτέλεσμα', lang))}</th><th>{e(_t('Σύνοψη', lang))}</th></tr>{watch_rows}</table>
+<h2>{e(_t('Έλεγχος ακεραιότητας', lang))}</h2>{integrity_html}
+<h2>{e(_t('Λίστα πληρότητας', lang))}</h2>{checklist_html or f"<p>{e(_t('—', lang))}</p>"}
+<h2>{e(_t('Σημειώσεις', lang))} ({len(notes)})</h2><ul>{notes_html}</ul>
+<h2>Audit log ({len(audit)} {e(_t('εγγραφές', lang))})</h2>
+<table><tr><th>{e(_t('Χρόνος (UTC)', lang))}</th><th>{e(_t('Χρήστης', lang))}</th><th>{e(_t('Ενέργεια', lang))}</th><th>{e(_t('Λεπτομέρειες', lang))}</th></tr>{audit_rows}</table>
+<h2>{e(_t('Μεθοδολογία & περιορισμοί', lang))}</h2><p>{e(_methodology(lang))}</p>
+<p>{e(_t('Περιορισμοί: δημόσιες πηγές μόνο· «άγνωστο» δεν σημαίνει «δεν βρέθηκε»· λόγω φορητότητας το πρόθεμα τηλεφώνου δείχνει αρχική εκχώρηση και ο τρέχων πάροχος ελέγχεται χειροκίνητα στο foritotita.gr· η εγκυρότητα VIES αφορά εγγραφή ΦΠΑ, όχι φορολογική ενημερότητα· δεν ταυτοποιείται κάτοχος τηλεφώνου/email/IBAN/wallet/πινακίδας οχήματος.', lang))}</p>
+<h2>{e(_t('Δήλωση ερευνητή', lang))}</h2>
+<p>{e(_t('Δηλώνω ότι τα παραπάνω προέρχονται από δημόσιες πηγές, καταγράφηκαν με τους αναφερόμενους χρόνους UTC και hashes, και οι επιφυλάξεις/άγνωστα δηλώνονται ρητά.', lang))}</p>
+<p>{e(_t('Ονοματεπώνυμο', lang))}: {R(case.get('investigator_name') or '________________________')}<br>
+{e(_t('Υπηρεσία/μονάδα', lang))}: {R(case.get('investigator_unit') or '________________________')}<br>
+{e(_t('Ημερομηνία', lang))}: ________________________ &nbsp; {e(_t('Υπογραφή', lang))}: ________________________</p>
+</body></html>"""

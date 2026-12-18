@@ -1,0 +1,30 @@
+# OSINT Investigator πίσω από Caddy με DuckDNS + Let's Encrypt.
+# Χρήση (στον server, μέσα στον φάκελο του project):
+#   1. Στο .env βάλε: OSINT_DOMAIN=το-όνομά-σου.duckdns.org
+#      και προαιρετικά HTTPS_PORT=8443 (προεπιλογή) ή 443.
+#   2. docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+# Προϋποθέσεις: το DuckDNS subdomain δείχνει στην IP του server και οι
+# πόρτες 80 (έλεγχος Let's Encrypt) και HTTPS_PORT είναι ανοιχτές στο firewall.
+# Η εφαρμογή παραμένει δεμένη μόνο στο 127.0.0.1:3000· προς τα έξω φαίνεται
+# μόνο το Caddy με HTTPS.
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: osint-caddy
+    restart: unless-stopped
+    depends_on:
+      - osint-investigator
+    environment:
+      OSINT_DOMAIN: "${OSINT_DOMAIN:?Βάλε OSINT_DOMAIN στο .env, π.χ. osint.duckdns.org}"
+      HTTPS_PORT: "${HTTPS_PORT:-8443}"
+    ports:
+      - "80:80"
+      - "${HTTPS_PORT:-8443}:${HTTPS_PORT:-8443}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -44,10 +44,12 @@ DENY_DOMAINS = {
     "www.shodan.io", "abuseipdb.com", "www.abuseipdb.com", "bgp.tools",
     "stat.ripe.net", "ripe.net", "ipwho.is", "openstreetmap.org",
     "www.openstreetmap.org", "publicity.businessportal.gr",
-    "businessportal.gr", "diavgeia.gov.gr", "11888.gr", "www.11888.gr",
+    "businessportal.gr", "diavgeia.gov.gr", "11888.gr", "www.11888.gr", "foritotita.gr",
+    "www.foritotita.gr", "ec.europa.eu", "aade.gr", "www.aade.gr",
     "truecaller.com", "www.truecaller.com", "sync.me", "wa.me",
     "haveibeenpwned.com", "lens.google.com", "tineye.com", "yandex.com",
-    "grweb.ics.forth.gr", "dns.google", "api.shodan.io",
+    "grweb.ics.forth.gr", "dns.google", "api.shodan.io", "opencar.data.gov.gr",
+    "opencar.services.gov.gr", "opendata.rdw.nl", "ovi.rdw.nl", "vpic.nhtsa.dot.gov",
     "www.virustotal.com", "localhost",
     # Sprint 2 lookup services appearing in our own result links.
     "internetdb.shodan.io", "mempool.space", "blockstream.info",
@@ -149,6 +151,27 @@ def normalize_target(type_: str, value: str) -> str:
             return v.lower()
         return v
     if type_ == "iban":
+        return re.sub(r"[\s\-]", "", v).upper()
+    if type_ == "taxid":
+        try:
+            from .registry import parse_taxid
+            parsed = parse_taxid(v)
+            if parsed:
+                return parsed["canonical"]
+        except Exception:
+            pass
+        return re.sub(r"[\s.\-]", "", v).upper()
+    if type_ == "company":
+        return " ".join(v.casefold().split())
+    if type_ == "hash":
+        return re.sub(r"\s", "", v).lower()
+    if type_ == "plate":
+        try:
+            from .plate import normalize_plate
+            return normalize_plate(v)["canonical"]
+        except Exception:
+            return re.sub(r"[\s\-.]", "", v).upper()
+    if type_ == "vin":
         return re.sub(r"[\s\-]", "", v).upper()
     return v.lower()
 
@@ -274,6 +297,37 @@ def extract_entities(text: str, exclude: set[tuple[str, str]] | None = None,
     except Exception:
         pass
 
+    # Tax ids with explicit prefix (EL/GR ΑΦΜ, EU VAT) and file hashes.
+    try:
+        from .registry import parse_taxid, classify_hash
+        for candidate in re.findall(
+                r"\b(?:EL|GR)\d{9}\b|\b(?:DE|FR|IT|ES|NL|BE|AT|CY|BG|RO|PL)\d{8,12}\b",
+                text.upper()):
+            parsed = parse_taxid(candidate)
+            if parsed:
+                add("taxid", parsed["canonical"])
+        for candidate in re.findall(r"\b[0-9a-fA-F]{64}\b|\b[0-9a-fA-F]{40}\b", text):
+            if classify_hash(candidate):
+                add("hash", candidate.lower())
+    except Exception:
+        pass
+
+    # Greek plates + VINs (conservative patterns).
+    try:
+        from .plate import normalize_plate
+        for candidate in re.findall(r"\b[A-Za-z\u0391-\u03c9]{3}[\s\-]?\d{4}\b", text):
+            try:
+                parsed = normalize_plate(candidate, "GR")
+            except Exception:
+                continue
+            if parsed["plate"][:3].strip("ABEHIKMNOPTXYZ") == "":
+                add("plate", parsed["canonical"])
+        for candidate in re.findall(r"\b[A-HJ-NPR-Z0-9]{17}\b", text.upper()):
+            if any(c.isalpha() for c in candidate):
+                add("vin", candidate)
+    except Exception:
+        pass
+
     # Phone numbers: libphonenumber matcher with Greek default region also
     # catches +CC international formats. Keep only valid numbers to limit
     # false positives from dates/IDs.
@@ -293,8 +347,9 @@ def extract_entities(text: str, exclude: set[tuple[str, str]] | None = None,
         pass
 
     # Prefer actionable types first when capping.
-    order = {"email": 0, "phone": 1, "username": 2, "domain": 3, "ip": 4,
-             "url": 5, "wallet": 6, "iban": 7}
+    order = {"email": 0, "phone": 1, "taxid": 2, "company": 3, "username": 4,
+             "domain": 5, "ip": 6, "url": 7, "wallet": 8, "iban": 9, "hash": 10,
+             "plate": 2, "vin": 3}
     items = sorted(found.values(), key=lambda e: order.get(e["type"], 9))
     return items[:limit]
 

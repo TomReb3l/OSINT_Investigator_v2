@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -25,12 +25,13 @@ RUN pip install --no-cache-dir -r requirements-capture.txt \
 COPY app ./app
 COPY static ./static
 COPY assets ./assets
-COPY run_local.py README.md ./
+COPY run_local.py README.md docker-entrypoint.py ./
 
 RUN useradd --create-home appuser && mkdir -p /data && chown -R appuser:appuser /app /data
-USER appuser
+# Starts as root only to fix DATA_DIR ownership on mounted disks,
+# then docker-entrypoint.py drops to appuser before running the app.
 VOLUME ["/data"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/api/health', timeout=4)"
-CMD ["python", "-m", "app.main"]
+  CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','3000')+'/api/health', timeout=4)"
+CMD ["python", "docker-entrypoint.py"]

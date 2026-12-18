@@ -3,19 +3,31 @@ services:
     build: .
     container_name: osint-investigator
     restart: unless-stopped
+    # Δεμένο μόνο στο localhost: βάλε reverse proxy (Caddy/Nginx/Traefik) με
+    # HTTPS μπροστά πριν εκτεθεί σε τρίτους. Μην ανοίγεις το 3000 στο internet
+    # χωρίς HTTPS — πρόκειται για εργαλείο έρευνας με προσωπικά δεδομένα.
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      # ΑΛΛΑΞΕ ΤΑ ΠΡΙΝ ΤΗΝ ΠΡΩΤΗ ΕΚΚΙΝΗΣΗ — δημιουργούν τον αρχικό admin
-      ADMIN_USER: "admin"
-      ADMIN_PASS: "change-me-please-123"
       AUTH_ENABLED: "true"
-      # Προαιρετικά API keys (άφησέ τα κενά αν δεν έχεις)
-      SHODAN_API_KEY: ""
-      VIRUSTOTAL_API_KEY: ""
-      HIBP_API_KEY: ""
+      # Αρχικός admin: συμπλήρωσε στο .env (δες .env.example) ή άφησέ τα κενά
+      # και δημιούργησέ τον από την πρώτη επίσκεψη (setup screen).
+      ADMIN_USER: "${ADMIN_USER:-}"
+      ADMIN_PASS: "${ADMIN_PASS:-}"
+      # true όταν σερβίρεται πίσω από HTTPS reverse proxy
+      COOKIE_SECURE: "${COOKIE_SECURE:-true}"
+      RATE_LIMIT_PER_MINUTE: "${RATE_LIMIT_PER_MINUTE:-30}"
+      # Προαιρετικά API keys (κενά αν δεν έχεις)
+      SHODAN_API_KEY: "${SHODAN_API_KEY:-}"
+      VIRUSTOTAL_API_KEY: "${VIRUSTOTAL_API_KEY:-}"
+      HIBP_API_KEY: "${HIBP_API_KEY:-}"
     volumes:
       - osint-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','3000')+'/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   osint-data:

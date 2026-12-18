@@ -1,4 +1,4 @@
-# OSINT Investigator v2.3.0 (Python)
+# OSINT Investigator v2.5.0 (Python)
 
 Εργαλείο ερευνών ανοικτών πηγών (OSINT) για επαγγελματίες ερευνητές. Από το
 Sprint 2 τρέχει **τοπικά στον υπολογιστή του κάθε ερευνητή** (Windows/Linux/macOS,
@@ -19,7 +19,8 @@ OSINT Investigator is a local-first open-source intelligence tool for
 professional investigators. It runs on each investigator's own computer
 (Windows/Linux/macOS, no Docker required) and only queries public sources
 over the internet: username, email, domain, IP, phone, URL, crypto wallet
-(BTC/ETH), IBAN and image EXIF investigations, with cases, evidence hashing
+(BTC/ETH), IBAN, tax ID/VAT (Greek AFM check digit + live EU VIES),
+company/name, hash and image/file EXIF investigations, with cases, evidence hashing
 (SHA-256 chain of custody), web evidence capture with screenshots, automatic
 pivoting, cross-case search, an entity graph, an append-only audit log and
 case reports (HTML/PDF/JSON/TXT + ZIP export). Findings carry an honest
@@ -50,6 +51,100 @@ only with lawful authorisation and a documented legal basis.
   `?lang=` σε report/export.zip/connectivity, header `X-Lang` παντού.
 - Κονσόλα τοπικής εκκίνησης: `python run_local.py --lang en` ή μεταβλητή
   περιβάλλοντος `OSINT_LANG=en` (προεπιλογή `el`).
+
+## Τι νέο στη v2.5.0 (γρήγορη αναζήτηση + πινακίδα οχήματος)
+
+- **⚡ Γρήγορη αναζήτηση** δίπλα στη «Νέα έρευνα» (segmented toggle +
+  κουμπί στην κάτω μπάρα κινητού): επικόλλησε οτιδήποτε, δες αποτέλεσμα
+  αμέσως, **χωρίς άνοιγμα υπόθεσης και χωρίς αποθήκευση στο ιστορικό**
+  (εφήμερο). Pivots μένουν εφήμερα· στο audit καταγράφεται μόνο ο τύπος
+  στόχου, ποτέ η τιμή/αποτέλεσμα. Με «Αποθήκευση σε υπόθεση» (υπάρχουσα
+  ή γρήγορη δημιουργία) η έρευνα ξανατρέχει server-side και αποθηκεύεται
+  κανονικά με SHA-256· υπάρχει και αντιγραφή σύνοψης.
+- **Νέος τύπος: πινακίδα οχήματος** με επιλογέα χώρας και αυτόματη
+  ανίχνευση (ελληνική XXX-0000 με ελληνικά/λατινικά γράμματα, GB, ES, NL).
+  Ελλάδα: μορφή + ένδειξη περιοχής έκδοσης από πρόθεμα (με επιφύλαξη) και
+  **ροή OpenCar gov.gr όπως foritotita** — δεν καλείται αυτόματα (δεν
+  επαληθεύτηκε δημόσιο API χωρίς ταυτοποίηση· το API είναι για
+  επιχειρήσεις): αντιγραφή πινακίδας, άνοιγμα OpenCar, δομημένη χειροκίνητη
+  καταγραφή (κατάσταση, ασφάλιση+ημερομηνίες, κατασκευαστής/τύπος/χρώμα,
+  VIN, πρώτη ταξινόμηση, ΚΤΕΟ+χιλιόμετρα) με audit.
+- **Ολλανδία ζωντανά** μέσω RDW open data (δημόσιο API χωρίς κλειδί).
+  Άλλες χώρες (GB DVLA/MOT, IT, PL, FR HistoVec, ES DGT, SE/DK/FI/NO,
+  CY/BG/RO/AL/TR κ.λπ.): επίσημοι σύνδεσμοι/ροές με ειλικρινή σημείωση
+  όπου απαιτείται κλειδί/ταυτοποίηση ή δεν υπάρχει δημόσια πηγή (DE, MK).
+- **VIN** ως pivot/τύπος (έλεγχος ψηφίου ISO 3779 + NHTSA vPIC δημόσιο API).
+  Ποτέ ιδιοκτήτης/ΑΦΜ κατόχου. Ένταξη σε υποθέσεις/γράφημα/χρονολόγιο/
+  φάκελο/ανωνυμοποίηση (μάσκα πινακίδας+VIN)/bulk/duplicate/watch/checklist.
+
+## Τι νέο στη v2.4.2 (mobile-first)
+
+- **Σχεδιασμένο για κινητό** (οι περισσότεροι ερευνητές δουλεύουν από
+  τηλέφωνο): μία στήλη με τη «Νέα έρευνα» πρώτη, καμία οριζόντια κύλιση
+  σελίδας σε 360/390/430px, **κάτω μπάρα πλοήγησης** (Νέα · Υποθέσεις ·
+  Πρόσφατα · Αναζήτηση · Εξαγωγή) με ενεργή ένδειξη και safe-area.
+- Touch targets ≥44px παντού, πεδία 16px (χωρίς auto-zoom iOS), στοιβαγμένα
+  selects και κουμπιά πλήρους πλάτους σε στενές οθόνες, συμπαγές header.
+- Η αναφορά έρευνας σε κινητό γίνεται **κάρτες ετικέτα/τιμή** αντί για
+  πίνακες με οριζόντιο scroll· το ίδιο το audit log. Μεγάλα tap targets σε
+  pivots/επόμενα βήματα/αστέρια, sticky tabs, γράφημα οντοτήτων ως
+  **λίστα οντοτήτων** προεπιλογή σε κινητό (το γράφημα παραμένει με ένα tap).
+- **PWA ελαφρύ:** manifest + εικονίδια + theme-color, ώστε «Προσθήκη στην
+  αρχική οθόνη» να δουλεύει σε Android/iOS. **Χωρίς service worker** επίτηδες:
+  τίποτα από API/αυθεντικοποίηση/δεδομένα υποθέσεων δεν cache-άρεται.
+- Desktop εμπειρία v2.4.1 ανέπαφη· καμία αλλαγή λειτουργιών ή δεδομένων.
+
+## Τι νέο στη v2.4.1 (UI polish)
+
+- Καθαρή οπτική ιεραρχία: η «Νέα έρευνα» είναι η πρωταγωνίστρια κάρτα με
+  μεγάλη κεντρική μπάρα, τα παραδείγματα έγιναν διακριτικά chips, τα
+  «Πρόσφατα & αγαπημένα» συμπαγή (χωρίς τεράστιο άδειο πάνελ), η αναζήτηση
+  σε όλες τις υποθέσεις δεν κόβεται πλέον και τα κουμπιά εξαγωγής μπήκαν σε
+  τακτοποιημένο πλέγμα. Sticky header, pill tabs, καθαρότερη αναφορά
+  έρευνας, συνεπείς οθόνες σύνδεσης/ρύθμισης και mobile διάταξη με τη νέα
+  έρευνα πρώτη. Καμία αλλαγή λειτουργιών ή δεδομένων.
+
+## Τι νέο στη v2.4.0 (ισοτιμία με το Space, Sprint 4+5+6 + ΑΦΜ/VAT)
+
+- **Εμπειρία ερευνητή:** μία κεντρική μπάρα «επικόλλησε οτιδήποτε» με ζωντανή
+  ανίχνευση τύπου, επιλογή/γρήγορη δημιουργία υπόθεσης, πρόσφατα + αγαπημένα
+  (pin), καθοδηγούμενα «επόμενα βήματα» με σήμανση ήδη-ερευνημένο, ανίχνευση
+  διπλοεγγραφής (άνοιγμα υπάρχουσας ή ξανά), ανάθεση/μετακίνηση έρευνας σε
+  υπόθεση, φίλτρα ιστορικού (κείμενο/τύπος/βεβαιότητα/pin/watch/χωρίς
+  υπόθεση), συντομεύσεις `/` `?` `Esc`, sticky κεφαλίδα αναφοράς, loading
+  skeletons, mobile polish, αντιγραφή σύνοψης ερευνητή.
+- **Βάθος πηγών:** νέοι τύποι **ΑΦΜ/VAT** (ψηφίο ελέγχου ΑΦΜ, ζωντανός έλεγχος
+  VIES Ευρωπαϊκής Επιτροπής με ειλικρινές «άγνωστο» σε timeout/μη διαθεσιμότητα,
+  Διαύγεια ζωντανά, links ΑΑΔΕ/ΓΕΜΗ· εκτός ΕΕ GB/CH UID/NO/EIN μόνο
+  μορφή+links), **εταιρεία/όνομα** (Διαύγεια ζωντανά, ΓΕΜΗ link-only),
+  **hash** (MD5/SHA-1/SHA-256/SHA-512 + ταύτιση σε αποθηκευμένο υλικό),
+  **αρχείο** αποδεικτικού (hashes, reverse-image links). Βαθύτερες πηγές:
+  TLS/security headers/robots/takeover hints (domain), Tor/VPN/hosting flags
+  (IP), SSRF-guarded ζωντανή λήψη URL με redirect chain/τίτλο, συναλλαγές +
+  αντισυμβαλλόμενοι wallet, MX provider + ηλικία domain (email), δημόσια API
+  προφίλ username (GitLab/Keybase/Hacker News/Reddit). Bulk με πρόοδο +
+  dedupe, **deep pivot** με επιβεβαίωση πλήθους, **watch** με χειροκίνητο
+  re-check/diff, source badges ανά πηγή.
+- **Τηλέφωνο/foritotita.gr:** το πρόθεμα δηλώνεται «αρχική εκχώρηση (ένδειξη)»·
+  για ελληνικούς αριθμούς σύσταση ερευνητή, αντιγραφή 10ψήφιου και link στην
+  επίσημη εφαρμογή ΕΕΤΤ/ΕΒΔΑΦ. **Δεν καλείται αυτόματα** (CAPTCHA) — το
+  αποτέλεσμα καταγράφεται χειροκίνητα με audit.
+- **Φάκελος υπόθεσης:** print-ready HTML dossier (εξώφυλλο με στοιχεία
+  ερευνητή, περιεχόμενα, εκτελεστική σύνοψη, βασικά ευρήματα με αστέρια +
+  βεβαιότητα, οντότητες, χρονολόγιο, παραρτήματα, απογραφή αποδεικτικού,
+  χειροκίνητοι έλεγχοι, παρακολούθηση, ακεραιότητα, checklist πληρότητας,
+  audit, μεθοδολογία, δήλωση/υπογραφή), έλεγχος ακεραιότητας SHA-256, ZIP με
+  manifest, **ανωνυμοποιημένη εξαγωγή** με υδατογράφημα (μάσκα
+  τηλέφωνο/email/IBAN/wallet/ΑΦΜ-VAT· το ανωνυμοποιημένο ZIP δεν περιέχει
+  μη-ανωνυμοποιημένες αναφορές/αποδεικτικά).
+- **Deployment για δοκιμή από τρίτους:** `render.yaml` Blueprint (Docker,
+  health check, persistent disk), διορθωμένο `docker-compose.yml` (volume,
+  restart, localhost binding πίσω από HTTPS reverse proxy), Dockerfile
+  healthcheck που σέβεται `$PORT`, καμία προεπιλεγμένη κωδικοποίηση
+  credentials, οδηγός **[DEPLOY.md](DEPLOY.md)**.
+
+Όλα δίγλωσσα EL/EN· αποθηκευμένες έρευνες μένουν στη γλώσσα παραγωγής τους.
+Η αναβάθμιση DB είναι additive (νέες στήλες/πίνακες, χωρίς απώλεια δεδομένων).
 
 ## Λειτουργίες
 
@@ -209,7 +304,7 @@ python3 -m venv .venv
 ### Με Docker (για server/ομάδα)
 
 ```bash
-# 1. Άλλαξε ADMIN_USER / ADMIN_PASS στο docker-compose.yml
+# 1. cp .env.example .env και συμπλήρωσε ADMIN_USER/ADMIN_PASS (ή setup screen)
 docker compose up -d --build
 # 2. Άνοιξε http://localhost:3000 και συνδέσου με τον admin
 ```

@@ -31,7 +31,7 @@ import httpx
 import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
-from . import i18n
+from . import deep, i18n, plate as plate_mod, registry
 from .paths import VERSION, http_client_kwargs
 
 try:
@@ -43,7 +43,8 @@ except Exception:  # pragma: no cover
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
-TYPES = ("username", "email", "domain", "ip", "phone", "url", "wallet", "iban")
+TYPES = ("username", "email", "domain", "ip", "phone", "url", "wallet", "iban",
+         "taxid", "company", "hash", "plate", "vin")
 MAX_JSON_BYTES = 1024 * 1024
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
@@ -198,6 +199,14 @@ def detect_type(target: str) -> str:
         return "wallet"
     if is_valid_iban(t):
         return "iban"
+    if registry.classify_hash(t):
+        return "hash"
+    if registry.detect_taxid(t):
+        return "taxid"
+    if plate_mod.VIN_RE.match(re.sub(r"[\s\-]", "", t).upper()):
+        return "vin"
+    if plate_mod.is_plate_target(t):
+        return "plate"
     digits = re.sub(r"\D", "", t)
     if re.fullmatch(r"\+?[\d\s().\-/]+", t) and 7 <= len(digits) <= 15 and (
         t.startswith("+") or (len(digits) == 10 and digits[0] in "62") or digits.startswith("30")
@@ -490,7 +499,7 @@ async def lookup_phone(target: str) -> dict:
         prefix = national_digits[:3]
         carrier = GR_MOBILE_CARRIERS.get(prefix)
         items.append({
-            "label": "Πάροχος (ένδειξη προθέματος)",
+            "label": "Αρχική εκχώρηση (ένδειξη από πρόθεμα)",
             "value": f"{carrier} — αρχική εκχώρηση προθέματος {prefix}" if carrier
                      else f"Πρόθεμα {prefix} — εκτός γνωστών ζωνών κινητής",
         })
@@ -516,15 +525,47 @@ async def lookup_phone(target: str) -> dict:
             {"label": "Google — «ποιος με κάλεσε / spam»",
              "url": f"https://www.google.com/search?q={quote(chr(34)+national_digits+chr(34)+' ποιος κάλεσε OR spam OR απάτη')}"},
         ]
-    return {
-        "target": e164, "type": "phone",
-        "summary": f"{international} · {description or region} · {ntype}",
-        "sections": [
+    sections = [
             {"title": "Ανάλυση αριθμού (βιβλιοθήκη phonenumbers)", "items": items, "links": []},
             {"title": "Δημόσιες αναζητήσεις & εφαρμογές", "items": [], "links": links},
-        ],
+        ]
+    foritotita = None
+    if region == "GR" and len(national_digits) == 10:
+        foritotita = {"national": national_digits,
+                      "url": "https://www.foritotita.gr/?page_id=362"}
+        sections.insert(1, {
+            "title": "Επόμενο βήμα — τρέχων πάροχος (foritotita.gr)",
+            "items": [
+                {"label": "Σύσταση ερευνητή",
+                 "value": "Έλεγξε τον ακριβή τρέχοντα πάροχο στο foritotita.gr "
+                          "(επίσημη εφαρμογή ΕΕΤΤ/ΕΒΔΑΦ): λόγω φορητότητας το "
+                          "πρόθεμα δείχνει μόνο την αρχική εκχώρηση, όχι το "
+                          "σημερινό δίκτυο. Η φόρμα προστατεύεται από CAPTCHA "
+                          "και δεν καλείται αυτόματα — αντίγραψε τον 10ψήφιο "
+                          "αριθμό, άνοιξε τον σύνδεσμο και κατάγραψε χειροκίνητα "
+                          "το αποτέλεσμα παρακάτω."},
+                {"label": "10ψήφιος αριθμός για αντιγραφή", "value": national_digits},
+                {"label": "Τι επιστρέφει",
+                 "value": "Πάροχο φορητότητας (τρέχων πάροχος στην ΕΒΔΑΦ), "
+                          "πάροχο αρχικής εκχώρησης από την ΕΕΤΤ και αν ο "
+                          "αριθμός βρίσκεται σε φορητότητα."},
+                {"label": "Επιφυλάξεις",
+                 "value": "Πάροχοι που συνδέονται έμμεσα μέσω τρίτου παρόχου "
+                          "εμφανίζονται με τον τρίτο πάροχο. Η ΕΒΔΑΦ δεν έχει "
+                          "στοιχεία συνδρομητή και ο αριθμός μπορεί να μην έχει "
+                          "εκχωρηθεί σε συνδρομητή. Αναζήτηση μόνο για 10ψήφιους "
+                          "αριθμούς, όχι σύντομους κωδικούς (1/54) ή σειρά 807."},
+            ],
+            "links": [{"label": "foritotita.gr — Αναζήτηση Αριθμού (ΕΕΤΤ/ΕΒΔΑΦ)",
+                       "url": "https://www.foritotita.gr/?page_id=362"}],
+        })
+    return {
+        "target": e164, "type": "phone",
+        "foritotita": foritotita,
+        "summary": f"{international} · {description or region} · {ntype}",
+        "sections": sections,
         "caveats": [
-            "Η ένδειξη παρόχου βασίζεται στην αρχική εκχώρηση του προθέματος. Λόγω φορητότητας, ο τρέχων πάροχος μπορεί να διαφέρει.",
+            "Η ένδειξη παρόχου βασίζεται στην αρχική εκχώρηση του προθέματος. Λόγω φορητότητας, ο τρέχων πάροχος μπορεί να διαφέρει — για ελληνικούς αριθμούς έλεγξε το foritotita.gr και κατάγραψε χειροκίνητα το αποτέλεσμα.",
             "Δεν γίνεται ταυτοποίηση κατόχου. Οι σύνδεσμοι ανοίγουν δημόσιες αναζητήσεις/υπηρεσίες τρίτων.",
             "Το άνοιγμα WhatsApp/Telegram/Viber μπορεί να δείξει αν ο αριθμός είναι εγγεγραμμένος εκεί — χρησιμοποίησέ το υπεύθυνα και τεκμηριωμένα.",
             "Η ανάλυση αριθμού γίνεται τοπικά· οι σύνδεσμοι αναζήτησης απαιτούν διαδίκτυο.",
@@ -665,7 +706,13 @@ async def lookup_username(target: str) -> dict:
     ] + _greek_links(username)
     manual_links = [{"label": label, "url": tpl.format(u=quote(username))}
                     for label, tpl in MANUAL_PROFILE_LINKS]
+    meta_items = await deep.username_metadata_items(username, caveats)
+    if meta_items:
+        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Reddit)")
     sections = [{"title": f"Προφίλ πλατφορμών ({hits}/{len(items)})", "items": items, "links": []}]
+    if meta_items:
+        sections.append({"title": "Δημόσια στοιχεία προφίλ (API)",
+                         "items": meta_items, "links": []})
     if github_items:
         sections.append({"title": "GitHub — δημόσια στοιχεία προφίλ (API)",
                          "items": github_items, "links": []})
@@ -777,6 +824,14 @@ async def lookup_email(target: str) -> dict:
          "Άγνωστο — η DNS πηγή δεν απάντησε" if dmarc_failed else "Δεν βρέθηκε"},
         {"label": "Gravatar", "value": gravatar, "url": f"https://gravatar.com/{md5}"},
     ] + gravatar_items
+    provider_name = deep.mx_provider(mx)
+    if provider_name:
+        items.append({"label": "Πάροχος MX (ένδειξη)", "value": provider_name})
+    if local.lower() in deep.ROLE_LOCALS:
+        items.append({"label": "Τύπος mailbox",
+                      "value": "Role-based διεύθυνση (ένδειξη, π.χ. info/support)"})
+    age_items = await deep.domain_age_items(domain, caveats)
+    items += age_items
     sections = [{"title": "Ανάλυση email & domain", "items": items, "links": []}]
     if hibp_items:
         sections.append({"title": "Παραβιάσεις (Have I Been Pwned API)", "items": hibp_items, "links": []})
@@ -883,6 +938,9 @@ async def lookup_domain(target: str) -> dict:
             except Exception:
                 vt_items = [{"label": "VirusTotal", "value": "Άγνωστο (σφάλμα API)"}]
 
+    deep_items = await deep.domain_deep_items(
+        domain, results[5], results[0], caveats)
+    sources += ["TLS πιστοποιητικό", "Αρχική σελίδα/headers (ασφαλής λήψη)"]
     links = [
         {"label": "RDAP (rdap.org)", "url": f"https://rdap.org/domain/{quote(domain)}"},
         {"label": "WHOIS (who.is)", "url": f"https://who.is/whois/{quote(domain)}"},
@@ -902,6 +960,8 @@ async def lookup_domain(target: str) -> dict:
         {"title": "Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io)",
          "items": history_items, "links": []},
     ]
+    sections.append({"title": "TLS, headers & επιφάνεια επίθεσης",
+                     "items": deep_items, "links": []})
     if vt_items:
         sections.append({"title": "Φήμη (VirusTotal API)", "items": vt_items, "links": []})
     sections.append({"title": "Σύνδεσμοι επαλήθευσης & ελληνικές πηγές", "items": [], "links": links})
@@ -1071,7 +1131,11 @@ async def lookup_ip(target: str) -> dict:
         {"label": "BGP / ASN (bgp.tools)", "url": f"https://bgp.tools/search?q={quote(str(ip))}"},
         {"label": "RIPEstat", "url": f"https://stat.ripe.net/{quote(str(ip))}"},
     ]
+    deep_ip_items = await deep.ip_deep_items(str(ip), caveats)
+    sources += ["ip-api (ενδείξεις proxy/hosting)", "Tor exit list"]
     sections = [{"title": "Γεωεντοπισμός & δίκτυο", "items": items, "links": []},
+                {"title": "Ενδείξεις δικτύου (VPN/hosting/Tor)",
+                 "items": deep_ip_items, "links": []},
                 {"title": "Εκτεθειμένες υπηρεσίες (Shodan InternetDB, χωρίς key)",
                  "items": internetdb_items, "links": []},
                 {"title": "Δίκτυο & επαφή abuse (RIPEstat)",
@@ -1116,7 +1180,9 @@ async def lookup_url(target: str) -> dict:
     except ValueError:
         raise LookupError_("Μη έγκυρη θύρα στο URL.")
     caveats = [
-        "Η έρευνα URL δεν επισκέπτεται τη σελίδα. Για διατήρηση του περιεχομένου "
+        "Η ζωντανή λήψη γίνεται με προστασία SSRF (μόνο δημόσιες διευθύνσεις, "
+        "επανέλεγχος σε κάθε ανακατεύθυνση) και δεν αποθηκεύει αποδεικτικό. "
+        "Για διατήρηση του περιεχομένου "
         "ως αποδεικτικό υλικό, χρησιμοποίησε την «Καταγραφή web αποδεικτικού υλικού» "
         "(HTML/screenshot με SHA-256) ως επόμενο βήμα.",
         "Τα στοιχεία Wayback/urlscan αφορούν παρελθούσες καταγραφές/σαρώσεις τρίτων, "
@@ -1159,6 +1225,7 @@ async def lookup_url(target: str) -> dict:
         history_items += await _wayback_items(client, clean_url, caveats)
         history_items += await _urlscan_items(
             client, f'page.url:"{clean_url}"', caveats)
+    fetch_items = await deep.url_fetch_items(clean_url, caveats)
     links = [
         {"label": "Wayback Machine — καταγραφές",
          "url": f"https://web.archive.org/web/*/{quote(clean_url)}"},
@@ -1173,6 +1240,8 @@ async def lookup_url(target: str) -> dict:
         "sections": [
             {"title": "Ανάλυση URL (χωρίς επίσκεψη στη σελίδα)",
              "items": items, "links": []},
+            {"title": "Ζωντανή κατάσταση (ασφαλής λήψη)",
+             "items": fetch_items, "links": []},
             {"title": "Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io)",
              "items": history_items, "links": []},
             {"title": "Επόμενο βήμα & σύνδεσμοι",
@@ -1182,8 +1251,8 @@ async def lookup_url(target: str) -> dict:
              "links": links},
         ],
         "caveats": caveats,
-        "sources": ["Ανάλυση δομής URL (τοπικά)", "Wayback Machine",
-                    "urlscan.io (δημόσια αναζήτηση)"],
+        "sources": ["Ανάλυση δομής URL (τοπικά)", "Ζωντανή λήψη SSRF-guarded",
+                    "Wayback Machine", "urlscan.io (δημόσια αναζήτηση)"],
         "entities": [{"type": "url", "value": clean_url}, host_entity],
     }
 
@@ -1277,6 +1346,8 @@ async def lookup_wallet(target: str) -> dict:
                 chain_items = [{"label": "On-chain στοιχεία",
                                 "value": "Άγνωστο — καμία πηγή δεν απάντησε"}]
                 caveats.append(_source_failed_caveat("mempool.space / Blockstream"))
+        tx_items, counterparties = await deep.wallet_tx_items("btc", addr, caveats)
+        chain_items += tx_items
         links = [
             {"label": "mempool.space", "url": f"https://mempool.space/address/{quote(addr)}"},
             {"label": "Blockstream explorer",
@@ -1292,7 +1363,8 @@ async def lookup_wallet(target: str) -> dict:
                 {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
             ],
             "caveats": caveats, "sources": sources,
-            "entities": [{"type": "wallet", "value": addr}],
+            "entities": [{"type": "wallet", "value": addr}] +
+                        [{"type": "wallet", "value": c} for c in counterparties],
         }
     # Ethereum
     addr = "0x" + address[2:].lower()
@@ -1317,6 +1389,8 @@ async def lookup_wallet(target: str) -> dict:
                             "value": "Άγνωστο — η πηγή Blockscout δεν απάντησε· "
                                      "έλεγξε χειροκίνητα από τους explorers"}]
             caveats.append(_source_failed_caveat("Blockscout"))
+    tx_items, counterparties = await deep.wallet_tx_items("eth", addr, caveats)
+    chain_items += tx_items
     links = [
         {"label": "Etherscan", "url": f"https://etherscan.io/address/{addr}"},
         {"label": "Blockscout", "url": f"https://eth.blockscout.com/address/{addr}"},
@@ -1331,7 +1405,8 @@ async def lookup_wallet(target: str) -> dict:
             {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
         ],
         "caveats": caveats, "sources": sources,
-        "entities": [{"type": "wallet", "value": addr}],
+        "entities": [{"type": "wallet", "value": addr}] +
+                    [{"type": "wallet", "value": c} for c in counterparties],
     }
 
 
@@ -1389,6 +1464,41 @@ async def lookup_iban(target: str) -> dict:
     }
 
 
+async def _lookup_taxid(target: str) -> dict:
+    try:
+        return await registry.lookup_taxid(target)
+    except registry.RegistryError as e:
+        raise LookupError_(str(e)) from e
+
+
+async def _lookup_company(target: str) -> dict:
+    try:
+        return await registry.lookup_company(target)
+    except registry.RegistryError as e:
+        raise LookupError_(str(e)) from e
+
+
+async def _lookup_plate(target: str, country: str | None = None) -> dict:
+    try:
+        return await plate_mod.lookup_plate(target, country)
+    except plate_mod.PlateError as e:
+        raise LookupError_(str(e)) from e
+
+
+async def _lookup_vin(target: str) -> dict:
+    try:
+        return await plate_mod.lookup_vin(target)
+    except plate_mod.PlateError as e:
+        raise LookupError_(str(e)) from e
+
+
+async def _lookup_hash(target: str) -> dict:
+    try:
+        return await registry.lookup_hash(target)
+    except registry.RegistryError as e:
+        raise LookupError_(str(e)) from e
+
+
 LOOKUP_FUNCS = {
     "phone": lookup_phone,
     "username": lookup_username,
@@ -1398,11 +1508,16 @@ LOOKUP_FUNCS = {
     "url": lookup_url,
     "wallet": lookup_wallet,
     "iban": lookup_iban,
+    "taxid": _lookup_taxid,
+    "company": _lookup_company,
+    "hash": _lookup_hash,
+    "plate": _lookup_plate,
+    "vin": _lookup_vin,
 }
 
 
 async def investigate(target: str, type_: str | None = None,
-                      lang: str = "el") -> dict:
+                      lang: str = "el", country: str | None = None) -> dict:
     """Run a lookup; result chrome is in ``lang`` (el default, or en).
 
     The result records the language it was produced in (``result["lang"]``)
@@ -1415,7 +1530,86 @@ async def investigate(target: str, type_: str | None = None,
             "Δώσε στόχο έως 2048 χαρακτήρες.", lang))
     resolved = type_ if type_ in TYPES else detect_type(target)
     try:
-        result = await LOOKUP_FUNCS[resolved](target)
+        if resolved == "plate":
+            result = await _lookup_plate(target, country)
+        else:
+            result = await LOOKUP_FUNCS[resolved](target)
     except LookupError_ as e:
         raise LookupError_(i18n.translate_text(str(e), lang)) from e
-    return i18n.translate_result(result, lang)
+    result["source_status"] = _source_status(result)
+    result["next_steps"] = _next_steps(result)
+    translated = i18n.translate_result(result, lang)
+    if lang == "en":
+        for step in translated.get("next_steps", []):
+            step["label"] = i18n.translate_text(step.get("label", ""), lang)
+            step["detail"] = i18n.translate_text(step.get("detail", ""), lang)
+        for src in translated.get("source_status", []):
+            src["name"] = i18n.translate_text(src.get("name", ""), lang)
+    return translated
+
+
+def _source_status(result: dict) -> list[dict]:
+    """Per-source badges: answered / failed-unknown / link-only / local."""
+    caveats = " ".join(result.get("caveats", []))
+    out = []
+    for source in result.get("sources", []):
+        core = source.split("(")[0].strip()
+        if "σύνδεσμ" in source or "χειροκίνητ" in source:
+            status = "link-only"
+        elif "τοπικά" in source:
+            status = "local"
+        elif core and core in caveats and "δεν απάντησε" in caveats:
+            status = "failed"
+        else:
+            status = "answered"
+        out.append({"name": source, "status": status})
+    return out
+
+
+_NEXT_STEP_TEXT = {
+    "phone": ("Έλεγξε τον τρέχοντα πάροχο (foritotita.gr)",
+              "Για ελληνικούς αριθμούς κατάγραψε χειροκίνητα πάροχο φορητότητας/αρχικής εκχώρησης."),
+    "url": ("Καταγραφή ως αποδεικτικό",
+            "Διατήρησε HTML/screenshot με SHA-256 πριν αλλάξει η σελίδα."),
+    "domain": ("Έρευνα IP/υποτομέων",
+               "Τρέξε pivots για A/AAAA και υποτομείς από πιστοποιητικά."),
+    "email": ("Έρευνα domain και username",
+              "Το domain και το τοπικό μέρος είναι pivots υψηλής αξίας."),
+    "username": ("Επαλήθευση προφίλ χειροκίνητα",
+                 "Τα «πιθανά» προφίλ χρειάζονται χειροκίνητη επιβεβαίωση ταυτότητας."),
+    "ip": ("Έλεγχος hostnames/abuse επαφής",
+           "Reverse DNS και επαφή abuse οδηγούν σε πάροχο/υποδομή."),
+    "wallet": ("Ακολουθία αντισυμβαλλομένων",
+               "Οι αντισυμβαλλόμενοι είναι pivots· διεύθυνση δεν ταυτοποιεί πρόσωπο."),
+    "iban": ("Διασταύρωση με έγγραφα υπόθεσης",
+             "Το mod-97 δεν αποδεικνύει ύπαρξη λογαριασμού ή κάτοχο."),
+    "taxid": ("Έρευνα εταιρείας/ΓΕΜΗ",
+              "Από την επωνυμία VIES τρέξε έρευνα εταιρείας και χειροκίνητο ΓΕΜΗ."),
+    "company": ("Έρευνα ΑΦΜ/VAT",
+                "Εντόπισε ΑΦΜ από ΓΕΜΗ/έγγραφα και επαλήθευσέ το στο VIES."),
+    "plate": ("Έλεγχος OpenCar/επίσημης πηγής χώρας",
+              "Κατάγραψε χειροκίνητα κατάσταση/ασφάλιση/ΚΤΕΟ· η πινακίδα δεν ταυτοποιεί κάτοχο."),
+    "vin": ("Διασταύρωση VIN με έγγραφα/πινακίδα",
+            "Σύγκρινε το VIN με άδεια κυκλοφορίας και φυσική σήμανση οχήματος."),
+    "hash": ("Ταύτιση και δημόσιες βάσεις",
+             "Έλεγξε ταύτιση σε αποθηκευμένο υλικό και VirusTotal/MalwareBazaar χειροκίνητα."),
+    "image": ("Reverse image search",
+              "Χειροκίνητος έλεγχος Lens/TinEye/Yandex και τεκμηρίωση EXIF ως ένδειξης."),
+    "file": ("Ταύτιση hash",
+             "Αναζήτησε το SHA-256 σε αποθηκευμένο υλικό και δημόσιες βάσεις."),
+}
+
+
+def _next_steps(result: dict) -> list[dict]:
+    steps = []
+    text = _NEXT_STEP_TEXT.get(result.get("type", ""))
+    if text:
+        steps.append({"label": text[0], "detail": text[1], "priority": 1})
+    for entity in (result.get("entities") or [])[1:4]:
+        steps.append({
+            "label": f"Pivot: {entity.get('type')} {entity.get('value')}",
+            "detail": "Σχετική οντότητα από τα ευρήματα — τρέξε την ως ξεχωριστή έρευνα στην ίδια υπόθεση.",
+            "priority": 2,
+            "pivot_type": entity.get("type"), "pivot_value": entity.get("value"),
+        })
+    return steps

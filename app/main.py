@@ -1,4 +1,4 @@
-"""OSINT Investigator v2.3 — FastAPI application.
+"""OSINT Investigator v2.4 — FastAPI application.
 
 Local-first (per investigator computer):  python run_local.py
 Server/Docker:  python -m app.main   (HOST/PORT env, default 0.0.0.0:3000)
@@ -53,6 +53,9 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
+    if request.headers.get("x-forwarded-proto", "").lower() == "https" or \
+            request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
         "script-src 'self'; connect-src 'self'; frame-ancestors 'none'"
@@ -276,6 +279,10 @@ class CaseIn(BaseModel):
     description: str = Field(default="", max_length=4000)
     status: str = Field(default="ανοικτή", max_length=50)
     legal_basis: str = Field(default="", max_length=1000)
+    priority: str = Field(default="κανονική", max_length=30)
+    investigator_name: str = Field(default="", max_length=200)
+    investigator_unit: str = Field(default="", max_length=200)
+    executive_summary: str = Field(default="", max_length=8000)
 
 
 class InvestigateIn(BaseModel):
@@ -284,6 +291,8 @@ class InvestigateIn(BaseModel):
     case_id: int | None = None
     confidence: str = Field(default="ανεπιβεβαίωτο", max_length=30)
     lang: str = Field(default="el", max_length=5)
+    force: bool = False
+    country: str | None = Field(default=None, max_length=2)
 
 
 class NoteIn(BaseModel):
@@ -304,6 +313,68 @@ class LinkIn(BaseModel):
 class BulkIn(BaseModel):
     text: str = Field(max_length=20000)
     case_id: int | None = None
+    lang: str = Field(default="el", max_length=5)
+
+
+class AssignIn(BaseModel):
+    case_id: int | None = None
+
+
+class FlagIn(BaseModel):
+    value: bool = True
+
+
+class StarIn(BaseModel):
+    label: str = Field(max_length=300)
+    value: str = Field(max_length=2000)
+    confidence: str = Field(default="ανεπιβεβαίωτο", max_length=30)
+    starred: bool = True
+
+
+class ManualCheckIn(BaseModel):
+    source: str = Field(default="foritotita.gr", max_length=100)
+    portability_provider: str = Field(default="", max_length=200)
+    original_provider: str = Field(default="", max_length=200)
+    ported: bool | str = False
+    checked_at: str = Field(default="", max_length=40)
+    checked_date: str = Field(default="", max_length=40)
+    note: str = Field(default="", max_length=2000)
+    # OpenCar / vehicle manual recording (v2.5.0)
+    vehicle_status: str = Field(default="", max_length=100)
+    insured: str = Field(default="", max_length=100)
+    insurance_from: str = Field(default="", max_length=40)
+    insurance_to: str = Field(default="", max_length=40)
+    make: str = Field(default="", max_length=200)
+    model: str = Field(default="", max_length=200)
+    color: str = Field(default="", max_length=100)
+    vin: str = Field(default="", max_length=32)
+    first_registration: str = Field(default="", max_length=40)
+    kteo_result: str = Field(default="", max_length=100)
+    kteo_date: str = Field(default="", max_length=40)
+    kteo_next: str = Field(default="", max_length=40)
+    mileage: str = Field(default="", max_length=40)
+
+
+class QuickIn(BaseModel):
+    target: str = Field(min_length=1, max_length=2048)
+    type: str | None = Field(default=None, max_length=20)
+    country: str | None = Field(default=None, max_length=2)
+    lang: str = Field(default="el", max_length=5)
+
+
+class QuickSaveIn(BaseModel):
+    target: str = Field(min_length=1, max_length=2048)
+    type: str | None = Field(default=None, max_length=20)
+    country: str | None = Field(default=None, max_length=2)
+    case_id: int | None = None
+    new_case_title: str = Field(default="", max_length=200)
+    confidence: str = Field(default="ανεπιβεβαίωτο", max_length=30)
+    lang: str = Field(default="el", max_length=5)
+    manual_checks: list[ManualCheckIn] = Field(default_factory=list, max_length=5)
+
+
+class DeepPivotIn(BaseModel):
+    confirm_count: int = Field(default=-1, ge=-1, le=100)
     lang: str = Field(default="el", max_length=5)
 
 
@@ -365,17 +436,31 @@ def setup(body: LoginIn):
 def login(body: LoginIn, request: Request):
     if not auth.auth_enabled():
         return {"ok": True, "user": current_user(request)}
-    rate_check(f"login:{request.client.host if request.client else '?'}", cost=2)
+    ip = request.client.host if request.client else "?"
+    rate_check(f"login:{ip}", cost=2)
+    # Stricter failed-login lockout per IP+username: 10 failures / 15 min.
+    fail_key = f"loginfail:{ip}:{body.username[:64].lower()}"
+    now = time.time()
+    fails = _rate[fail_key]
+    while fails and fails[0] < now - 900:
+        fails.popleft()
+    if len(fails) >= 10:
+        raise HTTPException(429, "Πολλές αποτυχημένες προσπάθειες σύνδεσης. "
+                                 "Περίμενε 15 λεπτά και ξαναδοκίμασε.")
     user = auth.authenticate(body.username, body.password)
     if user is None:
+        fails.append(now)
         db.audit(body.username[:64], "login_failed")
         raise HTTPException(401, "Λάθος όνομα χρήστη ή κωδικός.")
+    fails.clear()
     token = auth.create_session(user["id"])
     db.audit(user["username"], "login")
     response = JSONResponse({"ok": True, "user": user})
     response.set_cookie(
         "session", token, httponly=True, samesite="lax", max_age=7 * 24 * 3600,
-        secure=os.environ.get("COOKIE_SECURE", "").lower() in ("true", "1", "yes"),
+        secure=(os.environ.get("COOKIE_SECURE", "").lower() in ("true", "1", "yes")
+                or request.headers.get("x-forwarded-proto", "").lower() == "https"
+                or request.url.scheme == "https"),
     )
     return response
 
@@ -431,10 +516,14 @@ def create_case(body: CaseIn, request: Request):
     now = db.utcnow()
     with db.connect() as conn:
         cur = conn.execute(
-            """INSERT INTO cases (title, reference, description, status, legal_basis, created_by, created_at, updated_at)
-               VALUES (?,?,?,?,?,?,?,?)""",
+            """INSERT INTO cases (title, reference, description, status, legal_basis,
+                   priority, investigator_name, investigator_unit, executive_summary,
+                   created_by, created_at, updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
             (body.title.strip(), body.reference, body.description, body.status,
-             body.legal_basis, user["username"], now, now),
+             body.legal_basis, body.priority, body.investigator_name,
+             body.investigator_unit, body.executive_summary,
+             user["username"], now, now),
         )
         case_id = cur.lastrowid
     db.audit(user["username"], "case_created", case_id=case_id, details=body.title.strip())
@@ -456,10 +545,13 @@ def update_case(case_id: int, body: CaseIn, request: Request):
     get_case_or_404(case_id)
     with db.connect() as conn:
         conn.execute(
-            """UPDATE cases SET title=?, reference=?, description=?, status=?, legal_basis=?, updated_at=?
+            """UPDATE cases SET title=?, reference=?, description=?, status=?, legal_basis=?,
+                   priority=?, investigator_name=?, investigator_unit=?,
+                   executive_summary=?, updated_at=?
                WHERE id=?""",
             (body.title.strip(), body.reference, body.description, body.status,
-             body.legal_basis, db.utcnow(), case_id),
+             body.legal_basis, body.priority, body.investigator_name,
+             body.investigator_unit, body.executive_summary, db.utcnow(), case_id),
         )
     db.audit(user["username"], "case_updated", case_id=case_id,
              details=f"{body.title.strip()} · κατάσταση: {body.status}")
@@ -482,6 +574,61 @@ def add_note(case_id: int, body: NoteIn, request: Request):
     return dict(row)
 
 
+
+def _manual_check_dict(body: ManualCheckIn, actor: str) -> dict:
+    ported = body.ported
+    if isinstance(ported, str):
+        ported = {"yes": True, "no": False}.get(ported.strip().lower(), ported)
+    check = {
+        "source": body.source.strip() or "foritotita.gr",
+        "portability_provider": body.portability_provider.strip(),
+        "original_provider": body.original_provider.strip(),
+        "ported": ported,
+        "checked_at": body.checked_at.strip() or body.checked_date.strip() or db.utcnow(),
+        "checked_date": body.checked_date.strip(),
+        "note": body.note.strip(),
+        "recorded_by": actor, "by": actor,
+        "recorded_at": db.utcnow(), "at": db.utcnow(),
+        "method": "χειροκίνητα καταγεγραμμένο από τον ερευνητή",
+    }
+    for key in ("vehicle_status", "insured", "insurance_from", "insurance_to",
+                "make", "model", "color", "vin", "first_registration",
+                "kteo_result", "kteo_date", "kteo_next", "mileage"):
+        value = getattr(body, key).strip()
+        if value:
+            check[key] = value.upper() if key == "vin" else value
+    return check
+
+
+def _attach_manual_checks(inv: dict, checks_in: list, actor: str) -> dict:
+    if not checks_in:
+        return inv
+    checks = list(inv.get("manual_checks", [])) + [
+        _manual_check_dict(c, actor) for c in checks_in]
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE investigations SET manual_checks_json=? WHERE id=?",
+            (json.dumps(checks, ensure_ascii=False), inv["id"]))
+    for check in checks:
+        vin = (check.get("vin") or "").strip().upper()
+        if vin and inv.get("case_id") is not None:
+            create_pivots([{"type": "vin", "value": vin,
+                            "normalized": entities.normalize_target("vin", vin)}],
+                          inv["case_id"], actor,
+                          source_investigation_id=inv["id"],
+                          source_entity=f"{inv['type']}:{entities.normalize_target(inv['type'], inv['target'])}")
+    db.audit(actor, "manual_check_recorded", case_id=inv.get("case_id"),
+             investigation_id=inv["id"],
+             details="χειροκίνητη καταγραφή αποτελέσματος (OpenCar/foritotita)")
+    with db.connect() as conn:
+        row = conn.execute("SELECT * FROM investigations WHERE id=?",
+                           (inv["id"],)).fetchone()
+    out = db.investigation_to_dict(row)
+    out["seen_before"] = inv.get("seen_before", [])
+    out["pivots"] = inv.get("pivots", [])
+    return out
+
+
 # -------------------------------------------------------------- investigations
 @app.post("/api/investigate")
 async def investigate(body: InvestigateIn, request: Request):
@@ -489,9 +636,29 @@ async def investigate(body: InvestigateIn, request: Request):
     rate_check(f"inv:{user['username']}:{request.client.host if request.client else '?'}")
     if body.case_id is not None:
         get_case_or_404(body.case_id)
+    if not body.force:
+        dup_type = body.type if body.type in lookups.TYPES else lookups.detect_type(body.target)
+        normalized = entities.normalize_target(dup_type, body.target.strip())
+        with db.connect() as conn:
+            row = conn.execute(
+                """SELECT id FROM investigations WHERE case_id IS ?
+                   AND type=? AND normalized_target=? ORDER BY id DESC LIMIT 1"""
+                if body.case_id is None else
+                """SELECT id FROM investigations WHERE case_id=?
+                   AND type=? AND normalized_target=? ORDER BY id DESC LIMIT 1""",
+                (body.case_id, dup_type, normalized)).fetchone()
+        if row is not None:
+            existing = get_investigation(row["id"], request)
+            return JSONResponse(status_code=409, content={
+                "detail": i18n.translate_text(
+                    "Ο στόχος έχει ήδη ερευνηθεί σε αυτή την υπόθεση. "
+                    "Άνοιξε την υπάρχουσα έρευνα ή τρέξε ξανά με επιβεβαίωση.",
+                    request_lang(request, body.lang)),
+                "duplicate": True, "existing": existing})
     try:
         result = await lookups.investigate(body.target, body.type,
-                                          lang=request_lang(request, body.lang))
+                                          lang=request_lang(request, body.lang),
+                                          country=body.country)
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
     except Exception as e:
@@ -499,21 +666,153 @@ async def investigate(body: InvestigateIn, request: Request):
             502, f"Η έρευνα απέτυχε λόγω σφάλματος πηγής/δικτύου ({type(e).__name__}). "
                  "Έλεγξε τη σύνδεση στο διαδίκτυο και ξαναδοκίμασε — δεν καταγράφηκε "
                  "ως «δεν βρέθηκε».")
-    return store_investigation(result, body.case_id, body.confidence, user["username"])
+    inv = store_investigation(result, body.case_id, body.confidence, user["username"])
+    if inv["type"] == "hash":
+        inv["hash_matches"] = hash_matches(inv["target"], exclude_id=inv["id"])
+    return inv
+
+
+@app.post("/api/quick")
+async def quick_search(body: QuickIn, request: Request):
+    """Ephemeral quick search: no case, no stored investigation/history.
+
+    Audit records only that a quick search of a given target *type* ran —
+    never the target value or result content.
+    """
+    user = require_user(request)
+    rate_check(f"quick:{user['username']}:{request.client.host if request.client else '?'}")
+    try:
+        result = await lookups.investigate(
+            body.target, body.type, lang=request_lang(request, body.lang),
+            country=body.country)
+    except lookups.LookupError_ as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(
+            502, f"Η γρήγορη αναζήτηση απέτυχε λόγω σφάλματος πηγής/δικτύου "
+                 f"({type(e).__name__}) — δεν καταγράφηκε ως «δεν βρέθηκε».")
+    db.audit(user["username"], "quick_search",
+             details=f"type={result['type']}")
+    normalized = entities.normalize_target(result["type"], result["target"])
+    pivots = []
+    for entity in result.get("entities", []) or []:
+        if (entity["type"], entities.normalize_target(entity["type"], entity["value"])) \
+                == (result["type"], normalized):
+            continue
+        pivots.append({"type": entity["type"], "value": entity["value"],
+                       "ephemeral": True})
+    return {
+        "id": None, "ephemeral": True, "case_id": None,
+        "target": result["target"], "type": result["type"],
+        "confidence": "ανεπιβεβαίωτο", "result": result,
+        "sources": result.get("sources", []), "sha256": "",
+        "created_by": user["username"], "created_at": db.utcnow(),
+        "seen_before": seen_before(result["type"], result["target"]),
+        "pivots": pivots, "manual_checks": [], "starred_findings": [],
+        "pinned": False, "watched": False,
+    }
+
+
+@app.post("/api/quick/save")
+async def quick_save(body: QuickSaveIn, request: Request):
+    """Save a quick result into a case. The lookup is re-run server-side so
+    the stored evidence/hash is exactly what the server produced."""
+    user = require_write(request)
+    rate_check(f"inv:{user['username']}")
+    case_id = body.case_id
+    if body.new_case_title.strip():
+        now = db.utcnow()
+        with db.connect() as conn:
+            cur = conn.execute(
+                """INSERT INTO cases (title, created_by, created_at, updated_at)
+                   VALUES (?,?,?,?)""",
+                (body.new_case_title.strip(), user["username"], now, now))
+            case_id = cur.lastrowid
+        db.audit(user["username"], "case_created", case_id=case_id,
+                 details=body.new_case_title.strip())
+    if case_id is not None:
+        get_case_or_404(case_id)
+    try:
+        result = await lookups.investigate(
+            body.target, body.type, lang=request_lang(request, body.lang),
+            country=body.country)
+    except lookups.LookupError_ as e:
+        raise HTTPException(400, str(e))
+    inv = store_investigation(result, case_id, body.confidence, user["username"])
+    inv = _attach_manual_checks(inv, body.manual_checks, user["username"])
+    db.audit(user["username"], "quick_saved", case_id=case_id,
+             investigation_id=inv["id"], details=f"type={result['type']}")
+    return inv
+
+
+
+def hash_matches(hash_value: str, exclude_id: int | None = None) -> list[dict]:
+    """Stored investigations/evidence whose payload contains this hash."""
+    needle = hash_value.lower()
+    matches = []
+    with db.connect() as conn:
+        rows = conn.execute(
+            """SELECT id, case_id, type, target, created_at FROM investigations
+               WHERE lower(result_json) LIKE ? ORDER BY id DESC LIMIT 20""",
+            (f"%{needle}%",)).fetchall()
+    for row in rows:
+        if row["id"] != exclude_id:
+            matches.append(dict(row))
+    return matches
+
+
+@app.get("/api/duplicate")
+def duplicate_check(request: Request, target: str, type: str | None = None,
+                    case_id: int | None = None):
+    require_user(request)
+    dup_type = type if type in lookups.TYPES else lookups.detect_type(target)
+    normalized = entities.normalize_target(dup_type, target.strip())
+    with db.connect() as conn:
+        row = conn.execute(
+            """SELECT id FROM investigations WHERE case_id IS ?
+               AND type=? AND normalized_target=? ORDER BY id DESC LIMIT 1"""
+            if case_id is None else
+            """SELECT id FROM investigations WHERE case_id=?
+               AND type=? AND normalized_target=? ORDER BY id DESC LIMIT 1""",
+            (case_id, dup_type, normalized)).fetchone()
+    return {"duplicate": row is not None, "type": dup_type,
+            "existing_id": row["id"] if row else None,
+            "seen_before": seen_before(dup_type, target)}
 
 
 @app.get("/api/investigations")
-def list_investigations(request: Request, case_id: int | None = None, limit: int = 100):
+def list_investigations(request: Request, case_id: int | None = None,
+                        limit: int = 100, unassigned: bool = False,
+                        q: str = "", type: str | None = None,
+                        confidence: str | None = None, pinned: bool = False,
+                        watched: bool = False):
     require_user(request)
     limit = max(1, min(limit, 500))
+    clauses, params = [], []
+    if unassigned:
+        clauses.append("case_id IS NULL")
+    elif case_id is not None:
+        clauses.append("case_id=?")
+        params.append(case_id)
+    if type:
+        clauses.append("type=?")
+        params.append(type)
+    if confidence:
+        clauses.append("confidence=?")
+        params.append(i18n.canonical_confidence(confidence))
+    if pinned:
+        clauses.append("pinned=1")
+    if watched:
+        clauses.append("watched=1")
+    if q.strip():
+        clauses.append("(target LIKE ? OR result_json LIKE ?)")
+        params += [f"%{q.strip()}%", f"%{q.strip()}%"]
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     with db.connect() as conn:
-        if case_id is not None:
-            rows = conn.execute(
-                "SELECT * FROM investigations WHERE case_id=? ORDER BY id DESC LIMIT ?",
-                (case_id, limit)).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT * FROM investigations ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        rows = conn.execute(
+            f"SELECT * FROM investigations{where} "
+            "ORDER BY pinned DESC, id DESC LIMIT ?",
+            (*params, limit)).fetchall()
     return [db.investigation_to_dict(r) for r in rows]
 
 
@@ -524,7 +823,13 @@ def get_investigation(inv_id: int, request: Request):
         row = conn.execute("SELECT * FROM investigations WHERE id=?", (inv_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Η έρευνα δεν βρέθηκε.")
-    return db.investigation_to_dict(row)
+    inv = db.investigation_to_dict(row)
+    inv["seen_before"] = seen_before(inv["type"], inv["target"], exclude_id=inv_id)
+    with db.connect() as conn:
+        inv["watch_history"] = [dict(r) for r in conn.execute(
+            "SELECT * FROM watch_checks WHERE investigation_id=? ORDER BY id DESC",
+            (inv_id,)).fetchall()]
+    return inv
 
 
 @app.put("/api/investigations/{inv_id}/confidence")
@@ -552,6 +857,271 @@ def verify_evidence(inv_id: int, request: Request):
              investigation_id=inv_id, details="hash OK" if match else "HASH MISMATCH")
     return {"id": inv_id, "stored_sha256": inv["sha256"],
             "recomputed_sha256": recomputed, "match": match}
+
+
+# ------------------------------------------- investigator experience (S4-6)
+@app.put("/api/investigations/{inv_id}/case")
+def assign_investigation(inv_id: int, body: AssignIn, request: Request):
+    user = require_write(request)
+    inv = get_investigation(inv_id, request)
+    if body.case_id is not None:
+        get_case_or_404(body.case_id)
+    with db.connect() as conn:
+        conn.execute("UPDATE investigations SET case_id=? WHERE id=?",
+                     (body.case_id, inv_id))
+    db.audit(user["username"], "investigation_assigned", case_id=body.case_id,
+             investigation_id=inv_id,
+             details=f"υπόθεση {inv['case_id']} → {body.case_id}")
+    return get_investigation(inv_id, request)
+
+
+@app.put("/api/investigations/{inv_id}/pin")
+def pin_investigation(inv_id: int, body: FlagIn, request: Request):
+    user = require_write(request)
+    inv = get_investigation(inv_id, request)
+    with db.connect() as conn:
+        conn.execute("UPDATE investigations SET pinned=? WHERE id=?",
+                     (1 if body.value else 0, inv_id))
+    db.audit(user["username"], "investigation_pinned" if body.value
+             else "investigation_unpinned", case_id=inv["case_id"],
+             investigation_id=inv_id)
+    return get_investigation(inv_id, request)
+
+
+@app.put("/api/investigations/{inv_id}/watch")
+def watch_investigation(inv_id: int, body: FlagIn, request: Request):
+    user = require_write(request)
+    inv = get_investigation(inv_id, request)
+    with db.connect() as conn:
+        conn.execute("UPDATE investigations SET watched=? WHERE id=?",
+                     (1 if body.value else 0, inv_id))
+    db.audit(user["username"], "watch_started" if body.value else "watch_stopped",
+             case_id=inv["case_id"], investigation_id=inv_id,
+             details=f"{inv['type']}: {inv['target']}")
+    return get_investigation(inv_id, request)
+
+
+def _flatten_result(result: dict) -> dict[str, str]:
+    flat = {"summary": result.get("summary", "")}
+    for section in result.get("sections", []):
+        for item in section.get("items", []):
+            # Volatile check timestamps must not count as changes.
+            if "Χρόνος ελέγχου" in item.get("label", ""):
+                continue
+            flat[f"{section.get('title', '')} · {item.get('label', '')}"] = \
+                str(item.get("value", ""))
+    return flat
+
+
+@app.post("/api/investigations/{inv_id}/recheck")
+async def recheck_investigation(inv_id: int, request: Request):
+    """Manual watch re-check: rerun lookup, diff key fields, store history.
+    The stored original investigation is never overwritten."""
+    user = require_write(request)
+    rate_check(f"inv:{user['username']}")
+    inv = get_investigation(inv_id, request)
+    if inv["type"] in ("image", "file"):
+        raise HTTPException(400, "Επανέλεγχος δεν υποστηρίζεται για αρχεία/εικόνες.")
+    lang = inv["result"].get("lang", "el")
+    try:
+        fresh = await lookups.investigate(inv["target"], inv["type"], lang=lang)
+    except lookups.LookupError_ as e:
+        raise HTTPException(400, str(e))
+    old_flat, new_flat = _flatten_result(inv["result"]), _flatten_result(fresh)
+    diff = []
+    for key in sorted(set(old_flat) | set(new_flat)):
+        if old_flat.get(key) != new_flat.get(key):
+            diff.append({"field": key, "before": old_flat.get(key, ""),
+                         "after": new_flat.get(key, "")})
+    changed = bool(diff)
+    summary = (f"{len(diff)} αλλαγές" if changed else "Χωρίς αλλαγές")
+    with db.connect() as conn:
+        cur = conn.execute(
+            """INSERT INTO watch_checks
+               (investigation_id, case_id, checked_at, checked_by, changed,
+                diff_json, summary) VALUES (?,?,?,?,?,?,?)""",
+            (inv_id, inv["case_id"], db.utcnow(), user["username"],
+             1 if changed else 0, json.dumps(diff, ensure_ascii=False), summary))
+        check_id = cur.lastrowid
+    db.audit(user["username"], "watch_rechecked", case_id=inv["case_id"],
+             investigation_id=inv_id, details=summary)
+    return {"id": check_id, "investigation_id": inv_id, "changed": changed,
+            "diff": diff, "summary": summary, "checked_at": db.utcnow()}
+
+
+@app.put("/api/investigations/{inv_id}/star")
+def star_finding(inv_id: int, body: StarIn, request: Request):
+    user = require_write(request)
+    inv = get_investigation(inv_id, request)
+    findings = [f for f in inv.get("starred_findings", [])
+                if not (f.get("label") == body.label and f.get("value") == body.value)]
+    if body.starred:
+        findings.append({"label": body.label, "value": body.value,
+                         "confidence": i18n.canonical_confidence(body.confidence),
+                         "starred_by": user["username"],
+                         "starred_at": db.utcnow()})
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE investigations SET starred_findings_json=? WHERE id=?",
+            (json.dumps(findings, ensure_ascii=False), inv_id))
+    db.audit(user["username"], "finding_starred" if body.starred else "finding_unstarred",
+             case_id=inv["case_id"], investigation_id=inv_id,
+             details=f"{body.label}: {body.value[:160]}")
+    return get_investigation(inv_id, request)
+
+
+@app.post("/api/investigations/{inv_id}/manual-checks")
+def add_manual_check(inv_id: int, body: ManualCheckIn, request: Request):
+    """Structured manual result (e.g. foritotita.gr — CAPTCHA, never auto)."""
+    user = require_write(request)
+    inv = get_investigation(inv_id, request)
+    check = _manual_check_dict(body, user["username"])
+    checks = list(inv.get("manual_checks", [])) + [check]
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE investigations SET manual_checks_json=? WHERE id=?",
+            (json.dumps(checks, ensure_ascii=False), inv_id))
+    db.audit(user["username"], "manual_check_recorded", case_id=inv["case_id"],
+             investigation_id=inv_id,
+             details=f"{check['source']}: χειροκίνητη καταγραφή αποτελέσματος")
+    return get_investigation(inv_id, request)
+
+
+@app.post("/api/cases/{case_id}/deep-pivot")
+async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
+    """Run all pending pivots of a case one level deep (count confirmed)."""
+    user = require_write(request)
+    get_case_or_404(case_id)
+    pending = case_pivots(case_id, status="pending")
+    if body.confirm_count != len(pending):
+        return {"needs_confirmation": True, "pending": len(pending),
+                "pivots": [{"id": p["id"], "type": p["type"],
+                            "value": p["value"]} for p in pending]}
+    rate_check(f"bulk:{user['username']}", cost=max(1, len(pending)))
+    results = []
+    for pivot in pending[:30]:
+        try:
+            if pivot["type"] == "url":
+                evidence = await run_capture(
+                    pivot["value"], case_id, "Deep pivot",
+                    user["username"], lang=request_lang(request, body.lang))
+                results.append({"pivot_id": pivot["id"], "ok": True,
+                                "evidence_id": evidence["id"]})
+                inv_id = None
+            else:
+                result = await lookups.investigate(
+                    pivot["value"], pivot["type"],
+                    lang=request_lang(request, body.lang))
+                inv = store_investigation(result, case_id, "ανεπιβεβαίωτο",
+                                          user["username"])
+                inv_id = inv["id"]
+                results.append({"pivot_id": pivot["id"], "ok": True,
+                                "investigation_id": inv_id})
+            with db.connect() as conn:
+                conn.execute(
+                    """UPDATE pivots SET status='investigated',
+                       investigated_investigation_id=?, updated_at=? WHERE id=?""",
+                    (inv_id, db.utcnow(), pivot["id"]))
+        except Exception as e:
+            results.append({"pivot_id": pivot["id"], "ok": False,
+                            "error": str(e)})
+        await asyncio.sleep(0.2)
+    db.audit(user["username"], "deep_pivot_run", case_id=case_id,
+             details=f"{sum(1 for r in results if r['ok'])}/{len(results)} pivots")
+    return {"needs_confirmation": False, "total": len(results),
+            "succeeded": sum(1 for r in results if r["ok"]), "results": results}
+
+
+def case_integrity(case_id: int) -> dict:
+    investigations = case_investigations(case_id)
+    evidence = case_evidence(case_id)
+    items = []
+    for inv in investigations:
+        recomputed = db.canonical_hash(inv["result"])
+        items.append({"label": f"[{inv['id']}] {inv['type']}: {inv['target']}",
+                      "sha256": inv["sha256"],
+                      "recomputed_sha256": recomputed,
+                      "match": recomputed == inv["sha256"]})
+    for ev in evidence:
+        folder = db.data_dir() / "evidence" / str(ev["id"])
+        for name, stored in (("page.html", ev["html_sha256"]),
+                             ("text.txt", ev["text_sha256"]),
+                             ("screenshot.png", ev["screenshot_sha256"])):
+            if not stored:
+                continue
+            path = folder / name
+            recomputed = capture.sha256_hex(path.read_bytes()) if path.exists() else ""
+            items.append({"label": f"Καταγραφή web #{ev['id']} {name}",
+                          "sha256": stored, "recomputed_sha256": recomputed,
+                          "match": bool(recomputed) and recomputed == stored})
+    passed = sum(1 for i in items if i["match"])
+    ok = passed == len(items)
+    return {"case_id": case_id, "checked_at": db.utcnow(),
+            "total": len(items), "passed": passed, "ok": ok,
+            "match": ok, "items": items,
+            "summary": (f"Ακεραιότητα: {passed}/{len(items)} hashes ταιριάζουν"
+                        if ok else
+                        f"Ακεραιότητα: {passed}/{len(items)} — ΑΝΑΝΤΙΣΤΟΙΧΙΑ")}
+
+
+@app.post("/api/cases/{case_id}/integrity")
+def integrity_check(case_id: int, request: Request):
+    user = require_user(request)
+    get_case_or_404(case_id)
+    result = case_integrity(case_id)
+    result["summary"] = i18n.translate_text(
+        result["summary"], request_lang(request))
+    db.audit(user["username"], "integrity_checked", case_id=case_id,
+             details=f"{result['passed']}/{result['total']} hashes OK")
+    return result
+
+
+def case_checklist(case_id: int) -> list[dict]:
+    case = get_case_or_404(case_id)
+    investigations = case_investigations(case_id)
+    audit = case_audit(case_id)
+    actions = {a["action"] for a in audit}
+    greek_phones = [i for i in investigations if i["type"] == "phone"
+                    and (i["result"].get("foritotita"))]
+    with db.connect() as conn:
+        watch_count = conn.execute(
+            "SELECT COUNT(*) AS c FROM watch_checks WHERE case_id=?",
+            (case_id,)).fetchone()["c"]
+    return [
+        {"key": "summary", "label": "Εκτελεστική σύνοψη συμπληρωμένη",
+         "done": bool((case.get("executive_summary") or "").strip())},
+        {"key": "findings", "label": "Βασικά ευρήματα σημανσμένα (αστέρια)",
+         "done": any(i.get("starred_findings") for i in investigations)},
+        {"key": "integrity", "label": "Έλεγχος ακεραιότητας εκτελεσμένος",
+         "done": "integrity_checked" in actions},
+        {"key": "export", "label": "Φάκελος/ZIP εξαγόμενος",
+         "done": bool(actions & {"case_exported_zip", "dossier_exported",
+                                 "report_exported"})},
+        {"key": "foritotita",
+         "label": "Αποτέλεσμα foritotita καταγεγραμμένο για ελληνικούς αριθμούς",
+         "done": all(i.get("manual_checks") for i in greek_phones)},
+        {"key": "opencar",
+         "label": "Αποτέλεσμα OpenCar καταγεγραμμένο για ελληνικές πινακίδες",
+         "done": all(i.get("manual_checks") for i in investigations
+                     if i["type"] == "plate"
+                     and (i["result"].get("opencar")))},
+        {"key": "watch", "label": "Παρακολουθούμενα στοιχεία επανελεγμένα",
+         "done": watch_count > 0 or not any(i.get("watched")
+                                            for i in investigations)},
+        {"key": "legal", "label": "Νομική βάση/εξουσιοδότηση καταγεγραμμένη",
+         "done": bool((case.get("legal_basis") or "").strip())},
+    ]
+
+
+@app.get("/api/cases/{case_id}/checklist")
+def checklist(case_id: int, request: Request):
+    require_user(request)
+    get_case_or_404(case_id)
+    lang = request_lang(request)
+    items = [{**i, "label": i18n.translate_text(i["label"], lang)}
+             for i in case_checklist(case_id)]
+    return {"case_id": case_id, "items": items}
+
 
 
 # ------------------------------------------------------------- graph/timeline
@@ -617,7 +1187,7 @@ def add_link(case_id: int, body: LinkIn, request: Request):
     user = require_write(request)
     get_case_or_404(case_id)
     for entity in (body.source_entity, body.target_entity):
-        if not re.match(r"^(username|email|domain|ip|phone|image|url|wallet|iban):.+", entity):
+        if not re.match(r"^(username|email|domain|ip|phone|image|file|url|wallet|iban|taxid|company|hash|plate|vin):.+", entity):
             raise HTTPException(400, "Οι οντότητες έχουν μορφή «τύπος:τιμή», π.χ. email:a@b.gr.")
     with db.connect() as conn:
         conn.execute(
@@ -677,17 +1247,33 @@ def audit_log(request: Request, case_id: int | None = None, limit: int = 200):
 # -------------------------------------------------------------------- report
 @app.get("/api/cases/{case_id}/report")
 def export_report(case_id: int, request: Request, format: str = "html",
-                  lang: str | None = None):
+                  lang: str | None = None, redacted: bool = False):
     lang = request_lang(request, lang)
     user = require_user(request)
     case = get_case_or_404(case_id)
     investigations, notes, audit = case_investigations(case_id), case_notes(case_id), case_audit(case_id)
     evidence = evidence_for_report(case_id)
     fmt = format.lower()
-    if fmt not in ("html", "pdf", "json", "txt"):
-        raise HTTPException(400, "Μορφή αναφοράς: html, pdf, json ή txt.")
-    db.audit(user["username"], "report_exported", case_id=case_id, details=f"μορφή: {fmt}")
-    filename = f"case-{case_id}-report.{fmt}"
+    if fmt not in ("html", "pdf", "json", "txt", "dossier"):
+        raise HTTPException(400, "Μορφή αναφοράς: html, pdf, json, txt ή dossier.")
+    db.audit(user["username"],
+             "dossier_exported" if fmt == "dossier" else "report_exported",
+             case_id=case_id,
+             details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if redacted else ""))
+    filename = f"case-{case_id}-{'dossier' if fmt == 'dossier' else 'report'}.{'html' if fmt == 'dossier' else fmt}"
+    if fmt == "dossier":
+        graph = case_graph(case_id, request)
+        with db.connect() as conn:
+            watch = [dict(r) for r in conn.execute(
+                "SELECT * FROM watch_checks WHERE case_id=? ORDER BY id",
+                (case_id,)).fetchall()]
+        return HTMLResponse(
+            reports.dossier_html(
+                case, investigations, notes, audit, evidence, lang=lang,
+                redacted=redacted, integrity=case_integrity(case_id),
+                checklist=case_checklist(case_id), watch_checks=watch,
+                entities=graph["nodes"]),
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'})
     if fmt == "html":
         return HTMLResponse(reports.report_html(case, investigations, notes, audit, evidence, lang=lang),
                             headers={"Content-Disposition": f'inline; filename="{filename}"'})
@@ -712,24 +1298,43 @@ def evidence_for_report(case_id: int) -> list[dict]:
 
 
 @app.get("/api/cases/{case_id}/export.zip")
-def export_case_zip(case_id: int, request: Request, lang: str | None = None):
+def export_case_zip(case_id: int, request: Request, lang: str | None = None,
+                    redacted: bool = False):
     user = require_user(request)
     lang = request_lang(request, lang)
     case = get_case_or_404(case_id)
     db.audit(user["username"], "case_exported_zip", case_id=case_id,
-             details=f"εξαγωγή ZIP υπόθεσης: {case['title']}")
+             details=f"εξαγωγή ZIP υπόθεσης: {case['title']}"
+                     + (" (ανωνυμοποιημένο)" if redacted else ""))
     investigations, notes, audit = case_investigations(case_id), case_notes(case_id), case_audit(case_id)
     evidence = evidence_for_report(case_id)
-    files: dict[str, bytes] = {
-        "report.html": reports.report_html(case, investigations, notes, audit, evidence, lang=lang).encode(),
-        "report.txt": reports.report_txt(case, investigations, notes, audit, evidence, lang=lang).encode(),
-        "report.json": reports.report_json(case, investigations, notes, audit, evidence, lang=lang).encode(),
-    }
-    try:
-        files["report.pdf"] = reports.report_pdf(case, investigations, notes, audit, evidence, lang=lang)
-    except Exception as e:  # e.g. missing font — ZIP must still succeed
-        files["report-pdf-error.txt"] = i18n.translate_text(
-            f"Η δημιουργία PDF απέτυχε: {e}", lang).encode()
+    graph = case_graph(case_id, request)
+    with db.connect() as conn:
+        watch_rows = [dict(r) for r in conn.execute(
+            "SELECT * FROM watch_checks WHERE case_id=? ORDER BY id",
+            (case_id,)).fetchall()]
+    dossier = reports.dossier_html(
+        case, investigations, notes, audit, evidence, lang=lang,
+        redacted=redacted, integrity=case_integrity(case_id),
+        checklist=case_checklist(case_id), watch_checks=watch_rows,
+        entities=graph["nodes"])
+    if redacted:
+        # A redacted package must not leak the unredacted reports/evidence:
+        # only the masked dossier + manifest leave the system.
+        files: dict[str, bytes] = {"dossier.html": dossier.encode()}
+        evidence = []
+    else:
+        files = {
+            "dossier.html": dossier.encode(),
+            "report.html": reports.report_html(case, investigations, notes, audit, evidence, lang=lang).encode(),
+            "report.txt": reports.report_txt(case, investigations, notes, audit, evidence, lang=lang).encode(),
+            "report.json": reports.report_json(case, investigations, notes, audit, evidence, lang=lang).encode(),
+        }
+        try:
+            files["report.pdf"] = reports.report_pdf(case, investigations, notes, audit, evidence, lang=lang)
+        except Exception as e:  # e.g. missing font — ZIP must still succeed
+            files["report-pdf-error.txt"] = i18n.translate_text(
+                f"Η δημιουργία PDF απέτυχε: {e}", lang).encode()
     for ev in evidence:
         folder = db.data_dir() / "evidence" / str(ev["id"])
         for name in ("page.html", "screenshot.png", "text.txt", "metadata.json"):
@@ -739,6 +1344,7 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None):
     manifest = {
         "case": case,
         "lang": lang,
+        "redacted": redacted,
         "exported_at_utc": db.utcnow(),
         "exported_by": user["username"],
         "investigations": len(investigations),
@@ -764,7 +1370,10 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None):
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for path, data in sorted(files.items()):
             zf.writestr(path, data)
-        zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2)
+        if redacted:
+            manifest_text = reports.mask_identifiers(manifest_text)
+        zf.writestr("manifest.json", manifest_text)
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition":
                              f'attachment; filename="case-{case_id}-export.zip"'})
@@ -809,6 +1418,8 @@ async def image_metadata(request: Request, file: UploadFile = File(...),
         {"label": "Μορφή / διαστάσεις", "value": f"{image.format} · {image.width}×{image.height} px · {image.mode}"},
         {"label": "Μέγεθος", "value": f"{len(data)} bytes"},
         {"label": "SHA-256 αρχείου", "value": file_hash},
+        {"label": "SHA-1 αρχείου", "value": hashlib.sha1(data).hexdigest()},
+        {"label": "MD5 αρχείου", "value": hashlib.md5(data).hexdigest()},
     ]
     exif_items, gps = [], None
     try:
@@ -844,6 +1455,7 @@ async def image_metadata(request: Request, file: UploadFile = File(...),
                 {"label": "Google Lens (χειροκίνητα)", "url": "https://lens.google.com/"},
                 {"label": "TinEye (χειροκίνητα)", "url": "https://tineye.com/"},
                 {"label": "Yandex Images (χειροκίνητα)", "url": "https://yandex.com/images/"},
+                {"label": "Bing Visual Search (χειροκίνητα)", "url": "https://www.bing.com/images/searchbyimage/upload"},
             ]},
         ],
         "caveats": [
@@ -857,6 +1469,70 @@ async def image_metadata(request: Request, file: UploadFile = File(...),
     inv = store_investigation(result, case_id, "ανεπιβεβαίωτο", user["username"])
     db.audit(user["username"], "image_uploaded", case_id=case_id,
              investigation_id=inv["id"], details=f"{file.filename} · sha256 {file_hash[:16]}…")
+    return inv
+
+
+@app.post("/api/file")
+async def file_metadata(request: Request, file: UploadFile = File(...),
+                        case_id: int | None = Form(default=None),
+                        lang: str = Form(default="el")):
+    """Any evidence file: hashes + stored copy; images get EXIF via /api/image."""
+    lang = request_lang(request, lang)
+    user = require_write(request)
+    rate_check(f"img:{user['username']}")
+    if case_id is not None:
+        get_case_or_404(case_id)
+    data = await file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "Το αρχείο ξεπερνά τα 15 MB.")
+    sha256 = hashlib.sha256(data).hexdigest()
+    md5 = hashlib.md5(data).hexdigest()
+    sha1 = hashlib.sha1(data).hexdigest()
+    safe_name = f"{sha256[:16]}-{re.sub(r'[^A-Za-z0-9._-]', '_', file.filename or 'file')}"[:120]
+    (db.data_dir() / "uploads" / safe_name).write_bytes(data)
+    is_image = False
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            is_image = img.format in ("JPEG", "PNG", "TIFF", "WEBP", "GIF", "BMP")
+    except Exception:
+        is_image = False
+    result = {
+        "target": file.filename or safe_name, "type": "file",
+        "summary": f"Αρχείο {len(data)} bytes · SHA-256 {sha256[:16]}…",
+        "sections": [
+            {"title": "Αρχείο αποδεικτικού υλικού", "items": [
+                {"label": "Όνομα αρχείου", "value": file.filename or "—"},
+                {"label": "Μέγεθος", "value": f"{len(data)} bytes"},
+                {"label": "SHA-256 αρχείου", "value": sha256},
+                {"label": "SHA-1 αρχείου", "value": sha1},
+                {"label": "MD5 αρχείου", "value": md5},
+            ], "links": [
+                {"label": "VirusTotal — αναζήτηση hash (χειροκίνητα)",
+                 "url": f"https://www.virustotal.com/gui/file/{sha256}"},
+            ] + ([{"label": "Google Lens (χειροκίνητα)", "url": "https://lens.google.com/"},
+                  {"label": "TinEye (χειροκίνητα)", "url": "https://tineye.com/"},
+                  {"label": "Yandex Images (χειροκίνητα)",
+                   "url": "https://yandex.com/images/"}] if is_image else [])},
+        ],
+        "caveats": [
+            "Το αρχείο αποθηκεύτηκε με το hash του για chain of custody· "
+            "η ταύτιση hash αποδεικνύει ταυτόσημο περιεχόμενο, όχι προέλευση.",
+        ],
+        "sources": ["Μεταδεδομένα αρχείου (hashes)"],
+        "entities": [{"type": "hash", "value": sha256}],
+        "source_status": [{"name": "Μεταδεδομένα αρχείου (hashes)",
+                           "status": "local"}],
+        "next_steps": [{"label": "Ταύτιση hash",
+                        "detail": "Αναζήτησε το SHA-256 σε αποθηκευμένο υλικό και δημόσιες βάσεις.",
+                        "priority": 1}],
+    }
+    result = i18n.translate_result(result, lang)
+    inv = store_investigation(result, case_id, "ανεπιβεβαίωτο",
+                              user["username"], make_pivots=False)
+    inv["hash_matches"] = hash_matches(sha256, exclude_id=inv["id"])
+    db.audit(user["username"], "file_uploaded", case_id=case_id,
+             investigation_id=inv["id"],
+             details=f"{file.filename} · sha256 {sha256[:16]}…")
     return inv
 
 
@@ -888,7 +1564,32 @@ async def bulk_import(body: BulkIn, request: Request):
         raise HTTPException(400, "Μέγιστο 50 στόχοι ανά μαζική εισαγωγή.")
     rate_check(f"bulk:{user['username']}", cost=len(rows))
     results = []
+    seen_keys = set()
     for target, type_ in rows:
+        dup_type = type_ if type_ in lookups.TYPES else lookups.detect_type(target)
+        key = (dup_type, entities.normalize_target(dup_type, target))
+        if key in seen_keys:
+            results.append({"target": target, "ok": True, "duplicate": True,
+                            "type": dup_type,
+                            "summary": i18n.translate_text(
+                                "Διπλή εγγραφή στην ίδια εισαγωγή — παραλείφθηκε", lang)})
+            continue
+        seen_keys.add(key)
+        with db.connect() as conn:
+            existing = conn.execute(
+                """SELECT id FROM investigations WHERE case_id IS ?
+                   AND type=? AND normalized_target=? LIMIT 1"""
+                if body.case_id is None else
+                """SELECT id FROM investigations WHERE case_id=?
+                   AND type=? AND normalized_target=? LIMIT 1""",
+                (body.case_id, dup_type, key[1])).fetchone()
+        if existing is not None:
+            results.append({"target": target, "ok": True, "duplicate": True,
+                            "type": dup_type,
+                            "investigation_id": existing["id"],
+                            "summary": i18n.translate_text(
+                                "Ήδη ερευνημένο στην υπόθεση — παραλείφθηκε", lang)})
+            continue
         try:
             result = await lookups.investigate(target, type_, lang=lang)
             inv = store_investigation(result, body.case_id, "ανεπιβεβαίωτο", user["username"])
@@ -901,7 +1602,10 @@ async def bulk_import(body: BulkIn, request: Request):
         await asyncio.sleep(0.2)  # be polite to public sources
     db.audit(user["username"], "bulk_import", case_id=body.case_id,
              details=f"{sum(1 for r in results if r['ok'])}/{len(results)} επιτυχείς")
-    return {"total": len(results), "succeeded": sum(1 for r in results if r["ok"]), "results": results}
+    return {"total": len(results),
+            "succeeded": sum(1 for r in results if r["ok"] and not r.get("duplicate")),
+            "duplicates": sum(1 for r in results if r.get("duplicate")),
+            "results": results}
 
 
 # ------------------------------------------------------------- web evidence
@@ -1204,7 +1908,7 @@ def global_search(request: Request, q: str = ""):
     # Normalized variants for exact-target highlighting.
     exact_norms = {entities.normalize_target(t, query)
                    for t in ("email", "domain", "username", "phone", "ip", "url",
-                             "wallet", "iban")}
+                             "wallet", "iban", "taxid", "company", "hash")}
     results: list[dict] = []
 
     def add(kind, case_id, case_title, title, context, exact=False, ref_id=None, ts=""):

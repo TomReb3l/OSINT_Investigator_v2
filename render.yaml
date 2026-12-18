@@ -1,0 +1,39 @@
+# Render Blueprint — OSINT Investigator (δοκιμή από τρίτους)
+# ΣΗΜΑΝΤΙΚΟ: το persistent disk απαιτεί paid instance στο Render· στο free
+# tier το filesystem είναι εφήμερο (χάνεται σε redeploy/restart/ύπνο) και η
+# υπηρεσία κοιμάται μετά από ~15 λεπτά αδράνειας. Για πραγματικά δεδομένα
+# υποθέσεων χρησιμοποίησε paid instance με disk (δες DEPLOY.md).
+services:
+  - type: web
+    name: osint-investigator
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: AUTH_ENABLED
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "30"
+      # Secrets: συμπληρώνονται στο Render dashboard, ποτέ στο repo.
+      # Αν μείνουν κενά, ο πρώτος admin δημιουργείται από το setup screen —
+      # κάνε το αμέσως μετά το πρώτο deploy, πριν δώσεις το URL σε δοκιμαστές.
+      - key: ADMIN_USER
+        sync: false
+      - key: ADMIN_PASS
+        sync: false
+      - key: SHODAN_API_KEY
+        sync: false
+      - key: VIRUSTOTAL_API_KEY
+        sync: false
+      - key: HIBP_API_KEY
+        sync: false
+    disk:
+      name: osint-data
+      mountPath: /data
+      sizeGB: 5

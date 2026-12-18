@@ -147,6 +147,17 @@ CREATE TABLE IF NOT EXISTS pivots (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS watch_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    investigation_id INTEGER NOT NULL REFERENCES investigations(id),
+    case_id INTEGER REFERENCES cases(id),
+    checked_at TEXT NOT NULL,
+    checked_by TEXT NOT NULL,
+    changed INTEGER NOT NULL DEFAULT 0,
+    diff_json TEXT NOT NULL DEFAULT '[]',
+    summary TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_watch_inv ON watch_checks(investigation_id);
 CREATE INDEX IF NOT EXISTS idx_pivots_case_status ON pivots(case_id, status);
 CREATE INDEX IF NOT EXISTS idx_evidence_case ON web_evidence(case_id);
 """
@@ -163,6 +174,27 @@ def init_db() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_inv_normalized "
             "ON investigations(normalized_target)")
+        # v2.4.0 additive migrations (Sprint 4-6 parity). Existing rows
+        # keep defaults; stored result_json/sha256 are never rewritten.
+        case_cols = {row[1] for row in conn.execute("PRAGMA table_info(cases)")}
+        for col, ddl in (
+            ("priority", "TEXT NOT NULL DEFAULT 'κανονική'"),
+            ("investigator_name", "TEXT DEFAULT ''"),
+            ("investigator_unit", "TEXT DEFAULT ''"),
+            ("executive_summary", "TEXT DEFAULT ''"),
+        ):
+            if col not in case_cols:
+                conn.execute(f"ALTER TABLE cases ADD COLUMN {col} {ddl}")
+        inv_cols = {row[1] for row in conn.execute(
+            "PRAGMA table_info(investigations)")}
+        for col, ddl in (
+            ("pinned", "INTEGER NOT NULL DEFAULT 0"),
+            ("watched", "INTEGER NOT NULL DEFAULT 0"),
+            ("starred_findings_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("manual_checks_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ):
+            if col not in inv_cols:
+                conn.execute(f"ALTER TABLE investigations ADD COLUMN {col} {ddl}")
         rows = conn.execute(
             "SELECT id, type, target FROM investigations "
             "WHERE normalized_target IS NULL OR normalized_target=''").fetchall()
@@ -210,4 +242,12 @@ def investigation_to_dict(row) -> dict:
     d = dict(row)
     d["result"] = json.loads(d.pop("result_json"))
     d["sources"] = json.loads(d.pop("sources_json"))
+    for key in ("starred_findings_json", "manual_checks_json"):
+        raw = d.pop(key, "[]") or "[]"
+        try:
+            d[key[:-5]] = json.loads(raw)
+        except Exception:
+            d[key[:-5]] = []
+    d["pinned"] = bool(d.get("pinned"))
+    d["watched"] = bool(d.get("watched"))
     return d
