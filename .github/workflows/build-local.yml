@@ -1,0 +1,78 @@
+name: Build local executables
+
+# Χτίζει τοπικά εκτελέσιμα για υπολογιστή ερευνητή:
+# Windows .exe + Linux binary, ως artifacts.
+# Σημείωση: τα εκτελέσιμα δεν είναι υπογεγραμμένα (code signing) —
+# σε Windows εμφανίζεται προειδοποίηση SmartScreen.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: OSINT-Investigator-windows
+            binary: dist/OSINT-Investigator.exe
+          - os: ubuntu-latest
+            artifact: OSINT-Investigator-linux
+            binary: dist/OSINT-Investigator
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          # Core + Playwright package (χωρίς κατέβασμα Chromium:
+          # τοπικά χρησιμοποιείται ο εγκατεστημένος Chrome/Edge).
+          python -m pip install -r requirements-capture.txt
+          python -m pip install pyinstaller==6.11.1
+
+      - name: Run tests
+        shell: bash
+        run: python -m unittest discover -s tests -v
+
+      - name: Build executable
+        shell: bash
+        run: pyinstaller --clean --noconfirm osint-investigator.spec
+
+      - name: Smoke test (health endpoint)
+        shell: bash
+        env:
+          DATA_DIR: ${{ runner.temp }}/osint-smoke-data
+        run: |
+          "${{ matrix.binary }}" --port 3210 --no-browser &
+          APP_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:3210/api/health; then
+              echo
+              echo "Smoke test OK"
+              kill $APP_PID || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Η εφαρμογή δεν απάντησε στο /api/health"
+          kill $APP_PID || true
+          exit 1
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.binary }}
+          if-no-files-found: error
