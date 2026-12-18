@@ -4,6 +4,7 @@ metadata, methodology, findings with confidence, sources, UTC timestamps,
 evidence SHA-256 hashes and an audit summary."""
 from __future__ import annotations
 
+import base64
 import html
 import io
 import json
@@ -17,7 +18,9 @@ METHODOLOGY = (
     "ανάλυση μορφής τηλεφωνικών αριθμών. Δεν έγινε πρόσβαση σε μη δημόσια δεδομένα, δεν "
     "ταυτοποιείται κάτοχος τηλεφώνου/email και δεν εμφανίζονται κωδικοί ή δεδομένα διαρροών. "
     "Κάθε εύρημα φέρει βαθμό βεβαιότητας (επιβεβαιωμένο / πιθανό / ανεπιβεβαίωτο) και hash "
-    "SHA-256 του αποθηκευμένου αποτελέσματος για έλεγχο ακεραιότητας (chain of custody)."
+    "SHA-256 του αποθηκευμένου αποτελέσματος για έλεγχο ακεραιότητας (chain of custody). "
+    "Οι καταγραφές web διατηρούν HTML, κείμενο και screenshot της σελίδας όπως εμφανίστηκε "
+    "τη στιγμή της καταγραφής (UTC), το καθένα με δικό του SHA-256 και manifest hash."
 )
 
 
@@ -42,7 +45,28 @@ def _inv_lines(inv: dict) -> list[str]:
     return lines
 
 
-def report_txt(case: dict, investigations: list, notes: list, audit: list) -> str:
+def _evidence_lines(ev: dict) -> list[str]:
+    return [
+        f"[{ev['id']}] ΚΑΤΑΓΡΑΦΗ WEB — {ev['final_url']}",
+        f"    Τίτλος: {ev.get('title') or '—'}",
+        f"    Ζητήθηκε: {ev['url']} · HTTP {ev.get('status_code')} · "
+        f"Καταγραφή: {ev['captured_at']} (UTC) από {ev['captured_by']}",
+        f"    SHA-256 HTML: {ev.get('html_sha256') or '—'}",
+        f"    SHA-256 screenshot: {ev.get('screenshot_sha256') or '— (μη διαθέσιμο)'}",
+        f"    SHA-256 κειμένου: {ev.get('text_sha256') or '—'}",
+        f"    SHA-256 manifest: {ev.get('manifest_sha256') or '—'}",
+        f"    Σημείωση: {ev.get('note') or '—'}",
+    ]
+
+
+def _public_evidence(evidence: list | None) -> list[dict]:
+    """Evidence dicts without internal filesystem paths, for JSON export."""
+    return [{k: v for k, v in ev.items() if not k.startswith("_")}
+            for ev in (evidence or [])]
+
+
+def report_txt(case: dict, investigations: list, notes: list, audit: list,
+               evidence: list | None = None) -> str:
     out = [
         "OSINT INVESTIGATOR — ΑΝΑΦΟΡΑ ΥΠΟΘΕΣΗΣ",
         "=" * 60,
@@ -61,6 +85,10 @@ def report_txt(case: dict, investigations: list, notes: list, audit: list) -> st
     ]
     for inv in investigations:
         out += _inv_lines(inv) + [""]
+    evidence = evidence or []
+    out += [f"ΑΠΟΔΕΙΚΤΙΚΟ ΥΛΙΚΟ WEB ({len(evidence)})", "-" * 60]
+    for ev in evidence:
+        out += _evidence_lines(ev) + [""]
     out += [f"ΣΗΜΕΙΩΣΕΙΣ ({len(notes)})", "-" * 60]
     for n in notes:
         out.append(f"- [{n['created_at']}] {n['author']}: {n['body']}")
@@ -70,15 +98,18 @@ def report_txt(case: dict, investigations: list, notes: list, audit: list) -> st
     return "\n".join(out) + "\n"
 
 
-def report_json(case: dict, investigations: list, notes: list, audit: list) -> str:
+def report_json(case: dict, investigations: list, notes: list, audit: list,
+                evidence: list | None = None) -> str:
     return json.dumps(
         {"case": case, "methodology": METHODOLOGY, "exported_at_utc": utcnow(),
-         "investigations": investigations, "notes": notes, "audit_log": audit},
+         "investigations": investigations, "web_evidence": _public_evidence(evidence),
+         "notes": notes, "audit_log": audit},
         ensure_ascii=False, indent=2,
     )
 
 
-def report_html(case: dict, investigations: list, notes: list, audit: list) -> str:
+def report_html(case: dict, investigations: list, notes: list, audit: list,
+                evidence: list | None = None) -> str:
     e = html.escape
     inv_html = ""
     for inv in investigations:
@@ -107,6 +138,30 @@ def report_html(case: dict, investigations: list, notes: list, audit: list) -> s
           {sections}
           {f'<p><b>Επιφυλάξεις:</b></p><ul>{caveats}</ul>' if caveats else ''}
           <p class="meta">Πηγές: {e(', '.join(inv.get('sources', [])))}</p>
+        </section>"""
+    evidence = evidence or []
+    evidence_html = ""
+    for ev in evidence:
+        shot_html = ""
+        shot_path = ev.get("_screenshot_path") or ""
+        if shot_path:
+            try:
+                data = Path(shot_path).read_bytes()
+                if len(data) <= 2 * 1024 * 1024:
+                    shot_html = (f'<p><img alt="Screenshot καταγραφής #{ev["id"]}" '
+                                 f'style="max-width:100%;border:1px solid #999" '
+                                 f'src="data:image/png;base64,{base64.b64encode(data).decode()}"></p>')
+            except Exception:
+                shot_html = ""
+        rows = "".join(f"<tr><td>{e(line.split(':', 1)[0].strip())}</td>"
+                       f"<td>{e(line.split(':', 1)[1].strip()) if ':' in line else ''}</td></tr>"
+                       for line in _evidence_lines(ev)[1:])
+        evidence_html += f"""
+        <section class="inv">
+          <h3>[{ev['id']}] Καταγραφή web — {e(ev['final_url'])}</h3>
+          <table>{rows}</table>
+          {shot_html}
+          <p class="meta">Απόσπασμα κειμένου: {e((ev.get('text_excerpt') or '')[:600])}</p>
         </section>"""
     notes_html = "".join(f"<li>[{e(n['created_at'])}] <b>{e(n['author'])}</b>: {e(n['body'])}</li>" for n in notes)
     audit_html = "".join(
@@ -137,20 +192,23 @@ def report_html(case: dict, investigations: list, notes: list, audit: list) -> s
 <h2>Μεθοδολογία</h2><p>{e(METHODOLOGY)}</p>
 <h2>Έρευνες / αποδεικτικό υλικό ({len(investigations)})</h2>
 {inv_html or '<p>Καμία έρευνα.</p>'}
+<h2>Αποδεικτικό υλικό web ({len(evidence)})</h2>
+{evidence_html or '<p>Καμία καταγραφή web.</p>'}
 <h2>Σημειώσεις ({len(notes)})</h2><ul>{notes_html or '<li>—</li>'}</ul>
 <h2>Σύνοψη audit log ({len(audit)} εγγραφές)</h2>
 <table><tr><th>Χρόνος (UTC)</th><th>Χρήστης</th><th>Ενέργεια</th><th>Λεπτομέρειες</th></tr>{audit_html}</table>
 </body></html>"""
 
 
-def report_pdf(case: dict, investigations: list, notes: list, audit: list) -> bytes:
+def report_pdf(case: dict, investigations: list, notes: list, audit: list,
+               evidence: list | None = None) -> bytes:
     """PDF with embedded DejaVu Sans so Greek renders correctly anywhere."""
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.platypus import Image as RLImage, Paragraph, SimpleDocTemplate, Spacer
 
     # Font lookup: bundled assets first, then system DejaVu (Docker image
     # installs fonts-dejavu-core), then FONT_DIR env override. This keeps
@@ -202,6 +260,29 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list) -> by
         story.append(Paragraph(f"[{inv['id']}] {e(inv['type'].upper())} — {e(inv['target'])}", h3))
         for line in _inv_lines(inv)[1:]:
             story.append(Paragraph(e(line.strip()), small))
+        story.append(Spacer(1, 8))
+    evidence = evidence or []
+    story.append(Paragraph(f"Αποδεικτικό υλικό web ({len(evidence)})", h2))
+    for ev in evidence:
+        story.append(Paragraph(f"[{ev['id']}] Καταγραφή web — {e(ev['final_url'])}", h3))
+        for line in _evidence_lines(ev)[1:]:
+            story.append(Paragraph(e(line.strip()), small))
+        shot_path = ev.get("_screenshot_path") or ""
+        if shot_path and Path(shot_path).exists():
+            try:
+                from PIL import Image as PILImage
+                with PILImage.open(shot_path) as img:
+                    width_px, height_px = img.size
+                max_w, max_h = 15 * cm, 18 * cm
+                scale = min(max_w / width_px, max_h / height_px)
+                story.append(Spacer(1, 4))
+                story.append(RLImage(shot_path, width=width_px * scale,
+                                     height=height_px * scale))
+                story.append(Paragraph(
+                    f"Screenshot καταγραφής #{ev['id']} · {e(ev['captured_at'])} (UTC) · "
+                    f"SHA-256: {e(ev.get('screenshot_sha256') or '—')}", small))
+            except Exception:
+                story.append(Paragraph("Screenshot: δεν ήταν δυνατή η ενσωμάτωση στο PDF.", small))
         story.append(Spacer(1, 8))
     story.append(Paragraph(f"Σημειώσεις ({len(notes)})", h2))
     for n in notes:

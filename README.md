@@ -23,6 +23,22 @@ hash ακεραιότητας, audit log, γράφημα οντοτήτων κα
   σταθερού, σύνδεσμοι δημόσιας αναζήτησης και WhatsApp/Telegram/Viber/11888.
 - **Εικόνα** — μεταδεδομένα EXIF/GPS, hash αρχείου, διαστάσεις.
 - **Μαζική εισαγωγή** — έως 50 στόχοι από λίστα/CSV, διαδοχική εκτέλεση με σύνοψη.
+- **Καταγραφή web αποδεικτικού υλικού** — δίνεις URL και η εφαρμογή διατηρεί
+  HTML, ορατό κείμενο και screenshot (Playwright/Chromium) της σελίδας όπως
+  εμφανίστηκε, με τελικό URL μετά από redirects, headers, χρόνο UTC και
+  SHA-256 για κάθε αρχείο + manifest hash. Επαλήθευση hashes με ένα κλικ,
+  λήψη αρχείων, και **εξαγωγή ολόκληρης της υπόθεσης σε ZIP** με manifest.
+  Αν το screenshot αποτύχει (π.χ. δεν υπάρχει browser), η καταγραφή ολοκληρώνεται
+  κανονικά και δηλώνεται ειλικρινά «screenshot μη διαθέσιμο» — ποτέ δεν
+  αποθηκεύεται σελίδα σφάλματος του browser ως αποδεικτικό.
+- **Αυτόματο pivoting** — από κάθε έρευνα και καταγραφή εξάγονται υποψήφιες
+  οντότητες (email, τηλέφωνα, domains, IP, URL, usernames από profile links).
+  Με ένα κλικ τρέχεις έρευνα πάνω τους στην ίδια υπόθεση και συνδέονται στο
+  γράφημα· ό,τι απορρίψεις δεν ξαναπροτείνεται.
+- **Αναζήτηση σε όλες τις υποθέσεις** — στόχοι, οντότητες/pivots, τίτλοι
+  υποθέσεων, σημειώσεις και καταγραφές web, ομαδοποιημένα ανά υπόθεση.
+  Όταν ένας στόχος έχει ξαναερευνηθεί, εμφανίζεται ειδοποίηση
+  «έχει ξαναεμφανιστεί» με υπόθεση και ημερομηνία.
 - Ελληνικές δημόσιες πηγές ως έτοιμοι σύνδεσμοι: ΓΕΜΗ, Διαύγεια, 11888, μητρώο .gr.
 - Προαιρετικές ενσωματώσεις με δικά σου API keys: Shodan (IP), VirusTotal (domain),
   Have I Been Pwned (email — μόνο ονόματα/ημερομηνίες παραβιάσεων). Χωρίς keys
@@ -38,14 +54,27 @@ hash ακεραιότητας, audit log, γράφημα οντοτήτων κα
 - **Γράφημα οντοτήτων** ανά υπόθεση (τηλέφωνο/email/username/domain/IP) με
   χειροκίνητες συνδέσεις, και **χρονολόγιο** γεγονότων.
 - **Αναφορά υπόθεσης** σε HTML (εκτυπώσιμη), **PDF** (ελληνικά με ενσωματωμένη
-  γραμματοσειρά DejaVu), JSON και TXT — με μεθοδολογία, ευρήματα, πηγές, hashes
-  και σύνοψη audit.
+  γραμματοσειρά DejaVu), JSON και TXT — με μεθοδολογία, ευρήματα, πηγές, hashes,
+  ενότητα αποδεικτικού υλικού web (με screenshot στο PDF/HTML) και σύνοψη audit.
+- **Εξαγωγή ZIP υπόθεσης** — αναφορές σε όλες τις μορφές, φάκελοι αποδεικτικών
+  web (`page.html`, `screenshot.png`, `text.txt`, `metadata.json`) και
+  `manifest.json` με SHA-256 για κάθε αρχείο, για παράδοση φακέλου.
 
 **Ασφάλεια:**
 - Λογαριασμοί χρηστών με ρόλους `admin` / `investigator` / `viewer` (μόνο ανάγνωση),
   κωδικοί με PBKDF2-HMAC-SHA256, session cookie HttpOnly/SameSite.
-- Rate limiting, όρια εισόδου/upload, security headers, προστασία SSRF
-  (δεν γίνεται fetch σε αυθαίρετα URL ή ιδιωτικές IP).
+- Rate limiting, όρια εισόδου/upload, security headers.
+- **Προστασία SSRF στην καταγραφή web**: μόνο http/https, χωρίς διαπιστευτήρια
+  στο URL, μπλοκάρισμα localhost/.local/.internal και ιδιωτικών/δεσμευμένων IP
+  (συμπεριλαμβανομένων cloud metadata 169.254.169.254), έλεγχος DNS πριν από
+  κάθε αίτημα και σε κάθε redirect hop, όρια χρόνου/μεγέθους/redirects, και
+  αντίστοιχο φιλτράρισμα subresource αιτημάτων του browser screenshot.
+  Οι μεταβλητές proxy του περιβάλλοντος αγνοούνται σκόπιμα ώστε να μην
+  παρακάμπτουν τους ελέγχους· αν ο server σου βγαίνει μόνο μέσω egress proxy,
+  όρισε ρητά `CAPTURE_PROXY_URL` (τότε ο proxy επιλύει hostnames και πρέπει
+  ο ίδιος να μπλοκάρει ιδιωτικές διευθύνσεις). Παραμένει ένα μικρό παράθυρο
+  DNS-rebinding μεταξύ ελέγχου και σύνδεσης — για εχθρικούς στόχους τρέξε την
+  εφαρμογή σε δίκτυο με egress filtering.
 
 ## Γρήγορη εκκίνηση
 
@@ -57,7 +86,9 @@ docker compose up -d --build
 # 2. Άνοιξε http://localhost:3000 και συνδέσου με τον admin
 ```
 
-Τα δεδομένα (βάση SQLite + ανεβασμένες εικόνες) μένουν στο named volume `osint-data`.
+Τα δεδομένα (βάση SQLite, ανεβασμένες εικόνες, αποδεικτικά web) μένουν στο
+named volume `osint-data`. Η εικόνα Docker περιλαμβάνει Chromium για τα
+screenshots καταγραφής, οπότε είναι μεγαλύτερη (~400 MB επιπλέον).
 
 ### Χωρίς Docker (Python 3.11+)
 
@@ -73,6 +104,15 @@ python -m app.main          # http://localhost:3000
 Αν δεν ορίσεις `ADMIN_USER`/`ADMIN_PASS` και δεν υπάρχουν χρήστες, η πρώτη επίσκεψη
 σου ζητά να δημιουργήσεις τον αρχικό διαχειριστή.
 
+Για screenshots χωρίς Docker χρειάζεται και ο browser του Playwright:
+
+```bash
+playwright install --with-deps chromium   # μία φορά (θέλει sudo για deps)
+```
+
+Χωρίς αυτόν, οι καταγραφές web δουλεύουν κανονικά αλλά χωρίς screenshot.
+Εναλλακτικά όρισε `CHROMIUM_EXECUTABLE_PATH` σε υπάρχον Chromium/Chrome.
+
 ## Ρυθμίσεις (μεταβλητές περιβάλλοντος)
 
 | Μεταβλητή | Προεπιλογή | Περιγραφή |
@@ -86,6 +126,12 @@ python -m app.main          # http://localhost:3000
 | `SHODAN_API_KEY` | — | Προαιρετική ενσωμάτωση Shodan |
 | `VIRUSTOTAL_API_KEY` | — | Προαιρετική ενσωμάτωση VirusTotal |
 | `HIBP_API_KEY` | — | Προαιρετική ενσωμάτωση Have I Been Pwned |
+| `CAPTURE_MAX_BYTES` | `5242880` | Όριο μεγέθους HTML καταγραφής |
+| `CAPTURE_MAX_SCREENSHOT_BYTES` | `10485760` | Όριο μεγέθους screenshot |
+| `CAPTURE_TIMEOUT_SECONDS` | `30` | Timeout καταγραφής web |
+| `CAPTURE_PROXY_URL` | — | Egress proxy μόνο για καταγραφές (βλ. SSRF σημείωση) |
+| `CHROMIUM_EXECUTABLE_PATH` | — | Δικό σου Chromium αντί για του Playwright |
+| `CAPTURE_NO_SANDBOX` | `false` | `true` μόνο αν το Chromium δεν ξεκινά με sandbox |
 
 ## Δημοσίευση πίσω από reverse proxy (HTTPS)
 
@@ -138,6 +184,14 @@ git push -u origin main
 | GET | `/api/cases/{id}/report?format=html\|pdf\|json\|txt` | Αναφορά |
 | POST | `/api/image` | Ανάλυση εικόνας EXIF (multipart) |
 | POST | `/api/bulk` | Μαζική εισαγωγή στόχων |
+| POST | `/api/capture`, `/api/cases/{id}/capture` | Καταγραφή web αποδεικτικού `{url, case_id?, note?}` |
+| GET | `/api/evidence`, `/api/evidence/{id}` | Καταγραφές web |
+| GET | `/api/evidence/{id}/files/{page.html\|screenshot.png\|text.txt\|metadata.json}` | Λήψη αρχείου αποδεικτικού |
+| POST | `/api/evidence/{id}/verify` | Επαλήθευση hashes αποδεικτικού |
+| GET | `/api/pivots` | Προτάσεις pivot (`?case_id=&status=`) |
+| POST | `/api/pivots/{id}/investigate`, `/api/pivots/{id}/dismiss` | Εκτέλεση / απόρριψη pivot |
+| GET | `/api/search?q=` | Αναζήτηση σε όλες τις υποθέσεις |
+| GET | `/api/cases/{id}/export.zip` | Εξαγωγή ZIP υπόθεσης με manifest |
 
 ## Δομή project
 
@@ -147,10 +201,12 @@ app/
   db.py         SQLite σχήμα, audit, canonical SHA-256
   auth.py       Χρήστες, PBKDF2, sessions, bootstrap admin
   lookups.py    Έρευνες username/email/domain/IP/τηλέφωνο
+  capture.py    Καταγραφή web αποδεικτικού (SSRF προστασία, Playwright screenshot)
+  entities.py   Εξαγωγή/κανονικοποίηση οντοτήτων για pivoting & αναζήτηση
   reports.py    Αναφορές HTML/PDF/JSON/TXT
 static/         Ελληνικό UI (HTML/CSS/JS, χωρίς build step, χωρίς CDN)
 assets/fonts/   DejaVu Sans για ελληνικά στα PDF (+ LICENSE.txt)
-data/           Βάση SQLite και uploads (δημιουργούνται αυτόματα, εκτός git)
+data/           Βάση SQLite, uploads και evidence/<id>/ καταγραφές web (εκτός git)
 Dockerfile, docker-compose.yml, requirements.txt, .env.example
 ```
 
@@ -162,6 +218,11 @@ Dockerfile, docker-compose.yml, requirements.txt, .env.example
   δηλώνει και δίνει συνδέσμους χειροκίνητης επαλήθευσης.
 - Γεωεντοπισμός IP κατά προσέγγιση· πάροχος τηλεφώνου μόνο αρχική εκχώρηση
   λόγω φορητότητας.
+- Οι καταγραφές web αφορούν HTML/κείμενο· URL που επιστρέφουν PDF/εικόνα/άλλο
+  binary περιεχόμενο απορρίπτονται με σαφές μήνυμα. Σελίδες που μπλοκάρουν bots
+  καταγράφονται όπως απάντησαν (π.χ. σελίδα 403) με το πραγματικό status.
+- Η εξαγωγή ZIP χτίζεται στη μνήμη· σε υποθέσεις με πολύ μεγάλα αποδεικτικά
+  προτίμησε λήψη ανά αρχείο.
 - Roadmap: TOTP 2FA, PostgreSQL για πολλές ταυτόχρονες ομάδες, προγραμματισμένη
   παρακολούθηση αλλαγών (alerts), εξαγωγή γραφήματος, περισσότερες ελληνικές πηγές.
 

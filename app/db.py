@@ -29,6 +29,7 @@ def data_dir() -> Path:
     d = Path(os.environ.get("DATA_DIR", "data"))
     d.mkdir(parents=True, exist_ok=True)
     (d / "uploads").mkdir(parents=True, exist_ok=True)
+    (d / "evidence").mkdir(parents=True, exist_ok=True)
     return d
 
 
@@ -109,12 +110,82 @@ CREATE TABLE IF NOT EXISTS audit_log (
     investigation_id INTEGER,
     details TEXT DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS web_evidence (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id INTEGER REFERENCES cases(id),
+    url TEXT NOT NULL,
+    final_url TEXT NOT NULL,
+    title TEXT DEFAULT '',
+    status_code INTEGER,
+    content_type TEXT DEFAULT '',
+    headers_json TEXT NOT NULL DEFAULT '{}',
+    redirect_chain_json TEXT NOT NULL DEFAULT '[]',
+    note TEXT DEFAULT '',
+    text_excerpt TEXT DEFAULT '',
+    html_sha256 TEXT DEFAULT '',
+    screenshot_sha256 TEXT DEFAULT '',
+    text_sha256 TEXT DEFAULT '',
+    manifest_sha256 TEXT DEFAULT '',
+    screenshot_status TEXT DEFAULT '',
+    size_bytes INTEGER DEFAULT 0,
+    captured_by TEXT NOT NULL,
+    captured_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pivots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id INTEGER REFERENCES cases(id),
+    source_investigation_id INTEGER REFERENCES investigations(id),
+    source_evidence_id INTEGER REFERENCES web_evidence(id),
+    source_entity TEXT DEFAULT '',
+    type TEXT NOT NULL,
+    value TEXT NOT NULL,
+    normalized TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','investigated','dismissed')),
+    investigated_investigation_id INTEGER REFERENCES investigations(id),
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pivots_case_status ON pivots(case_id, status);
+CREATE INDEX IF NOT EXISTS idx_evidence_case ON web_evidence(case_id);
 """
 
 
 def init_db() -> None:
     with _LOCK, connect() as conn:
         conn.executescript(SCHEMA)
+        # Additive migration for pre-Sprint-1 databases: normalized target
+        # for cross-case "seen before" matching, backfilled once.
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(investigations)")}
+        if "normalized_target" not in columns:
+            conn.execute("ALTER TABLE investigations ADD COLUMN normalized_target TEXT DEFAULT ''")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_inv_normalized "
+            "ON investigations(normalized_target)")
+        rows = conn.execute(
+            "SELECT id, type, target FROM investigations "
+            "WHERE normalized_target IS NULL OR normalized_target=''").fetchall()
+        if rows:
+            from .entities import normalize_target
+            for row in rows:
+                conn.execute(
+                    "UPDATE investigations SET normalized_target=? WHERE id=?",
+                    (normalize_target(row[1], row[2]), row[0]))
+
+
+def evidence_dir(evidence_id: int) -> Path:
+    d = data_dir() / "evidence" / str(int(evidence_id))
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def evidence_to_dict(row) -> dict:
+    d = dict(row)
+    d["headers"] = json.loads(d.pop("headers_json") or "{}")
+    d["redirect_chain"] = json.loads(d.pop("redirect_chain_json") or "[]")
+    d["has_screenshot"] = bool(d.get("screenshot_sha256"))
+    return d
 
 
 def canonical_hash(payload: dict) -> str:

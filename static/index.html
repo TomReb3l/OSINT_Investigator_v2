@@ -28,6 +28,14 @@
 <main id="app" class="hidden">
   <aside>
     <section class="card">
+      <h2>Αναζήτηση σε όλες τις υποθέσεις</h2>
+      <div class="row">
+        <input id="globalsearch" placeholder="τηλέφωνο, email, username, λέξη…" style="flex:3">
+        <button id="runsearch" class="primary">Αναζήτηση</button>
+      </div>
+      <div id="searchresults"></div>
+    </section>
+    <section class="card">
       <h2>Υποθέσεις</h2>
       <div id="caselist"></div>
       <button id="newcasebtn" class="primary" style="width:100%">+ Νέα υπόθεση</button>
@@ -54,7 +62,9 @@
         <button data-report="pdf">PDF</button>
         <button data-report="json">JSON</button>
         <button data-report="txt">TXT</button>
+        <button id="exportzip" class="primary">ZIP υπόθεσης</button>
       </div>
+      <p class="muted">Το ZIP περιέχει αναφορές, αποδεικτικά web και manifest με SHA-256 για κάθε αρχείο.</p>
     </section>
     <section class="card hidden" id="admincard">
       <h2>Χρήστες (admin)</h2>
@@ -103,8 +113,23 @@
       <div id="result"></div>
     </section>
 
+    <section class="card">
+      <h2>Καταγραφή web αποδεικτικού υλικού</h2>
+      <p class="muted">Διατηρεί HTML, κείμενο και screenshot δημόσιας σελίδας με hashes SHA-256,
+        στην ενεργή υπόθεση. Ιδιωτικές/internal διευθύνσεις απορρίπτονται (SSRF προστασία).</p>
+      <div class="row">
+        <input id="captureurl" placeholder="https://…" style="flex:3">
+        <input id="capturenote" placeholder="Σημείωση (προαιρετικά)" style="flex:2">
+        <button id="runcapture" class="primary">Καταγραφή</button>
+      </div>
+      <p id="captureerror" class="error"></p>
+      <div id="captureresult"></div>
+    </section>
+
     <nav class="tabs">
       <button data-tab="investigations" class="active">Έρευνες</button>
+      <button data-tab="evidence">Αποδεικτικά web</button>
+      <button data-tab="pivots">Pivots <span id="pivotcount" class="badge hidden"></span></button>
       <button data-tab="graph">Γράφημα οντοτήτων</button>
       <button data-tab="timeline">Χρονολόγιο</button>
       <button data-tab="notes">Σημειώσεις</button>
@@ -113,6 +138,17 @@
     </nav>
 
     <section class="card tabpane" id="tab-investigations"><div id="invlist"></div></section>
+
+    <section class="card tabpane hidden" id="tab-evidence">
+      <p class="muted">Καταγραφές web της επιλεγμένης υπόθεσης (ή πρόσφατες, χωρίς υπόθεση).</p>
+      <div id="evidencelist"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-pivots">
+      <p class="muted">Οντότητες που εντοπίστηκαν αυτόματα μέσα σε ευρήματα και καταγραφές.
+        «Έρευνα» τις τρέχει στην ίδια υπόθεση και τις συνδέει στο γράφημα.</p>
+      <div id="pivotlist"></div>
+    </section>
 
     <section class="card tabpane hidden" id="tab-graph">
       <p class="muted">Οντότητες της επιλεγμένης υπόθεσης. Κλικ σε κόμβο για τις σχετικές έρευνες.</p>

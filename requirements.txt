@@ -6,3 +6,4 @@ phonenumbers==8.13.52
 Pillow==11.0.0
 reportlab==4.2.5
 python-multipart==0.0.20
+playwright==1.49.1

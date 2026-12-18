@@ -47,6 +47,7 @@ async function init() {
   if (u.role === "admin" && me.auth_enabled) { $("admincard").classList.remove("hidden"); loadUsers(); }
   await loadCases();
   await loadInvestigations();
+  loadEvidence(); loadPivots();
 }
 
 $("authbtn").onclick = async () => {
@@ -120,7 +121,7 @@ function updateActiveCaseLabel(cases) {
 async function refreshCaseViews(cases) {
   await loadCases();
   await loadInvestigations();
-  loadGraph(); loadTimeline(); loadNotes(); loadAudit();
+  loadGraph(); loadTimeline(); loadNotes(); loadAudit(); loadEvidence(); loadPivots();
 }
 
 $("newcasebtn").onclick = () => {
@@ -154,6 +155,10 @@ document.querySelectorAll("[data-report]").forEach((btn) => {
     window.open(`/api/cases/${activeCaseId}/report?format=${btn.dataset.report}`, "_blank");
   };
 });
+$("exportzip").onclick = () => {
+  if (activeCaseId === null) { alert("Επίλεξε πρώτα μια υπόθεση."); return; }
+  window.open(`/api/cases/${activeCaseId}/export.zip`, "_blank");
+};
 
 /* ------------------------------------------------------------ investigate */
 document.querySelectorAll("[data-example]").forEach((btn) => {
@@ -172,7 +177,11 @@ function renderInvestigation(inv) {
     return `<h3>${esc(s.title)}</h3>${rows ? `<table>${rows}</table>` : ""}${links ? `<ul>${links}</ul>` : ""}`;
   }).join("");
   const caveats = (r.caveats || []).map((c) => `<div class="caveat">⚠️ ${esc(c)}</div>`).join("");
-  return `<div class="invitem" style="cursor:default">
+  const seen = (inv.seen_before || []).length ? `<div class="seenbefore">
+    🔁 <b>Έχει ξαναεμφανιστεί:</b> ${inv.seen_before.map((s) =>
+      `έρευνα #${s.id} ${s.case_id ? `στην υπόθεση «${esc(s.case_title || s.case_id)}»` : "χωρίς υπόθεση"} (${esc(s.created_at)} UTC)`).join(" · ")}
+    </div>` : "";
+  return `<div class="invitem" style="cursor:default">${seen}
     <b>[${inv.id}] ${esc(inv.type.toUpperCase())} — ${esc(inv.target)}</b>
     <span class="badge ${esc(inv.confidence)}">${esc(inv.confidence)}</span>
     <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(r.summary || "")}</div>
@@ -187,10 +196,80 @@ function renderInvestigation(inv) {
     </div>
     ${sections}${caveats}
     <p class="muted">Πηγές: ${esc((inv.sources || []).join(", "))}</p>
+    ${(inv.pivots || []).length ? `<h3>Προτεινόμενα pivots (${inv.pivots.length})</h3>
+      ${inv.pivots.map((p) => pivotRow(p)).join("")}` : ""}
   </div>`;
 }
 
+function pivotRow(p) {
+  const statusBadge = p.status === "pending" ? '<span class="badge possible">εκκρεμεί</span>'
+    : p.status === "investigated" ? '<span class="badge found">ερευνήθηκε</span>'
+    : '<span class="badge not-found">απορρίφθηκε</span>';
+  return `<div class="pivotitem" data-pivotrow="${p.id}">
+    <span class="badge">${esc(p.type)}</span> <b>${esc(p.value)}</b> ${statusBadge}
+    <span class="muted">από ${esc(p.source_entity || "—")}</span>
+    ${p.status === "pending" ? `<span class="row" style="display:inline-flex">
+      <button data-pivotrun="${p.id}" class="primary">Έρευνα</button>
+      <button data-pivotdismiss="${p.id}">Απόρριψη</button></span>` : ""}
+    <span data-pivotmsg="${p.id}"></span>
+  </div>`;
+}
+
+function bindPivotActions(container) {
+  container.querySelectorAll("[data-pivotrun]").forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = "Έρευνα…";
+      try {
+        const r = await api(`/api/pivots/${btn.dataset.pivotrun}/investigate`, { method: "POST" });
+        const row = container.querySelector(`[data-pivotrow="${btn.dataset.pivotrun}"]`);
+        if (row) row.outerHTML = pivotRow(r.pivot);
+        if (r.investigation) {
+          $("result").innerHTML = renderInvestigation(r.investigation);
+          bindInvestigationActions($("result"));
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        if (r.evidence) {
+          $("captureresult").innerHTML = renderEvidence(r.evidence);
+          bindEvidenceActions($("captureresult"));
+        }
+        await loadInvestigations(); loadGraph(); loadTimeline(); loadCases();
+        loadEvidence(); loadPivots();
+      } catch (e) {
+        btn.disabled = false; btn.textContent = "Έρευνα";
+        const msg = container.querySelector(`[data-pivotmsg="${btn.dataset.pivotrun}"]`);
+        if (msg) msg.innerHTML = `<span class="error">${esc(e.message)}</span>`;
+      }
+    };
+  });
+  container.querySelectorAll("[data-pivotdismiss]").forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        const p = await api(`/api/pivots/${btn.dataset.pivotdismiss}/dismiss`, { method: "POST" });
+        const row = container.querySelector(`[data-pivotrow="${btn.dataset.pivotdismiss}"]`);
+        if (row) row.outerHTML = pivotRow(p);
+        loadPivots();
+      } catch (e) { alert(e.message); }
+    };
+  });
+}
+
+async function loadPivots() {
+  try {
+    const pivots = await api(activeCaseId
+      ? `/api/pivots?case_id=${activeCaseId}` : "/api/pivots");
+    const pending = pivots.filter((p) => p.status === "pending");
+    const badge = $("pivotcount");
+    badge.textContent = pending.length;
+    badge.classList.toggle("hidden", pending.length === 0);
+    $("pivotlist").innerHTML = pivots.length
+      ? pivots.map((p) => pivotRow(p)).join("")
+      : '<p class="muted">Καμία πρόταση pivot ακόμη. Τρέξε μια έρευνα ή καταγραφή web.</p>';
+    bindPivotActions($("pivotlist"));
+  } catch { /* viewer/auth transitions */ }
+}
+
 function bindInvestigationActions(container) {
+  bindPivotActions(container);
   container.querySelectorAll("[data-verify]").forEach((btn) => {
     btn.onclick = async () => {
       const out = container.querySelector(`[data-verifyresult="${btn.dataset.verify}"]`);
@@ -221,7 +300,7 @@ $("run").onclick = async () => {
       case_id: activeCaseId, confidence: $("confidence").value }) });
     $("result").innerHTML = renderInvestigation(inv);
     bindInvestigationActions($("result"));
-    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases();
+    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots();
   } catch (e) { $("runerror").textContent = e.message; }
   $("run").disabled = false; $("run").textContent = "Έρευνα";
 };
@@ -253,6 +332,8 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
     document.querySelectorAll(".tabpane").forEach((p) =>
       p.classList.toggle("hidden", p.id !== `tab-${btn.dataset.tab}`));
+    if (btn.dataset.tab === "evidence") loadEvidence();
+    if (btn.dataset.tab === "pivots") loadPivots();
     if (btn.dataset.tab === "graph") loadGraph();
     if (btn.dataset.tab === "timeline") loadTimeline();
     if (btn.dataset.tab === "notes") loadNotes();
@@ -262,7 +343,7 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
 
 /* ----------------------------------------------------------------- graph */
 const TYPE_COLORS = { username: "#2f81f7", email: "#3fb950", domain: "#d29922",
-                      ip: "#f85149", phone: "#bc8cff", image: "#39c5cf" };
+                      ip: "#f85149", phone: "#bc8cff", image: "#39c5cf", url: "#ff7b72" };
 async function loadGraph() {
   const box = $("graph");
   if (activeCaseId === null) { box.innerHTML = '<p class="muted">Επίλεξε υπόθεση για γράφημα οντοτήτων.</p>'; return; }
@@ -348,9 +429,10 @@ $("runbulk").onclick = async () => {
     $("bulkresult").innerHTML = `<p><b>${r.succeeded}/${r.total}</b> επιτυχείς</p>` +
       r.results.map((x) => `<div class="invitem" style="cursor:default">
         ${x.ok ? "✓" : "✗"} ${esc(x.target)} ${x.ok
-          ? `<span class="badge">${esc(x.type)}</span> <span class="muted">${esc(x.summary)}</span>`
+          ? `<span class="badge">${esc(x.type)}</span> <span class="muted">${esc(x.summary)}</span>
+             ${(x.seen_before || []).length ? `<div class="seenbefore">🔁 Έχει ξαναεμφανιστεί σε ${x.seen_before.length} προηγούμενη/ες έρευνα/ες.</div>` : ""}`
           : `<span class="error">${esc(x.error)}</span>`}</div>`).join("");
-    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases();
+    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots();
   } catch (e) { $("bulkresult").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
   $("runbulk").disabled = false;
 };
@@ -371,6 +453,110 @@ $("runimage").onclick = async () => {
   } catch (e) { $("imageresult").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
   $("runimage").disabled = false;
 };
+
+/* ------------------------------------------------------------ web evidence */
+function renderEvidence(ev) {
+  const shot = ev.has_screenshot
+    ? `<img class="thumb" alt="Screenshot" src="/api/evidence/${ev.id}/files/screenshot.png">`
+    : `<div class="caveat">📷 Screenshot μη διαθέσιμο: ${esc(ev.screenshot_status || "άγνωστος λόγος")}</div>`;
+  const chain = (ev.redirect_chain || []).map((h) =>
+    `${esc(h.status)} ${esc(h.url)}`).join(" → ");
+  return `<div class="invitem" style="cursor:default">
+    <b>[${ev.id}] Καταγραφή web — ${esc(ev.title || ev.final_url)}</b>
+    <div class="meta">${esc(ev.captured_at)} UTC · ${esc(ev.captured_by)} · HTTP ${esc(ev.status_code)}
+      · ${esc(ev.size_bytes)} bytes</div>
+    <div>Ζητήθηκε: <a href="${esc(ev.url)}" target="_blank" rel="noopener">${esc(ev.url)}</a><br>
+    Τελικό URL: <a href="${esc(ev.final_url)}" target="_blank" rel="noopener">${esc(ev.final_url)}</a></div>
+    ${chain ? `<div class="muted">Ανακατευθύνσεις: ${chain}</div>` : ""}
+    ${ev.note ? `<div>Σημείωση: ${esc(ev.note)}</div>` : ""}
+    ${shot}
+    <div class="hash">SHA-256 HTML: ${esc(ev.html_sha256)}<br>
+    SHA-256 screenshot: ${esc(ev.screenshot_sha256 || "—")}<br>
+    SHA-256 κειμένου: ${esc(ev.text_sha256)}<br>
+    SHA-256 manifest: ${esc(ev.manifest_sha256)}</div>
+    <div class="row" style="margin:.5rem 0">
+      <button data-evverify="${ev.id}">Επαλήθευση hashes</button>
+      <a href="/api/evidence/${ev.id}/files/page.html"><button>page.html</button></a>
+      ${ev.has_screenshot ? `<a href="/api/evidence/${ev.id}/files/screenshot.png"><button>screenshot.png</button></a>` : ""}
+      <a href="/api/evidence/${ev.id}/files/text.txt"><button>text.txt</button></a>
+      <a href="/api/evidence/${ev.id}/files/metadata.json"><button>metadata.json</button></a>
+      <span data-evverifyresult="${ev.id}"></span>
+    </div>
+    <details><summary>Απόσπασμα κειμένου σελίδας</summary>
+      <pre class="excerpt">${esc(ev.text_excerpt || "")}</pre></details>
+    ${(ev.pivots || []).length ? `<h3>Προτεινόμενα pivots (${ev.pivots.length})</h3>
+      ${ev.pivots.map((p) => pivotRow(p)).join("")}` : ""}
+  </div>`;
+}
+
+function bindEvidenceActions(container) {
+  bindPivotActions(container);
+  container.querySelectorAll("[data-evverify]").forEach((btn) => {
+    btn.onclick = async () => {
+      const out = container.querySelector(`[data-evverifyresult="${btn.dataset.evverify}"]`);
+      try {
+        const v = await api(`/api/evidence/${btn.dataset.evverify}/verify`, { method: "POST" });
+        out.innerHTML = v.match ? '<span class="badge found">✓ όλα τα hashes ταιριάζουν</span>'
+          : '<span class="badge" style="color:var(--bad)">✗ ΑΝΑΝΤΙΣΤΟΙΧΙΑ HASH</span>';
+      } catch (e) { out.textContent = e.message; }
+    };
+  });
+}
+
+async function loadEvidence() {
+  try {
+    const rows = await api(activeCaseId
+      ? `/api/evidence?case_id=${activeCaseId}` : "/api/evidence");
+    $("evidencelist").innerHTML = rows.length
+      ? rows.map((ev) => renderEvidence(ev)).join("")
+      : '<p class="muted">Καμία καταγραφή web ακόμη.</p>';
+    bindEvidenceActions($("evidencelist"));
+  } catch { /* viewer/auth transitions */ }
+}
+
+$("runcapture").onclick = async () => {
+  $("captureerror").textContent = "";
+  $("runcapture").disabled = true; $("runcapture").textContent = "Καταγραφή…";
+  try {
+    const ev = await api("/api/capture", { method: "POST", body: JSON.stringify({
+      url: $("captureurl").value, case_id: activeCaseId,
+      note: $("capturenote").value }) });
+    $("captureresult").innerHTML = renderEvidence(ev);
+    bindEvidenceActions($("captureresult"));
+    loadEvidence(); loadPivots(); loadGraph(); loadTimeline(); loadCases();
+  } catch (e) { $("captureerror").textContent = e.message; }
+  $("runcapture").disabled = false; $("runcapture").textContent = "Καταγραφή";
+};
+$("captureurl").addEventListener("keydown", (e) => { if (e.key === "Enter") $("runcapture").click(); });
+
+/* ---------------------------------------------------------- global search */
+const SEARCH_KIND_EL = { case: "Υπόθεση", investigation: "Έρευνα", note: "Σημείωση",
+                         web_evidence: "Καταγραφή web", pivot: "Pivot" };
+async function runGlobalSearch() {
+  const q = $("globalsearch").value.trim();
+  if (q.length < 2) { $("searchresults").innerHTML = '<p class="error">Δώσε τουλάχιστον 2 χαρακτήρες.</p>'; return; }
+  $("searchresults").innerHTML = '<p class="muted">Αναζήτηση…</p>';
+  try {
+    const r = await api(`/api/search?q=${encodeURIComponent(q)}`);
+    if (!r.total) {
+      $("searchresults").innerHTML = `<p class="muted">Κανένα αποτέλεσμα για «${esc(q)}».</p>`;
+      return;
+    }
+    $("searchresults").innerHTML = `<p class="muted">${r.total} αποτελέσματα</p>` +
+      r.groups.map((g) => `<h3>${esc(g.case_title)}</h3>` + g.results.map((x) => `
+        <div class="invitem" style="cursor:default">
+          <span class="badge">${esc(SEARCH_KIND_EL[x.kind] || x.kind)}</span>
+          ${x.exact_match ? '<span class="badge found">ακριβής στόχος</span>' : ""}
+          <b>${esc(x.title)}</b>
+          <div class="meta">${esc(x.ts)} UTC</div>
+          <div>${esc(x.context)}</div>
+        </div>`).join("")).join("");
+  } catch (e) {
+    $("searchresults").innerHTML = `<p class="error">${esc(e.message)}</p>`;
+  }
+}
+$("runsearch").onclick = runGlobalSearch;
+$("globalsearch").addEventListener("keydown", (e) => { if (e.key === "Enter") runGlobalSearch(); });
 
 /* ------------------------------------------------------------------ audit */
 async function loadAudit() {
