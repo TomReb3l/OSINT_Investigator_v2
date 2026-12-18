@@ -31,6 +31,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.paths import VERSION, find_free_port, local_data_dir  # noqa: E402
 
 
+def _force_utf8_stdio() -> None:
+    """Greek console output must never crash startup on Windows.
+
+    A legacy Windows codepage (e.g. cp1252 in Git Bash / CI runners)
+    cannot encode Greek, so printing the banner raised
+    UnicodeEncodeError and the .exe died before serving. Force UTF-8
+    with replacement on stdout/stderr regardless of console codepage.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+_force_utf8_stdio()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="OSINT Investigator — τοπική λειτουργία (127.0.0.1)")

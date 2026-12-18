@@ -1,5 +1,8 @@
 """Unit tests: local-first paths/port/browser discovery + connectivity."""
+import os
 import socket
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,6 +47,20 @@ class LocalDataDirTests(unittest.TestCase):
 
     def test_resource_base_has_static(self):
         self.assertTrue((resource_base() / "static" / "index.html").exists())
+
+
+class ConsoleEncodingTests(unittest.TestCase):
+    def test_greek_banner_survives_cp1252_console(self):
+        # Regression: the Windows .exe died at startup with
+        # UnicodeEncodeError (cp1252) printing the Greek banner.
+        root = Path(__file__).resolve().parent.parent
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+        result = subprocess.run(
+            [sys.executable, "-c",
+             "import run_local; print('τοπική λειτουργία — Διεύθυνση')"],
+            cwd=root, env=env, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(
+            "utf-8", errors="replace"))
 
 
 class FreePortTests(unittest.TestCase):

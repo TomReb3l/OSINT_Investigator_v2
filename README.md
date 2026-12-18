@@ -1,4 +1,4 @@
-# OSINT Investigator v2.2.0 (Python)
+# OSINT Investigator v2.2.1 (Python)
 
 Εργαλείο ερευνών ανοικτών πηγών (OSINT) για επαγγελματίες ερευνητές. Από το
 Sprint 2 τρέχει **τοπικά στον υπολογιστή του κάθε ερευνητή** (Windows/Linux/macOS,

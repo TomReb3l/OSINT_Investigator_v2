@@ -214,30 +214,39 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.platypus import Image as RLImage, Paragraph, SimpleDocTemplate, Spacer
 
-    # Font lookup: bundled assets first, then system DejaVu (Docker image
-    # installs fonts-dejavu-core), then FONT_DIR env override. This keeps
-    # binary font files out of the Git repository.
+    # Font lookup: FONT_DIR override, bundled assets, system DejaVu
+    # (Docker image installs fonts-dejavu-core), then Windows Arial —
+    # the CI-built .exe has no bundled DejaVu (binary fonts stay out of
+    # the Git repository), but every Windows PC ships Arial with Greek.
     import os
+    windir = Path(os.environ.get("WINDIR", r"C:\Windows"))
     candidates = [
-        resource_base() / "assets" / "fonts",
-        Path("/usr/share/fonts/truetype/dejavu"),
-        Path("/usr/share/fonts/dejavu"),
+        (resource_base() / "assets" / "fonts",
+         "DejaVuSans.ttf", "DejaVuSans-Bold.ttf"),
+        (Path("/usr/share/fonts/truetype/dejavu"),
+         "DejaVuSans.ttf", "DejaVuSans-Bold.ttf"),
+        (Path("/usr/share/fonts/dejavu"),
+         "DejaVuSans.ttf", "DejaVuSans-Bold.ttf"),
+        (windir / "Fonts", "arial.ttf", "arialbd.ttf"),
+        (Path("/Library/Fonts"), "Arial.ttf", "Arial Bold.ttf"),
     ]
     if os.environ.get("FONT_DIR"):
-        candidates.insert(0, Path(os.environ["FONT_DIR"]))
-    font_dir = next(
-        (d for d in candidates
-         if (d / "DejaVuSans.ttf").exists() and (d / "DejaVuSans-Bold.ttf").exists()),
+        candidates.insert(
+            0, (Path(os.environ["FONT_DIR"]),
+                "DejaVuSans.ttf", "DejaVuSans-Bold.ttf"))
+    found = next(
+        ((d / normal, d / bold) for d, normal, bold in candidates
+         if (d / normal).exists() and (d / bold).exists()),
         None,
     )
-    if font_dir is None:
+    if found is None:
         raise RuntimeError(
-            "Δεν βρέθηκε γραμματοσειρά DejaVu Sans. Εγκαταστήστε το πακέτο "
-            "fonts-dejavu-core ή τοποθετήστε τα DejaVuSans.ttf / "
-            "DejaVuSans-Bold.ttf στον φάκελο assets/fonts/."
+            "Δεν βρέθηκε γραμματοσειρά με ελληνικά (DejaVu Sans ή Arial). "
+            "Εγκαταστήστε το πακέτο fonts-dejavu-core ή τοποθετήστε τα "
+            "DejaVuSans.ttf / DejaVuSans-Bold.ttf στον φάκελο assets/fonts/."
         )
-    pdfmetrics.registerFont(TTFont("DejaVu", str(font_dir / "DejaVuSans.ttf")))
-    pdfmetrics.registerFont(TTFont("DejaVu-Bold", str(font_dir / "DejaVuSans-Bold.ttf")))
+    pdfmetrics.registerFont(TTFont("DejaVu", str(found[0])))
+    pdfmetrics.registerFont(TTFont("DejaVu-Bold", str(found[1])))
     pdfmetrics.registerFontFamily("DejaVu", normal="DejaVu", bold="DejaVu-Bold")
 
     def style(name, size, leading=None, bold=False, space_after=6):
