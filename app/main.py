@@ -24,9 +24,9 @@ from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
 from pydantic import BaseModel, Field
 
-from . import (auth, capture, connectivity, correlation, db, entities,
-               guide, i18n, keyed_sources, lookups, modules, monitoring,
-               reports)
+from . import (admin_users, auth, capture, connectivity, correlation, db,
+               entities, guide, i18n, keyed_sources, lookups, modules,
+               monitoring, reports, retention)
 from .paths import VERSION, resource_base
 
 BASE = resource_base()
@@ -95,10 +95,18 @@ def current_user(request: Request) -> dict | None:
     return auth.user_for_token(request.cookies.get("session"))
 
 
+_FORCE_CHANGE_ALLOWED = ("/api/me", "/api/auth/change-password",
+                         "/api/auth/logout", "/api/guide", "/api/guide/seen")
+
+
 def require_user(request: Request) -> dict:
     user = current_user(request)
     if user is None:
         raise HTTPException(401, "Απαιτείται σύνδεση.")
+    if user.get("force_password_change") and \
+            request.url.path not in _FORCE_CHANGE_ALLOWED:
+        raise HTTPException(
+            403, "Απαιτείται αλλαγή προσωρινού κωδικού πριν συνεχίσεις.")
     return user
 
 
@@ -127,7 +135,7 @@ def get_case_or_404(case_id: int) -> dict:
 def case_investigations(case_id: int) -> list[dict]:
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT * FROM investigations WHERE case_id=? ORDER BY id", (case_id,)
+            "SELECT * FROM investigations WHERE case_id=? AND COALESCE(deleted_at,'')='' ORDER BY id", (case_id,)
         ).fetchall()
     return [db.investigation_to_dict(r) for r in rows]
 
@@ -171,7 +179,8 @@ def all_investigations() -> list[dict]:
     with db.connect() as conn:
         rows = conn.execute(
             """SELECT i.*, c.title AS case_title FROM investigations i
-               LEFT JOIN cases c ON c.id = i.case_id ORDER BY i.id""").fetchall()
+               LEFT JOIN cases c ON c.id = i.case_id
+               WHERE COALESCE(i.deleted_at,'')='' ORDER BY i.id""").fetchall()
     out = []
     for row in rows:
         d = db.investigation_to_dict(row)
@@ -206,7 +215,7 @@ def seen_before(type_: str, target: str, exclude_id: int | None = None) -> list[
             """SELECT i.id, i.case_id, i.type, i.target, i.created_at, i.created_by,
                       c.title AS case_title
                FROM investigations i LEFT JOIN cases c ON c.id = i.case_id
-               WHERE i.normalized_target=? AND i.type=? ORDER BY i.id DESC LIMIT 20""",
+               WHERE i.normalized_target=? AND i.type=? AND COALESCE(i.deleted_at,'')='' ORDER BY i.id DESC LIMIT 20""",
             (normalized, type_),
         ).fetchall()
     return [dict(r) for r in rows if r["id"] != exclude_id]
@@ -303,8 +312,42 @@ class LoginIn(BaseModel):
 
 class UserIn(BaseModel):
     username: str = Field(max_length=64)
-    password: str = Field(max_length=256)
+    password: str = Field(default="", max_length=256)
     role: str = Field(max_length=32)
+    expires_at: str = Field(default="", max_length=40)
+
+
+class UserRoleIn(BaseModel):
+    role: str = Field(max_length=32)
+
+
+class UserExpiryIn(BaseModel):
+    expires_at: str = Field(default="", max_length=40)
+
+
+class UserDeleteIn(BaseModel):
+    confirm_username: str = Field(max_length=64)
+    data_mode: str = Field(default="keep", max_length=20)
+    transfer_to: str = Field(default="", max_length=64)
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(max_length=256)
+    new_password: str = Field(max_length=256)
+
+
+class PasswordPolicyIn(BaseModel):
+    min_length: int = Field(default=8, ge=8, le=64)
+    expiry_days: int = Field(default=0, ge=0, le=3650)
+
+
+class RetentionIn(BaseModel):
+    enabled: bool = True
+    unassigned_days: int = Field(default=180, ge=7, le=3650)
+    closed_case_days: int = Field(default=730, ge=30, le=7300)
+    warn_days: list[int] = Field(default=[30, 7])
+    trash_days: int = Field(default=30, ge=1, le=365)
+    grace_days: int = Field(default=7, ge=1, le=90)
 
 
 class CaseIn(BaseModel):
@@ -568,22 +611,243 @@ def logout(request: Request):
 @app.get("/api/users")
 def list_users(request: Request):
     require_admin(request)
-    with db.connect() as conn:
-        rows = conn.execute("SELECT id, username, role, active, created_at FROM users ORDER BY id").fetchall()
-    return [dict(r) for r in rows]
+    return admin_users.list_users()
 
 
 @app.post("/api/users")
 def create_user(body: UserIn, request: Request):
     admin = require_admin(request)
     try:
-        user = auth.create_user(body.username, body.password, body.role)
+        return admin_users.create(admin, body.username, body.role,
+                                  body.password, body.expires_at)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:
         raise HTTPException(400, "Το όνομα χρήστη υπάρχει ήδη.")
-    db.audit(admin["username"], "user_created", details=f"{user['username']} ({user['role']})")
-    return user
+
+
+def _admin_user_action(fn):
+    try:
+        return fn()
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/users/{user_id}/reset-password")
+def reset_user_password(user_id: int, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.reset_password(admin, user_id))
+
+
+@app.post("/api/users/{user_id}/disable")
+def disable_user(user_id: int, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.set_active(admin, user_id, False))
+
+
+@app.post("/api/users/{user_id}/enable")
+def enable_user(user_id: int, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.set_active(admin, user_id, True))
+
+
+@app.post("/api/users/{user_id}/revoke-sessions")
+def revoke_user_sessions(user_id: int, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.revoke_sessions(admin, user_id))
+
+
+@app.post("/api/users/{user_id}/unlock")
+def unlock_user(user_id: int, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(lambda: admin_users.unlock(admin, user_id))
+
+
+@app.put("/api/users/{user_id}/role")
+def set_user_role(user_id: int, body: UserRoleIn, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.set_role(admin, user_id, body.role))
+
+
+@app.put("/api/users/{user_id}/expiry")
+def set_user_expiry(user_id: int, body: UserExpiryIn, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.set_expiry(admin, user_id, body.expires_at))
+
+
+@app.delete("/api/users/{user_id}")
+def delete_user(user_id: int, body: UserDeleteIn, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(lambda: admin_users.delete_user(
+        admin, user_id, body.confirm_username, body.data_mode,
+        body.transfer_to))
+
+
+@app.get("/api/users/{user_id}/login-history")
+def user_login_history(user_id: int, request: Request):
+    require_admin(request)
+    users = {u["id"]: u for u in admin_users.list_users()}
+    if user_id not in users:
+        raise HTTPException(404, "Ο χρήστης δεν βρέθηκε.")
+    return admin_users.login_history(users[user_id]["username"])
+
+
+@app.get("/api/admin/users.csv")
+def users_csv(request: Request):
+    require_admin(request)
+    return PlainTextResponse(
+        admin_users.users_csv(), media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=users.csv"})
+
+
+@app.get("/api/settings/password-policy")
+def password_policy_get(request: Request):
+    require_admin(request)
+    return admin_users.get_password_policy()
+
+
+@app.put("/api/settings/password-policy")
+def password_policy_set(body: PasswordPolicyIn, request: Request):
+    admin = require_admin(request)
+    return admin_users.set_password_policy(
+        admin, body.min_length, body.expiry_days)
+
+
+@app.post("/api/auth/change-password")
+def change_password(body: ChangePasswordIn, request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(401, "Απαιτείται σύνδεση.")
+    if not auth.auth_enabled():
+        raise HTTPException(400, "Η αλλαγή κωδικού δεν είναι διαθέσιμη χωρίς σύνδεση.")
+    verified = auth.authenticate(user["username"], body.current_password)
+    if verified is None:
+        raise HTTPException(401, "Λάθος τρέχων κωδικός.")
+    if body.new_password == body.current_password:
+        raise HTTPException(400, "Ο νέος κωδικός πρέπει να διαφέρει από τον τρέχοντα.")
+    try:
+        auth.set_password(user["id"], body.new_password,
+                          force_password_change=False)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    # Keep this session, revoke all others.
+    token_hash = hashlib.sha256(
+        (request.cookies.get("session") or "").encode()).hexdigest()
+    with db.connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE user_id=? AND token_hash<>?",
+                     (user["id"], token_hash))
+    db.audit(user["username"], "password_changed")
+    return {"ok": True, "force_password_change": False}
+
+
+# ------------------------------------------- retention / trash / cleanup
+@app.get("/api/settings/retention")
+def retention_settings(request: Request):
+    user = require_user(request)
+    return {"settings": retention.get_settings(),
+            "can_edit": user.get("role") == "admin",
+            "summary": retention.summary_for(
+                user["username"], user.get("role") == "admin"),
+            "storage": retention.storage_stats()
+            if user.get("role") == "admin" else None}
+
+
+@app.put("/api/settings/retention")
+def retention_settings_set(body: RetentionIn, request: Request):
+    admin = require_admin(request)
+    return {"settings": retention.set_settings(
+        body.model_dump(), admin["username"])}
+
+
+@app.get("/api/settings/retention/preview")
+def retention_preview(request: Request):
+    require_admin(request)
+    return retention.preview()
+
+
+@app.post("/api/settings/retention/run-now")
+def retention_run_now(request: Request):
+    admin = require_admin(request)
+    return retention.run_retention(actor=admin["username"])
+
+
+@app.get("/api/retention/summary")
+def retention_summary(request: Request):
+    user = require_user(request)
+    return retention.summary_for(user["username"],
+                                 user.get("role") == "admin")
+
+
+@app.get("/api/admin/trash")
+def trash_list(request: Request):
+    require_admin(request)
+    return retention.trash_list()
+
+
+@app.post("/api/admin/trash/{inv_id}/restore")
+def trash_restore(inv_id: int, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: retention.restore(admin["username"], inv_id))
+
+
+@app.delete("/api/admin/trash/{inv_id}")
+def trash_purge(inv_id: int, request: Request, force: bool = False):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: retention.purge_one(admin["username"], inv_id, force=force))
+
+
+@app.get("/api/admin/storage")
+def storage_stats(request: Request):
+    require_admin(request)
+    return retention.storage_stats()
+
+
+@app.post("/api/admin/orphan-cleanup")
+def orphan_cleanup(request: Request, dry_run: bool = True):
+    admin = require_admin(request)
+    return retention.orphan_cleanup(admin["username"], dry_run=dry_run)
+
+
+@app.post("/api/admin/vacuum")
+def db_vacuum(request: Request):
+    admin = require_admin(request)
+    return retention.vacuum(admin["username"])
+
+
+@app.put("/api/investigations/{inv_id}/legal-hold")
+def investigation_legal_hold(inv_id: int, body: FlagIn, request: Request):
+    user = require_write(request)
+    inv = get_investigation(inv_id, request)
+    with db.connect() as conn:
+        conn.execute("UPDATE investigations SET legal_hold=? WHERE id=?",
+                     (1 if body.value else 0, inv_id))
+    db.audit(user["username"],
+             "legal_hold_set" if body.value else "legal_hold_released",
+             case_id=inv["case_id"], investigation_id=inv_id)
+    return get_investigation(inv_id, request)
+
+
+@app.put("/api/cases/{case_id}/legal-hold")
+def case_legal_hold(case_id: int, body: FlagIn, request: Request):
+    user = require_write(request)
+    get_case_or_404(case_id)
+    with db.connect() as conn:
+        conn.execute("UPDATE cases SET legal_hold=? WHERE id=?",
+                     (1 if body.value else 0, case_id))
+    db.audit(user["username"],
+             "case_legal_hold_set" if body.value else "case_legal_hold_released",
+             case_id=case_id)
+    return get_case_or_404(case_id)
 
 
 # ------------------------------------------------------ settings: modules
@@ -724,6 +988,7 @@ def dashboard(request: Request):
             "SELECT i.id, i.case_id, i.target, i.type, i.created_at, "
             "i.watched, c.title AS case_title FROM investigations i "
             "LEFT JOIN cases c ON c.id = i.case_id "
+            "WHERE COALESCE(i.deleted_at,'')='' "
             "ORDER BY i.id DESC LIMIT 5").fetchall()]
     pending_correlations = []
     try:
@@ -742,6 +1007,8 @@ def dashboard(request: Request):
             "recent_cases": recent_cases,
             "recent_investigations": recent_invs,
             "unread_notifications": monitoring.unread_count(user["username"]),
+            "retention": retention.summary_for(
+                user["username"], user.get("role") == "admin"),
             "monitoring": monitoring.status()}
 
 
@@ -1082,10 +1349,10 @@ def list_investigations(request: Request, case_id: int | None = None,
                         limit: int = 100, unassigned: bool = False,
                         q: str = "", type: str | None = None,
                         confidence: str | None = None, pinned: bool = False,
-                        watched: bool = False):
+                        watched: bool = False, expiring: bool = False):
     require_user(request)
     limit = max(1, min(limit, 500))
-    clauses, params = [], []
+    clauses, params = ["COALESCE(deleted_at,'')=''"], []
     if unassigned:
         clauses.append("case_id IS NULL")
     elif case_id is not None:
@@ -1110,14 +1377,37 @@ def list_investigations(request: Request, case_id: int | None = None,
             f"SELECT * FROM investigations{where} "
             "ORDER BY pinned DESC, id DESC LIMIT ?",
             (*params, limit)).fetchall()
-    return [db.investigation_to_dict(r) for r in rows]
+    out = [db.investigation_to_dict(r) for r in rows]
+    if expiring:
+        expiring_ids = {i["id"] for i in
+                        retention.preview()["warning"]}
+        out = [i for i in out if i["id"] in expiring_ids]
+    # Attach retention expiry for the history badge.
+    try:
+        from datetime import datetime, timezone
+        settings = retention.get_settings()
+        now = datetime.now(timezone.utc)
+        by_id = {}
+        for row in retention._rows():
+            item = retention.classify(row, settings, now)
+            if item:
+                by_id[item["id"]] = item
+        for inv in out:
+            item = by_id.get(inv["id"])
+            inv["retention"] = (
+                {"expires_at": item["expires_at"],
+                 "days_remaining": item["days_remaining"],
+                 "basis": item["basis"]} if item else None)
+    except Exception:
+        pass
+    return out
 
 
 @app.get("/api/investigations/{inv_id}")
 def get_investigation(inv_id: int, request: Request):
     require_user(request)
     with db.connect() as conn:
-        row = conn.execute("SELECT * FROM investigations WHERE id=?", (inv_id,)).fetchone()
+        row = conn.execute("SELECT * FROM investigations WHERE id=? AND COALESCE(deleted_at,'')=''", (inv_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Η έρευνα δεν βρέθηκε.")
     inv = db.investigation_to_dict(row)

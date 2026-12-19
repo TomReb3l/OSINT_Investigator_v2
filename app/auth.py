@@ -29,19 +29,77 @@ def verify_password(password: str, pass_hash: str, salt: str) -> bool:
     return hmac.compare_digest(candidate, pass_hash)
 
 
-def create_user(username: str, password: str, role: str) -> dict:
+def password_policy() -> dict:
+    """Admin-set policy (app_settings); safe defaults."""
+    try:
+        from . import modules
+        raw = modules.get_setting("password_policy", {}) or {}
+    except Exception:
+        raw = {}
+    out = {"min_length": 8, "expiry_days": 0}
+    if isinstance(raw, dict):
+        try:
+            out["min_length"] = max(8, min(64, int(raw.get("min_length", 8))))
+        except Exception:
+            pass
+        try:
+            out["expiry_days"] = max(0, min(3650, int(raw.get("expiry_days", 0))))
+        except Exception:
+            pass
+    return out
+
+
+def validate_password(password: str) -> None:
+    minimum = password_policy()["min_length"]
+    if len(password or "") < minimum:
+        raise ValueError(f"Ο κωδικός θέλει τουλάχιστον {minimum} χαρακτήρες.")
+
+
+def generate_temp_password() -> str:
+    # Unambiguous-ish, shown once by the admin UI, never stored/audited.
+    return "Osint-" + secrets.token_urlsafe(12)
+
+
+def create_user(username: str, password: str, role: str,
+                force_password_change: bool = False,
+                expires_at: str = "") -> dict:
     if role not in ROLES:
         raise ValueError("Μη έγκυρος ρόλος.")
-    if len(username.strip()) < 3 or len(password) < 8:
-        raise ValueError("Το όνομα χρήστη θέλει ≥3 χαρακτήρες και ο κωδικός ≥8.")
+    if len(username.strip()) < 3:
+        raise ValueError("Το όνομα χρήστη θέλει ≥3 χαρακτήρες.")
+    validate_password(password)
     pass_hash, salt = hash_password(password)
+    now = db.utcnow()
     with db.connect() as conn:
         cur = conn.execute(
-            "INSERT INTO users (username, pass_hash, salt, role, created_at) VALUES (?,?,?,?,?)",
-            (username.strip(), pass_hash, salt, role, db.utcnow()),
+            "INSERT INTO users (username, pass_hash, salt, role, created_at, "
+            "force_password_change, expires_at, password_changed_at) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (username.strip(), pass_hash, salt, role, now,
+             1 if force_password_change else 0, expires_at or "", now),
         )
         user_id = cur.lastrowid
-    return {"id": user_id, "username": username.strip(), "role": role}
+    return {"id": user_id, "username": username.strip(), "role": role,
+            "force_password_change": bool(force_password_change),
+            "expires_at": expires_at or ""}
+
+
+def set_password(user_id: int, password: str,
+                 force_password_change: bool = False) -> None:
+    validate_password(password)
+    pass_hash, salt = hash_password(password)
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE users SET pass_hash=?, salt=?, force_password_change=?, "
+            "password_changed_at=?, failed_logins=0, locked_until='' WHERE id=?",
+            (pass_hash, salt, 1 if force_password_change else 0,
+             db.utcnow(), user_id))
+
+
+def revoke_sessions(user_id: int) -> int:
+    with db.connect() as conn:
+        cur = conn.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+    return cur.rowcount
 
 
 def user_count() -> int:
@@ -62,14 +120,67 @@ def bootstrap_admin() -> None:
         pass  # e.g. password too short; setup flow remains available
 
 
+def _expired(value: str) -> bool:
+    return bool(value) and value <= db.utcnow()
+
+
 def authenticate(username: str, password: str) -> dict | None:
     with db.connect() as conn:
         row = conn.execute(
             "SELECT * FROM users WHERE username=? AND active=1", (username.strip(),)
         ).fetchone()
-    if row is None or not verify_password(password, row["pass_hash"], row["salt"]):
+    if row is None:
         return None
-    return {"id": row["id"], "username": row["username"], "role": row["role"]}
+    keys = row.keys()
+    if "expires_at" in keys and _expired(row["expires_at"] or ""):
+        db.audit(row["username"], "login_denied_expired_account")
+        return None
+    if "locked_until" in keys and _expired(row["locked_until"] or "") is False \
+            and (row["locked_until"] or ""):
+        return None
+    if not verify_password(password, row["pass_hash"], row["salt"]):
+        # DB-level failure counter feeds the admin "locked" state/unlock.
+        try:
+            with db.connect() as conn:
+                conn.execute(
+                    "UPDATE users SET failed_logins=COALESCE(failed_logins,0)+1 "
+                    "WHERE id=?", (row["id"],))
+                fresh = conn.execute(
+                    "SELECT failed_logins FROM users WHERE id=?",
+                    (row["id"],)).fetchone()
+                if fresh and fresh["failed_logins"] >= 10:
+                    until = (datetime.now(timezone.utc)
+                             + timedelta(minutes=15)).strftime(
+                                 "%Y-%m-%dT%H:%M:%SZ")
+                    conn.execute("UPDATE users SET locked_until=? WHERE id=?",
+                                 (until, row["id"]))
+        except Exception:
+            pass
+        return None
+    force = bool(row["force_password_change"]) \
+        if "force_password_change" in keys else False
+    expiry_days = password_policy()["expiry_days"]
+    changed = (row["password_changed_at"] or row["created_at"]) \
+        if "password_changed_at" in keys else row["created_at"]
+    if expiry_days and changed:
+        try:
+            dt = datetime.strptime(changed, "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=timezone.utc)
+            if dt + timedelta(days=expiry_days) <= datetime.now(timezone.utc):
+                force = True
+                with db.connect() as conn:
+                    conn.execute(
+                        "UPDATE users SET force_password_change=1 WHERE id=?",
+                        (row["id"],))
+        except Exception:
+            pass
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE users SET last_login_at=?, failed_logins=0, "
+            "locked_until='' WHERE id=?", (db.utcnow(), row["id"]))
+    return {"id": row["id"], "username": row["username"], "role": row["role"],
+            "force_password_change": force,
+            "expires_at": row["expires_at"] if "expires_at" in keys else ""}
 
 
 def create_session(user_id: int) -> str:
@@ -90,12 +201,18 @@ def user_for_token(token: str | None) -> dict | None:
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     with db.connect() as conn:
         row = conn.execute(
-            """SELECT u.id, u.username, u.role FROM sessions s
-               JOIN users u ON u.id = s.user_id
+            """SELECT u.id, u.username, u.role,
+                      COALESCE(u.force_password_change,0) AS force_password_change,
+                      COALESCE(u.expires_at,'') AS expires_at
+               FROM sessions s JOIN users u ON u.id = s.user_id
                WHERE s.token_hash=? AND s.expires_at > ? AND u.active=1""",
             (token_hash, db.utcnow()),
         ).fetchone()
-    return dict(row) if row else None
+    if row is None or _expired(row["expires_at"] or ""):
+        return None
+    out = dict(row)
+    out["force_password_change"] = bool(out["force_password_change"])
+    return out
 
 
 def destroy_session(token: str | None) -> None:

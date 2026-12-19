@@ -124,7 +124,7 @@ def status() -> dict:
     state = _state()
     with db.connect() as conn:
         watched = conn.execute(
-            "SELECT COUNT(*) AS c FROM investigations WHERE watched=1"
+            "SELECT COUNT(*) AS c FROM investigations WHERE watched=1 AND COALESCE(deleted_at,'')=''"
         ).fetchone()["c"]
     last = state.get("last_cycle_at", "")
     next_at = ""
@@ -364,7 +364,7 @@ def due_investigations(interval_hours: int, limit: int) -> list[dict]:
             "SELECT i.*, MAX(w.checked_at) AS last_checked "
             "FROM investigations i LEFT JOIN watch_checks w "
             "ON w.investigation_id = i.id "
-            "WHERE i.watched=1 AND i.type NOT IN ('image','file') "
+            "WHERE i.watched=1 AND COALESCE(i.deleted_at,'')='' AND i.type NOT IN ('image','file') "
             "GROUP BY i.id "
             "HAVING last_checked IS NULL OR last_checked < ? "
             "ORDER BY (last_checked IS NOT NULL), last_checked, i.id "
@@ -427,6 +427,11 @@ async def _scheduler_loop() -> None:
         try:
             if get_settings()["enabled"]:
                 await run_cycle(actor="system")
+            try:
+                from . import retention
+                await asyncio.to_thread(retention.run_retention, "system", None, True)
+            except Exception:
+                pass
         except Exception as exc:
             try:
                 _save_state(last_error=f"scheduler: {type(exc).__name__}")

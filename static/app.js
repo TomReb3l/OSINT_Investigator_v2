@@ -420,6 +420,62 @@ const I18N = {
     smtp_test: "Δοκιμαστικό email",
     smtp_saved: "Ρυθμίσεις SMTP αποθηκεύτηκαν ✓",
     smtp_pass_set: "κωδικός ορισμένος",
+    admin_temp_password: "Κωδικός (κενό = προσωρινός αυτόματα)",
+    admin_account_expiry: "Λήξη λογαριασμού (προαιρετικά)",
+    admin_users_csv: "Εξαγωγή χρηστών CSV",
+    pw_policy_title: "Πολιτική κωδικού",
+    pw_min_length: "Ελάχιστο μήκος",
+    pw_expiry_days: "Λήξη κωδικού (ημέρες, 0=ποτέ)",
+    pw_policy_save: "Αποθήκευση πολιτικής",
+    pw_policy_saved: "Πολιτική κωδικού αποθηκεύτηκε ✓",
+    user_status_active: "ενεργός", user_status_disabled: "απενεργοποιημένος",
+    user_status_locked: "κλειδωμένος", user_status_expired: "ληγμένος",
+    user_last_login: "τελευταία σύνδεση", user_sessions: "συνεδρίες",
+    user_cases_invs: "{cases} υποθέσεις · {invs} έρευνες",
+    user_reset: "Reset κωδικού", user_disable: "Απενεργοποίηση",
+    user_enable: "Ενεργοποίηση", user_revoke: "Ανάκληση συνεδριών",
+    user_unlock: "Ξεκλείδωμα", user_delete: "Διαγραφή προφίλ",
+    user_history: "Ιστορικό συνδέσεων", user_expiry_btn: "Λήξη λογαριασμού",
+    user_temp_shown: "Προσωρινός κωδικός για {username} (εμφανίζεται μία φορά): {password}",
+    user_delete_confirm: "Πληκτρολόγησε το username «{username}» για επιβεβαίωση διαγραφής:",
+    user_delete_mode: "Δεδομένα χρήστη: keep=διατήρηση ορφανά, transfer=μεταφορά, delete=διαγραφή ερευνών του. Γράψε μία επιλογή:",
+    user_transfer_to: "Μεταφορά υποθέσεων/ερευνών σε username:",
+    user_expiry_prompt: "Λήξη λογαριασμού (YYYY-MM-DD, κενό=καμία):",
+    user_role_prompt: "Νέος ρόλος (admin/investigator/viewer):",
+    user_role_btn: "Ρόλος",
+    change_password_title: "Αλλαγή κωδικού",
+    change_password_btn: "Αλλαγή κωδικού",
+    current_password: "Τρέχων κωδικός",
+    new_password: "Νέος κωδικός",
+    new_password_again: "Νέος κωδικός ξανά",
+    force_change_note: "Χρησιμοποιείς προσωρινό/ληγμένο κωδικό. Άλλαξέ τον για να συνεχίσεις.",
+    password_mismatch: "Οι νέοι κωδικοί δεν ταιριάζουν.",
+    password_changed: "Ο κωδικός άλλαξε ✓",
+    filter_expiring: "Λήγει σύντομα",
+    legal_hold: "⚖️ Legal hold", legal_hold_release: "⚖️ Άρση legal hold",
+    retention_title: "Διατήρηση ερευνών & καθαρισμός",
+    retention_intro: "Ανοικτές υποθέσεις, pinned, αστερισμένα και legal hold δεν διαγράφονται ποτέ αυτόματα. Ειδοποίηση πριν τη λήξη, κάδος μετά.",
+    retention_enabled: "Ενεργή πολιτική",
+    retention_unassigned: "Εκτός υπόθεσης (ημέρες)",
+    retention_closed: "Κλειστή υπόθεση (ημέρες)",
+    retention_trash_days: "Κάδος (ημέρες)",
+    retention_warn: "Προειδοποίηση (ημέρες πριν, π.χ. 30,7)",
+    retention_save: "Αποθήκευση διατήρησης",
+    retention_preview: "Προεπισκόπηση καθαρισμού",
+    retention_run: "Εκτέλεση τώρα",
+    retention_saved: "Πολιτική διατήρησης αποθηκεύτηκε ✓",
+    retention_preview_result: "Προειδοποίηση: {warning} · προς κάδο: {due} · χάρις: {grace} · κάδος: {trash} · οριστική διαγραφή: {purge}",
+    retention_run_result: "Ειδοποιήσεις: {warned} · στον κάδο: {soft} · οριστικά: {purged}",
+    retention_banner: "⏳ {count} έρευνες λήγουν σύντομα — εξήγαγε, μετακίνησε σε ανοικτή υπόθεση, καρφίτσωσε ή βάλε legal hold για να διατηρηθούν.",
+    retention_expires_in: "λήγει σε {days} ημέρες ({date})",
+    trash_title: "Κάδος ερευνών (admin)",
+    trash_restore: "Επαναφορά", trash_purge: "Οριστική διαγραφή",
+    trash_purge_confirm: "Οριστική διαγραφή έρευνας #{id}; Δεν αναιρείται.",
+    storage_title: "Χώρος αποθήκευσης",
+    storage_line: "DB {db} · uploads {uploads} · evidence {evidence} · σύνολο {total}",
+    orphan_cleanup: "Καθαρισμός ορφανών αρχείων",
+    orphan_result: "Ορφανά: {count} ({bytes} bytes), αφαιρέθηκαν: {removed}",
+    vacuum_btn: "VACUUM βάσης",
   },
   en: {
     doc_title: "OSINT Investigator — Investigation Tool",
@@ -819,6 +875,62 @@ const I18N = {
     smtp_test: "Test e-mail",
     smtp_saved: "SMTP settings saved ✓",
     smtp_pass_set: "password set",
+    admin_temp_password: "Password (blank = temporary, auto-generated)",
+    admin_account_expiry: "Account expiry (optional)",
+    admin_users_csv: "Export users CSV",
+    pw_policy_title: "Password policy",
+    pw_min_length: "Minimum length",
+    pw_expiry_days: "Password expiry (days, 0=never)",
+    pw_policy_save: "Save policy",
+    pw_policy_saved: "Password policy saved ✓",
+    user_status_active: "active", user_status_disabled: "disabled",
+    user_status_locked: "locked", user_status_expired: "expired",
+    user_last_login: "last login", user_sessions: "sessions",
+    user_cases_invs: "{cases} cases · {invs} investigations",
+    user_reset: "Reset password", user_disable: "Disable",
+    user_enable: "Enable", user_revoke: "Revoke sessions",
+    user_unlock: "Unlock", user_delete: "Delete profile",
+    user_history: "Login history", user_expiry_btn: "Account expiry",
+    user_temp_shown: "Temporary password for {username} (shown once): {password}",
+    user_delete_confirm: "Type the username “{username}” to confirm deletion:",
+    user_delete_mode: "User data: keep=keep orphaned, transfer=transfer, delete=delete their investigations. Type one option:",
+    user_transfer_to: "Transfer cases/investigations to username:",
+    user_expiry_prompt: "Account expiry (YYYY-MM-DD, blank=none):",
+    user_role_prompt: "New role (admin/investigator/viewer):",
+    user_role_btn: "Role",
+    change_password_title: "Change password",
+    change_password_btn: "Change password",
+    current_password: "Current password",
+    new_password: "New password",
+    new_password_again: "New password again",
+    force_change_note: "You are using a temporary/expired password. Change it to continue.",
+    password_mismatch: "The new passwords do not match.",
+    password_changed: "Password changed ✓",
+    filter_expiring: "Expiring soon",
+    legal_hold: "⚖️ Legal hold", legal_hold_release: "⚖️ Release legal hold",
+    retention_title: "Investigation retention & cleanup",
+    retention_intro: "Open cases, pinned, starred and legal-hold items are never auto-deleted. Warning before expiry, trash afterwards.",
+    retention_enabled: "Policy enabled",
+    retention_unassigned: "Outside a case (days)",
+    retention_closed: "Closed case (days)",
+    retention_trash_days: "Trash (days)",
+    retention_warn: "Warning (days before, e.g. 30,7)",
+    retention_save: "Save retention",
+    retention_preview: "Cleanup preview",
+    retention_run: "Run now",
+    retention_saved: "Retention policy saved ✓",
+    retention_preview_result: "Warning: {warning} · to trash: {due} · grace: {grace} · trash: {trash} · purge: {purge}",
+    retention_run_result: "Warnings: {warned} · to trash: {soft} · purged: {purged}",
+    retention_banner: "⏳ {count} investigations expire soon — export, move to an open case, pin or set legal hold to keep them.",
+    retention_expires_in: "expires in {days} days ({date})",
+    trash_title: "Investigation trash (admin)",
+    trash_restore: "Restore", trash_purge: "Purge permanently",
+    trash_purge_confirm: "Permanently purge investigation #{id}? This cannot be undone.",
+    storage_title: "Storage",
+    storage_line: "DB {db} · uploads {uploads} · evidence {evidence} · total {total}",
+    orphan_cleanup: "Clean orphan files",
+    orphan_result: "Orphans: {count} ({bytes} bytes), removed: {removed}",
+    vacuum_btn: "Database VACUUM",
   },
 };
 
@@ -966,8 +1078,11 @@ function renderUserbox() {
   if (!me || !me.user) return;
   const u = me.user;
   $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(u.username)} · ${esc(u.role)}">${esc(u.username)} · ${esc(u.role)}</span>
-    ${me.auth_enabled ? `<button id="logout" class="logoutbtn">${esc(t("logout"))}</button>` : ""}`;
-  if (me.auth_enabled) $("logout").onclick = async () => { await api("/api/auth/logout", { method: "POST" }); location.reload(); };
+    ${me.auth_enabled ? `<button id="changepwbtn" class="logoutbtn">${esc(t("change_password_btn"))}</button><button id="logout" class="logoutbtn">${esc(t("logout"))}</button>` : ""}`;
+  if (me.auth_enabled) {
+    $("logout").onclick = async () => { await api("/api/auth/logout", { method: "POST" }); location.reload(); };
+    $("changepwbtn").onclick = () => openChangePassword(false);
+  }
 }
 
 async function init() {
@@ -989,6 +1104,7 @@ async function init() {
   $("guidebtn").classList.remove("hidden");
   $("notifbtn").classList.remove("hidden");
   refreshNotifBadge(); loadDashboard();
+  if (u.force_password_change) openChangePassword(true);
   if (location.hash.startsWith("#guide")) {
     openGuide(location.hash.split("/")[1] || "");
   } else if (me.guide_should_show) {
@@ -1010,20 +1126,122 @@ $("authbtn").onclick = async () => {
 };
 $("authpass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("authbtn").click(); });
 
+function openChangePassword(forced) {
+  $("changepassnote").textContent = forced ? t("force_change_note") : "";
+  $("cp_error").textContent = "";
+  $("changepasspanel").classList.remove("hidden");
+  $("cp_close").style.display = forced ? "none" : "";
+}
+$("cp_close").onclick = () => $("changepasspanel").classList.add("hidden");
+$("cp_save").onclick = async () => {
+  if ($("cp_new").value !== $("cp_new2").value) {
+    $("cp_error").textContent = t("password_mismatch"); return;
+  }
+  try {
+    await api("/api/auth/change-password", { method: "POST", body: JSON.stringify({
+      current_password: $("cp_current").value, new_password: $("cp_new").value }) });
+    $("cp_current").value = $("cp_new").value = $("cp_new2").value = "";
+    $("changepasspanel").classList.add("hidden");
+    alert(t("password_changed"));
+    await init();
+  } catch (e) { $("cp_error").textContent = e.message; }
+};
+
 async function loadUsers() {
   try {
     const users = await api("/api/users");
-    $("userlist").innerHTML = users.map((u) =>
-      `<div>${esc(u.username)} — ${esc(u.role)} <span class="muted">(${esc(u.created_at)})</span></div>`).join("");
+    $("userlist").innerHTML = users.map((u) => `
+      <div class="invitem" style="cursor:default">
+        <b>${esc(u.username)}</b> <span class="badge">${esc(u.role)}</span>
+        <span class="badge ${u.status === "active" ? "found" : "not-found"}">${esc(t("user_status_" + u.status))}</span>
+        ${u.force_password_change ? '<span class="badge possible">🔑</span>' : ""}
+        <div class="meta">${esc(u.created_at)} · ${esc(t("user_last_login"))}: ${esc(u.last_login_at || "—")}
+          · ${u.active_sessions} ${esc(t("user_sessions"))}
+          · ${esc(t("user_cases_invs", { cases: u.case_count, invs: u.investigation_count }))}
+          ${u.expires_at ? ` · ⏳ ${esc(u.expires_at)}` : ""}</div>
+        <div class="row" style="flex-wrap:wrap">
+          <button data-uact="reset" data-uid="${u.id}" data-uname="${esc(u.username)}">${esc(t("user_reset"))}</button>
+          ${u.active
+            ? `<button data-uact="disable" data-uid="${u.id}">${esc(t("user_disable"))}</button>`
+            : `<button data-uact="enable" data-uid="${u.id}">${esc(t("user_enable"))}</button>`}
+          <button data-uact="revoke" data-uid="${u.id}">${esc(t("user_revoke"))}</button>
+          <button data-uact="unlock" data-uid="${u.id}">${esc(t("user_unlock"))}</button>
+          <button data-uact="role" data-uid="${u.id}">${esc(t("user_role_btn"))}</button>
+          <button data-uact="expiry" data-uid="${u.id}">${esc(t("user_expiry_btn"))}</button>
+          <button data-uact="history" data-uid="${u.id}">${esc(t("user_history"))}</button>
+          <button data-uact="delete" data-uid="${u.id}" data-uname="${esc(u.username)}">${esc(t("user_delete"))}</button>
+        </div>
+      </div>`).join("");
+    $("userlist").querySelectorAll("[data-uact]").forEach((btn) => {
+      btn.onclick = async () => {
+        const id = btn.dataset.uid, act = btn.dataset.uact;
+        try {
+          if (act === "reset") {
+            const r = await api(`/api/users/${id}/reset-password`, { method: "POST" });
+            $("usermsg").textContent = t("user_temp_shown",
+              { username: r.username, password: r.temporary_password });
+          } else if (act === "role") {
+            const role = prompt(t("user_role_prompt"));
+            if (!role) return;
+            await api(`/api/users/${id}/role`, { method: "PUT",
+              body: JSON.stringify({ role: role.trim() }) });
+          } else if (act === "expiry") {
+            const value = prompt(t("user_expiry_prompt"), "");
+            if (value === null) return;
+            await api(`/api/users/${id}/expiry`, { method: "PUT",
+              body: JSON.stringify({ expires_at: value.trim() ? value.trim() + "T23:59:59Z" : "" }) });
+          } else if (act === "history") {
+            const rows = await api(`/api/users/${id}/login-history`);
+            $("usermsg").textContent = rows.map((r) =>
+              `${r.ts} ${r.action}`).join(" · ") || "—";
+            return;
+          } else if (act === "delete") {
+            const confirmName = prompt(t("user_delete_confirm",
+              { username: btn.dataset.uname }));
+            if (!confirmName) return;
+            const mode = (prompt(t("user_delete_mode"), "keep") || "keep").trim();
+            let transferTo = "";
+            if (mode === "transfer") transferTo = prompt(t("user_transfer_to")) || "";
+            await api(`/api/users/${id}`, { method: "DELETE", body: JSON.stringify({
+              confirm_username: confirmName, data_mode: mode,
+              transfer_to: transferTo }) });
+          } else {
+            await api(`/api/users/${id}/${act}`, { method: "POST" });
+          }
+          loadUsers();
+        } catch (e) { alert(e.message); }
+      };
+    });
+    try {
+      const policy = await api("/api/settings/password-policy");
+      $("pw_min").value = policy.min_length;
+      $("pw_expiry").value = policy.expiry_days;
+    } catch { /* ignore */ }
   } catch { /* not admin */ }
 }
 $("createuser").onclick = async () => {
   try {
-    await api("/api/users", { method: "POST",
+    const expiry = $("new_expiry").value;
+    const r = await api("/api/users", { method: "POST",
     body: JSON.stringify({
-      username: $("new_username").value, password: $("new_password").value, role: $("new_role").value }) });
-    $("new_username").value = ""; $("new_password").value = "";
+      username: $("new_username").value, password: $("new_password").value,
+      role: $("new_role").value,
+      expires_at: expiry ? expiry + "T23:59:59Z" : "" }) });
+    if (r.temporary_password) {
+      $("usermsg").textContent = t("user_temp_shown",
+        { username: r.username, password: r.temporary_password });
+    }
+    $("new_username").value = ""; $("new_password").value = ""; $("new_expiry").value = "";
     loadUsers();
+  } catch (e) { alert(e.message); }
+};
+$("userscsv").onclick = () => { window.location = "/api/admin/users.csv"; };
+$("pwpolicy_save").onclick = async () => {
+  try {
+    await api("/api/settings/password-policy", { method: "PUT", body: JSON.stringify({
+      min_length: Number($("pw_min").value),
+      expiry_days: Number($("pw_expiry").value) }) });
+    $("usermsg").textContent = t("pw_policy_saved");
   } catch (e) { alert(e.message); }
 };
 
@@ -1069,6 +1287,7 @@ async function loadSettings() {
     if (settingsCanEdit) await loadApiKeys(data.encryption_backend);
     else $("apikeybox").innerHTML = "";
     await loadMonitoring(settingsCanEdit);
+    await loadRetention(settingsCanEdit);
   } catch { /* not logged in yet */ }
 }
 async function loadApiKeys(backend) {
@@ -1481,7 +1700,7 @@ function renderInvestigation(inv) {
     : "";
   return `<div class="invitem" style="cursor:default">${quickBox}${seen}
     <div class="reporthead"><b>${inv.id ? `[${inv.id}] ` : "⚡ "}${esc(inv.type.toUpperCase())} — ${esc(inv.target)}</b>
-    ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}</div>
+    ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}</div>
     <span class="badge ${esc(confidenceCanonical(inv.confidence))}">${esc(confidenceLabel(inv.confidence))}</span>
     <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(r.summary || "")}</div>
     ${inv.sha256 ? `<div class="hash">SHA-256: ${esc(inv.sha256)}</div>` : ""}
@@ -1496,6 +1715,7 @@ function renderInvestigation(inv) {
       <button data-pin="${inv.id}">${esc(inv.pinned ? t("unpin") : t("pin"))}</button>
       <button data-watch="${inv.id}">${esc(inv.watched ? t("unwatch") : t("watch"))}</button>
       <button data-recheck="${inv.id}">${esc(t("recheck_btn"))}</button>
+      <button data-legalhold="${inv.id}">${esc(inv.legal_hold ? t("legal_hold_release") : t("legal_hold"))}</button>
       <button data-copysummary="${inv.id}">${esc(t("copy_summary"))}</button>
       <label>${esc(t("assign_case"))} <select data-assign="${inv.id}">${assignOptions}</select></label>
       <button data-assignbtn="${inv.id}">${esc(t("assign_btn"))}</button>
@@ -1658,6 +1878,17 @@ function bindInvestigationActions(container) {
         const r = await api(`/api/investigations/${btn.dataset.watch}/watch`, { method: "PUT",
           body: JSON.stringify({ value: btn.textContent === t("watch") }) });
         btn.textContent = r.watched ? t("unwatch") : t("watch");
+        loadInvestigations();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  container.querySelectorAll("[data-legalhold]").forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        const r = await api(`/api/investigations/${btn.dataset.legalhold}/legal-hold`,
+          { method: "PUT", body: JSON.stringify({
+            value: btn.textContent === t("legal_hold") }) });
+        btn.textContent = r.legal_hold ? t("legal_hold_release") : t("legal_hold");
         loadInvestigations();
       } catch (e) { alert(e.message); }
     };
@@ -1878,6 +2109,7 @@ async function loadInvestigations() {
   if ($("f_pinned") && $("f_pinned").checked) params.set("pinned", "true");
   if ($("f_watched") && $("f_watched").checked) params.set("watched", "true");
   if ($("f_unassigned") && $("f_unassigned").checked) params.set("unassigned", "true");
+  if ($("f_expiring") && $("f_expiring").checked) params.set("expiring", "true");
   const qs = params.toString();
   const path = "/api/investigations" + (qs ? `?${qs}` : "");
   investigationsCache = await api(path);
@@ -1885,7 +2117,8 @@ async function loadInvestigations() {
     ? investigationsCache.map((inv) => `
       <div class="invitem" data-inv="${inv.id}">
         <b>[${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b>
-        ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}
+        ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}
+        ${inv.retention && inv.retention.days_remaining <= 30 ? `<span class="badge possible">⏳ ${esc(t("retention_expires_in", { days: Math.max(0, inv.retention.days_remaining), date: inv.retention.expires_at.slice(0, 10) }))}</span>` : ""}
         <span class="badge ${esc(confidenceCanonical(inv.confidence))}">${esc(confidenceLabel(inv.confidence))}</span>
         <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(inv.result.summary || "")}</div>
       </div>`).join("")
@@ -2815,7 +3048,15 @@ async function loadDashboard() {
       <div class="invitem" data-dash-case="${c.case_id}"><b>${esc(c.case_title)}</b>
         <div class="meta">${esc(t("dashboard_corr_count", { count: c.count, confirmed: c.confirmed }))}</div></div>`).join("")
       : `<p class="muted">${esc(t("dashboard_no_corr"))}</p>`;
-    box.innerHTML = `
+    const ret = d.retention || { counts: {}, expiring: [] };
+    const retCount = (ret.counts.warning || 0) + (ret.counts.awaiting_grace || 0);
+    const retBanner = retCount ? `<div class="banner" style="position:static">
+      ${esc(t("retention_banner", { count: retCount }))}
+      ${(ret.expiring || []).map((i) => `<div class="meta" data-dash-inv="${i.id}" data-dash-case="${i.case_id || ""}">
+        ${esc(i.type)}: ${esc(i.target)} · ${esc(t("retention_expires_in",
+          { days: Math.max(0, i.days_remaining), date: i.expires_at.slice(0, 10) }))}</div>`).join("")}
+      </div>` : "";
+    box.innerHTML = `${retBanner}
       <h3>${esc(t("dashboard_changes"))}</h3>${changes}
       <h3>${esc(t("dashboard_corr"))}</h3>${corr}
       <h3>${esc(t("dashboard_recent_cases"))}</h3>
@@ -2885,7 +3126,8 @@ async function loadMonitoring(canEdit) {
         try {
           const r = await api("/api/settings/monitoring/run-now", { method: "POST" });
           $("settingsmsg").textContent = r.skipped ? r.skipped : t("mon_result", r);
-          refreshNotifBadge(); loadDashboard(); loadSettings();
+          refreshNotifBadge(); loadDashboard();
+  if (u.force_password_change) openChangePassword(true); loadSettings();
         } catch (e) { alert(e.message); }
         $("mon_run").disabled = false;
       };
@@ -2942,4 +3184,111 @@ async function loadSmtp() {
       $("smtpmsg").textContent = r.message;
     } catch (e) { $("smtpmsg").textContent = e.message; }
   };
+}
+
+/* ------------------------------------------- retention settings / trash */
+const fmtBytes = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB"
+  : n >= 1024 ? (n / 1024).toFixed(1) + " KB" : n + " B";
+async function loadRetention(canEdit) {
+  const box = $("retentionbox");
+  if (!box) return;
+  try {
+    const data = await api("/api/settings/retention");
+    const st = data.settings;
+    let trashHtml = "";
+    if (canEdit) {
+      const trash = await api("/api/admin/trash");
+      trashHtml = `<h3>${esc(t("trash_title"))} (${trash.length})</h3>` +
+        (trash.map((i) => `<div class="invitem" style="cursor:default">
+          <b>[${i.id}] ${esc(i.type)} — ${esc(i.target)}</b>
+          <div class="meta">${esc(i.deleted_at)} · purge ${esc((i.purge_after || "").slice(0, 10))}
+            · ${esc(i.created_by)} · SHA-256 ${esc((i.sha256 || "").slice(0, 12))}…</div>
+          <div class="row">
+            <button data-trash-restore="${i.id}">${esc(t("trash_restore"))}</button>
+            <button data-trash-purge="${i.id}">${esc(t("trash_purge"))}</button>
+          </div></div>`).join("") || "");
+    }
+    const storage = data.storage ? `<h3>${esc(t("storage_title"))}</h3>
+      <div class="muted">${esc(t("storage_line", {
+        db: fmtBytes(data.storage.db_bytes),
+        uploads: fmtBytes(data.storage.uploads_bytes),
+        evidence: fmtBytes(data.storage.evidence_bytes),
+        total: fmtBytes(data.storage.total_bytes) }))}</div>` : "";
+    box.innerHTML = `
+      <h3>${esc(t("retention_title"))}</h3>
+      <p class="muted">${esc(t("retention_intro"))}</p>
+      ${canEdit ? `
+      <label class="modtoggle"><input type="checkbox" id="ret_enabled" ${st.enabled ? "checked" : ""}>
+        <span>${esc(t("retention_enabled"))}</span></label>
+      <div class="row">
+        <label>${esc(t("retention_unassigned"))}<input id="ret_unassigned" type="number" min="7" value="${st.unassigned_days}"></label>
+        <label>${esc(t("retention_closed"))}<input id="ret_closed" type="number" min="30" value="${st.closed_case_days}"></label>
+      </div>
+      <div class="row">
+        <label>${esc(t("retention_warn"))}<input id="ret_warn" value="${esc(st.warn_days.join(","))}"></label>
+        <label>${esc(t("retention_trash_days"))}<input id="ret_trash" type="number" min="1" value="${st.trash_days}"></label>
+      </div>
+      <div class="row" style="flex-wrap:wrap">
+        <button id="ret_save" class="primary">${esc(t("retention_save"))}</button>
+        <button id="ret_preview">${esc(t("retention_preview"))}</button>
+        <button id="ret_run">${esc(t("retention_run"))}</button>
+        <button id="ret_orphan">${esc(t("orphan_cleanup"))}</button>
+        <button id="ret_vacuum">${esc(t("vacuum_btn"))}</button>
+      </div>
+      <div class="muted" id="retmsg"></div>` : `<p class="muted">${esc(t("module_readonly"))}</p>`}
+      ${storage}${trashHtml}`;
+    if (!canEdit) return;
+    $("ret_save").onclick = async () => {
+      try {
+        await api("/api/settings/retention", { method: "PUT", body: JSON.stringify({
+          enabled: $("ret_enabled").checked,
+          unassigned_days: Number($("ret_unassigned").value),
+          closed_case_days: Number($("ret_closed").value),
+          warn_days: $("ret_warn").value.split(",").map((x) => Number(x.trim())).filter(Boolean),
+          trash_days: Number($("ret_trash").value), grace_days: st.grace_days }) });
+        $("retmsg").textContent = t("retention_saved");
+        loadSettings();
+      } catch (e) { alert(e.message); }
+    };
+    $("ret_preview").onclick = async () => {
+      const r = await api("/api/settings/retention/preview");
+      $("retmsg").textContent = t("retention_preview_result", {
+        warning: r.counts.warning, due: r.counts.due,
+        grace: r.counts.awaiting_grace, trash: r.counts.trash,
+        purge: r.counts.purge_due });
+    };
+    $("ret_run").onclick = async () => {
+      const r = await api("/api/settings/retention/run-now", { method: "POST" });
+      $("retmsg").textContent = t("retention_run_result", {
+        warned: r.warned, soft: r.soft_deleted, purged: r.purged });
+      refreshNotifBadge(); loadDashboard(); loadInvestigations(); loadSettings();
+    };
+    $("ret_orphan").onclick = async () => {
+      const dry = await api("/api/admin/orphan-cleanup?dry_run=true", { method: "POST" });
+      if (dry.count && confirm(t("orphan_result",
+          { count: dry.count, bytes: dry.bytes, removed: 0 }))) {
+        const r = await api("/api/admin/orphan-cleanup?dry_run=false", { method: "POST" });
+        $("retmsg").textContent = t("orphan_result", r);
+      } else {
+        $("retmsg").textContent = t("orphan_result", dry);
+      }
+    };
+    $("ret_vacuum").onclick = async () => {
+      const r = await api("/api/admin/vacuum", { method: "POST" });
+      $("retmsg").textContent = `${fmtBytes(r.before_bytes)} → ${fmtBytes(r.after_bytes)}`;
+    };
+    box.querySelectorAll("[data-trash-restore]").forEach((btn) => {
+      btn.onclick = async () => {
+        await api(`/api/admin/trash/${btn.dataset.trashRestore}/restore`, { method: "POST" });
+        loadSettings(); loadInvestigations();
+      };
+    });
+    box.querySelectorAll("[data-trash-purge]").forEach((btn) => {
+      btn.onclick = async () => {
+        if (!confirm(t("trash_purge_confirm", { id: btn.dataset.trashPurge }))) return;
+        await api(`/api/admin/trash/${btn.dataset.trashPurge}?force=true`, { method: "DELETE" });
+        loadSettings();
+      };
+    });
+  } catch { /* not logged in yet */ }
 }

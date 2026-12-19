@@ -111,7 +111,8 @@
       <h2 data-i18n="admin_users_title">Χρήστες (admin)</h2>
       <div id="userlist" class="muted"></div>
       <label><span data-i18n="admin_name">Όνομα</span> <input id="new_username"></label>
-      <label><span data-i18n="auth_password">Κωδικός</span> <input id="new_password" type="password"></label>
+      <label><span data-i18n="admin_temp_password">Κωδικός (κενό = προσωρινός αυτόματα)</span> <input id="new_password" type="password"></label>
+      <label><span data-i18n="admin_account_expiry">Λήξη λογαριασμού (προαιρετικά)</span> <input id="new_expiry" type="date"></label>
       <label><span data-i18n="admin_role">Ρόλος</span>
         <select id="new_role">
           <option value="investigator" data-i18n="role_investigator">investigator (ερευνητής)</option>
@@ -120,6 +121,16 @@
         </select>
       </label>
       <button id="createuser" class="primary" data-i18n="create_user">Δημιουργία χρήστη</button>
+      <div id="usermsg" class="muted"></div>
+      <div class="row">
+        <button id="userscsv" data-i18n="admin_users_csv">Εξαγωγή χρηστών CSV</button>
+      </div>
+      <h3 data-i18n="pw_policy_title">Πολιτική κωδικού</h3>
+      <div class="row">
+        <label><span data-i18n="pw_min_length">Ελάχιστο μήκος</span> <input id="pw_min" type="number" min="8" max="64" value="8"></label>
+        <label><span data-i18n="pw_expiry_days">Λήξη κωδικού (ημέρες, 0=ποτέ)</span> <input id="pw_expiry" type="number" min="0" max="3650" value="0"></label>
+        <button id="pwpolicy_save" data-i18n="pw_policy_save">Αποθήκευση πολιτικής</button>
+      </div>
     </section>
     <section class="card hidden" id="settingscard">
       <h2 data-i18n="settings_title">Ρυθμίσεις πηγών (modules)</h2>
@@ -128,6 +139,7 @@
       <div id="apikeybox"></div>
       <div id="monitoringbox"></div>
       <div id="smtpbox"></div>
+      <div id="retentionbox"></div>
       <p id="settingsmsg" class="muted"></p>
     </section>
   </aside>
@@ -267,6 +279,7 @@
         <label><input type="checkbox" id="f_pinned"> <span data-i18n="filter_pinned">Μόνο αγαπημένα</span></label>
         <label><input type="checkbox" id="f_watched"> <span data-i18n="filter_watched">Μόνο παρακολουθούμενα</span></label>
         <label><input type="checkbox" id="f_unassigned"> <span data-i18n="filter_unassigned">Χωρίς υπόθεση</span></label>
+        <label><input type="checkbox" id="f_expiring"> <span data-i18n="filter_expiring">Λήγει σύντομα</span></label>
         <button id="f_apply" class="primary" data-i18n="filter_apply">Εφαρμογή</button>
       </div>
       <div id="invlist"></div>
@@ -365,6 +378,21 @@
     <button type="button" data-nav="section-export"><span class="navicon" aria-hidden="true">⇩</span><span data-i18n="nav_export">Εξαγωγή</span></button>
   </nav>
 </main>
+
+<div id="changepasspanel" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-card welcome-card">
+    <h2 data-i18n="change_password_title">Αλλαγή κωδικού</h2>
+    <p class="muted" id="changepassnote"></p>
+    <label><span data-i18n="current_password">Τρέχων κωδικός</span> <input id="cp_current" type="password" autocomplete="current-password"></label>
+    <label><span data-i18n="new_password">Νέος κωδικός</span> <input id="cp_new" type="password" autocomplete="new-password"></label>
+    <label><span data-i18n="new_password_again">Νέος κωδικός ξανά</span> <input id="cp_new2" type="password" autocomplete="new-password"></label>
+    <div class="row">
+      <button id="cp_save" class="primary" data-i18n="change_password_btn">Αλλαγή κωδικού</button>
+      <button id="cp_close" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+    <p id="cp_error" class="error"></p>
+  </div>
+</div>
 
 <div id="notifpanel" class="overlay hidden" role="dialog" aria-modal="true">
   <div class="overlay-card notif-card">

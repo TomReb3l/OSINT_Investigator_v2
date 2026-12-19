@@ -242,6 +242,33 @@ def init_db() -> None:
         ):
             if col not in link_cols:
                 conn.execute(f"ALTER TABLE entity_links ADD COLUMN {col} {ddl}")
+        # v2.10.0: admin user management + retention/legal hold/trash.
+        user_cols = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
+        for col, ddl in (
+            ("force_password_change", "INTEGER NOT NULL DEFAULT 0"),
+            ("expires_at", "TEXT DEFAULT ''"),
+            ("last_login_at", "TEXT DEFAULT ''"),
+            ("password_changed_at", "TEXT DEFAULT ''"),
+            ("locked_until", "TEXT DEFAULT ''"),
+            ("failed_logins", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if col not in user_cols:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+        case_cols = {row[1] for row in conn.execute("PRAGMA table_info(cases)")}
+        if "legal_hold" not in case_cols:
+            conn.execute("ALTER TABLE cases ADD COLUMN legal_hold INTEGER NOT NULL DEFAULT 0")
+        inv_cols = {row[1] for row in conn.execute("PRAGMA table_info(investigations)")}
+        for col, ddl in (
+            ("legal_hold", "INTEGER NOT NULL DEFAULT 0"),
+            ("deleted_at", "TEXT DEFAULT ''"),
+            ("purge_after", "TEXT DEFAULT ''"),
+            ("deleted_reason", "TEXT DEFAULT ''"),
+            ("retention_warned_at", "TEXT DEFAULT ''"),
+            ("retention_warning_level", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if col not in inv_cols:
+                conn.execute(f"ALTER TABLE investigations ADD COLUMN {col} {ddl}")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_inv_deleted ON investigations(deleted_at)")
         rows = conn.execute(
             "SELECT id, type, target FROM investigations "
             "WHERE normalized_target IS NULL OR normalized_target=''").fetchall()
@@ -297,4 +324,6 @@ def investigation_to_dict(row) -> dict:
             d[key[:-5]] = []
     d["pinned"] = bool(d.get("pinned"))
     d["watched"] = bool(d.get("watched"))
+    d["legal_hold"] = bool(d.get("legal_hold"))
+    d["in_trash"] = bool(d.get("deleted_at"))
     return d
