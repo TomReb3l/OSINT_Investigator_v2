@@ -3,6 +3,10 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+function safeHref(url) {
+  const text = String(url ?? "").trim();
+  return /^(https?:\/\/|\/|#)/i.test(text) ? text : "#";
+}
 let me = null;
 let activeCaseId = null;
 let editingCaseId = null;
@@ -392,6 +396,8 @@ const I18N = {
     welcome_start: "Ξεκίνα με τον οδηγό",
     welcome_later: "Αργότερα",
     welcome_dont: "Να μην εμφανίζεται ξανά",
+    welcome_2fa_body: "Πριν από οτιδήποτε άλλο, ενεργοποίησε το 2FA στον λογαριασμό σου: εφαρμογή authenticator στο κινητό, σκανάρισμα QR, φύλαξη εφεδρικών κωδικών. Παίρνει 2 λεπτά και προστατεύει όλες τις υποθέσεις αν κλαπεί ο κωδικός σου. Μετά διάβασε τον οδηγό χρήσης από το κουμπί «Οδηγίες» πάνω.",
+    welcome_2fa_start: "🔐 Ενεργοποίηση 2FA τώρα",
     notif_title: "Ειδοποιήσεις",
     notif_read_all: "Σήμανση όλων ως διαβασμένες",
     notif_none: "Καμία ειδοποίηση.",
@@ -470,7 +476,85 @@ const I18N = {
     pw_min_length: "Ελάχιστο μήκος",
     pw_expiry_days: "Λήξη κωδικού (ημέρες, 0=ποτέ)",
     pw_policy_save: "Αποθήκευση πολιτικής",
-    pw_policy_saved: "Πολιτική κωδικού αποθηκεύτηκε ✓",
+        pw_policy_saved: "Πολιτική κωδικού αποθηκεύτηκε ✓",
+    auth_2fa_note: "Δώσε τον 6ψήφιο κωδικό από την εφαρμογή authenticator ή έναν εφεδρικό κωδικό.",
+    auth_2fa_code: "Κωδικός 2FA",
+    auth_2fa_verify: "Επαλήθευση 2FA",
+    totp_title: "🔐 Διπλή επαλήθευση (2FA)",
+    totp_enabled: "Το 2FA είναι ενεργό ✓ · εφεδρικοί κωδικοί που απομένουν: {count}",
+    totp_disabled: "Το 2FA δεν είναι ενεργό.",
+    totp_required_grace: "⚠️ Η πολιτική ασφάλειας απαιτεί 2FA για τον ρόλο σου. Ενεργοποίησέ το έως {date}, αλλιώς η σύνδεση θα περιορίζεται μόνο στην εγγραφή 2FA.",
+    totp_required_now: "⚠️ Απαιτείται ενεργοποίηση 2FA τώρα για να συνεχίσεις.",
+    totp_enroll_btn: "Ενεργοποίηση 2FA",
+    totp_enroll_pass: "Κωδικός λογαριασμού (επιβεβαίωση)",
+    totp_scan: "Σκάναρε το QR με εφαρμογή authenticator (π.χ. Google/Microsoft Authenticator, Aegis, 2FAS) ή γράψε χειροκίνητα το μυστικό:",
+    totp_confirm_code: "6ψήφιος κωδικός από την εφαρμογή",
+    totp_confirm_btn: "Επιβεβαίωση και ενεργοποίηση",
+    totp_backup_title: "Εφεδρικοί κωδικοί — αποθήκευσέ τους τώρα, εμφανίζονται μία φορά:",
+    totp_backup_note: "Κάθε κωδικός δουλεύει μία φορά αν χάσεις το κινητό. Φύλαξέ τους εκτός συσκευής (π.χ. εκτύπωση σε φάκελο).",
+    totp_disable_btn: "Απενεργοποίηση 2FA",
+    totp_regen_btn: "Νέοι εφεδρικοί κωδικοί",
+    totp_code_label: "Κωδικός 2FA ή εφεδρικός",
+    totp_enroll_now: "🔐 Ενεργοποίηση 2FA τώρα",
+    totp_what: "Με τη διπλή επαλήθευση, εκτός από τον κωδικό σου θα ζητείται και ένας 6ψήφιος κωδικός από εφαρμογή στο κινητό σου, που αλλάζει κάθε 30 δευτερόλεπτα. Έτσι, ακόμη κι αν κάποιος μάθει τον κωδικό σου, δεν μπορεί να μπει χωρίς το κινητό σου.",
+    totp_step1: "Βήμα 1 — Βάλε στο κινητό σου μια δωρεάν εφαρμογή authenticator, αν δεν έχεις ήδη: Google Authenticator ή Microsoft Authenticator (Android/iPhone), Aegis (Android) ή 2FAS (Android/iPhone).",
+    totp_step2: "Βήμα 2 — Γράψε παρακάτω τον κωδικό του λογαριασμού σου και πάτα «Ενεργοποίηση 2FA». Θα εμφανιστεί ένα QR code (τετράγωνο με μαύρα σχήματα).",
+    totp_step3: "Βήμα 3 — Άνοιξε την εφαρμογή authenticator, πάτα «+» / «Προσθήκη» και σκάναρε το QR με την κάμερα του κινητού. Αν δεν μπορείς να σκανάρεις, διάλεξε «Εισαγωγή κλειδιού χειροκίνητα» στην εφαρμογή και γράψε το μυστικό κλειδί που θα δεις κάτω από το QR.",
+    totp_step4: "Βήμα 4 — Η εφαρμογή θα δείχνει έναν 6ψήφιο κωδικό. Γράψε τον εδώ για επιβεβαίωση και φύλαξε τους 10 εφεδρικούς κωδικούς που θα εμφανιστούν (εκτύπωση ή χαρτί σε φάκελο, όχι μόνο στο κινητό).",
+    totp_secret_label: "Μυστικό κλειδί (μόνο αν δεν μπορείς να σκανάρεις το QR):",
+    totp_copy_secret: "Αντιγραφή κλειδιού",
+    totp_copy_codes: "Αντιγραφή κωδικών",
+    totp_download_codes: "Λήψη ως αρχείο .txt",
+    totp_copied: "Αντιγράφηκε ✓",
+    totp_done_btn: "Τους φύλαξα — ολοκλήρωση",
+    totp_success: "✅ Η διπλή επαλήθευση (2FA) ενεργοποιήθηκε! Από την επόμενη σύνδεση θα σου ζητείται και ο 6ψήφιος κωδικός από την εφαρμογή.",
+    totp_err_empty_password: "Γράψε πρώτα τον κωδικό του λογαριασμού σου.",
+    totp_err_empty_code: "Γράψε τον 6ψήφιο κωδικό που δείχνει τώρα η εφαρμογή authenticator.",
+    totp_qr_missing: "Το QR δεν μπόρεσε να δημιουργηθεί σε αυτόν τον server. Χρησιμοποίησε το μυστικό κλειδί παρακάτω με χειροκίνητη εισαγωγή στην εφαρμογή.",
+    totp_status_on: "Ενεργό ✓",
+    totp_status_off: "Ανενεργό",
+    sec_policy_title: "Πολιτική ασφάλειας (admin)",
+    sec_totp_mode: "Απαίτηση 2FA",
+    sec_mode_optional: "Προαιρετικό για όλους",
+    sec_mode_admin: "Υποχρεωτικό για admin",
+    sec_mode_all: "Υποχρεωτικό για όλους",
+    sec_grace_days: "Περίοδος χάριτος εγγραφής (ημέρες)",
+    sec_idle_min: "Αυτόματη αποσύνδεση αδράνειας (λεπτά)",
+    sec_absolute_h: "Απόλυτη διάρκεια συνεδρίας (ώρες)",
+    sec_policy_save: "Αποθήκευση πολιτικής ασφάλειας",
+    sec_policy_saved: "Πολιτική ασφάλειας αποθηκεύτηκε ✓",
+    sessions_title: "Οι συνεδρίες μου",
+    sessions_current: "τρέχουσα",
+    sessions_revoke_others: "Ανάκληση άλλων συνεδριών",
+    sessions_revoked: "Ανακλήθηκαν {count} συνεδρίες.",
+    user_reset_2fa: "Reset 2FA",
+    user_2fa_on: "2FA ✓",
+    integrity_title: "Έλεγχος ακεραιότητας συστήματος",
+    integrity_run: "Εκτέλεση ελέγχου",
+    integrity_ok: "Όλα εντάξει ✓",
+    integrity_problems: "⚠️ Βρέθηκαν προβλήματα — δες παρακάτω.",
+    backup_title: "💾 Backup / Restore (admin)",
+    backup_note: "Κρυπτογραφημένο backup με φράση ≥10 χαρακτήρων περιλαμβάνει βάση, αποδεικτικά και .settings_secret. Χωρίς φράση, το .settings_secret ΔΕΝ περιλαμβάνεται και API keys/2FA secrets δεν θα αποκρυπτογραφούνται μετά από restore.",
+    backup_passphrase: "Φράση κρυπτογράφησης (≥10, κενό = χωρίς κρυπτογράφηση)",
+    backup_create: "Δημιουργία backup",
+    backup_download: "Λήψη",
+    backup_delete: "Διαγραφή",
+    backup_encrypted: "κρυπτογραφημένο",
+    backup_plain: "χωρίς κρυπτογράφηση",
+    backup_none: "Δεν υπάρχουν backups.",
+    backup_sched_title: "Προγραμματισμένα backups",
+    backup_sched_enabled: "Ενεργά",
+    backup_sched_interval: "Κάθε (ώρες)",
+    backup_sched_keep: "Διατήρηση τελευταίων",
+    backup_sched_pass: "Φράση για προγραμματισμένα (κενό = αμετάβλητη· γράψε - για αφαίρεση)",
+    backup_sched_save: "Αποθήκευση προγράμματος",
+    restore_title: "Restore από αρχείο",
+    restore_file: "Αρχείο .osintbak",
+    restore_pass: "Φράση κρυπτογράφησης backup",
+    restore_preview: "Προεπισκόπηση / επαλήθευση",
+    restore_confirm_label: "Γράψε RESTORE για επιβεβαίωση (θα γίνει αυτόματο pre-restore backup και θα αποσυνδεθείς)",
+    restore_btn: "Εκτέλεση restore",
+    restore_preview_ok: "✓ Manifest εντάξει: {files} αρχεία, έκδοση {version}, δημιουργήθηκε {date}.",
     user_status_active: "ενεργός",
     user_status_disabled: "απενεργοποιημένος",
     user_status_locked: "κλειδωμένος",
@@ -675,6 +759,47 @@ const I18N = {
     dashboard_team: "Δραστηριότητα ομάδας",
     dashboard_assigned: "Ανατεθειμένες σε εμένα",
     dashboard_none: "Τίποτα ακόμη.",
+    guidance_title: "🧭 Επόμενα βήματα — καθοδηγητής έρευνας",
+    guidance_intro: "Προτάσεις από κανόνες πάνω στα ευρήματα της υπόθεσης (offline, χωρίς AI). Κάθε πρόταση λέει γιατί και τι θα μάθεις· εσύ αποφασίζεις.",
+    guidance_progress: "Πρόοδος έρευνας",
+    guidance_stuck: "Κόλλησα — καθοδήγησέ με",
+    guidance_goal: "Τι ψάχνεις;",
+    guidance_goal_identity: "Ταυτότητα προσώπου",
+    guidance_goal_location: "Τοποθεσία",
+    guidance_goal_connection: "Σύνδεση / δίκτυο",
+    guidance_goal_evidence: "Απόδειξη / φάκελος",
+    guidance_goal_monitoring: "Παρακολούθηση αλλαγών",
+    guidance_have: "Τι έχεις ήδη στα χέρια σου;",
+    guidance_urgency: "Πόσο επείγον;",
+    guidance_urgency_low: "Χαμηλό",
+    guidance_urgency_normal: "Κανονικό",
+    guidance_urgency_high: "Υψηλό",
+    guidance_urgency_critical: "Κρίσιμο / αγνοούμενος",
+    guidance_plan_btn: "Δώσε μου πλάνο",
+    guidance_why: "Γιατί",
+    guidance_learn: "Θα μάθεις",
+    guidance_effort: "Προσπάθεια",
+    guidance_effort_low: "μικρή",
+    guidance_effort_medium: "μεσαία",
+    guidance_effort_high: "μεγάλη",
+    guidance_value: "Αξία",
+    guidance_value_high: "υψηλή",
+    guidance_value_medium: "μεσαία",
+    guidance_value_low: "χαμηλή",
+    guidance_run: "Εκτέλεση",
+    guidance_open: "Άνοιγμα",
+    guidance_done_btn: "Έγινε ✓",
+    guidance_dismiss: "Απόρριψη",
+    guidance_snooze: "Αναβολή 7 ημ.",
+    guidance_restore: "Επαναφορά",
+    guidance_dismissed_title: "Απορριφθείσες/αναβληθείσες προτάσεις",
+    guidance_none: "Καμία ανοιχτή πρόταση — η υπόθεση φαίνεται πλήρης με βάση τους κανόνες. Έλεγξε το checklist και τον φάκελο.",
+    guidance_playbook: "Playbook σεναρίου",
+    guidance_next_playbook: "Επόμενο βήμα playbook",
+    guidance_loading: "Ανάλυση υπόθεσης…",
+    guidance_have_nothing: "Τίποτα ακόμη",
+    guidance_have_document: "Έγγραφο/φωτογραφία",
+    guidance_step: "Βήμα",
   },
   en: {
     doc_title: "OSINT Investigator — Investigation Tool",
@@ -1046,6 +1171,8 @@ const I18N = {
     welcome_start: "Start with the guide",
     welcome_later: "Later",
     welcome_dont: "Do not show again",
+    welcome_2fa_body: "Before anything else, enable 2FA on your account: authenticator app on your phone, scan the QR, keep the backup codes. It takes 2 minutes and protects every case if your password is stolen. Then read the user guide from the “Guide” button at the top.",
+    welcome_2fa_start: "🔐 Enable 2FA now",
     notif_title: "Notifications",
     notif_read_all: "Mark all as read",
     notif_none: "No notifications.",
@@ -1124,7 +1251,85 @@ const I18N = {
     pw_min_length: "Minimum length",
     pw_expiry_days: "Password expiry (days, 0=never)",
     pw_policy_save: "Save policy",
-    pw_policy_saved: "Password policy saved ✓",
+        pw_policy_saved: "Password policy saved ✓",
+    auth_2fa_note: "Enter the 6-digit code from your authenticator app, or a backup code.",
+    auth_2fa_code: "2FA code",
+    auth_2fa_verify: "Verify 2FA",
+    totp_title: "🔐 Two-factor authentication (2FA)",
+    totp_enabled: "2FA is enabled ✓ · backup codes remaining: {count}",
+    totp_disabled: "2FA is not enabled.",
+    totp_required_grace: "⚠️ Security policy requires 2FA for your role. Enable it by {date}, otherwise sign-in will be restricted to 2FA enrollment only.",
+    totp_required_now: "⚠️ You must enable 2FA now to continue.",
+    totp_enroll_btn: "Enable 2FA",
+    totp_enroll_pass: "Account password (confirmation)",
+    totp_scan: "Scan the QR with an authenticator app (e.g. Google/Microsoft Authenticator, Aegis, 2FAS) or type the secret manually:",
+    totp_confirm_code: "6-digit code from the app",
+    totp_confirm_btn: "Confirm and enable",
+    totp_backup_title: "Backup codes — save them now, shown only once:",
+    totp_backup_note: "Each code works once if you lose your phone. Keep them off-device (e.g. printed in a folder).",
+    totp_disable_btn: "Disable 2FA",
+    totp_regen_btn: "New backup codes",
+    totp_code_label: "2FA or backup code",
+    totp_enroll_now: "🔐 Enable 2FA now",
+    totp_what: "With two-factor authentication, sign-in also requires a 6-digit code from an app on your phone, changing every 30 seconds. Even if someone learns your password, they cannot sign in without your phone.",
+    totp_step1: "Step 1 — Install a free authenticator app on your phone if you do not have one: Google Authenticator or Microsoft Authenticator (Android/iPhone), Aegis (Android) or 2FAS (Android/iPhone).",
+    totp_step2: "Step 2 — Type your account password below and press “Enable 2FA”. A QR code (a square with black shapes) will appear.",
+    totp_step3: "Step 3 — Open the authenticator app, tap “+” / “Add” and scan the QR with your phone camera. If you cannot scan, choose “Enter a setup key” in the app and type the secret key shown under the QR.",
+    totp_step4: "Step 4 — The app will show a 6-digit code. Type it here to confirm, and keep the 10 backup codes that appear (printed or on paper in a folder, not only on the phone).",
+    totp_secret_label: "Secret key (only if you cannot scan the QR):",
+    totp_copy_secret: "Copy key",
+    totp_copy_codes: "Copy codes",
+    totp_download_codes: "Download as .txt file",
+    totp_copied: "Copied ✓",
+    totp_done_btn: "I saved them — finish",
+    totp_success: "✅ Two-factor authentication (2FA) is enabled! From your next sign-in you will also be asked for the 6-digit code from the app.",
+    totp_err_empty_password: "Type your account password first.",
+    totp_err_empty_code: "Type the 6-digit code the authenticator app shows now.",
+    totp_qr_missing: "The QR could not be generated on this server. Use the secret key below with manual entry in the app.",
+    totp_status_on: "Enabled ✓",
+    totp_status_off: "Not enabled",
+    sec_policy_title: "Security policy (admin)",
+    sec_totp_mode: "2FA requirement",
+    sec_mode_optional: "Optional for everyone",
+    sec_mode_admin: "Required for admins",
+    sec_mode_all: "Required for everyone",
+    sec_grace_days: "Enrollment grace period (days)",
+    sec_idle_min: "Idle auto sign-out (minutes)",
+    sec_absolute_h: "Absolute session lifetime (hours)",
+    sec_policy_save: "Save security policy",
+    sec_policy_saved: "Security policy saved ✓",
+    sessions_title: "My sessions",
+    sessions_current: "current",
+    sessions_revoke_others: "Revoke other sessions",
+    sessions_revoked: "Revoked {count} sessions.",
+    user_reset_2fa: "Reset 2FA",
+    user_2fa_on: "2FA ✓",
+    integrity_title: "System integrity check",
+    integrity_run: "Run check",
+    integrity_ok: "All good ✓",
+    integrity_problems: "⚠️ Problems found — see below.",
+    backup_title: "💾 Backup / Restore (admin)",
+    backup_note: "An encrypted backup (passphrase ≥10 chars) includes the database, evidence and .settings_secret. Without a passphrase, .settings_secret is NOT included and API keys/2FA secrets will not decrypt after restore.",
+    backup_passphrase: "Encryption passphrase (≥10, empty = unencrypted)",
+    backup_create: "Create backup",
+    backup_download: "Download",
+    backup_delete: "Delete",
+    backup_encrypted: "encrypted",
+    backup_plain: "unencrypted",
+    backup_none: "No backups yet.",
+    backup_sched_title: "Scheduled backups",
+    backup_sched_enabled: "Enabled",
+    backup_sched_interval: "Every (hours)",
+    backup_sched_keep: "Keep latest",
+    backup_sched_pass: "Scheduled passphrase (empty = unchanged; type - to remove)",
+    backup_sched_save: "Save schedule",
+    restore_title: "Restore from file",
+    restore_file: "File .osintbak",
+    restore_pass: "Backup encryption passphrase",
+    restore_preview: "Preview / verify",
+    restore_confirm_label: "Type RESTORE to confirm (an automatic pre-restore backup is taken and you will be signed out)",
+    restore_btn: "Run restore",
+    restore_preview_ok: "✓ Manifest OK: {files} files, version {version}, created {date}.",
     user_status_active: "active",
     user_status_disabled: "disabled",
     user_status_locked: "locked",
@@ -1329,6 +1534,47 @@ const I18N = {
     dashboard_team: "Team activity",
     dashboard_assigned: "Assigned to me",
     dashboard_none: "Nothing yet.",
+    guidance_title: "🧭 Next steps — investigation guide",
+    guidance_intro: "Rule-based suggestions from the case findings (offline, no AI). Each suggestion says why and what you will learn; you decide.",
+    guidance_progress: "Investigation progress",
+    guidance_stuck: "I'm stuck — guide me",
+    guidance_goal: "What are you looking for?",
+    guidance_goal_identity: "Person identity",
+    guidance_goal_location: "Location",
+    guidance_goal_connection: "Connection / network",
+    guidance_goal_evidence: "Evidence / dossier",
+    guidance_goal_monitoring: "Change monitoring",
+    guidance_have: "What do you already have?",
+    guidance_urgency: "How urgent?",
+    guidance_urgency_low: "Low",
+    guidance_urgency_normal: "Normal",
+    guidance_urgency_high: "High",
+    guidance_urgency_critical: "Critical / missing person",
+    guidance_plan_btn: "Give me a plan",
+    guidance_why: "Why",
+    guidance_learn: "You will learn",
+    guidance_effort: "Effort",
+    guidance_effort_low: "low",
+    guidance_effort_medium: "medium",
+    guidance_effort_high: "high",
+    guidance_value: "Value",
+    guidance_value_high: "high",
+    guidance_value_medium: "medium",
+    guidance_value_low: "low",
+    guidance_run: "Run",
+    guidance_open: "Open",
+    guidance_done_btn: "Done ✓",
+    guidance_dismiss: "Dismiss",
+    guidance_snooze: "Snooze 7d",
+    guidance_restore: "Restore",
+    guidance_dismissed_title: "Dismissed/snoozed suggestions",
+    guidance_none: "No open suggestions — the case looks complete by the rules. Check the checklist and dossier.",
+    guidance_playbook: "Scenario playbook",
+    guidance_next_playbook: "Next playbook step",
+    guidance_loading: "Analysing case…",
+    guidance_have_nothing: "Nothing yet",
+    guidance_have_document: "Document/photo",
+    guidance_step: "Step",
   },
 };
 
@@ -1479,6 +1725,24 @@ function renderAuthState() {
   }
 }
 
+function showTotpBanner(text) {
+  const banner = $("banner");
+  banner.innerHTML = `<span class="banner-text">${esc(text)}</span>
+    <button id="banner_totp_btn" class="primary banner-btn" type="button">${esc(t("totp_enroll_now"))}</button>`;
+  banner.classList.remove("hidden");
+  $("banner_totp_btn").onclick = () => gotoTotpEnrollment();
+}
+async function gotoTotpEnrollment() {
+  await openSettings("security");
+  const card = $("totpcard") || $("totpbox");
+  if (card) {
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    card.classList.add("totp-highlight");
+    setTimeout(() => card.classList.remove("totp-highlight"), 2600);
+  }
+  const pw = $("totp_pw");
+  if (pw) setTimeout(() => pw.focus({ preventScroll: true }), 450);
+}
 function renderUserbox() {
   if (!me || !me.user) return;
   const u = me.user;
@@ -1509,12 +1773,24 @@ async function init() {
   $("guidebtn").classList.remove("hidden");
   $("notifbtn").classList.remove("hidden");
   refreshNotifBadge(); loadDashboard(); loadTemplates();
+  if (me.security && me.security.enrollment_required) {
+    showTotpBanner((u.scope === "enroll_only" || !me.security.in_grace)
+      ? t("totp_required_now")
+      : t("totp_required_grace", { date: (me.security.grace_until || "").slice(0, 10) }));
+  }
+  if (u.scope === "enroll_only") openSettings("security");
   if (u.force_password_change) openChangePassword(true);
   if (location.hash.startsWith("#settings")) {
     openSettings(location.hash.split("/")[1] || "");
   } else if (location.hash.startsWith("#guide")) {
     openGuide(location.hash.split("/")[1] || "");
   } else if (me.guide_should_show) {
+    if (me.security && me.security.enrollment_required) {
+      welcomeNeeds2fa = true;
+      const body = document.querySelector("#welcomepanel [data-i18n='welcome_body']");
+      if (body) body.textContent = t("welcome_2fa_body");
+      $("welcomestart").textContent = t("welcome_2fa_start");
+    }
     $("welcomepanel").classList.remove("hidden");
   }
   await loadCases();
@@ -1522,16 +1798,35 @@ async function init() {
   loadEvidence(); loadPivots(); loadRecent();
 }
 
+let pending2faChallenge = "";
 $("authbtn").onclick = async () => {
   $("autherror").textContent = "";
-  const body = JSON.stringify({ username: $("authuser").value, password: $("authpass").value });
   try {
+    if (pending2faChallenge) {
+      await api("/api/auth/login/2fa", { method: "POST",
+        body: JSON.stringify({ challenge: pending2faChallenge,
+                               code: $("auth2fa").value.trim() }) });
+      pending2faChallenge = "";
+      $("auth2fabox").classList.add("hidden");
+      $("auth2fa").value = "";
+      await init();
+      return;
+    }
+    const body = JSON.stringify({ username: $("authuser").value, password: $("authpass").value });
     if (me && me.needs_setup) await api("/api/auth/setup", { method: "POST", body });
-    await api("/api/auth/login", { method: "POST", body });
+    const r = await api("/api/auth/login", { method: "POST", body });
+    if (r && r.requires_2fa) {
+      pending2faChallenge = r.challenge;
+      $("auth2fabox").classList.remove("hidden");
+      $("authbtn").textContent = t("auth_2fa_verify");
+      $("auth2fa").focus();
+      return;
+    }
     await init();
   } catch (e) { $("autherror").textContent = e.message; }
 };
 $("authpass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("authbtn").click(); });
+$("auth2fa").addEventListener("keydown", (e) => { if (e.key === "Enter") $("authbtn").click(); });
 
 function openChangePassword(forced) {
   $("changepassnote").textContent = forced ? t("force_change_note") : "";
@@ -1583,7 +1878,8 @@ function renderUsers() {
       <span class="userrow-main"><b>${esc(u.username)}</b>
         <span class="badge">${esc(u.role)}</span>
         <span class="badge ${u.status === "active" ? "found" : "not-found"}">${esc(t("user_status_" + u.status))}</span>
-        ${u.force_password_change ? '<span class="badge possible">🔑</span>' : ""}</span>
+        ${u.force_password_change ? '<span class="badge possible">🔑</span>' : ""}
+        ${u.totp_enabled ? `<span class="badge found">${esc(t("user_2fa_on"))}</span>` : ""}</span>
       <span class="meta">${esc(t("user_last_login"))}: ${esc(u.last_login_at || "—")}
         · ${u.active_sessions} ${esc(t("user_sessions"))}
         · ${esc(t("user_cases_invs", { cases: u.case_count, invs: u.investigation_count }))}
@@ -1791,7 +2087,7 @@ async function loadApiKeys(backend) {
       <div class="moduleitem">
         <b>${esc(pr.name)}</b>
         <span class="badge ${pr.configured ? "found" : "unknown"}">${esc(t(pr.configured ? "apikey_configured" : "apikey_not_configured"))}${pr.masked ? " · " + esc(pr.masked) : ""}${pr.source === "env" ? " · " + esc(t("apikey_env")) : ""}</span>
-        <a href="${esc(pr.signup_url)}" target="_blank" rel="noopener noreferrer">${esc(t("apikey_get"))}</a>
+        <a href="${esc(safeHref(pr.signup_url))}" target="_blank" rel="noopener noreferrer">${esc(t("apikey_get"))}</a>
         <div class="row">
           <input type="password" autocomplete="off" data-apikey="${esc(pr.id)}"
                  placeholder="${esc(t("apikey_placeholder"))}" style="flex:2">
@@ -2083,8 +2379,6 @@ $("type").addEventListener("change", () => $("target").dispatchEvent(new Event("
 function scrollToResult() {
   if (window.matchMedia("(max-width: 900px)").matches) {
     $("result").scrollIntoView({ behavior: "smooth", block: "start" });
-  } else {
-    scrollToResult();
   }
 }
 
@@ -2096,12 +2390,12 @@ function renderInvestigation(inv) {
         (f) => f.label === i.label && f.value === i.value);
       return `<tr><td>${esc(i.label)}</td><td>
       ${i.status ? `<span class="badge ${esc(i.status)}">${esc(i.value)}</span>` : esc(i.value)}
-      ${i.url ? ` <a href="${esc(i.url)}" target="_blank" rel="noopener">↗</a>` : ""}
+      ${i.url ? ` <a href="${esc(safeHref(i.url))}" target="_blank" rel="noopener">↗</a>` : ""}
       ${inv.id ? `<button data-star="${inv.id}" data-starlabel="${esc(i.label)}" data-starvalue="${esc(i.value)}" title="${esc(starred ? t("unstar_finding") : t("star_finding"))}">${starred ? "⭐" : "☆"}</button>` : ""}
       </td></tr>`;
     }).join("");
     const links = (s.links || []).map((l) =>
-      `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join("");
+      `<li><a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join("");
     return `<h3>${esc(s.title)}</h3>${rows ? `<table class="report-table">${rows}</table>` : ""}${links ? `<ul class="report-links">${links}</ul>` : ""}`;
   }).join("");
   const caveats = (r.caveats || []).map((c) => `<div class="caveat">⚠️ ${esc(c)}</div>`).join("");
@@ -2123,7 +2417,7 @@ function renderInvestigation(inv) {
     <p class="muted">${esc(t("foritotita_note"))}</p>
     <div class="row"><b>${esc(r.foritotita.national)}</b>
       <button data-copytext="${esc(r.foritotita.national)}">${esc(t("foritotita_copy"))}</button>
-      <a href="${esc(r.foritotita.url)}" target="_blank" rel="noopener"><button type="button">${esc(t("foritotita_open"))}</button></a>
+      <a href="${esc(safeHref(r.foritotita.url))}" target="_blank" rel="noopener"><button type="button">${esc(t("foritotita_open"))}</button></a>
     </div>
     <div class="row" style="flex-wrap:wrap">
       <input data-mc="portability_provider" placeholder="${esc(t("mc_port_provider"))}" style="flex:2">
@@ -2141,8 +2435,8 @@ function renderInvestigation(inv) {
     <p class="muted">${esc(t("opencar_note"))}</p>
     <div class="row"><b>${esc(r.opencar.display || r.opencar.plate)}</b>
       <button data-copytext="${esc(r.opencar.plate)}">${esc(t("opencar_copy"))}</button>
-      <a href="${esc(r.opencar.url)}" target="_blank" rel="noopener"><button type="button">${esc(t("opencar_open"))}</button></a>
-      <a href="${esc(r.opencar.url_alt)}" target="_blank" rel="noopener"><button type="button">gov.gr</button></a>
+      <a href="${esc(safeHref(r.opencar.url))}" target="_blank" rel="noopener"><button type="button">${esc(t("opencar_open"))}</button></a>
+      <a href="${esc(safeHref(r.opencar.url_alt))}" target="_blank" rel="noopener"><button type="button">gov.gr</button></a>
     </div>
     <div class="manual-grid">
       <input data-oc="vehicle_status" placeholder="${esc(t("oc_status"))}">
@@ -2226,6 +2520,7 @@ function renderInvestigation(inv) {
     <p class="muted">${esc(t("sources_label", { sources: (inv.sources || []).join(", ") }))}</p>
     ${inv.id && (inv.pivots || []).length ? `<h3>${esc(t("suggested_pivots", { count: inv.pivots.length }))}</h3>
       ${inv.pivots.map((p) => pivotRow(p)).join("")}` : ""}
+    ${inv.case_id ? `<div data-guidance-case="${inv.case_id}"></div>` : ""}
   </div>`;
 }
 
@@ -2299,6 +2594,12 @@ async function loadPivots() {
 
 function bindInvestigationActions(container) {
   bindPivotActions(container);
+  container.querySelectorAll("[data-guidance-case]").forEach((box) => {
+    if (!box.dataset.guidanceLoaded) {
+      box.dataset.guidanceLoaded = "1";
+      loadGuidance(box, Number(box.dataset.guidanceCase));
+    }
+  });
   container.querySelectorAll("[data-capturefill]").forEach((btn) => {
     btn.onclick = () => {
       $("captureurl").value = btn.dataset.capturefill;
@@ -3200,8 +3501,8 @@ function renderEvidence(ev) {
     <b>[${ev.id}] ${esc(t("evidence_title", { title: ev.title || ev.final_url }))}</b>
     <div class="meta">${esc(ev.captured_at)} UTC · ${esc(ev.captured_by)} · HTTP ${esc(ev.status_code)}
       · ${esc(ev.size_bytes)} bytes</div>
-    <div>${esc(t("evidence_requested"))} <a href="${esc(ev.url)}" target="_blank" rel="noopener">${esc(ev.url)}</a><br>
-    ${esc(t("evidence_final_url"))} <a href="${esc(ev.final_url)}" target="_blank" rel="noopener">${esc(ev.final_url)}</a></div>
+    <div>${esc(t("evidence_requested"))} <a href="${esc(safeHref(ev.url))}" target="_blank" rel="noopener">${esc(ev.url)}</a><br>
+    ${esc(t("evidence_final_url"))} <a href="${esc(safeHref(ev.final_url))}" target="_blank" rel="noopener">${esc(ev.final_url)}</a></div>
     ${chain ? `<div class="muted">${esc(t("evidence_redirects"))} ${chain}</div>` : ""}
     ${ev.note ? `<div>${esc(t("evidence_note", { note: ev.note }))}</div>` : ""}
     ${shot}
@@ -3374,7 +3675,11 @@ function renderSettingsTabs() {
 async function loadSettingsTab(tab) {
   renderSettingsTabs();
   if (tab === "users" && isAdminUser()) await loadUsers();
-  else if (tab === "security" && isAdminUser()) await loadPasswordPolicy();
+  else if (tab === "security") {
+    if (isAdminUser()) await loadPasswordPolicy();
+    await loadSecurity();
+  }
+  else if (tab === "system" && isAdminUser()) await loadSystem();
   else await loadSettings();
 }
 function openSettings(tab) {
@@ -3384,7 +3689,7 @@ function openSettings(tab) {
   $("settingsview").classList.remove("hidden");
   history.replaceState(null, "", `#settings/${settingsTab}`);
   window.scrollTo({ top: 0 });
-  loadSettingsTab(settingsTab);
+  return loadSettingsTab(settingsTab);
 }
 function closeSettings(updateHash = true) {
   if ($("settingsview").classList.contains("hidden")) return;
@@ -3413,7 +3718,7 @@ window.addEventListener("hashchange", () => {
 let openAcc = "cases";
 try {
   const savedAcc = localStorage.getItem("osint-sidebar-acc");
-  if (["cases", "search", "recent", "export"].includes(savedAcc)) openAcc = savedAcc;
+  if (["cases", "search", "recent", "export", ""].includes(savedAcc)) openAcc = savedAcc;
 } catch { /* storage unavailable */ }
 function openAccordion(acc) {
   openAcc = acc;
@@ -3426,12 +3731,361 @@ function openAccordion(acc) {
   });
 }
 document.querySelectorAll("[data-acc-toggle]").forEach((head) => {
-  head.onclick = () => openAccordion(head.dataset.accToggle);
+  // Toggle: pressing the open section's arrow closes it again.
+  head.onclick = () => openAccordion(
+    openAcc === head.dataset.accToggle ? "" : head.dataset.accToggle);
 });
 openAccordion(openAcc);
 
 init().catch((e) => { document.body.insertAdjacentHTML("beforeend",
   `<p class="error" style="padding:1rem">${esc(e.message)}</p>`); });
+
+
+/* ------------------------------------------- security: 2FA, policy, sessions */
+function backupCodesHtml(codes) {
+  return `<div class="card totp-codes"><h4>${esc(t("totp_backup_title"))}</h4>
+    <pre class="backupcodes">${esc(codes.join("\n"))}</pre>
+    <p class="muted">${esc(t("totp_backup_note"))}</p>
+    <div class="row">
+      <button id="totp_copy_codes" type="button">${esc(t("totp_copy_codes"))}</button>
+      <button id="totp_download_codes" type="button">${esc(t("totp_download_codes"))}</button>
+      <button id="totp_codes_done" class="primary" type="button">${esc(t("totp_done_btn"))}</button>
+    </div><span id="totp_copy_msg" class="muted"></span></div>`;
+}
+async function copyTextFallback(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove(); return ok;
+  }
+}
+function wireBackupCodeButtons(codes) {
+  const copyBtn = $("totp_copy_codes");
+  if (copyBtn) copyBtn.onclick = async () => {
+    if (await copyTextFallback(codes.join("\n")))
+      $("totp_copy_msg").textContent = t("totp_copied");
+  };
+  const dlBtn = $("totp_download_codes");
+  if (dlBtn) dlBtn.onclick = () => {
+    const text = "OSINT Investigator — 2FA backup codes\n" +
+      new Date().toISOString().slice(0, 10) + "\n\n" + codes.join("\n") + "\n";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = "osint-investigator-2fa-backup-codes.txt";
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  const doneBtn = $("totp_codes_done");
+  if (doneBtn) doneBtn.onclick = () => loadSecurity();
+}
+function totpStepsHtml() {
+  return `<ol class="totp-steps">
+    <li>${esc(t("totp_step1"))}</li>
+    <li>${esc(t("totp_step2"))}</li>
+    <li>${esc(t("totp_step3"))}</li>
+    <li>${esc(t("totp_step4"))}</li></ol>`;
+}
+async function loadSecurity() {
+  const box = $("totpbox");
+  if (!box || !me || !me.user) return;
+  let st;
+  try { st = await api("/api/auth/totp"); } catch { return; }
+  let html = `<div class="totp-card" id="totpcard">
+    <div class="totp-head"><h3>${esc(t("totp_title"))}</h3>
+    <span class="badge ${st.enabled ? "found" : ""}">${esc(t(st.enabled ? "totp_status_on" : "totp_status_off"))}</span></div>
+    <p class="muted">${esc(t("totp_what"))}</p>`;
+  if (st.enabled) {
+    html += `<p>${esc(t("totp_enabled", { count: st.backup_codes_remaining }))}</p>
+      <label><span>${esc(t("totp_enroll_pass"))}</span>
+        <input id="totp_pw" type="password" autocomplete="current-password"></label>
+      <label><span>${esc(t("totp_code_label"))}</span>
+        <input id="totp_code" autocomplete="one-time-code" autocapitalize="none"></label>
+      <div class="row">
+        <button id="totp_regen">${esc(t("totp_regen_btn"))}</button>
+        ${st.required ? "" : `<button id="totp_disable">${esc(t("totp_disable_btn"))}</button>`}
+      </div><p id="totp_error" class="error"></p><div id="totp_result"></div>`;
+  } else {
+    if (st.enrollment_required) {
+      html += `<p class="error">${esc(st.in_grace
+        ? t("totp_required_grace", { date: (st.grace_until || "").slice(0, 10) })
+        : t("totp_required_now"))}</p>`;
+    } else {
+      html += `<p>${esc(t("totp_disabled"))}</p>`;
+    }
+    html += totpStepsHtml() +
+      `<label><span>${esc(t("totp_enroll_pass"))}</span>
+        <input id="totp_pw" type="password" autocomplete="current-password"></label>
+      <button id="totp_enroll" class="primary totp-bigbtn">${esc(t("totp_enroll_now"))}</button>
+      <p id="totp_error" class="error"></p>
+      <div id="totp_result"></div>`;
+  }
+  html += `</div>`;
+  box.innerHTML = html;
+  const showErr = (msg) => { const e = $("totp_error"); if (e) e.textContent = msg; };
+  const enrollBtn = $("totp_enroll");
+  if (enrollBtn) enrollBtn.onclick = async () => {
+    showErr("");
+    if (!$("totp_pw").value) { showErr(t("totp_err_empty_password")); $("totp_pw").focus(); return; }
+    enrollBtn.disabled = true;
+    try {
+      const r = await api("/api/auth/totp/enroll", { method: "POST",
+        body: JSON.stringify({ password: $("totp_pw").value }) });
+      $("totp_result").innerHTML =
+        `<p><b>${esc(t("totp_step3"))}</b></p>` +
+        (r.qr_svg ? `<div class="qrbox">${r.qr_svg}</div>`
+                  : `<p class="error">${esc(t("totp_qr_missing"))}</p>`) +
+        `<p class="muted">${esc(t("totp_secret_label"))}<br>
+           <code class="totp-secret">${esc(r.secret)}</code>
+           <button id="totp_copy_secret" type="button">${esc(t("totp_copy_secret"))}</button>
+           <span id="totp_secret_msg" class="muted"></span></p>
+         <p><b>${esc(t("totp_step4"))}</b></p>
+         <label><span>${esc(t("totp_confirm_code"))}</span>
+           <input id="totp_confirm_code" inputmode="numeric" maxlength="6"
+                  pattern="[0-9]*" autocomplete="one-time-code"></label>
+         <button id="totp_confirm" class="primary totp-bigbtn">${esc(t("totp_confirm_btn"))}</button>
+         <div id="totp_codes"></div>`;
+      $("totp_result").scrollIntoView({ behavior: "smooth", block: "center" });
+      const copySecret = $("totp_copy_secret");
+      if (copySecret) copySecret.onclick = async () => {
+        if (await copyTextFallback((r.secret || "").replace(/\s+/g, "")))
+          $("totp_secret_msg").textContent = t("totp_copied");
+      };
+      const confirmInput = $("totp_confirm_code");
+      confirmInput.focus();
+      confirmInput.onkeydown = (ev) => {
+        if (ev.key === "Enter") $("totp_confirm").click();
+      };
+      $("totp_confirm").onclick = async () => {
+        showErr("");
+        const code = confirmInput.value.trim();
+        if (!/^\d{6}$/.test(code)) { showErr(t("totp_err_empty_code")); confirmInput.focus(); return; }
+        try {
+          const done = await api("/api/auth/totp/confirm", { method: "POST",
+            body: JSON.stringify({ code }) });
+          $("totp_result").innerHTML =
+            `<p class="totp-success">${esc(t("totp_success"))}</p>` +
+            backupCodesHtml(done.backup_codes || []);
+          wireBackupCodeButtons(done.backup_codes || []);
+          me = await api("/api/me");
+          if (me.user && me.user.scope !== "enroll_only")
+            $("banner").classList.add("hidden");
+          $("totp_result").scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (e) { showErr(e.message); }
+      };
+    } catch (e) { showErr(e.message); }
+    finally { enrollBtn.disabled = false; }
+  };
+  const regenBtn = $("totp_regen");
+  if (regenBtn) regenBtn.onclick = async () => {
+    showErr("");
+    try {
+      const r = await api("/api/auth/totp/backup-codes/regenerate",
+        { method: "POST", body: JSON.stringify({
+          password: $("totp_pw").value, code: $("totp_code").value.trim() }) });
+      $("totp_result").innerHTML = backupCodesHtml(r.backup_codes || []);
+      wireBackupCodeButtons(r.backup_codes || []);
+    } catch (e) { showErr(e.message); }
+  };
+  const disableBtn = $("totp_disable");
+  if (disableBtn) disableBtn.onclick = async () => {
+    showErr("");
+    try {
+      await api("/api/auth/totp/disable", { method: "POST",
+        body: JSON.stringify({ password: $("totp_pw").value,
+                               code: $("totp_code").value.trim() }) });
+      await loadSecurity();
+    } catch (e) { showErr(e.message); }
+  };
+  // Admin security policy
+  const polBox = $("secpolicybox");
+  if (polBox) {
+    polBox.classList.toggle("hidden", !isAdminUser());
+    if (isAdminUser()) {
+      const pol = st.policy || {};
+      polBox.innerHTML = `<h3>${esc(t("sec_policy_title"))}</h3>
+        <label><span>${esc(t("sec_totp_mode"))}</span>
+          <select id="sec_mode">
+            <option value="optional" ${pol.totp_mode === "optional" ? "selected" : ""}>${esc(t("sec_mode_optional"))}</option>
+            <option value="admin_required" ${pol.totp_mode === "admin_required" ? "selected" : ""}>${esc(t("sec_mode_admin"))}</option>
+            <option value="all_required" ${pol.totp_mode === "all_required" ? "selected" : ""}>${esc(t("sec_mode_all"))}</option>
+          </select></label>
+        <div class="row">
+          <label><span>${esc(t("sec_grace_days"))}</span>
+            <input id="sec_grace" type="number" min="0" max="90" value="${esc(pol.grace_days ?? 7)}"></label>
+          <label><span>${esc(t("sec_idle_min"))}</span>
+            <input id="sec_idle" type="number" min="5" max="10080" value="${esc(pol.session_idle_minutes ?? 480)}"></label>
+          <label><span>${esc(t("sec_absolute_h"))}</span>
+            <input id="sec_absolute" type="number" min="1" max="8760" value="${esc(pol.session_absolute_hours ?? 168)}"></label>
+        </div>
+        <button id="sec_policy_save" class="primary">${esc(t("sec_policy_save"))}</button>`;
+      $("sec_policy_save").onclick = async () => {
+        try {
+          await api("/api/settings/security", { method: "PUT",
+            body: JSON.stringify({
+              totp_mode: $("sec_mode").value,
+              grace_days: Number($("sec_grace").value),
+              session_idle_minutes: Number($("sec_idle").value),
+              session_absolute_hours: Number($("sec_absolute").value) }) });
+          $("settingsmsg").textContent = t("sec_policy_saved");
+          await loadSecurity();
+        } catch (e) { alert(e.message); }
+      };
+    }
+  }
+  // My sessions
+  const sessBox = $("sessionsbox");
+  if (sessBox) {
+    try {
+      const data = await api("/api/auth/sessions");
+      sessBox.innerHTML = `<h3>${esc(t("sessions_title"))}</h3>` +
+        (data.sessions || []).map((x) =>
+          `<div class="muted">${esc(x.created_at)} · ${esc(x.last_seen_at || "")}
+           ${x.current ? `<span class="badge found">${esc(t("sessions_current"))}</span>` : ""}</div>`).join("") +
+        `<button id="sessions_revoke">${esc(t("sessions_revoke_others"))}</button>
+         <span id="sessions_msg" class="muted"></span>`;
+      $("sessions_revoke").onclick = async () => {
+        try {
+          const r = await api("/api/auth/sessions/revoke-others",
+            { method: "POST" });
+          $("sessions_msg").textContent =
+            t("sessions_revoked", { count: r.revoked });
+          await loadSecurity();
+        } catch (e) { alert(e.message); }
+      };
+    } catch { sessBox.innerHTML = ""; }
+  }
+}
+
+/* ------------------------------------------- system: integrity + backup */
+async function loadSystem() {
+  const ibox = $("integritybox"), bbox = $("backupbox");
+  if (!ibox || !bbox || !isAdminUser()) return;
+  ibox.innerHTML = `<h3>${esc(t("integrity_title"))}</h3>
+    <button id="integrity_run">${esc(t("integrity_run"))}</button>
+    <div id="integrity_result"></div>`;
+  $("integrity_run").onclick = async () => {
+    try {
+      const r = await api("/api/admin/integrity");
+      $("integrity_result").innerHTML =
+        `<p class="${r.ok ? "" : "error"}">${esc(r.ok ? t("integrity_ok") : t("integrity_problems"))}
+         · v${esc(r.version)} · ${esc(r.checked_at)}</p>` +
+        r.checks.map((c) => `<div>${c.ok ? "✓" : "✗"}
+          ${esc(lang === "en" ? c.name_en : c.name_el)}
+          <span class="muted">${esc(c.detail)}</span></div>`).join("");
+    } catch (e) { alert(e.message); }
+  };
+  let data;
+  try { data = await api("/api/admin/backups"); } catch { return; }
+  const st = data.settings || {};
+  bbox.innerHTML = `<h3>${esc(t("backup_title"))}</h3>
+    <p class="muted">${esc(t("backup_note"))}</p>
+    <label><span>${esc(t("backup_passphrase"))}</span>
+      <input id="backup_pass" type="password" autocomplete="new-password"></label>
+    <button id="backup_create" class="primary">${esc(t("backup_create"))}</button>
+    <div id="backup_list">${(data.backups || []).length
+      ? data.backups.map((b) => `<div class="row">
+          <span>${esc(b.filename)} · ${esc(b.created_at || "")} ·
+            ${Math.round((b.size || 0) / 1024)} KB ·
+            ${esc(b.encrypted ? t("backup_encrypted") : t("backup_plain"))}</span>
+          <button data-backup-dl="${esc(b.filename)}">${esc(t("backup_download"))}</button>
+          <button data-backup-del="${esc(b.filename)}">${esc(t("backup_delete"))}</button>
+        </div>`).join("")
+      : `<p class="muted">${esc(t("backup_none"))}</p>`}</div>
+    <h4>${esc(t("backup_sched_title"))}</h4>
+    <label><input id="backup_sched_enabled" type="checkbox" ${st.enabled ? "checked" : ""}>
+      ${esc(t("backup_sched_enabled"))}</label>
+    <div class="row">
+      <label><span>${esc(t("backup_sched_interval"))}</span>
+        <input id="backup_sched_interval" type="number" min="1" max="720" value="${esc(st.interval_hours ?? 24)}"></label>
+      <label><span>${esc(t("backup_sched_keep"))}</span>
+        <input id="backup_sched_keep" type="number" min="1" max="100" value="${esc(st.keep ?? 7)}"></label>
+    </div>
+    <label><span>${esc(t("backup_sched_pass"))}</span>
+      <input id="backup_sched_pass" type="password" autocomplete="new-password"></label>
+    <button id="backup_sched_save">${esc(t("backup_sched_save"))}</button>
+    <h4>${esc(t("restore_title"))}</h4>
+    <label><span>${esc(t("restore_file"))}</span>
+      <input id="restore_file" type="file" accept=".osintbak"></label>
+    <label><span>${esc(t("restore_pass"))}</span>
+      <input id="restore_pass" type="password" autocomplete="current-password"></label>
+    <button id="restore_preview">${esc(t("restore_preview"))}</button>
+    <div id="restore_result"></div>
+    <label><span>${esc(t("restore_confirm_label"))}</span>
+      <input id="restore_confirm" autocapitalize="characters" autocomplete="off"></label>
+    <button id="restore_run" class="primary">${esc(t("restore_btn"))}</button>`;
+  $("backup_create").onclick = async () => {
+    try {
+      await api("/api/admin/backups", { method: "POST",
+        body: JSON.stringify({ passphrase: $("backup_pass").value }) });
+      $("backup_pass").value = "";
+      await loadSystem();
+    } catch (e) { alert(e.message); }
+  };
+  bbox.querySelectorAll("[data-backup-dl]").forEach((btn) => {
+    btn.onclick = () => {
+      window.location = `/api/admin/backups/${encodeURIComponent(btn.dataset.backupDl)}/download`;
+    };
+  });
+  bbox.querySelectorAll("[data-backup-del]").forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        await api(`/api/admin/backups/${encodeURIComponent(btn.dataset.backupDel)}`,
+          { method: "DELETE" });
+        await loadSystem();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  $("backup_sched_save").onclick = async () => {
+    const pass = $("backup_sched_pass").value;
+    try {
+      await api("/api/admin/backups/settings", { method: "PUT",
+        body: JSON.stringify({
+          enabled: $("backup_sched_enabled").checked,
+          interval_hours: Number($("backup_sched_interval").value),
+          keep: Number($("backup_sched_keep").value),
+          passphrase: pass === "" ? null : (pass === "-" ? "" : pass) }) });
+      await loadSystem();
+    } catch (e) { alert(e.message); }
+  };
+  const restoreForm = () => {
+    const file = $("restore_file").files[0];
+    if (!file) { alert(t("restore_file")); return null; }
+    const form = new FormData();
+    form.append("file", file);
+    form.append("passphrase", $("restore_pass").value);
+    return form;
+  };
+  $("restore_preview").onclick = async () => {
+    const form = restoreForm();
+    if (!form) return;
+    try {
+      const res = await fetch("/api/admin/backups/preview",
+        { method: "POST", body: form, credentials: "same-origin",
+          headers: { "X-Lang": lang } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || res.status);
+      $("restore_result").textContent = t("restore_preview_ok", {
+        files: data.files, version: data.app_version,
+        date: data.created_at });
+    } catch (e) { alert(e.message); }
+  };
+  $("restore_run").onclick = async () => {
+    const form = restoreForm();
+    if (!form) return;
+    form.append("confirm", $("restore_confirm").value.trim());
+    try {
+      const res = await fetch("/api/admin/backups/restore",
+        { method: "POST", body: form, credentials: "same-origin",
+          headers: { "X-Lang": lang } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || res.status);
+      location.reload();
+    } catch (e) { alert(e.message); }
+  };
+}
 
 /* ------------------------------------------------------- file + shortcuts */
 $("runfile").onclick = async () => {
@@ -3482,7 +4136,7 @@ function guideBlockHtml(block) {
   if (block.type === "ul") return `<ul>${c.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
   if (block.type === "steps") return `<ol>${c.map((i) => `<li>${esc(i)}</li>`).join("")}</ol>`;
   if (block.type === "links") return `<ul class="report-links">${c.map((l) =>
-    `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a></li>`).join("")}</ul>`;
+    `<li><a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a></li>`).join("")}</ul>`;
   if (block.type === "table") {
     const [head, ...rows] = c;
     return `<div class="guide-table-wrap"><table class="guide-table"><thead><tr>${
@@ -3552,9 +4206,11 @@ $("guideprint").onclick = () => {
   window.print();
   setTimeout(() => document.body.classList.remove("printing-guide"), 500);
 };
+let welcomeNeeds2fa = false;
 $("welcomestart").onclick = () => {
   $("welcomepanel").classList.add("hidden");
-  openGuide("welcome");
+  if (welcomeNeeds2fa) gotoTotpEnrollment();
+  else openGuide("first-steps");
 };
 $("welcomelater").onclick = () => $("welcomepanel").classList.add("hidden");
 $("welcomedont").onclick = async () => {
@@ -3932,6 +4588,226 @@ function renderMarkdownLite(text) {
   return html;
 }
 
+
+/* ------------------------------------------- v2.15.0 investigation guidance */
+const GUIDANCE_HAVE = ["phone", "email", "username", "person", "domain",
+  "url", "plate", "wallet", "iban", "image", "document", "nothing"];
+function guidanceActionLabel(action) {
+  if (!action) return "";
+  if (["pivot", "investigate", "watch", "checklist_done"].includes(action.kind))
+    return t("guidance_run");
+  if (["tab", "open_investigation", "capture", "focus_target"].includes(action.kind))
+    return t("guidance_open");
+  return "";
+}
+function guidanceSuggestionHtml(s, index) {
+  const action = s.action || { kind: "manual" };
+  const label = guidanceActionLabel(action);
+  const steps = (s.manual_steps || []).length
+    ? `<ol class="guidance-steps">${s.manual_steps.map((x) =>
+        `<li>${esc(x)}</li>`).join("")}</ol>` : "";
+  return `<article class="guidance-item" data-guidance-key="${esc(s.key)}">
+    <div class="guidance-head">
+      ${index !== null && index !== undefined
+        ? `<span class="badge possible">${esc(t("guidance_step"))} ${index + 1}</span>` : ""}
+      <b>${esc(s.title)}</b>
+      <span class="badge ${s.priority === 1 ? "possible" : ""}">P${s.priority}</span>
+    </div>
+    <p><b>${esc(t("guidance_why"))}:</b> ${esc(s.why)}</p>
+    <p><b>${esc(t("guidance_learn"))}:</b> ${esc(s.learn)}</p>
+    <p class="meta">${esc(t("guidance_effort"))}: ${esc(t("guidance_effort_" + s.effort))}
+      · ${esc(t("guidance_value"))}: ${esc(t("guidance_value_" + s.value))}</p>
+    ${steps}
+    ${s.warning ? `<div class="caveat">⚠️ ${esc(s.warning)}</div>` : ""}
+    <div class="row guidance-actions">
+      ${label ? `<button class="primary" data-guidance-run="${esc(s.key)}">${esc(label)}</button>` : ""}
+      <button data-guidance-done="${esc(s.key)}">${esc(t("guidance_done_btn"))}</button>
+      <button data-guidance-snooze="${esc(s.key)}">${esc(t("guidance_snooze"))}</button>
+      <button data-guidance-dismiss="${esc(s.key)}">${esc(t("guidance_dismiss"))}</button>
+      <span data-guidance-msg="${esc(s.key)}" class="muted"></span>
+    </div>
+  </article>`;
+}
+function guidanceHtml(data) {
+  const prog = data.progress || { percent: 0, parts: [] };
+  const parts = (prog.parts || []).map((part) =>
+    `<span class="badge ${part.done >= part.total ? "found" : ""}">${esc(part.label)} ${part.done}/${part.total}</span>`).join(" ");
+  const playbook = data.playbook || { steps: [], done: 0, total: 0 };
+  const playbookHtml = playbook.total ? `<details class="guidance-playbook">
+    <summary>${esc(t("guidance_playbook"))} (${playbook.done}/${playbook.total})</summary>
+    ${playbook.steps.map((step) =>
+      `<div class="checklist-item">${step.done ? "✅" : "⬜"} ${esc(step.label)}</div>`).join("")}
+    </details>` : "";
+  const wizard = `<details class="guidance-wizard">
+    <summary>🧭 ${esc(t("guidance_stuck"))}</summary>
+    <label>${esc(t("guidance_goal"))}
+      <select data-guidance-goal style="width:100%">
+        ${["identity", "location", "connection", "evidence", "monitoring"]
+          .map((g) => `<option value="${g}">${esc(t("guidance_goal_" + g))}</option>`).join("")}
+      </select></label>
+    <fieldset class="guidance-have"><legend>${esc(t("guidance_have"))}</legend>
+      ${GUIDANCE_HAVE.map((h) => `<label class="guidance-chip">
+        <input type="checkbox" data-guidance-have="${h}">
+        ${esc(h === "nothing" ? t("guidance_have_nothing")
+          : h === "document" ? t("guidance_have_document") : typeLabel(h))}</label>`).join("")}
+    </fieldset>
+    <label>${esc(t("guidance_urgency"))}
+      <select data-guidance-urgency style="width:100%">
+        ${["low", "normal", "high", "critical"]
+          .map((u) => `<option value="${u}" ${u === "normal" ? "selected" : ""}>${esc(t("guidance_urgency_" + u))}</option>`).join("")}
+      </select></label>
+    <button class="primary wide" data-guidance-plan>${esc(t("guidance_plan_btn"))}</button>
+  </details>`;
+  const plan = data.plan ? `<div class="guidance-plan">
+      <p>${esc(data.plan.intro)}</p>
+      ${(data.plan.steps || []).map((s, i) => guidanceSuggestionHtml(s, i)).join("")}
+    </div>` : "";
+  const list = data.plan ? "" : (data.suggestions || []).length
+    ? data.suggestions.map((s) => guidanceSuggestionHtml(s, null)).join("")
+    : `<p class="muted">${esc(t("guidance_none"))}</p>`;
+  const dismissed = (data.dismissed || []).length
+    ? `<details class="guidance-dismissed"><summary>${esc(t("guidance_dismissed_title"))} (${data.dismissed.length})</summary>
+       ${data.dismissed.map((s) => `<div class="pivotitem"><span>${esc(s.title)}</span>
+         <button data-guidance-restore="${esc(s.key)}">${esc(t("guidance_restore"))}</button></div>`).join("")}
+       </details>` : "";
+  return `<div class="guidance-panel">
+    <h3>${esc(t("guidance_title"))}</h3>
+    <p class="muted">${esc(t("guidance_intro"))}</p>
+    <div class="guidance-progress">
+      <b>${esc(t("guidance_progress"))}: ${prog.percent}%</b>
+      <div class="progress-bar"><div style="width:${prog.percent}%"></div></div>
+      <div class="row" style="flex-wrap:wrap">${parts}</div>
+    </div>
+    ${(data.warnings || []).map((w) => `<div class="caveat">⚠️ ${esc(w)}</div>`).join("")}
+    ${wizard}${plan}${list}${playbookHtml}${dismissed}
+  </div>`;
+}
+async function loadGuidance(box, caseId, params = {}) {
+  if (!box || !caseId) return;
+  box.dataset.guidanceCase = caseId;
+  box.dataset.guidanceParams = JSON.stringify(params);
+  box.innerHTML = `<p class="muted">${esc(t("guidance_loading"))}</p>`;
+  try {
+    const qs = new URLSearchParams({ lang });
+    if (params.goal) qs.set("goal", params.goal);
+    if (params.urgency) qs.set("urgency", params.urgency);
+    if (params.have && params.have.length) qs.set("have", params.have.join(","));
+    const data = await api(`/api/cases/${caseId}/guidance?${qs}`);
+    box.innerHTML = guidanceHtml(data);
+    bindGuidance(box, caseId, data);
+  } catch (e) {
+    box.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+  }
+}
+function bindGuidance(box, caseId, data) {
+  const reload = () => loadGuidance(box, caseId,
+    JSON.parse(box.dataset.guidanceParams || "{}"));
+  const byKey = {};
+  [...(data.suggestions || []), ...((data.plan || {}).steps || [])]
+    .forEach((s) => { byKey[s.key] = s; });
+  const planBtn = box.querySelector("[data-guidance-plan]");
+  if (planBtn) planBtn.onclick = () => {
+    const have = [...box.querySelectorAll("[data-guidance-have]:checked")]
+      .map((x) => x.dataset.guidanceHave);
+    loadGuidance(box, caseId, {
+      goal: box.querySelector("[data-guidance-goal]").value,
+      urgency: box.querySelector("[data-guidance-urgency]").value,
+      have,
+    });
+  };
+  const dismiss = async (key, state) => {
+    await api(`/api/cases/${caseId}/guidance/dismiss`, {
+      method: "POST",
+      body: JSON.stringify({ key, state, snooze_days: 7 }) });
+    reload();
+  };
+  box.querySelectorAll("[data-guidance-dismiss]").forEach((btn) => {
+    btn.onclick = () => dismiss(btn.dataset.guidanceDismiss, "dismissed")
+      .catch((e) => alert(e.message));
+  });
+  box.querySelectorAll("[data-guidance-snooze]").forEach((btn) => {
+    btn.onclick = () => dismiss(btn.dataset.guidanceSnooze, "snoozed")
+      .catch((e) => alert(e.message));
+  });
+  box.querySelectorAll("[data-guidance-done]").forEach((btn) => {
+    btn.onclick = () => dismiss(btn.dataset.guidanceDone, "done")
+      .catch((e) => alert(e.message));
+  });
+  box.querySelectorAll("[data-guidance-restore]").forEach((btn) => {
+    btn.onclick = async () => {
+      await api(`/api/cases/${caseId}/guidance/restore`, {
+        method: "POST",
+        body: JSON.stringify({ key: btn.dataset.guidanceRestore }) });
+      reload();
+    };
+  });
+  box.querySelectorAll("[data-guidance-run]").forEach((btn) => {
+    btn.onclick = async () => {
+      const suggestion = byKey[btn.dataset.guidanceRun];
+      if (!suggestion) return;
+      const action = suggestion.action || {};
+      const msg = box.querySelector(
+        `[data-guidance-msg="${CSS.escape(suggestion.key)}"]`);
+      btn.disabled = true;
+      try {
+        if (action.kind === "pivot") {
+          const r = await api(`/api/pivots/${action.pivot_id}/investigate`, {
+            method: "POST",
+            body: JSON.stringify({ profile: scanProfile(), lang }) });
+          if (r.investigation) {
+            $("result").innerHTML = renderInvestigation(r.investigation);
+            bindInvestigationActions($("result"));
+            scrollToResult();
+          }
+          await loadInvestigations(); loadPivots(); loadGraph(); reload();
+        } else if (action.kind === "investigate") {
+          const inv = await api("/api/investigate", {
+            method: "POST",
+            body: JSON.stringify({ target: action.value, type: action.type,
+              case_id: caseId, lang, profile: scanProfile() }) });
+          $("result").innerHTML = renderInvestigation(inv);
+          bindInvestigationActions($("result"));
+          scrollToResult();
+          await loadInvestigations(); loadPivots(); loadGraph();
+        } else if (action.kind === "watch") {
+          await api(`/api/investigations/${action.investigation_id}/watch`, {
+            method: "PUT", body: JSON.stringify({ value: true }) });
+          reload();
+        } else if (action.kind === "checklist_done") {
+          await api(`/api/cases/${caseId}/checklist/${action.item_id}`, {
+            method: "PUT",
+            body: JSON.stringify({ label: "", note: "", done: true }) });
+          loadCases(); reload();
+        } else if (action.kind === "tab") {
+          activateCaseTab(action.tab, true);
+        } else if (action.kind === "capture") {
+          $("captureurl").value = action.value;
+          $("captureurl").scrollIntoView({ behavior: "smooth", block: "center" });
+          $("captureurl").focus();
+        } else if (action.kind === "open_investigation") {
+          const inv = await api(`/api/investigations/${action.investigation_id}`);
+          $("result").innerHTML = renderInvestigation(inv);
+          bindInvestigationActions($("result"));
+          scrollToResult();
+        } else if (action.kind === "focus_target") {
+          if (action.type && $("type")) $("type").value = action.type;
+          $("target").scrollIntoView({ behavior: "smooth", block: "center" });
+          $("target").focus();
+        }
+      } catch (e) {
+        if (e.status === 409 && e.payload && e.payload.existing) {
+          $("result").innerHTML = renderInvestigation(e.payload.existing);
+          bindInvestigationActions($("result"));
+          scrollToResult();
+        } else if (msg) {
+          msg.innerHTML = `<span class="error">${esc(e.message)}</span>`;
+        }
+      } finally { btn.disabled = false; }
+    };
+  });
+}
+
+
 /* Case tabs: memory + badges + summary/correlations/dossier panes. */
 function activateCaseTab(name, focusPane = false) {
   document.querySelectorAll(".tabs button").forEach((b) => {
@@ -3968,6 +4844,7 @@ async function loadSummary() {
       <button id="summary-demo" class="primary">${esc(t("demo_btn"))}</button></div>`;
     $("summary-demo").onclick = createDemoCase;
     if ($("collabbox")) $("collabbox").innerHTML = "";
+    if ($("guidancebox")) $("guidancebox").innerHTML = "";
     return;
   }
   box.innerHTML = `<div class="skeleton"></div>`;
@@ -4006,6 +4883,7 @@ async function loadSummary() {
       } catch (e) { alert(e.message); }
     };
     renderCollab(detail);
+    loadGuidance($("guidancebox"), activeCaseId);
     if ($("demo_delete_btn")) $("demo_delete_btn").onclick = async () => {
       if (!confirm(t("demo_confirm_delete"))) return;
       await api(`/api/cases/${activeCaseId}/demo`, { method: "DELETE" });
@@ -4718,7 +5596,7 @@ function galleryCard(item) {
     ${exif ? `<div class="meta">${exif}</div>` : ""}
     <div class="hash">${hashes}</div>
     <div class="row">
-      <a href="${esc(item.download_url)}"><button type="button">${esc(t("gallery_download"))}</button></a>
+      <a href="${esc(safeHref(item.download_url))}"><button type="button">${esc(t("gallery_download"))}</button></a>
       <button type="button" data-galleryverify="${esc(item.kind)}:${item.id}">${esc(t("gallery_verify"))}</button>
       <span data-galleryverifyout="${esc(item.kind)}:${item.id}"></span>
     </div></div>`;

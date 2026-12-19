@@ -1,6 +1,6 @@
 # OSINT Investigator
 
-**Version 2.13.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 2.15.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -102,6 +102,22 @@ case, which contains only fictitious data).*
   reset, disable, revoke sessions, unlock, role, delete with data transfer),
   login rate limiting and lockout, retention policy with advance warnings,
   legal hold, soft-delete trash and audited cleanup.
+- **Security (v2.14+)**: TOTP two-factor authentication with locally
+  generated QR enrollment, 10 hashed one-time backup codes, replay
+  protection and lockout; admin policy (optional / required for admins —
+  the default, with a 7-day enrollment grace / required for everyone) and
+  admin 2FA reset. Encrypted backup/restore (passphrase, SHA-256 manifest,
+  preview, automatic pre-restore backup), scheduled local backups, system
+  integrity check, idle/absolute session expiry with session revoke, CSRF
+  origin checks and hardened security headers.
+- **Investigation guidance** (offline rule engine, no AI): a
+  “🧭 Next steps” panel in the case summary and under each investigation
+  ranks what to do next from the case findings (per-type gaps, pending
+  pivots, template checklist, correlations, dossier completeness) with
+  why/expected gain/effort and one-click execution or manual steps; an
+  “I'm stuck” wizard (goal / leads in hand / urgency) builds a numbered
+  plan, scenario playbooks adapt to already-done steps, progress % is
+  explainable, and dismissed/snoozed suggestions are remembered per case.
 - Full **in-app user guide** (Greek/English, searchable, printable) covering
   every target type, profiles, modules, external APIs and troubleshooting.
 - Mobile-first responsive UI / PWA (no service-worker caching of case or auth
@@ -117,9 +133,9 @@ Download the archive for your operating system from the project's Releases
 
 | OS | Archive | Run |
 |---|---|---|
-| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.13.0-windows.zip` | `OSINT-Investigator.exe` |
-| macOS | `OSINT-Investigator-v2.13.0-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
-| Linux (64-bit) | `OSINT-Investigator-v2.13.0-linux.tar.gz` | `./OSINT-Investigator` |
+| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.15.0-windows.zip` | `OSINT-Investigator.exe` |
+| macOS | `OSINT-Investigator-v2.15.0-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
+| Linux (64-bit) | `OSINT-Investigator-v2.15.0-linux.tar.gz` | `./OSINT-Investigator` |
 
 The macOS build is produced on the GitHub Actions `macos-latest` runner;
 check the release notes for the exact architecture of a given build.
@@ -174,15 +190,28 @@ CI builds all three platforms via `.github/workflows/build-local.yml`
 (manual *Run workflow*, or automatically on a `v*` tag, which also publishes
 a GitHub Release with the archives and `SHA256SUMS`).
 
-## First run
+## First run — first steps (do these in order)
 
 1. Start the application; your browser opens at `http://127.0.0.1:3000`
-   (or the next free port shown in the console).
-2. Create the first administrator account when prompted. Keep the password
-   safe; `reset_admin.py` can reset it locally if it is lost.
-3. Open the **Guide / Οδηγίες** in the top bar — it explains the whole
-   application. Create the DEMO training case to explore safely.
-4. Optionally, an admin can add API keys under Settings → Modules & API keys.
+   (or the next free port shown in the console). On a team server, sign in
+   with the account your administrator gave you.
+2. Create the first administrator account when prompted (local edition), or
+   change the temporary password immediately if one was issued to you.
+   Keep the password safe; `reset_admin.py` can reset it locally if lost.
+3. **Enable two-factor authentication (2FA) before any investigation.**
+   Press “🔐 Enable 2FA now” in the yellow banner on the home screen (or
+   Settings → Security → “Two-factor authentication (2FA)” card). Install
+   an authenticator app (Google/Microsoft Authenticator, Aegis, 2FAS),
+   type your account password in the card and press the big button — only
+   then does the QR code appear. Scan it with the app (or type the secret
+   key under the QR manually), confirm with the 6-digit code, and keep the
+   10 backup codes shown once (download/print, not only on the phone).
+   2FA is required for admins by default (7-day grace); an admin can
+   require it for everyone.
+4. Open the **Guide / Οδηγίες** in the top bar and read “First steps” — it
+   explains the whole application. Create the DEMO training case to
+   explore safely, then your first real case (or pick a case template).
+5. Optionally, an admin can add API keys under Settings → Modules & API keys.
    Keys are stored encrypted and shown only as `…last4`.
 
 ### Where your data lives (local edition)
@@ -198,15 +227,22 @@ available offline; only source lookups need the internet.
 
 - Public sources only; no owner identification, no breach/password data, no
   CAPTCHA or login-wall bypass, no facial recognition (see the notice above).
-- Passwords are hashed; sessions can be revoked by an admin; login attempts
-  are rate-limited with lockout. Security headers and SSRF guards are built
-  in; uploads are size-limited.
+- Passwords are hashed; **TOTP 2FA** (QR enrollment, backup codes, admin
+  policy with grace, reset) protects sign-in on any address/port; sessions
+  expire on idle/absolute limits and can be revoked; login and 2FA attempts
+  are rate-limited with lockout. Security headers, CSRF origin checks and
+  SSRF guards are built in; uploads are size-limited.
+- **Encrypted backup/restore** (admin): passphrase-protected backup with a
+  SHA-256 manifest, preview before restore and an automatic pre-restore
+  backup; scheduled local backups with retention.
 - Optional API keys and the SMTP password are encrypted at rest
   (Fernet/`cryptography`, with a stdlib fallback) and never appear in logs,
   reports, audit entries or the frontend beyond the last 4 characters.
-- **Backup warning:** back up the database **together with**
-  `.settings_secret` in the data directory. Without that file, stored API
-  keys/SMTP password cannot be decrypted.
+- **Backup warning:** the encrypted backup includes `.settings_secret`;
+  a plain copy must keep the database **together with** `.settings_secret`
+  in the data directory. Without that file, stored API keys, the SMTP
+  password and 2FA secrets cannot be decrypted. The backup passphrase
+  cannot be recovered — store it separately from the backup file.
 - Map tiles are off by default because the viewed area would be revealed to
   the tile provider; enabling them shows an explicit warning.
 - Quick search stores no target value or result. Notification e-mails contain
@@ -231,7 +267,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v2.13.0 suite passes **175/175 tests** (with the monitoring scheduler
+The v2.15.0 suite passes **214/214 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 
@@ -262,8 +298,14 @@ See [CHANGELOG.md](CHANGELOG.md).
 Releases (έλεγξε το SHA-256 στο `SHA256SUMS`), ή τρέξε από πηγαίο κώδικα
 με Python 3.11+ (`pip install -r requirements-capture.txt`, μετά
 `python run_local.py`), ή με Docker για server ομάδας (βλ. DEPLOY.md).
-Τα δεδομένα μένουν στον φάκελο χρήστη· στο backup κράτα μαζί τη βάση και
-το `.settings_secret`, αλλιώς τα αποθηκευμένα API keys δεν αποκρυπτογραφούνται.
+Πρώτα βήματα: άλλαξε τυχόν προσωρινό κωδικό και **ενεργοποίησε το 2FA**
+πριν από κάθε έρευνα (κουμπί «🔐 Ενεργοποίηση 2FA τώρα» στο κίτρινο
+μήνυμα· εφαρμογή authenticator, QR, φύλαξη 10 εφεδρικών κωδικών), μετά
+διάβασε τον οδηγό εντός εφαρμογής και δημιούργησε την DEMO υπόθεση.
+Περιλαμβάνει επίσης καθοδηγητή έρευνας «🧭 Επόμενα βήματα» (offline
+κανόνες, όχι AI) και κρυπτογραφημένο backup/restore. Τα δεδομένα μένουν
+στον φάκελο χρήστη· στο backup κράτα μαζί τη βάση και το
+`.settings_secret`, αλλιώς API keys και μυστικά 2FA δεν αποκρυπτογραφούνται.
 
 ## License
 

@@ -41,6 +41,10 @@
   <p id="authnote" class="muted"></p>
   <label><span data-i18n="auth_username">Όνομα χρήστη</span> <input id="authuser" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next"></label>
   <label><span data-i18n="auth_password">Κωδικός</span> <input id="authpass" type="password" autocomplete="current-password" enterkeyhint="go"></label>
+  <div id="auth2fabox" class="hidden">
+    <p class="muted" data-i18n="auth_2fa_note">Δώσε τον 6ψήφιο κωδικό από την εφαρμογή authenticator ή έναν εφεδρικό κωδικό.</p>
+    <label><span data-i18n="auth_2fa_code">Κωδικός 2FA</span> <input id="auth2fa" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" enterkeyhint="go"></label>
+  </div>
   <button id="authbtn" class="primary" data-i18n="auth_login">Σύνδεση</button>
   <p id="autherror" class="error"></p>
 </div>
@@ -274,6 +278,7 @@
 
     <section class="card tabpane hidden" id="tab-summary">
       <div id="summarybox"><div class="skeleton"></div></div>
+      <div id="guidancebox"></div>
       <div id="collabbox"></div>
     </section>
     <section class="card tabpane" id="tab-investigations">
@@ -580,6 +585,7 @@
                 <option value="role" data-i18n="user_role_btn">Ρόλος</option>
                 <option value="expiry" data-i18n="user_expiry_btn">Λήξη λογαριασμού</option>
                 <option value="history" data-i18n="user_history">Ιστορικό συνδέσεων</option>
+                <option value="reset-2fa" data-i18n="user_reset_2fa">Reset 2FA</option>
                 <option value="delete" data-i18n="user_delete">Διαγραφή προφίλ</option>
               </select></label>
             <div id="user_action_extra"></div>
@@ -621,6 +627,9 @@
         <section class="card settings-pane hidden" data-settings-pane="security">
           <h2 data-i18n="settings_tab_security">🔐 Ασφάλεια / κωδικοί</h2>
           <div id="securitybox">
+            <div id="totpbox" class="muted"></div>
+            <div id="secpolicybox" class="hidden"></div>
+            <div id="sessionsbox"></div>
             <button id="security_changepw" data-i18n="change_password_btn">Αλλαγή κωδικού</button>
             <div id="pwpolicybox" class="hidden">
               <h3 data-i18n="pw_policy_title">Πολιτική κωδικού</h3>
@@ -635,6 +644,8 @@
         <section class="card settings-pane hidden" data-settings-pane="system">
           <h2 data-i18n="settings_tab_system">💾 Σύστημα / χώρος</h2>
           <div id="systembox" class="muted"></div>
+          <div id="integritybox"></div>
+          <div id="backupbox"></div>
         </section>
       </div>
     </div>

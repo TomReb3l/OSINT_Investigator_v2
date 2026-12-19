@@ -49,10 +49,43 @@ def password_policy() -> dict:
     return out
 
 
+_COMMON_PASSWORDS = {
+    "password", "password1", "password123", "12345678", "123456789",
+    "qwerty123", "letmein123", "admin123", "osint123", "changeme",
+    "1234567890", "iloveyou", "football", "monkey123", "dragon123",
+}
+
+
 def validate_password(password: str) -> None:
     minimum = password_policy()["min_length"]
-    if len(password or "") < minimum:
+    password = password or ""
+    if len(password) < minimum:
         raise ValueError(f"Ο κωδικός θέλει τουλάχιστον {minimum} χαρακτήρες.")
+    lowered = password.lower()
+    if lowered in _COMMON_PASSWORDS:
+        raise ValueError("Ο κωδικός είναι πολύ συνηθισμένος — διάλεξε άλλον.")
+    if len(set(password)) == 1:
+        raise ValueError("Ο κωδικός δεν μπορεί να είναι ένας επαναλαμβανόμενος χαρακτήρας.")
+    if len(password) < 12:
+        classes = sum(bool(any(c in group for c in password)) for group in
+                      ("abcdefghijklmnopqrstuvwxyz",
+                       "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+                       "0123456789"))
+        symbols = any(not c.isalnum() for c in password)
+        if classes + (1 if symbols else 0) < 2:
+            raise ValueError(
+                "Κωδικοί κάτω από 12 χαρακτήρες θέλουν τουλάχιστον δύο "
+                "είδη χαρακτήρων (π.χ. γράμματα και αριθμούς).")
+
+
+def verify_user_password(user_id: int, password: str) -> bool:
+    """Password check without login side effects (reauthentication)."""
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT pass_hash, salt FROM users WHERE id=? AND active=1",
+            (user_id,)).fetchone()
+    return bool(row) and verify_password(password, row["pass_hash"],
+                                          row["salt"])
 
 
 def generate_temp_password() -> str:
@@ -67,6 +100,11 @@ def create_user(username: str, password: str, role: str,
         raise ValueError("Μη έγκυρος ρόλος.")
     if len(username.strip()) < 3:
         raise ValueError("Το όνομα χρήστη θέλει ≥3 χαρακτήρες.")
+    import re as _re
+    if not _re.fullmatch(r"[A-Za-z0-9._-]{3,64}", username.strip()):
+        raise ValueError(
+            "Το όνομα χρήστη δέχεται λατινικά γράμματα, αριθμούς, "
+            "τελεία, παύλα, κάτω παύλα (3–64).")
     validate_password(password)
     pass_hash, salt = hash_password(password)
     now = db.utcnow()
@@ -130,6 +168,9 @@ def authenticate(username: str, password: str) -> dict | None:
             "SELECT * FROM users WHERE username=? AND active=1", (username.strip(),)
         ).fetchone()
     if row is None:
+        # Dummy PBKDF2 so unknown users take the same time as known
+        # ones (username-enumeration timing guard).
+        hash_password(password, "00" * 16)
         return None
     keys = row.keys()
     if "expires_at" in keys and _expired(row["expires_at"] or ""):
@@ -183,16 +224,57 @@ def authenticate(username: str, password: str) -> dict | None:
             "expires_at": row["expires_at"] if "expires_at" in keys else ""}
 
 
-def create_session(user_id: int) -> str:
+def session_policy() -> dict:
+    """Idle/absolute session limits from the security policy setting."""
+    try:
+        from . import modules
+        raw = modules.get_setting("security_policy", {}) or {}
+    except Exception:
+        raw = {}
+    idle = 480
+    absolute = SESSION_DAYS * 24
+    if isinstance(raw, dict):
+        try:
+            idle = max(5, min(10080, int(raw.get(
+                "session_idle_minutes", idle))))
+        except Exception:
+            pass
+        try:
+            absolute = max(1, min(8760, int(raw.get(
+                "session_absolute_hours", absolute))))
+        except Exception:
+            pass
+    return {"idle_minutes": idle, "absolute_hours": absolute}
+
+
+def create_session(user_id: int, scope: str = "full") -> str:
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode()).hexdigest()
-    expires = (datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    hours = session_policy()["absolute_hours"]
+    expires = (datetime.now(timezone.utc)
+               + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = db.utcnow()
     with db.connect() as conn:
-        conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)",
-            (token_hash, user_id, db.utcnow(), expires),
-        )
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
+        if "scope" in cols:
+            conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, created_at, "
+                "expires_at, last_seen_at, scope) VALUES (?,?,?,?,?,?)",
+                (token_hash, user_id, now, expires, now, scope))
+        else:
+            conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, created_at, "
+                "expires_at) VALUES (?,?,?,?)",
+                (token_hash, user_id, now, expires))
     return token
+
+
+def _parse_ts(value: str):
+    try:
+        return datetime.strptime(value or "", "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=timezone.utc)
+    except Exception:
+        return None
 
 
 def user_for_token(token: str | None) -> dict | None:
@@ -200,10 +282,17 @@ def user_for_token(token: str | None) -> dict | None:
         return None
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     with db.connect() as conn:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
+        extra = ""
+        if "last_seen_at" in cols:
+            extra += ", COALESCE(s.last_seen_at,'') AS last_seen_at"
+        if "scope" in cols:
+            extra += ", COALESCE(s.scope,'full') AS scope"
         row = conn.execute(
-            """SELECT u.id, u.username, u.role,
-                      COALESCE(u.force_password_change,0) AS force_password_change,
-                      COALESCE(u.expires_at,'') AS expires_at
+            f"""SELECT u.id, u.username, u.role,
+                      COALESCE(u.force_password_change,0)
+                          AS force_password_change,
+                      COALESCE(u.expires_at,'') AS expires_at{extra}
                FROM sessions s JOIN users u ON u.id = s.user_id
                WHERE s.token_hash=? AND s.expires_at > ? AND u.active=1""",
             (token_hash, db.utcnow()),
@@ -212,6 +301,23 @@ def user_for_token(token: str | None) -> dict | None:
         return None
     out = dict(row)
     out["force_password_change"] = bool(out["force_password_change"])
+    out.setdefault("scope", "full")
+    last_seen = out.pop("last_seen_at", "") or ""
+    if last_seen:
+        seen_dt = _parse_ts(last_seen)
+        idle = session_policy()["idle_minutes"]
+        if seen_dt and datetime.now(timezone.utc) - seen_dt > \
+                timedelta(minutes=idle):
+            destroy_session(token)
+            db.audit(out["username"], "session_idle_expired")
+            return None
+        # Throttled touch: at most one write per minute per session.
+        if seen_dt and datetime.now(timezone.utc) - seen_dt > \
+                timedelta(seconds=60):
+            with db.connect() as conn:
+                conn.execute(
+                    "UPDATE sessions SET last_seen_at=? WHERE token_hash=?",
+                    (db.utcnow(), token_hash))
     return out
 
 

@@ -102,7 +102,12 @@ async def domain_deep_items(domain: str, cname_values: list[str],
     items: list[dict] = []
     # TLS certificate (direct socket; only after public-host validation).
     try:
-        if not await capture._host_is_public(domain):
+        if capture.proxy_url():
+            # Direct socket would bypass the egress proxy (and its DNS).
+            items.append({"label": "TLS πιστοποιητικό",
+                          "value": "Άγνωστο — παραλείφθηκε λόγω proxy",
+                          "status": "unknown"})
+        elif not await capture._host_is_public(domain):
             items.append({"label": "TLS πιστοποιητικό",
                           "value": "Άγνωστο — το host δεν επιλύεται σε δημόσια διεύθυνση",
                           "status": "unknown"})
@@ -273,9 +278,10 @@ async def domain_age_items(domain: str, caveats: list[str]) -> list[dict]:
         return []
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
-                                     follow_redirects=True,
                                      **http_client_kwargs()) as client:
-            r = await client.get(f"https://rdap.org/domain/{quote(domain)}")
+            from . import capture
+            r = await capture.safe_get(
+                client, f"https://rdap.org/domain/{quote(domain)}")
             r.raise_for_status()
             data = r.json()
         events = {e.get("eventAction"): e.get("eventDate", "")

@@ -33,6 +33,15 @@ METHODOLOGY = (
 )
 
 
+def safe_href(url) -> str:
+    """Only http/https (and relative) URLs become links; anything else
+    (javascript:, data:, file:) is dropped."""
+    text = str(url or "").strip()
+    if text.lower().startswith(("http://", "https://", "/", "#")):
+        return text
+    return ""
+
+
 def _methodology(lang: str) -> str:
     text = i18n.translate_text(METHODOLOGY, lang)
     note = ("Σημείωση γλώσσας: τα ενσωματωμένα αποτελέσματα ερευνών "
@@ -188,10 +197,10 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
         for section in result.get("sections", []):
             rows = "".join(
                 f"<tr><td>{e(i['label'])}</td><td>{e(i['value'])}"
-                + (f' <a href="{e(i["url"])}">{e(_t("σύνδεσμος", lang))}</a>' if i.get("url") else "") + "</td></tr>"
+                + (f' <a href="{e(safe_href(i["url"]))}">{e(_t("σύνδεσμος", lang))}</a>' if safe_href(i.get("url")) else "") + "</td></tr>"
                 for i in section.get("items", [])
             )
-            links = "".join(f'<li><a href="{e(l["url"])}">{e(l["label"])}</a> — {e(l["url"])}</li>'
+            links = "".join(f'<li><a href="{e(safe_href(l["url"]))}">{e(l["label"])}</a> — {e(l["url"])}</li>'
                             for l in section.get("links", []))
             sections += f"<h4>{e(section['title'])}</h4>"
             if rows:

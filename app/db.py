@@ -415,6 +415,65 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_case_comments_case
             ON case_comments(case_id, id);
         """)
+        # v2.14.0 Sprint 14: TOTP 2FA, backup codes, pending 2FA
+        # challenges, session idle/scope. All additive.
+        user_cols = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
+        for col, ddl in (
+            ("totp_secret_enc", "TEXT DEFAULT ''"),
+            ("totp_pending_enc", "TEXT DEFAULT ''"),
+            ("totp_pending_expires", "TEXT DEFAULT ''"),
+            ("totp_enabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("totp_enrolled_at", "TEXT DEFAULT ''"),
+            ("totp_last_step", "INTEGER NOT NULL DEFAULT -1"),
+            ("totp_failed", "INTEGER NOT NULL DEFAULT 0"),
+            ("totp_locked_until", "TEXT DEFAULT ''"),
+            ("totp_grace_until", "TEXT DEFAULT ''"),
+        ):
+            if col not in user_cols:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+        sess_cols = {row[1] for row in conn.execute(
+            "PRAGMA table_info(sessions)")}
+        for col, ddl in (
+            ("last_seen_at", "TEXT DEFAULT ''"),
+            ("scope", "TEXT NOT NULL DEFAULT 'full'"),
+        ):
+            if col not in sess_cols:
+                conn.execute(f"ALTER TABLE sessions ADD COLUMN {col} {ddl}")
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS totp_backup_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            code_hash TEXT NOT NULL,
+            salt TEXT NOT NULL,
+            used_at TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_totp_backup_user
+            ON totp_backup_codes(user_id);
+        CREATE TABLE IF NOT EXISTS pending_2fa (
+            token_hash TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            attempts INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        );
+        """)
+        # v2.15.0 guidance: dismissed/snoozed/done suggestions per case.
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS guidance_dismissals (
+            case_id INTEGER NOT NULL REFERENCES cases(id),
+            suggestion_key TEXT NOT NULL,
+            state TEXT NOT NULL DEFAULT 'dismissed'
+                CHECK (state IN ('dismissed','snoozed','done')),
+            snooze_until TEXT DEFAULT '',
+            username TEXT DEFAULT '',
+            created_at TEXT DEFAULT '',
+            updated_at TEXT DEFAULT '',
+            PRIMARY KEY (case_id, suggestion_key)
+        );
+        CREATE INDEX IF NOT EXISTS idx_guidance_case
+            ON guidance_dismissals(case_id);
+        """)
         rows = conn.execute(
             "SELECT id, type, target FROM investigations "
             "WHERE normalized_target IS NULL OR normalized_target=''").fetchall()

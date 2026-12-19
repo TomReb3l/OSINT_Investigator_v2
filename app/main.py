@@ -24,15 +24,18 @@ from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
 from pydantic import BaseModel, Field
 
-from . import (admin_users, auth, capture, collab, connectivity, correlation, db,
-               entities, geo_timeline, guide, i18n, keyed_sources, lookups, modules,
-               monitoring, reports, retention, workspace)
+from . import (admin_users, auth, backup as backup_mod, capture, collab,
+               connectivity, correlation, db, entities, geo_timeline, guide,
+               guidance, i18n, keyed_sources, lookups, modules,
+               monitoring, reports,
+               retention, security, workspace)
 from .paths import VERSION, resource_base
 
 BASE = resource_base()
 CONFIDENCE = i18n.CONFIDENCE_EL  # canonical storage values (Greek)
 MAX_UPLOAD = 15 * 1024 * 1024
 RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "30"))
+Image.MAX_IMAGE_PIXELS = 50_000_000  # decompression-bomb guard
 
 app = FastAPI(title="OSINT Investigator", version=VERSION, docs_url=None, redoc_url=None)
 
@@ -49,18 +52,85 @@ def rate_check(key: str, cost: int = 1) -> None:
     bucket.extend([now] * cost)
 
 
+def _is_https(request: Request) -> bool:
+    """HTTPS detection; X-Forwarded-Proto is trusted only when the
+    operator declares a reverse proxy (TRUST_PROXY=true), otherwise a
+    spoofed header could force Secure cookies/HSTS over plain HTTP."""
+    if request.url.scheme == "https":
+        return True
+    if os.environ.get("TRUST_PROXY", "").strip().lower() in (
+            "true", "1", "yes"):
+        return request.headers.get(
+            "x-forwarded-proto", "").lower() == "https"
+    return False
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    # CSRF defence in depth (with SameSite=Lax session cookie): browsers
+    # send Origin on mutating requests; a cross-origin Origin or an
+    # explicit cross-site fetch metadata value is rejected outright.
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        # Reject oversized bodies by Content-Length before the framework
+        # spools/parses them (upload/restore paths get larger ceilings).
+        try:
+            length = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            length = 0
+        if length:
+            if request.url.path.startswith("/api/admin/backups/"):
+                limit = 512 * 1024 * 1024
+            elif request.url.path in ("/api/image", "/api/file"):
+                limit = MAX_UPLOAD + 1024 * 1024
+            else:
+                limit = 4 * 1024 * 1024
+            if length > limit:
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": "Το αίτημα ξεπερνά το όριο μεγέθους."})
+        origin = request.headers.get("origin", "")
+        if origin:
+            from urllib.parse import urlparse as _urlparse
+            origin_host = _urlparse(origin).netloc
+            if origin_host and origin_host != request.headers.get("host", ""):
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-origin request rejected."})
+        if request.headers.get("sec-fetch-site", "").lower() == "cross-site":
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "Cross-site request rejected."})
+        # Generous per-IP ceiling against abuse of mutating endpoints;
+        # stricter limits exist on login/2FA/investigate/upload.
+        try:
+            ip = request.client.host if request.client else "?"
+            bucket = _rate[f"api:{ip}"]
+            now = time.time()
+            while bucket and bucket[0] < now - 60:
+                bucket.popleft()
+            if len(bucket) >= 600:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Υπέρβαση ορίου αιτημάτων."})
+            bucket.append(now)
+        except Exception:
+            pass
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.headers.get("x-forwarded-proto", "").lower() == "https" or \
-            request.url.scheme == "https":
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    if _is_https(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; "
-        "script-src 'self'; connect-src 'self'; frame-ancestors 'none'"
+        "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+        "base-uri 'self'; form-action 'self'; object-src 'none'"
     )
     return response
 
@@ -96,7 +166,10 @@ def current_user(request: Request) -> dict | None:
 
 
 _FORCE_CHANGE_ALLOWED = ("/api/me", "/api/auth/change-password",
-                         "/api/auth/logout", "/api/guide", "/api/guide/seen")
+                         "/api/auth/logout", "/api/guide", "/api/guide/seen",
+                         "/api/auth/totp", "/api/auth/totp/enroll",
+                         "/api/auth/totp/confirm")
+_ENROLL_ONLY_ALLOWED = _FORCE_CHANGE_ALLOWED
 
 
 def require_user(request: Request) -> dict:
@@ -107,6 +180,10 @@ def require_user(request: Request) -> dict:
             request.url.path not in _FORCE_CHANGE_ALLOWED:
         raise HTTPException(
             403, "Απαιτείται αλλαγή προσωρινού κωδικού πριν συνεχίσεις.")
+    if user.get("scope") == "enroll_only" and \
+            request.url.path not in _ENROLL_ONLY_ALLOWED:
+        raise HTTPException(
+            403, "Απαιτείται ενεργοποίηση 2FA πριν συνεχίσεις.")
     return user
 
 
@@ -244,8 +321,22 @@ def manual_links(case_id: int) -> list[dict]:
     return links
 
 
-def seen_before(type_: str, target: str, exclude_id: int | None = None) -> list[dict]:
-    """Earlier investigations of the same normalized target, any case."""
+def _user_dict_for_actor(actor: str | None) -> dict | None:
+    if not actor:
+        return None
+    if not auth.auth_enabled():
+        return {"id": 0, "username": actor, "role": "admin"}
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT id, username, role FROM users WHERE username=?",
+            (actor,)).fetchone()
+    return dict(row) if row else None
+
+
+def seen_before(type_: str, target: str, exclude_id: int | None = None,
+                actor: str | None = None) -> list[dict]:
+    """Earlier investigations of the same normalized target, any case
+    the actor may access (restricted cases never leak)."""
     normalized = entities.normalize_target(type_, target)
     with db.connect() as conn:
         rows = conn.execute(
@@ -255,7 +346,9 @@ def seen_before(type_: str, target: str, exclude_id: int | None = None) -> list[
                WHERE i.normalized_target=? AND i.type=? AND COALESCE(i.deleted_at,'')='' ORDER BY i.id DESC LIMIT 20""",
             (normalized, type_),
         ).fetchall()
-    return [dict(r) for r in rows if r["id"] != exclude_id]
+    out = [dict(r) for r in rows if r["id"] != exclude_id]
+    user = _user_dict_for_actor(actor)
+    return filter_accessible(user, out) if user else out
 
 
 def create_pivots(candidates: list[dict], case_id, actor: str,
@@ -319,7 +412,8 @@ def store_investigation(result: dict, case_id, confidence: str, actor: str,
     db.audit(actor, "investigation_run", case_id=case_id, investigation_id=inv_id,
              details=f"{result['type']}: {result['target']}")
     inv = db.investigation_to_dict(row)
-    inv["seen_before"] = seen_before(result["type"], result["target"], exclude_id=inv_id)  # filtered by caller endpoints where user known
+    inv["seen_before"] = seen_before(result["type"], result["target"],
+                                     exclude_id=inv_id, actor=actor)
     inv["pivots"] = []
     if make_pivots and result["type"] != "image":
         candidates = entities.extract_entities(
@@ -366,6 +460,38 @@ class UserDeleteIn(BaseModel):
     confirm_username: str = Field(max_length=64)
     data_mode: str = Field(default="keep", max_length=20)
     transfer_to: str = Field(default="", max_length=64)
+
+
+class TotpCodeIn(BaseModel):
+    code: str = Field(max_length=32)
+
+
+class TotpPasswordCodeIn(BaseModel):
+    password: str = Field(max_length=256)
+    code: str = Field(default="", max_length=32)
+
+
+class Login2faIn(BaseModel):
+    challenge: str = Field(max_length=128)
+    code: str = Field(max_length=32)
+
+
+class SecurityPolicyIn(BaseModel):
+    totp_mode: str = Field(default="admin_required", max_length=20)
+    grace_days: int = Field(default=7, ge=0, le=90)
+    session_idle_minutes: int = Field(default=480, ge=5, le=10080)
+    session_absolute_hours: int = Field(default=168, ge=1, le=8760)
+
+
+class BackupCreateIn(BaseModel):
+    passphrase: str = Field(default="", max_length=512)
+
+
+class BackupSettingsIn(BaseModel):
+    enabled: bool = False
+    interval_hours: int = Field(default=24, ge=1, le=720)
+    keep: int = Field(default=7, ge=1, le=100)
+    passphrase: str | None = Field(default=None, max_length=512)
 
 
 class ChangePasswordIn(BaseModel):
@@ -423,6 +549,12 @@ class MemberIn(BaseModel):
 
 class CommentIn(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
+
+
+class GuidanceDismissIn(BaseModel):
+    key: str = Field(max_length=200)
+    state: str = Field(default="dismissed", max_length=20)
+    snooze_days: int = Field(default=7, ge=1, le=90)
 
 
 class CustomTemplateIn(BaseModel):
@@ -658,6 +790,7 @@ def me(request: Request):
             user["username"], VERSION),
         "unread_notifications": monitoring.unread_count(
             user["username"]) if user else 0,
+        "security": security.status_for(user) if user else None,
         "integrations": {
             "shodan": bool(os.environ.get("SHODAN_API_KEY")),
             "virustotal": bool(os.environ.get("VIRUSTOTAL_API_KEY")),
@@ -666,8 +799,16 @@ def me(request: Request):
     }
 
 
+_setup_lock = __import__("threading").Lock()
+
+
 @app.post("/api/auth/setup")
 def setup(body: LoginIn):
+    with _setup_lock:
+        return _setup_locked(body)
+
+
+def _setup_locked(body: LoginIn):
     if not auth.auth_enabled() or auth.user_count() > 0:
         raise HTTPException(403, "Η αρχική ρύθμιση δεν είναι διαθέσιμη.")
     try:
@@ -676,6 +817,20 @@ def setup(body: LoginIn):
         raise HTTPException(400, str(e))
     db.audit(user["username"], "admin_setup", details="Δημιουργία αρχικού διαχειριστή")
     return {"ok": True, "user": user}
+
+
+def _session_response(user: dict, request: Request,
+                      scope: str = "full") -> JSONResponse:
+    token = auth.create_session(user["id"], scope=scope)
+    response = JSONResponse({"ok": True, "user": user,
+                             "scope": scope})
+    response.set_cookie(
+        "session", token, httponly=True, samesite="lax",
+        max_age=auth.session_policy()["absolute_hours"] * 3600,
+        secure=(os.environ.get("COOKIE_SECURE", "").lower() in ("true", "1", "yes")
+                or _is_https(request)),
+    )
+    return response
 
 
 @app.post("/api/auth/login")
@@ -699,16 +854,243 @@ def login(body: LoginIn, request: Request):
         db.audit(body.username[:64], "login_failed")
         raise HTTPException(401, "Λάθος όνομα χρήστη ή κωδικός.")
     fails.clear()
-    token = auth.create_session(user["id"])
+    status = security.ensure_grace(user)
+    if status["enabled"]:
+        challenge = security.create_challenge(user["id"])
+        db.audit(user["username"], "login_password_ok_2fa_pending")
+        return {"ok": False, "requires_2fa": True, "challenge": challenge}
+    if status["enrollment_required"] and not status["in_grace"]:
+        # Grace expired: restricted session that can only enroll in 2FA
+        # (or change password / read the guide / log out).
+        db.audit(user["username"], "login_enroll_only")
+        return _session_response(user, request, scope="enroll_only")
     db.audit(user["username"], "login")
-    response = JSONResponse({"ok": True, "user": user})
-    response.set_cookie(
-        "session", token, httponly=True, samesite="lax", max_age=7 * 24 * 3600,
-        secure=(os.environ.get("COOKIE_SECURE", "").lower() in ("true", "1", "yes")
-                or request.headers.get("x-forwarded-proto", "").lower() == "https"
-                or request.url.scheme == "https"),
-    )
+    return _session_response(user, request)
+
+
+@app.post("/api/auth/login/2fa")
+def login_2fa(body: Login2faIn, request: Request):
+    if not auth.auth_enabled():
+        return {"ok": True, "user": current_user(request)}
+    ip = request.client.host if request.client else "?"
+    rate_check(f"login2fa:{ip}", cost=2)
+    user = security.complete_challenge(body.challenge, body.code)
+    if user is None:
+        db.audit("unknown", "login_2fa_failed")
+        raise HTTPException(
+            401, "Λάθος ή ληγμένος κωδικός 2FA. Ξανασυνδέσου αν έληξε.")
+    db.audit(user["username"], "login_2fa")
+    return _session_response(user, request)
+
+
+@app.get("/api/auth/totp")
+def totp_status(request: Request):
+    user = require_user(request)
+    return security.status_for(user)
+
+
+@app.post("/api/auth/totp/enroll")
+def totp_enroll(body: TotpPasswordCodeIn, request: Request):
+    user = require_user(request)
+    rate_check(f"totp:{user['username']}")
+    try:
+        return security.start_enrollment(user, body.password)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/auth/totp/confirm")
+def totp_confirm(body: TotpCodeIn, request: Request):
+    user = require_user(request)
+    rate_check(f"totp:{user['username']}")
+    try:
+        return security.confirm_enrollment(user, body.code)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/auth/totp/disable")
+def totp_disable(body: TotpPasswordCodeIn, request: Request):
+    user = require_user(request)
+    rate_check(f"totp:{user['username']}")
+    try:
+        return security.disable(user, body.password, body.code)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/auth/totp/backup-codes/regenerate")
+def totp_backup_regenerate(body: TotpPasswordCodeIn, request: Request):
+    user = require_user(request)
+    rate_check(f"totp:{user['username']}")
+    try:
+        return security.regenerate_backup_codes(
+            user, body.password, body.code)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/settings/security")
+def security_policy_get(request: Request):
+    user = require_user(request)
+    return {"policy": security.get_policy(),
+            "can_edit": user.get("role") == "admin",
+            "my_status": security.status_for(user)}
+
+
+@app.put("/api/settings/security")
+def security_policy_set(body: SecurityPolicyIn, request: Request):
+    admin = require_admin(request)
+    try:
+        return {"policy": security.set_policy(
+            body.model_dump(), admin["username"])}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/users/{user_id}/reset-2fa")
+def reset_user_2fa(user_id: int, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: security.admin_reset_2fa(admin, user_id))
+
+
+@app.get("/api/auth/sessions")
+def my_sessions(request: Request):
+    user = require_user(request)
+    current_hash = hashlib.sha256(
+        (request.cookies.get("session") or "").encode()).hexdigest()
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT token_hash, created_at, expires_at, "
+            "COALESCE(last_seen_at,'') last_seen_at, "
+            "COALESCE(scope,'full') scope FROM sessions "
+            "WHERE user_id=? AND expires_at>? ORDER BY created_at DESC",
+            (user["id"], db.utcnow())).fetchall()
+    return {"sessions": [
+        {"created_at": r["created_at"], "expires_at": r["expires_at"],
+         "last_seen_at": r["last_seen_at"], "scope": r["scope"],
+         "current": hmac_compare(r["token_hash"], current_hash)}
+        for r in rows],
+        "policy": auth.session_policy()}
+
+
+def hmac_compare(a: str, b: str) -> bool:
+    import hmac as _hmac
+    return _hmac.compare_digest(a, b)
+
+
+@app.post("/api/auth/sessions/revoke-others")
+def revoke_other_sessions(request: Request):
+    user = require_user(request)
+    current_hash = hashlib.sha256(
+        (request.cookies.get("session") or "").encode()).hexdigest()
+    with db.connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM sessions WHERE user_id=? AND token_hash<>?",
+            (user["id"], current_hash))
+    db.audit(user["username"], "sessions_revoked_others",
+             details=f"revoked={cur.rowcount}")
+    return {"ok": True, "revoked": cur.rowcount}
+
+
+# ------------------------------------------------------------ backup/admin
+@app.get("/api/admin/backups")
+def backups_list(request: Request):
+    require_admin(request)
+    return {"backups": backup_mod.list_backups(),
+            "settings": backup_mod.get_settings()}
+
+
+@app.post("/api/admin/backups")
+def backups_create(body: BackupCreateIn, request: Request):
+    admin = require_admin(request)
+    rate_check(f"backup:{admin['username']}", cost=5)
+    try:
+        return backup_mod.create_backup(
+            passphrase=body.passphrase, actor=admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/admin/backups/{filename}/download")
+def backups_download(filename: str, request: Request):
+    admin = require_admin(request)
+    try:
+        path = backup_mod._backup_path(filename)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    db.audit(admin["username"], "backup_downloaded",
+             details=f"file={path.name}")
+    return FileResponse(
+        path, media_type="application/octet-stream",
+        filename=path.name)
+
+
+@app.delete("/api/admin/backups/{filename}")
+def backups_delete(filename: str, request: Request):
+    admin = require_admin(request)
+    try:
+        return backup_mod.delete_backup(filename, admin["username"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.put("/api/admin/backups/settings")
+def backups_settings_set(body: BackupSettingsIn, request: Request):
+    admin = require_admin(request)
+    try:
+        return {"settings": backup_mod.set_settings(
+            body.model_dump(), admin["username"])}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/admin/backups/preview")
+async def backups_preview(request: Request,
+                          file: UploadFile = File(...),
+                          passphrase: str = Form(default="")):
+    require_admin(request)
+    data = await file.read(backup_mod.MAX_BACKUP_BYTES + 1)
+    try:
+        return backup_mod.preview_restore(data, passphrase)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/admin/backups/restore")
+async def backups_restore(request: Request,
+                          file: UploadFile = File(...),
+                          passphrase: str = Form(default=""),
+                          confirm: str = Form(default="")):
+    admin = require_admin(request)
+    if confirm != "RESTORE":
+        raise HTTPException(
+            400, "Για restore γράψε RESTORE στο πεδίο επιβεβαίωσης.")
+    rate_check(f"backup:{admin['username']}", cost=5)
+    data = await file.read(backup_mod.MAX_BACKUP_BYTES + 1)
+    try:
+        result = backup_mod.restore_backup(
+            data, passphrase, admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    # Sessions from the restored DB may not match this cookie; force
+    # a fresh login (with 2FA where enabled) after restore.
+    response = JSONResponse(result)
+    response.delete_cookie("session")
     return response
+
+
+@app.get("/api/admin/integrity")
+def admin_integrity(request: Request):
+    require_admin(request)
+    report = backup_mod.system_integrity()
+    report["auth_enabled"] = auth.auth_enabled()
+    return report
 
 
 @app.post("/api/auth/logout")
@@ -1966,7 +2348,8 @@ async def quick_save(body: QuickSaveIn, request: Request):
 
 
 
-def hash_matches(hash_value: str, exclude_id: int | None = None) -> list[dict]:
+def hash_matches(hash_value: str, exclude_id: int | None = None,
+                 actor: str | None = None) -> list[dict]:
     """Stored investigations/evidence whose payload contains this hash."""
     needle = hash_value.lower()
     matches = []
@@ -1978,7 +2361,8 @@ def hash_matches(hash_value: str, exclude_id: int | None = None) -> list[dict]:
     for row in rows:
         if row["id"] != exclude_id:
             matches.append(dict(row))
-    return matches
+    user = _user_dict_for_actor(actor)
+    return filter_accessible(user, matches) if user else matches
 
 
 @app.get("/api/duplicate")
@@ -2487,6 +2871,45 @@ def _validate_link(body: LinkIn) -> tuple[str, str, str]:
     return source, target, relation
 
 
+# --------------------------------------- v2.15.0 investigation guidance
+@app.get("/api/cases/{case_id}/guidance")
+def case_guidance(case_id: int, request: Request, goal: str = "",
+                  urgency: str = "normal", have: str = ""):
+    """Rule-based next-step guidance (offline, deterministic, not AI)."""
+    user = require_user(request)
+    get_case_for_user(user, case_id)
+    correlations = correlation.find_correlations(
+        case_id, all_investigations(user))
+    return guidance.analyse(
+        case_id, lang=request_lang(request), goal=goal,
+        urgency=urgency,
+        have=[h.strip() for h in have.split(",") if h.strip()],
+        correlations=correlations,
+        completeness=case_checklist(case_id))
+
+
+@app.post("/api/cases/{case_id}/guidance/dismiss")
+def guidance_dismiss(case_id: int, body: GuidanceDismissIn,
+                     request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    try:
+        return guidance.set_dismissal(
+            case_id, body.key.strip(), body.state.strip(),
+            user["username"], snooze_days=body.snooze_days)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/cases/{case_id}/guidance/restore")
+def guidance_restore(case_id: int, body: GuidanceDismissIn,
+                     request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    return {"ok": guidance.clear_dismissal(
+        case_id, body.key.strip(), user["username"])}
+
+
 @app.get("/api/cases/{case_id}/links")
 def list_links(case_id: int, request: Request):
     user = require_user(request)
@@ -2565,7 +2988,7 @@ async def run_transform(case_id: int, body: TransformIn, request: Request):
     type_, value = entity_id.split(":", 1)
     lang = request_lang(request, body.lang)
     action = body.action.strip().lower()
-    graph = build_graph(case_id)
+    graph = build_graph(case_id, user)
     node = next((n for n in graph["nodes"] if n["id"] == entity_id), None)
     inv_ids = node["investigations"] if node else []
     if action == "investigate":
@@ -2597,7 +3020,7 @@ async def run_transform(case_id: int, body: TransformIn, request: Request):
                  investigation_id=inv["id"],
                  details=f"transform=investigate {entity_id}")
         return {"action": action, "entity_id": entity_id, "duplicate": False,
-                "investigation": inv, "graph": build_graph(case_id)}
+                "investigation": inv, "graph": build_graph(case_id, user)}
     if action == "pivots":
         pending = [p for p in case_pivots(case_id, status="pending")
                    if correlation.canonical_entity_id(p["source_entity"] or "")
@@ -2609,7 +3032,7 @@ async def run_transform(case_id: int, body: TransformIn, request: Request):
         return {"action": action, "entity_id": entity_id, "pivots": pending,
                 "graph": graph}
     if action == "cross_case":
-        matches = seen_before(type_, value)
+        matches = seen_before(type_, value, actor=user["username"])
         db.audit(user["username"], "graph_transform", case_id=case_id,
                  details=f"transform=cross_case {entity_id}")
         return {"action": action, "entity_id": entity_id, "matches": matches,
@@ -2906,11 +3329,12 @@ def case_gallery(case_id: int, request: Request):
 def _upload_path_for(inv: dict) -> Path | None:
     fields = geo_timeline._result_items(inv)
     sha = next((v for k, v in fields.items()
-                if "SHA-256" in k and len(v) == 64), "")
+                if "SHA-256" in k and re.fullmatch(r"[0-9a-fA-F]{64}", v or "")), "")
     if not sha:
         return None
-    folder = db.data_dir() / "uploads"
-    matches = sorted(folder.glob(f"{sha[:16]}-*"))
+    folder = (db.data_dir() / "uploads").resolve()
+    matches = sorted(folder.glob(f"{sha[:16].lower()}-*"))
+    matches = [m for m in matches if m.resolve().parent == folder]
     return matches[0] if matches else None
 
 
@@ -3020,9 +3444,15 @@ def audit_log(request: Request, case_id: int | None = None, limit: int = 200):
             rows = conn.execute(
                 "SELECT * FROM audit_log WHERE case_id=? ORDER BY id DESC LIMIT ?",
                 (case_id, limit)).fetchall()
-        else:
+        elif user.get("role") == "admin":
             rows = conn.execute(
                 "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        else:
+            # Non-admins see only their own actions plus audit of cases
+            # they can access — not global security events.
+            rows = conn.execute(
+                "SELECT * FROM audit_log WHERE actor=? OR case_id IS NOT NULL "
+                "ORDER BY id DESC LIMIT ?", (user["username"], limit)).fetchall()
     return filter_accessible(user, [dict(r) for r in rows])
 
 
@@ -3056,7 +3486,7 @@ def export_report(case_id: int, request: Request, format: str = "html",
                 checklist=case_checklist(case_id), watch_checks=watch,
                 entities=graph["nodes"],
                 correlations=correlation.find_correlations(
-                    case_id, all_investigations()),
+                    case_id, all_investigations(user)),
                 manual_links=graph["links"], central=graph["central"],
                 map_points=geo_timeline.all_points(case_id, investigations),
                 timeline_events=geo_timeline.manual_events(case_id)),
@@ -3106,7 +3536,7 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
         checklist=case_checklist(case_id), watch_checks=watch_rows,
         entities=graph["nodes"],
         correlations=correlation.find_correlations(
-            case_id, all_investigations()),
+            case_id, all_investigations(user)),
         manual_links=graph["links"], central=graph["central"],
         map_points=geo_timeline.all_points(case_id, investigations),
         timeline_events=geo_timeline.manual_events(case_id))
@@ -3329,7 +3759,7 @@ async def file_metadata(request: Request, file: UploadFile = File(...),
     result = i18n.translate_result(result, lang)
     inv = store_investigation(result, case_id, "ανεπιβεβαίωτο",
                               user["username"], make_pivots=False)
-    inv["hash_matches"] = hash_matches(sha256, exclude_id=inv["id"])
+    inv["hash_matches"] = hash_matches(sha256, exclude_id=inv["id"], actor=user["username"])
     db.audit(user["username"], "file_uploaded", case_id=case_id,
              investigation_id=inv["id"],
              details=f"{file.filename} · sha256 {sha256[:16]}…")

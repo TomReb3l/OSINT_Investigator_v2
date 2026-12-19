@@ -8,6 +8,14 @@ viewer/editor roles. The global viewer role always caps at read-only.
 """
 from __future__ import annotations
 
+def _csv_safe(value):
+    """Neutralise spreadsheet formula injection in exported cells."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
 import csv
 import io
 import json
@@ -797,8 +805,9 @@ def export_csv(case: dict, redacted: bool = False) -> str:
     for e in ents:
         value = mask_identifiers(e["value"]) if redacted else e["value"]
         note = mask_identifiers(e["note"]) if redacted else e["note"]
-        writer.writerow([e["type"], value, e["relation"],
-                         e["confidence"], note])
+        writer.writerow([_csv_safe(e["type"]), _csv_safe(value),
+                         _csv_safe(e["relation"]),
+                         _csv_safe(e["confidence"]), _csv_safe(note)])
     return buf.getvalue()
 
 

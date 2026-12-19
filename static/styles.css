@@ -99,7 +99,11 @@ button:focus-visible, a:focus-visible, .caseitem:focus-visible, .invitem:focus-v
 .error { color: var(--bad); min-height: 1em; }
 .error:empty { min-height: 0; margin: 0; }
 .hidden { display: none !important; }
-.banner { padding: .7rem 1.5rem; background: #3d2f04; color: #ffd75e; border-bottom: 1px solid var(--warn); }
+.banner { padding: .7rem 1.5rem; background: #3d2f04; color: #ffd75e; border-bottom: 1px solid var(--warn);
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+.banner-text { flex: 1 1 320px; }
+.banner-btn { min-height: 48px; padding: .7rem 1.3rem; font-size: 1rem; white-space: nowrap; }
+@media (max-width: 640px) { .banner-btn { width: 100%; } }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
@@ -661,3 +665,40 @@ textarea:focus-visible { outline: 3px solid var(--accent, #2f81f7);
 #collabbox .row { flex-wrap: wrap; gap: 6px; }
 #collabbox select, #collabbox input { min-height: 44px; }
 #import_content { width: 100%; box-sizing: border-box; }
+
+/* Sprint 14: 2FA QR + backup codes. v2.14.2: square box, quiet-zone
+   padding, SVG scales via viewBox — never cropped. */
+.qrbox { width: min(320px, 90vw); max-width: 100%; aspect-ratio: 1 / 1;
+  margin: .5rem auto; background: #fff; padding: 12px;
+  border-radius: 8px; box-sizing: border-box; overflow: visible; }
+.qrbox svg { width: 100%; height: 100%; display: block; }
+.backupcodes { font-size: 1.05rem; letter-spacing: .08em; line-height: 1.7; user-select: all; }
+/* v2.14.1: visible 2FA enrollment card + steps */
+.totp-card { border: 1px solid var(--accent); border-radius: var(--radius);
+  padding: 1rem 1.1rem; margin-bottom: 1rem; background: var(--accent-soft); }
+.totp-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.totp-head h3 { margin: 0; font-size: 1.05rem; }
+.totp-steps { margin: .6rem 0 .8rem; padding-left: 1.2rem; }
+.totp-steps li { margin-bottom: .45rem; line-height: 1.45; }
+.totp-bigbtn { min-height: 52px; padding: .8rem 1.4rem; font-size: 1rem; width: 100%; margin-top: .4rem; }
+.totp-secret { font-size: 1rem; letter-spacing: .06em; user-select: all; overflow-wrap: anywhere; }
+.totp-success { color: var(--ok); font-weight: 650; }
+.totp-highlight { outline: 3px solid var(--warn); outline-offset: 3px;
+  transition: outline-color .3s; }
+#totp_copy_codes, #totp_download_codes, #totp_codes_done, #totp_copy_secret { min-height: 48px; }
+
+/* v2.15.0 investigation guidance panel */
+.guidance-panel { margin-top: 1rem; border-top: 2px solid var(--border); padding-top: .8rem; }
+.guidance-progress .progress-bar { height: 12px; border-radius: 999px; background: var(--panel2); overflow: hidden; margin: .4rem 0; }
+.guidance-progress .progress-bar > div { height: 100%; background: var(--accent, #4f8cff); border-radius: 999px; transition: width .3s; }
+.guidance-item { border: 1px solid var(--border); border-radius: 12px; padding: .8rem; margin: .6rem 0; background: var(--panel2); }
+.guidance-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.guidance-item p { margin: .35rem 0; overflow-wrap: anywhere; }
+.guidance-steps { margin: .4rem 0 .4rem 1.2rem; padding: 0; }
+.guidance-actions { flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.guidance-actions button { min-height: 48px; }
+.guidance-wizard, .guidance-playbook, .guidance-dismissed { border: 1px solid var(--border); border-radius: 12px; padding: .8rem; margin: .6rem 0; }
+.guidance-wizard summary, .guidance-playbook summary, .guidance-dismissed summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 700; }
+.guidance-have { border: 0; padding: .4rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.guidance-chip { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--border); border-radius: 999px; padding: .45rem .8rem; min-height: 48px; cursor: pointer; }
+.guidance-chip input { width: 20px; height: 20px; }

@@ -240,7 +240,7 @@ class GalleryCompareTest(Base):
               for s in guide.SECTIONS]
         self.assertEqual(el, en)
         self.assertIn("map-timeline-gallery", [s[0] for s in el])
-        self.assertEqual(guide.guide_view("en")["version"], "2.13.0")
+        self.assertEqual(guide.guide_view("en")["version"], "2.15.0")
 
 
 if __name__ == "__main__":

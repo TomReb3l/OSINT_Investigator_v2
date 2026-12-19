@@ -4,4 +4,4 @@
 # Without this file the app still works — captures simply report
 # "screenshot μη διαθέσιμο" honestly.
 -r requirements.txt
-playwright==1.49.1
+playwright==1.66.1

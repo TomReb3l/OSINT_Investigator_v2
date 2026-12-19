@@ -222,10 +222,17 @@ class LookupBehaviourTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(
                 302, headers={"Location": "https://wordpress.com/typo/?subdomain=x"})
 
+        from app import capture as capture_mod
+
+        async def identity(url, **kw):
+            return url
+
         async with httpx.AsyncClient(
                 transport=httpx.MockTransport(handler)) as client:
-            item = await lookups._check_profile(
-                client, "WordPress.com", "https://x.wordpress.com/", True)
+            with mock.patch.object(capture_mod, "validate_url", identity):
+                item = await lookups._check_profile(
+                    client, "WordPress.com", "https://x.wordpress.com/",
+                    True)
         self.assertEqual(item["status"], "not-found")
 
     async def test_dns_nxdomain_is_empty_not_failed(self):

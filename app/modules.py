@@ -357,8 +357,16 @@ def _secret_bytes() -> bytes:
         pass
     raw = secrets.token_bytes(48)
     try:
-        path.write_bytes(base64.b64encode(raw))
-        os.chmod(path, 0o600)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(base64.b64encode(raw))
+    except FileExistsError:
+        try:
+            existing = path.read_bytes().strip()
+            if len(existing) >= 32:
+                return hashlib.sha256(existing).digest()
+        except Exception:
+            pass
     except Exception:
         pass
     return hashlib.sha256(base64.b64encode(raw)).digest()

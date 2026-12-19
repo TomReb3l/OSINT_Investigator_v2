@@ -8,6 +8,14 @@ case data: the admin explicitly chooses transfer / keep-orphan / delete.
 """
 from __future__ import annotations
 
+def _csv_safe(value):
+    """Neutralise spreadsheet formula injection in exported cells."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
 import csv
 import io
 import shutil
@@ -64,6 +72,8 @@ def public_user(row, sessions: int = 0, cases: int = 0, invs: int = 0) -> dict:
         if "force_password_change" in keys else False,
         "locked_until": row["locked_until"] if "locked_until" in keys else "",
         "failed_logins": row["failed_logins"] if "failed_logins" in keys else 0,
+        "totp_enabled": bool(row["totp_enabled"])
+        if "totp_enabled" in keys else False,
         "active_sessions": sessions, "case_count": cases,
         "investigation_count": invs,
     }
@@ -285,7 +295,7 @@ def users_csv() -> str:
                      "last_login_at", "expires_at", "active_sessions",
                      "case_count", "investigation_count"])
     for u in list_users():
-        writer.writerow([u[k] for k in
+        writer.writerow([_csv_safe(u[k]) for k in
                          ("id", "username", "role", "status", "created_at",
                           "last_login_at", "expires_at", "active_sessions",
                           "case_count", "investigation_count")])

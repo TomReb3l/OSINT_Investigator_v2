@@ -410,7 +410,9 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
             # t.me public preview: og:title/description only when a public
             # username page exists; generic page means unknown/not public.
             try:
-                r = await client.get(f"https://t.me/{u}", follow_redirects=True)
+                from . import capture
+                r = await capture.safe_get(
+                    client, f"https://t.me/{u}", max_bytes=512 * 1024)
                 if r.status_code == 200:
                     title = re.search(r'property="og:title" content="([^"]*)"', r.text)
                     desc = re.search(r'property="og:description" content="([^"]*)"', r.text)

@@ -1,12 +1,15 @@
-# Core requirements — enough for local operation on an investigator's
+# Core requirements (security-updated 2026-12-19, pip-audit clean)
+# — enough for local operation on an investigator's
 # computer (no Docker, no Chromium/Playwright download).
-fastapi==0.115.6
-uvicorn[standard]==0.34.0
-httpx==0.28.1
-dnspython==2.7.0
-phonenumbers==8.13.52
-Pillow==11.0.0
-reportlab==4.2.5
-python-multipart==0.0.20
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+httpx==0.29.0
+dnspython==2.9.2
+phonenumbers==9.0.45
+Pillow==13.0.0
+reportlab==5.1.3
+python-multipart==0.0.37
 # Fernet encryption for stored API keys (stdlib fallback if absent)
 cryptography>=42.0
+# Local QR generation for TOTP enrollment (pure Python, no service)
+segno>=1.6

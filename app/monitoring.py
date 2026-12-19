@@ -432,6 +432,11 @@ async def _scheduler_loop() -> None:
                 await asyncio.to_thread(retention.run_retention, "system", None, True)
             except Exception:
                 pass
+            try:
+                from . import backup as backup_mod
+                await asyncio.to_thread(backup_mod.maybe_scheduled_backup)
+            except Exception:
+                pass
         except Exception as exc:
             try:
                 _save_state(last_error=f"scheduler: {type(exc).__name__}")

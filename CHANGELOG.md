@@ -3,6 +3,81 @@
 All notable changes, newest first. Versions 2.x are the Python edition
 (local investigator app + Docker server), bilingual Greek/English.
 
+## 2.15.0 — Investigation guidance + sidebar toggle fix
+- New rule-based investigation guide (offline, deterministic, no AI):
+  “🧭 Next steps” panel in the case Summary tab and under each new
+  investigation. It analyses investigations/entities, pending pivots,
+  template checklist, evidence, watch state, manual recordings,
+  correlations and dossier completeness, then proposes ranked next
+  steps with why / expected gain / effort / value and one-click
+  execution (pivot, investigation, watch, checklist, tab, capture)
+  or manual steps where automation is not allowed
+  (foritotita/OpenCar/reverse image).
+- Gap rules per type: phone without foritotita recording, plate
+  without OpenCar, email without username/domain, domain without
+  IP/evidence capture, wallet without watch, image without reverse
+  search or with EXIF GPS, probable profiles needing manual
+  verification, company↔tax-ID, unreviewed correlations, dossier
+  completeness (legal basis, summary, integrity, export).
+- “I'm stuck — guide me” wizard: goal (identity/location/connection/
+  evidence/monitoring), leads already in hand, urgency → numbered
+  plan. Scenario playbooks (fraud/missing/cyber/vehicle/extortion/
+  trafficking) adapt to already-done steps and never re-suggest them.
+- Investigation progress % with explainable parts; dismiss/snooze/
+  done remembered per case (`guidance_dismissals`, additive) with
+  restore and audit entries. Warnings: probable ≠ confirmed, second
+  source, preserve evidence, public sources/lawful authorisation,
+  authorities first for missing persons.
+- Fix: left-sidebar accordion arrows now toggle — pressing the open
+  section closes it (all-closed state remembered). Native <details>
+  collapsibles already toggled; also fixed a desktop infinite
+  recursion in scrollToResult().
+- Guide gained the guidance section (EL/EN parity, 31 sections).
+
+## 2.14.2 — Cropped 2FA QR fix
+- The enrollment QR was clipped on the right/bottom and could not be
+  scanned: segno's SVG has a fixed pixel size and no viewBox, so CSS
+  resizing shrank the viewport without scaling the drawing. The SVG
+  root now carries a square viewBox (fixed size dropped), the quiet
+  zone is the standard 4 modules, and the QR box is square
+  (aspect-ratio 1/1, max min(320px, 90vw)) with quiet-zone padding.
+- Verified by rasterising the served SVG at phone/desktop sizes and
+  decoding it back to the exact otpauth URI (OpenCV); regression test
+  pins viewBox/quiet-zone/CSS.
+
+## 2.14.1 — 2FA enrollment UX fix
+- The home-screen 2FA-required banner now has a large “Enable 2FA now”
+  button that opens Settings → Security and highlights the enrollment
+  card (previously the banner was plain text and enrollment hid in the
+  fifth settings tab with no hint; the QR only appears after entering
+  the account password and pressing Enable).
+- Settings → Security starts with a visible “Two-factor authentication
+  (2FA)” card: status badge, plain-language explanation, steps 1–4
+  (install authenticator app → password + button → scan QR or type the
+  secret → confirm 6-digit code → keep backup codes).
+- Backup codes can be copied or downloaded as .txt; secret key has a
+  copy button; errors are shown in-page (EL/EN) instead of alerts;
+  guide 2FA section rewritten as detailed non-technical steps.
+
+## 2.14.0 — Security completion (Sprint 14)
+- Docker build fix: `libatomic1` (+ `ca-certificates`) installed before
+  `playwright install --with-deps` — the Playwright 1.66 driver node
+  binary needs `libatomic.so.1` just to start (build died with exit 127
+  on `python:3.12-slim-bookworm`).
+- TOTP two-factor authentication: QR enrollment (locally generated),
+  encrypted secret, 10 hashed one-time backup codes, replay protection,
+  lockout, admin policy (optional / admins / everyone) with enrollment
+  grace and enroll-only restricted sessions, admin 2FA reset.
+- Encrypted backup/restore (passphrase, PBKDF2+Fernet, SHA-256 manifest,
+  preview, automatic pre-restore backup), scheduled local backups with
+  retention, system integrity check.
+- Hardening: idle/absolute session expiry, session list/revoke, CSRF
+  Origin/Sec-Fetch checks, security headers, request body limits,
+  SSRF-validated redirects with size caps on source fetches, restricted
+  case leak fixes (seen-before/correlations/audit scope), CSV formula
+  and safe-href guards, stronger password policy, dependency upgrades
+  (pip-audit clean).
+
 ## 2.13.0 — Templates, collaboration, STIX/CSV
 - 7 case templates (fraud, missing person, cyberattack, vehicle theft,
   extortion/sextortion, trafficking/illegal-trade guidance, general) with

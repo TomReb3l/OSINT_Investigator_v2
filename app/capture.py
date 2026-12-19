@@ -235,7 +235,10 @@ async def fetch_url(url: str) -> dict:
             try:
                 async with client.stream("GET", current) as response:
                     status = response.status_code
-                    headers = {k.lower(): v for k, v in response.headers.items()}
+                    headers = {k.lower(): v for k, v in response.headers.items()
+                               if k.lower() not in (
+                                   "set-cookie", "authorization",
+                                   "proxy-authenticate", "www-authenticate")}
                     chain.append({"url": current, "status": status,
                                   "location": headers.get("location", "")})
                     if status in (301, 302, 303, 307, 308) and headers.get("location"):
@@ -280,7 +283,8 @@ async def fetch_url(url: str) -> dict:
     raise CaptureError("Η καταγραφή απέτυχε.")
 
 
-_dns_cache: dict[str, bool] = {}
+_dns_cache: dict[str, tuple[bool, float]] = {}
+_DNS_CACHE_TTL = 60.0
 
 
 async def _host_is_public(host: str) -> bool:
@@ -293,8 +297,9 @@ async def _host_is_public(host: str) -> bool:
         pass
     if proxy_url():
         return True  # proxy resolves; IP-literal/localhost already blocked
-    if host in _dns_cache:
-        return _dns_cache[host]
+    cached = _dns_cache.get(host)
+    if cached and cached[1] > __import__("time").time():
+        return cached[0]
     try:
         addresses = await asyncio.wait_for(_resolve(host.encode("idna").decode()), timeout=5)
         ok = bool(addresses) and all(ipaddress.ip_address(a).is_global for a in addresses)
@@ -302,7 +307,7 @@ async def _host_is_public(host: str) -> bool:
         ok = False
     if len(_dns_cache) > 512:
         _dns_cache.clear()
-    _dns_cache[host] = ok
+    _dns_cache[host] = (ok, __import__("time").time() + _DNS_CACHE_TTL)
     return ok
 
 
@@ -467,3 +472,59 @@ async def screenshot_url(url: str) -> tuple[bytes | None, str]:
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+class SafeResponse:
+    """Minimal response object returned by safe_get."""
+
+    def __init__(self, status_code: int, url: str, headers: dict,
+                 content: bytes):
+        self.status_code = status_code
+        self.url = url
+        self.headers = headers
+        self.content = content
+
+    @property
+    def text(self) -> str:
+        return self.content.decode("utf-8", errors="replace")
+
+    def json(self):
+        import json as _json
+        return _json.loads(self.text)
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise httpx.HTTPStatusError(
+                f"HTTP {self.status_code}", request=None, response=None)
+
+
+async def safe_get(client, url: str, *, headers: dict | None = None,
+                   params: dict | None = None,
+                   max_bytes: int = 2 * 1024 * 1024,
+                   max_redirects: int = 5) -> SafeResponse:
+    """GET with manual, SSRF-validated redirects and a streaming size
+    cap. Use instead of follow_redirects=True anywhere a redirect could
+    point at a private/internal address."""
+    current = await validate_url(url)
+    for hop in range(max_redirects + 1):
+        async with client.stream("GET", current, headers=headers,
+                                 params=params if hop == 0 else None,
+                                 follow_redirects=False) as response:
+            status = response.status_code
+            resp_headers = {k.lower(): v
+                            for k, v in response.headers.items()}
+            if status in (301, 302, 303, 307, 308) and \
+                    resp_headers.get("location"):
+                if hop == max_redirects:
+                    raise CaptureError("Υπερβολικές ανακατευθύνσεις.")
+                current = await validate_url(
+                    urljoin(current, resp_headers["location"]))
+                continue
+            body = bytearray()
+            async for chunk in response.aiter_bytes(65536):
+                body.extend(chunk)
+                if len(body) > max_bytes:
+                    raise CaptureError(
+                        "Η απάντηση της πηγής ξεπερνά το όριο μεγέθους.")
+            return SafeResponse(status, current, resp_headers, bytes(body))
+    raise CaptureError("Η λήψη απέτυχε.")

@@ -8,6 +8,14 @@ IP coordinates are always labelled approximate.
 """
 from __future__ import annotations
 
+def _csv_safe(value):
+    """Neutralise spreadsheet formula injection in exported cells."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
 import csv
 import difflib
 import io
@@ -145,7 +153,7 @@ def points_csv(points: list[dict], redacted: bool = False) -> str:
                      "created_at", "created_by"])
     for raw in points:
         p = redact_point(raw) if redacted else raw
-        writer.writerow([p.get(k, "") for k in (
+        writer.writerow([_csv_safe(p.get(k, "")) for k in (
             "id", "kind", "title", "note", "place", "lat", "lon",
             "approximate", "investigation_id", "entity_ref",
             "created_at", "created_by")])
@@ -166,7 +174,7 @@ def events_csv(events: list[dict]) -> str:
     writer.writerow(["ts", "ends_at", "kind", "title", "note", "actor",
                      "investigation_id", "evidence_id", "entity_ref"])
     for e in events:
-        writer.writerow([e.get(k, "") for k in (
+        writer.writerow([_csv_safe(e.get(k, "")) for k in (
             "ts", "ends_at", "kind", "title", "note", "actor",
             "investigation_id", "evidence_id", "entity_ref")])
     return buf.getvalue()

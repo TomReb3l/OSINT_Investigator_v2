@@ -245,10 +245,11 @@ def _greek_links(query: str) -> list[dict]:
 
 
 async def _get_json(client: httpx.AsyncClient, url: str, **kw):
-    r = await client.get(url, **kw)
+    from . import capture
+    r = await capture.safe_get(client, url, headers=kw.get("headers"),
+                               params=kw.get("params"),
+                               max_bytes=MAX_JSON_BYTES)
     r.raise_for_status()
-    if len(r.content) > MAX_JSON_BYTES:
-        raise ValueError("Η απάντηση της πηγής ξεπερνά το όριο μεγέθους.")
     return r.json()
 
 
@@ -686,7 +687,8 @@ STATUS_EL = {"found": "Βρέθηκε", "possible": "Πιθανό", "unknown": "
 
 async def _check_profile(client, name, url, reliable):
     try:
-        r = await client.get(url, follow_redirects=True)
+        from . import capture
+        r = await capture.safe_get(client, url, max_bytes=512 * 1024)
         if name == "WordPress.com" and "/typo/" in str(r.url):
             # Nonexistent subdomain redirected to the typo page (HTTP 200).
             return {"label": name, "value": "Δεν βρέθηκε", "status": "not-found",
@@ -1040,7 +1042,7 @@ async def lookup_domain(target: str) -> dict:
     sources = []
     if "dns" in modules.current().used:
         sources.append("DNS")
-    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), headers=UA, follow_redirects=True, **http_client_kwargs()) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), headers=UA, **http_client_kwargs()) as client:
         try:
             if not modules.allowed("rdap"):
                 raise _ModuleSkipped
@@ -1442,7 +1444,7 @@ async def lookup_url(target: str) -> dict:
         items.append({"label": "Fragment", "value": parsed.fragment[:120]})
     history_items: list[dict] = []
     async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
-                                 headers=UA, follow_redirects=True,
+                                 headers=UA,
                                  **http_client_kwargs()) as client:
         history_items += await _wayback_items(client, clean_url, caveats)
         history_items += await _urlscan_items(
