@@ -267,4 +267,12 @@ Releases (έλεγξε το SHA-256 στο `SHA256SUMS`), ή τρέξε από �
 
 ## License
 
-License: to be defined by the author.
+Copyright (c) 2026 TomReb3l. Licensed under the EUPL.
+
+This software is licensed under the **European Union Public Licence v. 1.2
+(EUPL-1.2)**. The full licence text is in the [LICENSE](LICENSE) file; the
+official text and translations are published by the European Commission at
+<https://joinup.ec.europa.eu/page/eupl-text-11-12>.
+
+Άδεια: **EUPL-1.2** (European Union Public Licence v. 1.2) — πλήρες κείμενο
+στο αρχείο [LICENSE](LICENSE).
