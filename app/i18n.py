@@ -566,6 +566,34 @@ EN: dict[str, str] = {
     'όχι': 'no',
     '— (μη διαθέσιμο)': '— (unavailable)',
     '≥1001 (όριο ελέγχου)': '≥1001 (check limit)',
+    # Sprint 7 graph / correlations / manual links
+    'Συσχετίσεις': 'Correlations',
+    'Χειροκίνητες σχέσεις': 'Manual relations',
+    'Κεντρικές οντότητες': 'Central entities',
+    'Καμία συσχέτιση.': 'No correlations.',
+    'Καμία χειροκίνητη σχέση.': 'No manual relations.',
+    'Οντότητα': 'Entity', 'Βαθμός': 'Degree',
+    'Κεντρικότητα βαθμού': 'Degree centrality', 'Γέφυρα': 'Bridge',
+    'Από': 'From', 'Προς': 'To', 'Σχέση': 'Relation',
+    'Εξήγηση': 'Explanation', 'Έρευνες': 'Investigations',
+    'Δημιουργός': 'Created by',
+    'Οι συσχετίσεις είναι παρατηρήσεις, όχι συμπεράσματα ταυτότητας. «Επιβεβαιωμένο» σημαίνει μόνο ακριβή ταύτιση κανονικοποιημένης τιμής/hash.':
+        'Correlations are observations, not identity conclusions. “Confirmed” means only an exact match of a normalized value/hash.',
+    'συνεργάζεται με': 'works with', 'ιδιοκτήτης': 'owner',
+    'συγγενής': 'relative', 'συνδεδεμένος λογαριασμός': 'linked account',
+    'ίδιο πρόσωπο (πιθανό)': 'same person (probable)',
+    'συνδέεται με': 'connected to', 'άλλο': 'other',
+    'συνεμφάνιση σε έρευνα': 'co-occurrence in investigation',
+    'Δεν γίνεται σύνδεση οντότητας με τον εαυτό της.':
+        'An entity cannot be linked to itself.',
+    'Άγνωστος τύπος σχέσης.': 'Unknown relation type.',
+    'Η σχέση δεν βρέθηκε.': 'Relation not found.',
+    'Άγνωστο transform.': 'Unknown transform.',
+    'Ο τύπος οντότητας δεν ερευνάται αυτόματα.':
+        'This entity type cannot be investigated automatically.',
+    'Καμία έρευνα για παρακολούθηση σε αυτή την οντότητα.':
+        'No investigation to watch for this entity.',
+
 }
 
 
@@ -1059,6 +1087,197 @@ EN.update({
     'Google — τοπικό μέρος + domain χωριστά': 'Google — local part + domain separately',
     'GitHub API (αναζήτηση email)': 'GitHub API (email search)',
     'Keybase API (απόδειξη domain)': 'Keybase API (domain proof)',
+})
+
+
+# Sprint 8 additions (modules / scan profiles / API keys / keyed sources).
+EN.update({
+    "Προφίλ σάρωσης & modules": "Scan profile & modules",
+    "Προφίλ σάρωσης": "Scan profile",
+    "Modules που χρησιμοποιήθηκαν": "Modules used",
+    "Modules που παραλείφθηκαν": "Modules skipped",
+    "    Προφίλ σάρωσης:": "    Scan profile:",
+    "    Modules που χρησιμοποιήθηκαν:": "    Modules used:",
+    "    Modules που παραλείφθηκαν:": "    Modules skipped:",
+    "Κανένα": "None",
+    "Dork packs (Google/Bing/Yandex, χειροκίνητα)":
+        "Dork packs (Google/Bing/Yandex, manual)",
+    "Dark-web αναφορές (μόνο δημόσιο ευρετήριο)":
+        "Dark-web mentions (public index only)",
+    "Ahmia (δημόσιο ευρετήριο .onion)": "Ahmia (public .onion index)",
+    "Μόνο σύνδεσμος αναζήτησης στο δημόσιο ευρετήριο Ahmia. Δεν γίνεται πρόσβαση σε .onion υπηρεσίες από αυτό το εργαλείο· αναφορά δεν αποδεικνύει εμπλοκή.":
+        "Search link to the public Ahmia index only. This tool never accesses .onion services; a mention does not prove involvement.",
+    "Ahmia — αναζήτηση αναφορών (δημόσιο ευρετήριο, χωρίς πρόσβαση .onion)":
+        "Ahmia — mention search (public index, no .onion access)",
+    "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)":
+        "Skipped (module disabled/outside profile)",
+    "Παραλείφθηκε — module απενεργοποιημένο/εκτός προφίλ.":
+        "Skipped — module disabled/outside profile.",
+    "Απαιτείται API key (ρυθμίσεις)": "API key required (settings)",
+    "Ο διαχειριστής μπορεί να ορίσει κλειδί {} στις Ρυθμίσεις πηγών. Χωρίς κλειδί η πηγή δεν ερωτήθηκε — αυτό δεν σημαίνει απουσία ευρήματος.":
+        "The administrator can set a {} key in Source settings. Without a key the source was not queried — this does not mean absence of findings.",
+    "Εκτεθειμένες υπηρεσίες (Shodan API)": "Exposed services (Shodan API)",
+    "Φήμη (VirusTotal)": "Reputation (VirusTotal)",
+    "Αναφορές κατάχρησης (AbuseIPDB)": "Abuse reports (AbuseIPDB)",
+    "Υποτομείς (SecurityTrails)": "Subdomains (SecurityTrails)",
+    "Passive DNS (ενδείξεις, link-only)": "Passive DNS (hints, link-only)",
+    "Δημόσια passive-DNS ιστορικά": "Public passive-DNS history",
+    "Μόνο σύνδεσμοι χειροκίνητου ελέγχου: δεν επαληθεύτηκε δωρεάν passive-DNS API χωρίς κλειδί από αυτό το περιβάλλον. Με κλειδί SecurityTrails οι υποτομείς έρχονται αυτόματα.":
+        "Manual-check links only: no free keyless passive-DNS API was verified from this environment. With a SecurityTrails key, subdomains are fetched automatically.",
+    "Robtex — passive DNS (χειροκίνητα)": "Robtex — passive DNS (manual)",
+    "HackerTarget — host search (χειροκίνητα)":
+        "HackerTarget — host search (manual)",
+    "SecurityTrails — ιστορικό DNS (χειροκίνητα)":
+        "SecurityTrails — DNS history (manual)",
+    "Εκδότες πιστοποιητικών (crt.sh)": "Certificate issuers (crt.sh)",
+    "Λήξη πιστοποιητικών (crt.sh)": "Certificate expiry (crt.sh)",
+    "Εγγραφές CT (crt.sh)": "CT records (crt.sh)",
+    "Πιστοποιητικά (crt.sh)": "Certificates (crt.sh)",
+    "Υποτομείς από πιστοποιητικά": "Subdomains from certificates",
+    "wildcard: {}": "wildcard: {}",
+    "πρώτη: {} · τελευταία: {}": "earliest: {} · latest: {}",
+    "Ανοιχτές θύρες (Shodan)": "Open ports (Shodan)",
+    "Υπηρεσίες (Shodan)": "Services (Shodan)",
+    "Γνωστά CVE (Shodan)": "Known CVEs (Shodan)",
+    "Hostnames (Shodan)": "Hostnames (Shodan)",
+    "Οργάνωση/ISP (Shodan)": "Organisation/ISP (Shodan)",
+    "Τελευταία σάρωση Shodan": "Last Shodan scan",
+    "Υποτομείς (Shodan)": "Subdomains (Shodan)",
+    "DNS εγγραφές (Shodan)": "DNS records (Shodan)",
+    "Shodan: κανένα δεδομένο για τον στόχο (404) — δεν αποδεικνύει απουσία υπηρεσιών.":
+        "Shodan: no data for the target (404) — does not prove absence of services.",
+    "Shodan: άγνωστο — όριο ρυθμού (429). Περίμενε και ξαναδοκίμασε· δεν σημαίνει «δεν βρέθηκε».":
+        "Shodan: unknown — rate limit (429). Wait and retry; does not mean “not found”.",
+    "Shodan: άγνωστο — το API key απορρίφθηκε ({}). Έλεγξε το κλειδί στις ρυθμίσεις.":
+        "Shodan: unknown — the API key was rejected ({}). Check the key in settings.",
+    "Shodan: άγνωστο — η πηγή δεν απάντησε ({}).":
+        "Shodan: unknown — the source did not answer ({}).",
+    "Shodan: άγνωστο — σφάλμα δικτύου/timeout.":
+        "Shodan: unknown — network error/timeout.",
+    "VirusTotal: κανένα δεδομένο για τον στόχο (404).":
+        "VirusTotal: no data for the target (404).",
+    "VirusTotal: άγνωστο — όριο ρυθμού (429). Περίμενε και ξαναδοκίμασε· δεν σημαίνει «καθαρό».":
+        "VirusTotal: unknown — rate limit (429). Wait and retry; does not mean “clean”.",
+    "VirusTotal: άγνωστο — το API key απορρίφθηκε ({}).":
+        "VirusTotal: unknown — the API key was rejected ({}).",
+    "VirusTotal: άγνωστο — η πηγή δεν απάντησε ({}).":
+        "VirusTotal: unknown — the source did not answer ({}).",
+    "VirusTotal: άγνωστο — σφάλμα δικτύου/timeout.":
+        "VirusTotal: unknown — network error/timeout.",
+    "Ανιχνεύσεις VirusTotal": "VirusTotal detections",
+    "κακόβουλο: {} · ύποπτο: {} · αβλαβές: {} · μη ανιχνευμένο: {}":
+        "malicious: {} · suspicious: {} · harmless: {} · undetected: {}",
+    "Φήμη VirusTotal": "VirusTotal reputation",
+    "Κατηγορίες VirusTotal": "VirusTotal categories",
+    "Τελευταία ανάλυση VirusTotal": "Last VirusTotal analysis",
+    "HIBP: το email δεν εμφανίζεται σε γνωστές διαρροές της βάσης.":
+        "HIBP: the email does not appear in known breaches in the database.",
+    "HIBP: άγνωστο — όριο ρυθμού (429). Περίμενε και ξαναδοκίμασε.":
+        "HIBP: unknown — rate limit (429). Wait and retry.",
+    "HIBP: άγνωστο — το API key απορρίφθηκε ({}).":
+        "HIBP: unknown — the API key was rejected ({}).",
+    "HIBP: άγνωστο — η πηγή δεν απάντησε ({}).":
+        "HIBP: unknown — the source did not answer ({}).",
+    "HIBP: άγνωστο — σφάλμα δικτύου/timeout.":
+        "HIBP: unknown — network error/timeout.",
+    "Διαρροές (HIBP)": "Breaches (HIBP)",
+    "{} διαρροή/ές — μόνο ονόματα/ημερομηνίες, ποτέ κωδικοί":
+        "{} breach(es) — names/dates only, never passwords",
+    "Διαρροή": "Breach",
+    "AbuseIPDB: άγνωστο — όριο ρυθμού (429). Περίμενε και ξαναδοκίμασε.":
+        "AbuseIPDB: unknown — rate limit (429). Wait and retry.",
+    "AbuseIPDB: άγνωστο — το API key απορρίφθηκε ({}).":
+        "AbuseIPDB: unknown — the API key was rejected ({}).",
+    "AbuseIPDB: άγνωστο — η πηγή δεν απάντησε ({}).":
+        "AbuseIPDB: unknown — the source did not answer ({}).",
+    "AbuseIPDB: άγνωστο — σφάλμα δικτύου/timeout.":
+        "AbuseIPDB: unknown — network error/timeout.",
+    "Abuse confidence (AbuseIPDB)": "Abuse confidence (AbuseIPDB)",
+    "Αναφορές κατάχρησης": "Abuse reports",
+    "Τελευταία αναφορά": "Last report",
+    "ISP/χώρα (AbuseIPDB)": "ISP/country (AbuseIPDB)",
+    "SecurityTrails: άγνωστο — όριο ρυθμού (429). Περίμενε και ξαναδοκίμασε.":
+        "SecurityTrails: unknown — rate limit (429). Wait and retry.",
+    "SecurityTrails: άγνωστο — το API key απορρίφθηκε ({}).":
+        "SecurityTrails: unknown — the API key was rejected ({}).",
+    "SecurityTrails: άγνωστο — η πηγή δεν απάντησε ({}).":
+        "SecurityTrails: unknown — the source did not answer ({}).",
+    "SecurityTrails: άγνωστο — σφάλμα δικτύου/timeout.":
+        "SecurityTrails: unknown — network error/timeout.",
+    "Το module δεν βρέθηκε.": "Module not found.",
+    "Ο πάροχος δεν βρέθηκε.": "Provider not found.",
+    "Δεν έχει οριστεί API key για αυτόν τον πάροχο.":
+        "No API key is configured for this provider.",
+    "Το API key φαίνεται έγκυρο (ο πάροχος απάντησε).":
+        "The API key looks valid (the provider answered).",
+    "Όριο ρυθμού παρόχου (429) — δοκίμασε αργότερα· το κλειδί δεν απορρίφθηκε ρητά.":
+        "Provider rate limit (429) — try later; the key was not explicitly rejected.",
+    "Το API key απορρίφθηκε από τον πάροχο ({}).":
+        "The API key was rejected by the provider ({}).",
+    "Άγνωστο — ο πάροχος απάντησε {}.": "Unknown — the provider answered {}.",
+    "Άγνωστο — σφάλμα δικτύου/timeout κατά τη δοκιμή.":
+        "Unknown — network error/timeout during the test.",
+    "Η καταγραφή URL παραλείφθηκε: ": "URL capture skipped: ",
+    "παθητικό προφίλ (καμία απευθείας επαφή με τον στόχο)":
+        "passive profile (no direct contact with the target)",
+    "module απενεργοποιημένο από διαχειριστή":
+        "module disabled by administrator",
+    "Ετυμηγορίες urlscan": "urlscan verdicts",
+    "κακόβουλο: {} · βαθμός: {}": "malicious: {} · score: {}",
+    "Servers urlscan": "urlscan servers",
+    "urlscan: άγνωστο — όριο ρυθμού (429). Περίμενε και ξαναδοκίμασε.":
+        "urlscan: unknown — rate limit (429). Wait and retry.",
+    "urlscan: άγνωστο — η πηγή δεν απάντησε.":
+        "urlscan: unknown — the source did not answer.",
+    "Πρόσφατες δημόσιες σαρώσεις urlscan: {}":
+        "Recent public urlscan scans: {}",
+    "Δεν βρέθηκε δημόσια σάρωση urlscan για αυτόν τον στόχο.":
+        "No public urlscan scan found for this target.",
+    "Για κάθε έρευνα καταγράφονται το προφίλ σάρωσης (γρήγορο/πλήρες/παθητικό) και τα modules που χρησιμοποιήθηκαν ή παραλείφθηκαν και γιατί (απενεργοποιημένα από διαχειριστή, εκτός προφίλ ή χωρίς API key). Τα API keys δεν περιλαμβάνονται ποτέ σε αναφορές.":
+        "For each investigation the scan profile (fast/full/passive) and the modules used or skipped and why (disabled by administrator, outside profile, or no API key) are recorded. API keys are never included in reports.",
+})
+
+
+
+EN.update({
+    "Απαιτείται API key (ρυθμίσεις διαχειριστή) — χωρίς αυτό η πηγή μένει σύνδεσμος χειροκίνητου ελέγχου":
+        "API key required (administrator settings) — without it the source remains a manual-check link",
+    "Άγνωστο — όριο ρυθμού παρόχου (HTTP 429)· περίμενε και ξαναδοκίμασε αργότερα (backoff), δεν είναι «δεν βρέθηκε»":
+        "Unknown — provider rate limit (HTTP 429); wait and retry later (backoff), this is not “not found”",
+    "Άγνωστο — το API key απορρίφθηκε (HTTP {})· έλεγξε το κλειδί στις ρυθμίσεις":
+        "Unknown — the API key was rejected (HTTP {}); check the key in settings",
+    "Άγνωστο — η πηγή δεν απάντησε (HTTP {})":
+        "Unknown — the source did not answer (HTTP {})",
+    "Άγνωστο — η πηγή δεν απάντησε (δίκτυο/timeout)":
+        "Unknown — the source did not answer (network/timeout)",
+    "Shodan — ανοικτές θύρες": "Shodan — open ports",
+    "Shodan — hostnames": "Shodan — hostnames",
+    "Shodan — οργανισμός/ISP": "Shodan — organisation/ISP",
+    "Shodan — λειτουργικό (ένδειξη)": "Shodan — operating system (indication)",
+    "Shodan — υπηρεσίες (banners)": "Shodan — services (banners)",
+    "Shodan — γνωστά CVEs": "Shodan — known CVEs",
+    "Shodan — τελευταία ενημέρωση": "Shodan — last update",
+    "Shodan — υποτομείς (DNS)": "Shodan — subdomains (DNS)",
+    "Shodan — DNS εγγραφές": "Shodan — DNS records",
+    "Δεν υπάρχουν δεδομένα Shodan για αυτόν τον στόχο":
+        "No Shodan data for this target",
+    "VirusTotal — ανάλυση μηχανών": "VirusTotal — engine analysis",
+    "VirusTotal — όνομα αρχείου": "VirusTotal — file name",
+    "VirusTotal — τύπος": "VirusTotal — type",
+    "VirusTotal — κατηγορίες": "VirusTotal — categories",
+    "VirusTotal — τελευταία ανάλυση": "VirusTotal — last analysis",
+    "Δεν υπάρχουν στοιχεία ανάλυσης": "No analysis data",
+    "Δεν βρέθηκε στο VirusTotal (καμία καταγραφή)":
+        "Not found in VirusTotal (no record)",
+    "Ημερομηνία παραβίασης: {}": "Breach date: {}",
+    "Δεν βρέθηκε σε γνωστές παραβιάσεις": "Not found in known breaches",
+    "AbuseIPDB — πλήθος αναφορών": "AbuseIPDB — report count",
+    "AbuseIPDB — τελευταία αναφορά": "AbuseIPDB — last report",
+    "AbuseIPDB — τύπος χρήσης": "AbuseIPDB — usage type",
+    "Δεν υπάρχουν αναφορές για αυτή την IP": "No reports for this IP",
+    "SecurityTrails — υποτομείς ({})": "SecurityTrails — subdomains ({})",
+    "Δεν βρέθηκαν δεδομένα για αυτό το domain":
+        "No data found for this domain",
 })
 
 

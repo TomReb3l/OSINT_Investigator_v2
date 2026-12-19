@@ -1,4 +1,4 @@
-# Deployment — OSINT Investigator v2.6.1 (δοκιμή από τρίτους)
+# Deployment — OSINT Investigator v2.9.0 (δοκιμή από τρίτους)
 
 > ⚠️ **Προειδοποίηση:** είναι εργαλείο έρευνας που αποθηκεύει προσωπικά
 > δεδομένα υποθέσεων (τηλέφωνα, email, ΑΦΜ, αποδεικτικό υλικό). Μην το
@@ -175,3 +175,92 @@ sudo docker compose -f docker-compose.yml exec osint-investigator python reset_a
 Όποιος μπορεί να τρέξει αυτή την εντολή έχει ήδη πρόσβαση shell/container
 στον server — αυτό είναι το όριο εμπιστοσύνης, όπως και η πρόσβαση στη βάση.
 
+
+
+## Αναβάθμιση σε v2.7.0 (Sprint 7)
+
+Αντικατάστησε τα αρχεία από το νέο zip (το `.env` και το Docker volume με
+τα δεδομένα δεν αγγίζονται) και ξαναχτίσε:
+
+```bash
+cd ~/osint-investigator-python
+sudo docker compose -f docker-compose.yml up -d --build
+sleep 5 && curl https://osint-demo.duckdns.org:8443/api/health
+```
+
+Αναμενόμενο: `{"ok":true,"version":"2.7.0","auth_enabled":true}`.
+Η migration είναι additive (νέες στήλες στις χειροκίνητες σχέσεις)·
+υπάρχουσες υποθέσεις/έρευνες διατηρούνται. Μετά hard refresh στον browser.
+
+## Αναβάθμιση σε v2.8.0 (Sprint 8)
+
+Αντικατάστησε τα αρχεία από το νέο zip (το `.env` και το Docker volume με
+τα δεδομένα δεν αγγίζονται) και ξαναχτίσε:
+
+```bash
+cd ~/osint-investigator-python
+sudo docker compose -f docker-compose.yml up -d --build
+sleep 5 && curl https://osint-demo.duckdns.org:8443/api/health
+```
+
+Αναμενόμενο: `{"ok":true,"version":"2.8.0","auth_enabled":true}`.
+Η migration είναι additive (πίνακες `app_settings`/`api_keys`)· υπάρχουσες
+υποθέσεις/έρευνες διατηρούνται. Μετά hard refresh στον browser.
+
+### Modules, προφίλ σάρωσης και API keys
+
+- Κάρτα «Ρυθμίσεις πηγών» στο UI: κατάσταση modules για όλους, αλλαγές
+  μόνο admin. Προφίλ Γρήγορο/Πλήρες/Παθητικό σε νέα/γρήγορη έρευνα,
+  bulk και deep pivot (προεπιλογή Πλήρες).
+- API keys ορίζονται από το UI (μόνο admin): Shodan, VirusTotal, HIBP,
+  urlscan.io, AbuseIPDB, SecurityTrails — σύνδεσμος απόκτησης δίπλα σε
+  κάθε πάροχο. Αποθηκεύονται κρυπτογραφημένα· εμφανίζεται μόνο masked
+  `…last4`. Ποτέ μην στέλνεις πραγματικά κλειδιά σε chat/email.
+- Κρυπτογράφηση: Fernet (`cryptography`) με stdlib fallback. Μυστικό από
+  `SETTINGS_SECRET` στο `.env` ή παραγόμενο αρχείο `.settings_secret`
+  μέσα στο DATA_DIR (δικαιώματα 0600). Αν ορίσεις `SETTINGS_SECRET`,
+  κράτα το σταθερό — αλλαγή του καθιστά τα αποθηκευμένα κλειδιά
+  μη αποκρυπτογραφήσιμα.
+- **Backup προειδοποίηση:** το backup πρέπει να περιλαμβάνει μαζί τη
+  βάση δεδομένων **και** το `.settings_secret` (ή το ίδιο
+  `SETTINGS_SECRET`). Χωρίς αυτό, τα αποθηκευμένα API keys χάνονται
+  (οι υποθέσεις/έρευνες δεν επηρεάζονται).
+- Εναλλακτικά τα κλειδιά μπορούν να δοθούν ως env στο `.env`
+  (`SHODAN_API_KEY`, `VIRUSTOTAL_API_KEY`, `HIBP_API_KEY`,
+  `URLSCAN_API_KEY`, `ABUSEIPDB_API_KEY`, `SECURITYTRAILS_API_KEY`) —
+  το env υπερισχύει της βάσης.
+
+
+## Αναβάθμιση σε v2.9.0 (Sprint 9)
+
+Αντικατάστησε τα αρχεία από το νέο zip (το `.env` και το Docker volume με
+τα δεδομένα δεν αγγίζονται) και ξαναχτίσε:
+
+```bash
+cd ~/osint-investigator-python
+sudo docker compose -f docker-compose.yml up -d --build
+sleep 5 && curl https://osint-demo.duckdns.org:8443/api/health
+```
+
+Αναμενόμενο: `{"ok":true,"version":"2.9.0","auth_enabled":true}`.
+Η migration είναι additive (πίνακες `notifications`/`user_prefs`)·
+υπάρχουσες υποθέσεις/έρευνες διατηρούνται. Μετά hard refresh.
+
+### Monitoring, ειδοποιήσεις, οδηγός
+
+- Ρυθμίσεις monitoring στην κάρτα «Ρυθμίσεις πηγών» (μόνο admin):
+  ενεργό/ανενεργό, διάστημα 1/3/6/12/24 ώρες, μέγιστο ανά κύκλο,
+  «Έλεγχος τώρα», κατάσταση τελευταίου/επόμενου κύκλου και σφάλματα.
+  Προεπιλογή: ενεργό, κάθε 6 ώρες, έως 20 ανά κύκλο. Ο scheduler
+  τρέχει εντός εφαρμογής· απενεργοποίηση εντελώς με
+  `MONITORING_SCHEDULER=false` στο `.env`.
+- Ειδοποιήσεις: κουδούνι στο header για admin/investigator. Μόνο
+  πραγματικές αλλαγές watched ερευνών· «άγνωστο»/αποτυχία πηγής δεν
+  ειδοποιεί.
+- SMTP email (προαιρετικό, μόνο admin από UI): κωδικός
+  κρυπτογραφημένος όπως τα API keys — ισχύει η ίδια backup
+  προειδοποίηση (βάση + `.settings_secret`). Εναλλακτικά env:
+  `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`,
+  `SMTP_TO`, `APP_URL`. Το email δεν περιέχει στόχους/ευρήματα.
+- Οδηγός χρήσης: κουμπί «📖 Οδηγίες» στο header· καλωσόρισμα στην
+  πρώτη σύνδεση κάθε χρήστη και μετά από μεγάλη αναβάθμιση.

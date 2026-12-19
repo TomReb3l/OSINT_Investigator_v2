@@ -24,7 +24,9 @@ from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
 from pydantic import BaseModel, Field
 
-from . import auth, capture, connectivity, db, entities, i18n, lookups, reports
+from . import (auth, capture, connectivity, correlation, db, entities,
+               guide, i18n, keyed_sources, lookups, modules, monitoring,
+               reports)
 from .paths import VERSION, resource_base
 
 BASE = resource_base()
@@ -80,9 +82,10 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 
 
 @app.on_event("startup")
-def startup() -> None:
+async def startup() -> None:
     db.init_db()
     auth.bootstrap_admin()
+    monitoring.start_scheduler()
 
 
 # ------------------------------------------------------------------- helpers
@@ -162,6 +165,37 @@ def case_pivots(case_id: int | None, status: str | None = None) -> list[dict]:
     with db.connect() as conn:
         rows = conn.execute(query, params).fetchall()
     return [dict(r) for r in rows]
+
+
+def all_investigations() -> list[dict]:
+    with db.connect() as conn:
+        rows = conn.execute(
+            """SELECT i.*, c.title AS case_title FROM investigations i
+               LEFT JOIN cases c ON c.id = i.case_id ORDER BY i.id""").fetchall()
+    out = []
+    for row in rows:
+        d = db.investigation_to_dict(row)
+        d["case_title"] = row["case_title"] or ""
+        out.append(d)
+    return out
+
+
+def manual_links(case_id: int) -> list[dict]:
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM entity_links WHERE case_id=? ORDER BY id",
+            (case_id,)).fetchall()
+    links = []
+    for row in rows:
+        link = dict(row)
+        link["source_entity"] = correlation.canonical_entity_id(
+            link["source_entity"]) or link["source_entity"]
+        link["target_entity"] = correlation.canonical_entity_id(
+            link["target_entity"]) or link["target_entity"]
+        link.setdefault("note", "")
+        link.setdefault("confidence", "ανεπιβεβαίωτο")
+        links.append(link)
+    return links
 
 
 def seen_before(type_: str, target: str, exclude_id: int | None = None) -> list[dict]:
@@ -293,6 +327,7 @@ class InvestigateIn(BaseModel):
     lang: str = Field(default="el", max_length=5)
     force: bool = False
     country: str | None = Field(default=None, max_length=2)
+    profile: str = Field(default="full", max_length=20)
 
 
 class NoteIn(BaseModel):
@@ -308,12 +343,22 @@ class LinkIn(BaseModel):
     source_entity: str = Field(max_length=340)
     target_entity: str = Field(max_length=340)
     relation: str = Field(default="συνδέεται με", max_length=100)
+    note: str = Field(default="", max_length=2000)
+    confidence: str = Field(default="ανεπιβεβαίωτο", max_length=30)
+
+
+class TransformIn(BaseModel):
+    entity_id: str = Field(max_length=400)
+    action: str = Field(max_length=40)
+    lang: str = Field(default="el", max_length=5)
+    profile: str = Field(default="full", max_length=20)
 
 
 class BulkIn(BaseModel):
     text: str = Field(max_length=20000)
     case_id: int | None = None
     lang: str = Field(default="el", max_length=5)
+    profile: str = Field(default="full", max_length=20)
 
 
 class AssignIn(BaseModel):
@@ -360,6 +405,7 @@ class QuickIn(BaseModel):
     type: str | None = Field(default=None, max_length=20)
     country: str | None = Field(default=None, max_length=2)
     lang: str = Field(default="el", max_length=5)
+    profile: str = Field(default="full", max_length=20)
 
 
 class QuickSaveIn(BaseModel):
@@ -370,12 +416,49 @@ class QuickSaveIn(BaseModel):
     new_case_title: str = Field(default="", max_length=200)
     confidence: str = Field(default="ανεπιβεβαίωτο", max_length=30)
     lang: str = Field(default="el", max_length=5)
+    profile: str = Field(default="full", max_length=20)
     manual_checks: list[ManualCheckIn] = Field(default_factory=list, max_length=5)
 
 
 class DeepPivotIn(BaseModel):
     confirm_count: int = Field(default=-1, ge=-1, le=100)
     lang: str = Field(default="el", max_length=5)
+    profile: str = Field(default="full", max_length=20)
+
+
+class ModuleToggleIn(BaseModel):
+    enabled: bool
+
+
+class ApiKeyIn(BaseModel):
+    key: str = Field(min_length=4, max_length=512)
+
+
+class ApiKeyTestIn(BaseModel):
+    key: str = Field(default="", max_length=512)
+
+
+class PivotInvestigateIn(BaseModel):
+    profile: str = Field(default="full", max_length=20)
+    lang: str = Field(default="el", max_length=5)
+
+
+class MonitoringIn(BaseModel):
+    enabled: bool = True
+    interval_hours: int = Field(default=6, ge=1, le=24)
+    max_per_cycle: int = Field(default=20, ge=1, le=200)
+
+
+class SmtpIn(BaseModel):
+    enabled: bool = False
+    host: str = Field(default="", max_length=300)
+    port: int = Field(default=587, ge=1, le=65535)
+    username: str = Field(default="", max_length=300)
+    password: str = Field(default="", max_length=512)
+    from_addr: str = Field(default="", max_length=300)
+    to_addr: str = Field(default="", max_length=300)
+    use_tls: bool = True
+    app_url: str = Field(default="", max_length=300)
 
 
 class CaptureIn(BaseModel):
@@ -383,6 +466,7 @@ class CaptureIn(BaseModel):
     case_id: int | None = None
     note: str = Field(default="", max_length=2000)
     lang: str = Field(default="el", max_length=5)
+    profile: str = Field(default="full", max_length=20)
 
 
 # ---------------------------------------------------------------------- auth
@@ -412,6 +496,11 @@ def me(request: Request):
         "auth_enabled": auth.auth_enabled(),
         "needs_setup": auth.auth_enabled() and auth.user_count() == 0,
         "user": user,
+        "version": VERSION,
+        "guide_should_show": bool(user) and monitoring.guide_should_show(
+            user["username"], VERSION),
+        "unread_notifications": monitoring.unread_count(
+            user["username"]) if user else 0,
         "integrations": {
             "shodan": bool(os.environ.get("SHODAN_API_KEY")),
             "virustotal": bool(os.environ.get("VIRUSTOTAL_API_KEY")),
@@ -495,6 +584,213 @@ def create_user(body: UserIn, request: Request):
         raise HTTPException(400, "Το όνομα χρήστη υπάρχει ήδη.")
     db.audit(admin["username"], "user_created", details=f"{user['username']} ({user['role']})")
     return user
+
+
+# ------------------------------------------------------ settings: modules
+@app.get("/api/settings/modules")
+def settings_modules(request: Request):
+    """Module registry + status. Any logged-in user may view; only an
+    admin may change enablement or see/manage API keys."""
+    user = require_user(request)
+    lang = request_lang(request)
+    view = modules.registry_view(lang)
+    return {
+        "modules": view["modules"],
+        "profiles": view["profiles"],
+        "categories": modules.CATEGORIES,
+        "can_edit": user.get("role") == "admin",
+        "encryption_backend": view["encryption"],
+    }
+
+
+@app.put("/api/settings/modules/{module_id}")
+def settings_module_toggle(module_id: str, body: ModuleToggleIn,
+                           request: Request):
+    admin = require_admin(request)
+    try:
+        modules.set_module_enabled(module_id, body.enabled,
+                                   admin["username"])
+    except ValueError:
+        raise HTTPException(404, "Το module δεν βρέθηκε.")
+    lang = request_lang(request)
+    return next(m for m in modules.registry_view(lang)["modules"]
+                if m["id"] == module_id)
+
+
+@app.get("/api/settings/api-keys")
+def settings_api_keys(request: Request):
+    require_admin(request)
+    providers = [{**st, "id": st["provider"], "signup_url": st["url"]}
+                 for st in modules.all_key_status()]
+    return {"providers": providers,
+            "encryption_backend": modules.encryption_backend()}
+
+
+@app.put("/api/settings/api-keys/{provider}")
+def settings_api_key_set(provider: str, body: ApiKeyIn, request: Request):
+    admin = require_admin(request)
+    if provider not in modules.PROVIDERS:
+        raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
+    try:
+        return modules.set_api_key(provider, body.key, admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/settings/api-keys/{provider}")
+def settings_api_key_delete(provider: str, request: Request):
+    admin = require_admin(request)
+    if provider not in modules.PROVIDERS:
+        raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
+    return modules.delete_api_key(provider, admin["username"])
+
+
+@app.post("/api/settings/api-keys/{provider}/test")
+async def settings_api_key_test(provider: str, body: ApiKeyTestIn,
+                                request: Request):
+    """Test a candidate or stored key. The key is never echoed, logged
+    or audited — only the honest provider result is returned."""
+    require_admin(request)
+    if provider not in modules.PROVIDERS:
+        raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
+    candidate = (body.key or "").strip() or modules.api_key(provider)
+    if not candidate:
+        return {"ok": False, "status": "not_configured",
+                "message": "Δεν έχει οριστεί API key για αυτόν τον πάροχο."}
+    result = await keyed_sources.test_provider_key(provider, candidate)
+    lang = request_lang(request)
+    if lang == "en":
+        result["message"] = i18n.translate_text(result["message"], lang)
+    return result
+
+
+# ------------------------------------------- guide / notifications / dash
+@app.get("/api/guide")
+def guide_content(request: Request):
+    require_user(request)
+    return guide.guide_view(request_lang(request))
+
+
+@app.post("/api/guide/seen")
+def guide_seen(request: Request):
+    user = require_user(request)
+    monitoring.set_guide_seen(user["username"], VERSION)
+    return {"ok": True, "version": VERSION}
+
+
+@app.get("/api/notifications")
+def notifications_list(request: Request, limit: int = 100):
+    user = require_user(request)
+    return monitoring.list_notifications(user["username"], limit)
+
+
+@app.post("/api/notifications/{notif_id}/read")
+def notification_read(notif_id: int, request: Request):
+    user = require_user(request)
+    if not monitoring.mark_read(user["username"], notif_id):
+        raise HTTPException(404, "Η ειδοποίηση δεν βρέθηκε.")
+    return {"ok": True,
+            "unread": monitoring.unread_count(user["username"])}
+
+
+@app.post("/api/notifications/read-all")
+def notifications_read_all(request: Request):
+    user = require_user(request)
+    return {"ok": True, "marked": monitoring.mark_all_read(user["username"]),
+            "unread": 0}
+
+
+@app.get("/api/dashboard")
+def dashboard(request: Request):
+    """«Τι άλλαξε»: recent watch changes, pending correlations, recents."""
+    user = require_user(request)
+    with db.connect() as conn:
+        changes = [dict(r) for r in conn.execute(
+            "SELECT w.*, i.target, i.type AS inv_type, c.title AS case_title "
+            "FROM watch_checks w JOIN investigations i "
+            "ON i.id = w.investigation_id LEFT JOIN cases c "
+            "ON c.id = w.case_id WHERE w.changed=1 "
+            "ORDER BY w.id DESC LIMIT 10").fetchall()]
+        for change in changes:
+            try:
+                change["diff"] = json.loads(change.pop("diff_json") or "[]")
+            except Exception:
+                change["diff"] = []
+        recent_cases = [dict(r) for r in conn.execute(
+            "SELECT c.*, COUNT(i.id) AS investigation_count FROM cases c "
+            "LEFT JOIN investigations i ON i.case_id = c.id "
+            "GROUP BY c.id ORDER BY c.updated_at DESC LIMIT 5").fetchall()]
+        recent_invs = [dict(r) for r in conn.execute(
+            "SELECT i.id, i.case_id, i.target, i.type, i.created_at, "
+            "i.watched, c.title AS case_title FROM investigations i "
+            "LEFT JOIN cases c ON c.id = i.case_id "
+            "ORDER BY i.id DESC LIMIT 5").fetchall()]
+    pending_correlations = []
+    try:
+        all_invs = all_investigations()
+        for case in recent_cases[:5]:
+            items = correlation.find_correlations(case["id"], all_invs)
+            if items:
+                pending_correlations.append(
+                    {"case_id": case["id"], "case_title": case["title"],
+                     "count": len(items),
+                     "confirmed": sum(1 for i in items
+                                      if i.get("confidence") == "επιβεβαιωμένο")})
+    except Exception:
+        pending_correlations = []
+    return {"changes": changes, "pending_correlations": pending_correlations,
+            "recent_cases": recent_cases,
+            "recent_investigations": recent_invs,
+            "unread_notifications": monitoring.unread_count(user["username"]),
+            "monitoring": monitoring.status()}
+
+
+@app.get("/api/settings/monitoring")
+def settings_monitoring(request: Request):
+    user = require_user(request)
+    return {**monitoring.status(), "can_edit": user.get("role") == "admin",
+            "intervals": list(monitoring.INTERVALS)}
+
+
+@app.put("/api/settings/monitoring")
+def settings_monitoring_set(body: MonitoringIn, request: Request):
+    admin = require_admin(request)
+    try:
+        monitoring.set_settings(body.enabled, body.interval_hours,
+                                body.max_per_cycle, admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {**monitoring.status(), "can_edit": True,
+            "intervals": list(monitoring.INTERVALS)}
+
+
+@app.post("/api/settings/monitoring/run-now")
+async def settings_monitoring_run(request: Request):
+    admin = require_admin(request)
+    return await monitoring.run_cycle(actor=admin["username"], force=True)
+
+
+@app.get("/api/settings/smtp")
+def settings_smtp(request: Request):
+    require_admin(request)
+    return monitoring.smtp_status()
+
+
+@app.put("/api/settings/smtp")
+def settings_smtp_set(body: SmtpIn, request: Request):
+    admin = require_admin(request)
+    values = body.model_dump(exclude={"password"})
+    try:
+        return monitoring.set_smtp(values, body.password or None,
+                                   admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/settings/smtp/test")
+async def settings_smtp_test(request: Request):
+    require_admin(request)
+    return await asyncio.to_thread(monitoring.send_test_email)
 
 
 # --------------------------------------------------------------------- cases
@@ -658,7 +954,8 @@ async def investigate(body: InvestigateIn, request: Request):
     try:
         result = await lookups.investigate(body.target, body.type,
                                           lang=request_lang(request, body.lang),
-                                          country=body.country)
+                                          country=body.country,
+                                          profile=body.profile)
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
     except Exception as e:
@@ -684,7 +981,7 @@ async def quick_search(body: QuickIn, request: Request):
     try:
         result = await lookups.investigate(
             body.target, body.type, lang=request_lang(request, body.lang),
-            country=body.country)
+            country=body.country, profile=body.profile)
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
     except Exception as e:
@@ -735,7 +1032,7 @@ async def quick_save(body: QuickSaveIn, request: Request):
     try:
         result = await lookups.investigate(
             body.target, body.type, lang=request_lang(request, body.lang),
-            country=body.country)
+            country=body.country, profile=body.profile)
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
     inv = store_investigation(result, case_id, body.confidence, user["username"])
@@ -902,51 +1199,23 @@ def watch_investigation(inv_id: int, body: FlagIn, request: Request):
 
 
 def _flatten_result(result: dict) -> dict[str, str]:
-    flat = {"summary": result.get("summary", "")}
-    for section in result.get("sections", []):
-        for item in section.get("items", []):
-            # Volatile check timestamps must not count as changes.
-            if "Χρόνος ελέγχου" in item.get("label", ""):
-                continue
-            flat[f"{section.get('title', '')} · {item.get('label', '')}"] = \
-                str(item.get("value", ""))
-    return flat
+    return monitoring.flatten_result(result)
 
 
 @app.post("/api/investigations/{inv_id}/recheck")
 async def recheck_investigation(inv_id: int, request: Request):
-    """Manual watch re-check: rerun lookup, diff key fields, store history.
+    """Manual watch re-check (same engine as automatic monitoring):
+    rerun lookup, meaningful diff only, store history, notify on change.
     The stored original investigation is never overwritten."""
     user = require_write(request)
     rate_check(f"inv:{user['username']}")
     inv = get_investigation(inv_id, request)
     if inv["type"] in ("image", "file"):
         raise HTTPException(400, "Επανέλεγχος δεν υποστηρίζεται για αρχεία/εικόνες.")
-    lang = inv["result"].get("lang", "el")
     try:
-        fresh = await lookups.investigate(inv["target"], inv["type"], lang=lang)
+        return await monitoring.recheck_one(inv, user["username"])
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
-    old_flat, new_flat = _flatten_result(inv["result"]), _flatten_result(fresh)
-    diff = []
-    for key in sorted(set(old_flat) | set(new_flat)):
-        if old_flat.get(key) != new_flat.get(key):
-            diff.append({"field": key, "before": old_flat.get(key, ""),
-                         "after": new_flat.get(key, "")})
-    changed = bool(diff)
-    summary = (f"{len(diff)} αλλαγές" if changed else "Χωρίς αλλαγές")
-    with db.connect() as conn:
-        cur = conn.execute(
-            """INSERT INTO watch_checks
-               (investigation_id, case_id, checked_at, checked_by, changed,
-                diff_json, summary) VALUES (?,?,?,?,?,?,?)""",
-            (inv_id, inv["case_id"], db.utcnow(), user["username"],
-             1 if changed else 0, json.dumps(diff, ensure_ascii=False), summary))
-        check_id = cur.lastrowid
-    db.audit(user["username"], "watch_rechecked", case_id=inv["case_id"],
-             investigation_id=inv_id, details=summary)
-    return {"id": check_id, "investigation_id": inv_id, "changed": changed,
-            "diff": diff, "summary": summary, "checked_at": db.utcnow()}
 
 
 @app.put("/api/investigations/{inv_id}/star")
@@ -995,28 +1264,38 @@ async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
     pending = case_pivots(case_id, status="pending")
     if body.confirm_count != len(pending):
         return {"needs_confirmation": True, "pending": len(pending),
+                "pending_count": len(pending),
                 "pivots": [{"id": p["id"], "type": p["type"],
                             "value": p["value"]} for p in pending]}
     rate_check(f"bulk:{user['username']}", cost=max(1, len(pending)))
     results = []
     for pivot in pending[:30]:
         try:
-            if pivot["type"] == "url":
+            if pivot["type"] == "url" and modules.normalize_profile(body.profile) != "passive":
                 evidence = await run_capture(
                     pivot["value"], case_id, "Deep pivot",
-                    user["username"], lang=request_lang(request, body.lang))
+                    user["username"], lang=request_lang(request, body.lang),
+                    profile=body.profile)
                 results.append({"pivot_id": pivot["id"], "ok": True,
-                                "evidence_id": evidence["id"]})
+                                "evidence_id": evidence["id"],
+                                "profile": modules.normalize_profile(body.profile),
+                                "modules_used": ["capture"],
+                                "modules_skipped": []})
                 inv_id = None
             else:
                 result = await lookups.investigate(
                     pivot["value"], pivot["type"],
-                    lang=request_lang(request, body.lang))
+                    lang=request_lang(request, body.lang),
+                    profile=body.profile)
                 inv = store_investigation(result, case_id, "ανεπιβεβαίωτο",
                                           user["username"])
                 inv_id = inv["id"]
+                scan = result.get("scan") or {}
                 results.append({"pivot_id": pivot["id"], "ok": True,
-                                "investigation_id": inv_id})
+                                "investigation_id": inv_id,
+                                "profile": scan.get("profile"),
+                                "modules_used": [m["id"] for m in scan.get("modules_used", [])],
+                                "modules_skipped": scan.get("modules_skipped", [])})
             with db.connect() as conn:
                 conn.execute(
                     """UPDATE pivots SET status='investigated',
@@ -1028,8 +1307,13 @@ async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
         await asyncio.sleep(0.2)
     db.audit(user["username"], "deep_pivot_run", case_id=case_id,
              details=f"{sum(1 for r in results if r['ok'])}/{len(results)} pivots")
+    done = sum(1 for r in results if r["ok"])
     return {"needs_confirmation": False, "total": len(results),
-            "succeeded": sum(1 for r in results if r["ok"]), "results": results}
+            "succeeded": done, "done": done,
+            "failed": len(results) - done,
+            "pending_count": 0, "pending": 0,
+            "profile": modules.normalize_profile(body.profile),
+            "results": results}
 
 
 def case_integrity(case_id: int) -> dict:
@@ -1125,80 +1409,275 @@ def checklist(case_id: int, request: Request):
 
 
 # ------------------------------------------------------------- graph/timeline
-@app.get("/api/cases/{case_id}/graph")
-def case_graph(case_id: int, request: Request):
-    require_user(request)
-    get_case_or_404(case_id)
+def build_graph(case_id: int) -> dict:
     investigations = case_investigations(case_id)
     nodes: dict[str, dict] = {}
     edges: dict[tuple, dict] = {}
 
-    def node_id(entity: dict) -> str:
-        return f"{entity['type']}:{entity['value']}"
+    def ensure(type_: str, value: str) -> str:
+        ent = correlation.entity_dict(type_, value)
+        node = nodes.setdefault(ent["id"], {
+            "id": ent["id"], "type": type_, "value": value,
+            "normalized": ent["normalized"], "investigations": []})
+        return node["id"]
 
     for inv in investigations:
-        inv_entities = inv["result"].get("entities", []) or [{"type": inv["type"], "value": inv["target"]}]
+        inv_entities = inv["result"].get("entities", []) or [
+            {"type": inv["type"], "value": inv["target"]}]
+        # The investigated target itself is always a node.
+        if not any(e.get("type") == inv["type"] and
+                   entities.normalize_target(inv["type"], e.get("value", "")) ==
+                   entities.normalize_target(inv["type"], inv["target"])
+                   for e in inv_entities if isinstance(e, dict)):
+            inv_entities = [{"type": inv["type"], "value": inv["target"]}] + list(inv_entities)
         ids = []
         for entity in inv_entities:
-            nid = node_id(entity)
-            ids.append(nid)
-            node = nodes.setdefault(nid, {"id": nid, "type": entity["type"],
-                                          "value": entity["value"], "investigations": []})
-            if inv["id"] not in node["investigations"]:
-                node["investigations"].append(inv["id"])
+            if not isinstance(entity, dict) or entity.get("type") not in correlation.ENTITY_TYPES:
+                continue
+            nid = ensure(entity["type"], str(entity["value"]))
+            if nid not in ids:
+                ids.append(nid)
+            if inv["id"] not in nodes[nid]["investigations"]:
+                nodes[nid]["investigations"].append(inv["id"])
         for i in range(len(ids)):
             for j in range(i + 1, len(ids)):
                 key = tuple(sorted((ids[i], ids[j])))
-                edge = edges.setdefault(key, {"source": key[0], "target": key[1],
-                                              "relation": "συνεμφάνιση σε έρευνα", "count": 0})
+                edge = edges.setdefault(key, {
+                    "source": key[0], "target": key[1],
+                    "relation": "συνεμφάνιση σε έρευνα", "count": 0,
+                    "manual": False})
                 edge["count"] += 1
     for ev in case_evidence(case_id):
-        nid = f"url:{entities.normalize_target('url', ev['final_url'])}"
-        nodes.setdefault(nid, {"id": nid, "type": "url", "value": ev["final_url"],
-                               "investigations": [], "evidence_id": ev["id"]})
+        nid = ensure("url", ev["final_url"])
+        nodes[nid]["evidence_id"] = ev["id"]
     for pivot in case_pivots(case_id, status="investigated"):
         if not pivot["source_entity"]:
             continue
-        target_id = f"{pivot['type']}:{pivot['normalized']}"
-        for entity_id in (pivot["source_entity"], target_id):
-            if entity_id not in nodes and ":" in entity_id:
-                etype, value = entity_id.split(":", 1)
-                nodes[entity_id] = {"id": entity_id, "type": etype, "value": value,
-                                    "investigations": []}
-        key = tuple(sorted((pivot["source_entity"], target_id)))
-        if key[0] != key[1]:
-            edges[key] = {"source": key[0], "target": key[1], "relation": "pivot",
-                          "count": edges.get(key, {}).get("count", 0) + 1, "explicit": True}
-    with db.connect() as conn:
-        links = conn.execute("SELECT * FROM entity_links WHERE case_id=?", (case_id,)).fetchall()
+        source_id = correlation.canonical_entity_id(pivot["source_entity"])
+        target_id = correlation.canonical_entity_id(
+            f"{pivot['type']}:{pivot['normalized']}")
+        if not source_id or not target_id or source_id == target_id:
+            continue
+        for eid in (source_id, target_id):
+            if eid not in nodes:
+                etype, value = eid.split(":", 1)
+                ensure(etype, value)
+        key = tuple(sorted((source_id, target_id)))
+        edges[key] = {"source": key[0], "target": key[1], "relation": "pivot",
+                      "count": edges.get(key, {}).get("count", 0) + 1,
+                      "explicit": True, "manual": False}
+    links = manual_links(case_id)
     for link in links:
-        for entity_id in (link["source_entity"], link["target_entity"]):
-            if entity_id not in nodes and ":" in entity_id:
-                etype, value = entity_id.split(":", 1)
-                nodes[entity_id] = {"id": entity_id, "type": etype, "value": value, "investigations": []}
+        for eid in (link["source_entity"], link["target_entity"]):
+            if eid not in nodes and correlation.parse_entity_id(eid):
+                etype, value = eid.split(":", 1)
+                ensure(etype, value)
         key = tuple(sorted((link["source_entity"], link["target_entity"])))
+        if key[0] == key[1]:
+            continue
+        # Manual relation wins visually over co-occurrence on the same pair.
         edges[key] = {"source": key[0], "target": key[1],
-                      "relation": link["relation"], "count": edges.get(key, {}).get("count", 0), "explicit": True}
-    return {"nodes": list(nodes.values()), "edges": list(edges.values())}
+                      "relation": link["relation"],
+                      "count": edges.get(key, {}).get("count", 0),
+                      "explicit": True, "manual": True, "link_id": link["id"],
+                      "note": link.get("note", ""),
+                      "confidence": link.get("confidence", "ανεπιβεβαίωτο"),
+                      "created_by": link["created_by"],
+                      "created_at": link["created_at"]}
+    node_list = list(nodes.values())
+    edge_list = list(edges.values())
+    analysis = correlation.analyse_graph(node_list, edge_list)
+    by_id = {a["id"]: a for a in analysis}
+    for node in node_list:
+        a = by_id.get(node["id"], {})
+        node["degree"] = a.get("degree", 0)
+        node["degree_centrality"] = a.get("degree_centrality", 0.0)
+        node["betweenness"] = a.get("betweenness", 0.0)
+        node["bridge"] = a.get("bridge", False)
+        node["transforms"] = correlation.transforms_for(node)
+    correlations = correlation.find_correlations(case_id, all_investigations())
+    return {"nodes": node_list, "edges": edge_list, "links": links,
+            "central": analysis[:10], "analysis": analysis,
+            "correlations_count": len(correlations)}
+
+
+@app.get("/api/cases/{case_id}/graph")
+def case_graph(case_id: int, request: Request):
+    require_user(request)
+    get_case_or_404(case_id)
+    return build_graph(case_id)
+
+
+@app.get("/api/cases/{case_id}/correlations")
+def case_correlations(case_id: int, request: Request,
+                      confidence: str | None = None):
+    user = require_user(request)
+    get_case_or_404(case_id)
+    wanted = i18n.canonical_confidence(confidence) if confidence else None
+    items = correlation.find_correlations(
+        case_id, all_investigations(), confidence=wanted)
+    db.audit(user["username"], "correlations_viewed", case_id=case_id,
+             details=f"συσχετίσεις: {len(items)}")
+    return {"case_id": case_id, "count": len(items), "correlations": items}
+
+
+def _validate_link(body: LinkIn) -> tuple[str, str, str]:
+    source = correlation.canonical_entity_id(body.source_entity)
+    target = correlation.canonical_entity_id(body.target_entity)
+    if not source or not target:
+        raise HTTPException(400, "Οι οντότητες έχουν μορφή «τύπος:τιμή», π.χ. email:a@b.gr.")
+    if source == target:
+        raise HTTPException(400, "Δεν γίνεται σύνδεση οντότητας με τον εαυτό της.")
+    relation = correlation.canonical_relation(body.relation)
+    if relation is None:
+        raise HTTPException(400, "Άγνωστος τύπος σχέσης.")
+    return source, target, relation
+
+
+@app.get("/api/cases/{case_id}/links")
+def list_links(case_id: int, request: Request):
+    require_user(request)
+    get_case_or_404(case_id)
+    return {"links": manual_links(case_id),
+            "relations": list(correlation.RELATIONS)}
 
 
 @app.post("/api/cases/{case_id}/links")
 def add_link(case_id: int, body: LinkIn, request: Request):
     user = require_write(request)
     get_case_or_404(case_id)
-    for entity in (body.source_entity, body.target_entity):
-        if not re.match(r"^(username|email|domain|ip|phone|image|file|url|wallet|iban|taxid|company|hash|plate|vin|person):.+", entity):
-            raise HTTPException(400, "Οι οντότητες έχουν μορφή «τύπος:τιμή», π.χ. email:a@b.gr.")
+    source, target, relation = _validate_link(body)
+    confidence = i18n.canonical_confidence(body.confidence)
     with db.connect() as conn:
-        conn.execute(
-            """INSERT INTO entity_links (case_id, source_entity, target_entity, relation, created_by, created_at)
-               VALUES (?,?,?,?,?,?)""",
-            (case_id, body.source_entity, body.target_entity, body.relation,
-             user["username"], db.utcnow()),
-        )
+        cur = conn.execute(
+            """INSERT INTO entity_links
+               (case_id, source_entity, target_entity, relation, note,
+                confidence, created_by, created_at, updated_by, updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (case_id, source, target, relation, body.note.strip(), confidence,
+             user["username"], db.utcnow(), user["username"], db.utcnow()))
+        link_id = cur.lastrowid
     db.audit(user["username"], "entity_linked", case_id=case_id,
-             details=f"{body.source_entity} —{body.relation}→ {body.target_entity}")
-    return {"ok": True}
+             details=f"{source} —{relation}→ {target} ({confidence})")
+    link = next(l for l in manual_links(case_id) if l["id"] == link_id)
+    return {"ok": True, "link": link}
+
+
+@app.put("/api/cases/{case_id}/links/{link_id}")
+def update_link(case_id: int, link_id: int, body: LinkIn, request: Request):
+    user = require_write(request)
+    get_case_or_404(case_id)
+    source, target, relation = _validate_link(body)
+    confidence = i18n.canonical_confidence(body.confidence)
+    with db.connect() as conn:
+        cur = conn.execute(
+            """UPDATE entity_links SET source_entity=?, target_entity=?,
+               relation=?, note=?, confidence=?, updated_by=?, updated_at=?
+               WHERE id=? AND case_id=?""",
+            (source, target, relation, body.note.strip(), confidence,
+             user["username"], db.utcnow(), link_id, case_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Η σχέση δεν βρέθηκε.")
+    db.audit(user["username"], "entity_link_updated", case_id=case_id,
+             details=f"#{link_id} {source} —{relation}→ {target} ({confidence})")
+    link = next(l for l in manual_links(case_id) if l["id"] == link_id)
+    return {"ok": True, "link": link}
+
+
+@app.delete("/api/cases/{case_id}/links/{link_id}")
+def delete_link(case_id: int, link_id: int, request: Request):
+    user = require_write(request)
+    get_case_or_404(case_id)
+    existing = [l for l in manual_links(case_id) if l["id"] == link_id]
+    if not existing:
+        raise HTTPException(404, "Η σχέση δεν βρέθηκε.")
+    with db.connect() as conn:
+        conn.execute("DELETE FROM entity_links WHERE id=? AND case_id=?",
+                     (link_id, case_id))
+    link = existing[0]
+    db.audit(user["username"], "entity_link_deleted", case_id=case_id,
+             details=f"#{link_id} {link['source_entity']} —{link['relation']}→ "
+                     f"{link['target_entity']}")
+    return {"ok": True, "deleted": link_id}
+
+
+@app.post("/api/cases/{case_id}/transform")
+async def run_transform(case_id: int, body: TransformIn, request: Request):
+    """Maltego-style transform executed without leaving the case graph."""
+    user = require_user(request)
+    get_case_or_404(case_id)
+    entity_id = correlation.canonical_entity_id(body.entity_id)
+    if not entity_id:
+        raise HTTPException(400, "Οι οντότητες έχουν μορφή «τύπος:τιμή», π.χ. email:a@b.gr.")
+    type_, value = entity_id.split(":", 1)
+    lang = request_lang(request, body.lang)
+    action = body.action.strip().lower()
+    graph = build_graph(case_id)
+    node = next((n for n in graph["nodes"] if n["id"] == entity_id), None)
+    inv_ids = node["investigations"] if node else []
+    if action == "investigate":
+        require_write(request)
+        if type_ not in correlation.INVESTIGABLE:
+            raise HTTPException(400, "Ο τύπος οντότητας δεν ερευνάται αυτόματα.")
+        rate_check(f"inv:{user['username']}")
+        with db.connect() as conn:
+            row = conn.execute(
+                """SELECT id FROM investigations WHERE case_id=? AND type=?
+                   AND normalized_target=? ORDER BY id DESC LIMIT 1""",
+                (case_id, type_, entities.normalize_target(type_, value))).fetchone()
+        if row is not None:
+            return {"action": action, "entity_id": entity_id, "duplicate": True,
+                    "investigation": get_investigation(row["id"], request),
+                    "graph": graph}
+        try:
+            result = await lookups.investigate(value, type_, lang=lang,
+                                              profile=body.profile)
+        except lookups.LookupError_ as e:
+            raise HTTPException(400, str(e))
+        except Exception as e:
+            raise HTTPException(
+                502, f"Η έρευνα απέτυχε λόγω σφάλματος πηγής/δικτύου "
+                     f"({type(e).__name__}) — δεν καταγράφηκε ως «δεν βρέθηκε».")
+        inv = store_investigation(result, case_id, "ανεπιβεβαίωτο",
+                                  user["username"])
+        db.audit(user["username"], "graph_transform", case_id=case_id,
+                 investigation_id=inv["id"],
+                 details=f"transform=investigate {entity_id}")
+        return {"action": action, "entity_id": entity_id, "duplicate": False,
+                "investigation": inv, "graph": build_graph(case_id)}
+    if action == "pivots":
+        pending = [p for p in case_pivots(case_id, status="pending")
+                   if correlation.canonical_entity_id(p["source_entity"] or "")
+                   == entity_id
+                   or correlation.canonical_entity_id(
+                       f"{p['type']}:{p['normalized']}") == entity_id]
+        db.audit(user["username"], "graph_transform", case_id=case_id,
+                 details=f"transform=pivots {entity_id}")
+        return {"action": action, "entity_id": entity_id, "pivots": pending,
+                "graph": graph}
+    if action == "cross_case":
+        matches = seen_before(type_, value)
+        db.audit(user["username"], "graph_transform", case_id=case_id,
+                 details=f"transform=cross_case {entity_id}")
+        return {"action": action, "entity_id": entity_id, "matches": matches,
+                "graph": graph}
+    if action == "watch":
+        require_write(request)
+        if not inv_ids:
+            raise HTTPException(400, "Καμία έρευνα για παρακολούθηση σε αυτή την οντότητα.")
+        with db.connect() as conn:
+            for inv_id in inv_ids:
+                conn.execute("UPDATE investigations SET watched=1 WHERE id=?",
+                             (inv_id,))
+        db.audit(user["username"], "graph_transform", case_id=case_id,
+                 details=f"transform=watch {entity_id} έρευνες={inv_ids}")
+        return {"action": action, "entity_id": entity_id,
+                "watched_investigation_ids": inv_ids, "graph": graph}
+    if action in ("copy", "open_investigations", "manual_link"):
+        return {"action": action, "entity_id": entity_id,
+                "value": node["value"] if node else value,
+                "investigation_ids": inv_ids, "graph": graph}
+    raise HTTPException(400, "Άγνωστο transform.")
 
 
 @app.get("/api/cases/{case_id}/timeline")
@@ -1272,7 +1751,10 @@ def export_report(case_id: int, request: Request, format: str = "html",
                 case, investigations, notes, audit, evidence, lang=lang,
                 redacted=redacted, integrity=case_integrity(case_id),
                 checklist=case_checklist(case_id), watch_checks=watch,
-                entities=graph["nodes"]),
+                entities=graph["nodes"],
+                correlations=correlation.find_correlations(
+                    case_id, all_investigations()),
+                manual_links=graph["links"], central=graph["central"]),
             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
     if fmt == "html":
         return HTMLResponse(reports.report_html(case, investigations, notes, audit, evidence, lang=lang),
@@ -1317,7 +1799,10 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
         case, investigations, notes, audit, evidence, lang=lang,
         redacted=redacted, integrity=case_integrity(case_id),
         checklist=case_checklist(case_id), watch_checks=watch_rows,
-        entities=graph["nodes"])
+        entities=graph["nodes"],
+        correlations=correlation.find_correlations(
+            case_id, all_investigations()),
+        manual_links=graph["links"], central=graph["central"])
     if redacted:
         # A redacted package must not leak the unredacted reports/evidence:
         # only the masked dossier + manifest leave the system.
@@ -1591,10 +2076,15 @@ async def bulk_import(body: BulkIn, request: Request):
                                 "Ήδη ερευνημένο στην υπόθεση — παραλείφθηκε", lang)})
             continue
         try:
-            result = await lookups.investigate(target, type_, lang=lang)
+            result = await lookups.investigate(target, type_, lang=lang,
+                                              profile=body.profile)
             inv = store_investigation(result, body.case_id, "ανεπιβεβαίωτο", user["username"])
+            scan = result.get("scan") or {}
             results.append({"target": target, "ok": True, "investigation_id": inv["id"],
                             "type": inv["type"], "summary": result.get("summary", ""),
+                            "profile": scan.get("profile"),
+                            "modules_used": [m["id"] for m in scan.get("modules_used", [])],
+                            "modules_skipped": scan.get("modules_skipped", []),
                             "seen_before": inv.get("seen_before", [])})
         except Exception as e:
             results.append({"target": target, "ok": False,
@@ -1605,6 +2095,7 @@ async def bulk_import(body: BulkIn, request: Request):
     return {"total": len(results),
             "succeeded": sum(1 for r in results if r["ok"] and not r.get("duplicate")),
             "duplicates": sum(1 for r in results if r.get("duplicate")),
+            "profile": modules.normalize_profile(body.profile),
             "results": results}
 
 
@@ -1618,8 +2109,16 @@ EVIDENCE_FILES = {
 
 
 async def run_capture(url: str, case_id, note: str, actor: str,
-                      lang: str = "el") -> dict:
+                      lang: str = "el", profile: str = "full") -> dict:
     lang = i18n.normalize_lang(lang)
+    ctx = modules.begin_scan(profile, "url")
+    if not modules.allowed("capture"):
+        reason = ctx.skipped.get("capture", "disabled")
+        raise HTTPException(403, i18n.translate_text(
+            "Η καταγραφή URL παραλείφθηκε: "
+            + ("παθητικό προφίλ (καμία απευθείας επαφή με τον στόχο)"
+               if reason == "profile_passive"
+               else "module απενεργοποιημένο από διαχειριστή"), lang))
     try:
         payload = await capture.fetch_url(url)
     except capture.CaptureError as e:
@@ -1694,7 +2193,8 @@ async def capture_url(body: CaptureIn, request: Request):
     if body.case_id is not None:
         get_case_or_404(body.case_id)
     return await run_capture(body.url, body.case_id, body.note.strip(),
-                             user["username"], lang=request_lang(request, body.lang))
+                             user["username"], lang=request_lang(request, body.lang),
+                             profile=body.profile)
 
 
 @app.post("/api/cases/{case_id}/capture")
@@ -1703,7 +2203,8 @@ async def capture_url_in_case(case_id: int, body: CaptureIn, request: Request):
     rate_check(f"capture:{user['username']}:{request.client.host if request.client else '?'}", cost=2)
     get_case_or_404(case_id)
     return await run_capture(body.url, case_id, body.note.strip(),
-                             user["username"], lang=request_lang(request, body.lang))
+                             user["username"], lang=request_lang(request, body.lang),
+                             profile=body.profile)
 
 
 @app.get("/api/evidence")
@@ -1830,24 +2331,30 @@ def get_pivot_or_404(pivot_id: int) -> dict:
 
 
 @app.post("/api/pivots/{pivot_id}/investigate")
-async def investigate_pivot(pivot_id: int, request: Request):
+async def investigate_pivot(pivot_id: int, request: Request,
+                            body: PivotInvestigateIn | None = None):
     user = require_write(request)
     rate_check(f"inv:{user['username']}:{request.client.host if request.client else '?'}")
     pivot = get_pivot_or_404(pivot_id)
     if pivot["status"] == "investigated" and pivot["investigated_investigation_id"]:
         raise HTTPException(409, "Αυτό το pivot έχει ήδη ερευνηθεί.")
-    if pivot["type"] == "url":
+    profile = body.profile if body else "full"
+    if pivot["type"] == "url" and modules.normalize_profile(profile) != "passive":
         evidence = await run_capture(
             pivot["value"], pivot["case_id"],
             i18n.translate_text(f"Pivot από {pivot['source_entity']}",
-                                request_lang(request)),
-            user["username"], lang=request_lang(request))
+                                request_lang(request, body.lang if body else None)),
+            user["username"],
+            lang=request_lang(request, body.lang if body else None),
+            profile=profile)
         investigation_id = None
         result_payload = {"evidence": evidence}
     else:
         try:
-            result = await lookups.investigate(pivot["value"], pivot["type"],
-                                              lang=request_lang(request))
+            result = await lookups.investigate(
+                pivot["value"], pivot["type"],
+                lang=request_lang(request, body.lang if body else None),
+                profile=profile)
         except lookups.LookupError_ as e:
             raise HTTPException(400, str(e))
         inv = store_investigation(result, pivot["case_id"], "ανεπιβεβαίωτο", user["username"])

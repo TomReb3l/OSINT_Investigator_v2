@@ -17,6 +17,7 @@ from urllib.parse import quote
 
 import httpx
 
+from . import modules
 from .paths import VERSION, http_client_kwargs
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -243,6 +244,8 @@ def parse_diavgeia(data: dict, limit: int = 5) -> list[dict]:
 
 async def diavgeia_items(client: httpx.AsyncClient, term: str,
                          caveats: list[str]) -> list[dict]:
+    if not modules.allowed("diavgeia"):
+        return []
     try:
         r = await client.get(DIAVGEIA_URL, params={"term": term, "size": 5})
         r.raise_for_status()
@@ -360,8 +363,12 @@ async def lookup_taxid(target: str) -> dict:
         async with httpx.AsyncClient(
                 timeout=httpx.Timeout(15.0, connect=5.0), headers=UA,
                 **http_client_kwargs()) as client:
-            vies = await vies_check(country, number, client=client)
-            sources.append("VIES (Ευρωπαϊκή Επιτροπή, ζωντανός έλεγχος ΦΠΑ)")
+            if modules.allowed("vies"):
+                vies = await vies_check(country, number, client=client)
+                sources.append("VIES (Ευρωπαϊκή Επιτροπή, ζωντανός έλεγχος ΦΠΑ)")
+            else:
+                vies = {"state": "skipped", "name": "", "address": "",
+                        "request_date": "", "error": "module"}
             vies_items = []
             if vies["state"] == "valid":
                 vies_items.append({"label": "VIES — εγκυρότητα ΦΠΑ",
@@ -373,6 +380,12 @@ async def lookup_taxid(target: str) -> dict:
                                    "value": "Μη έγκυρος αριθμός ΦΠΑ",
                                    "status": "not-found"})
                 summary = f"{canonical} · μη έγκυρος στο VIES"
+            elif vies["state"] == "skipped":
+                vies_items.append({
+                    "label": "VIES — εγκυρότητα ΦΠΑ",
+                    "value": "Παραλείφθηκε — module απενεργοποιημένο/εκτός προφίλ",
+                    "status": "unknown"})
+                summary = f"{canonical} · VIES παραλείφθηκε"
             else:
                 vies_items.append({
                     "label": "VIES — εγκυρότητα ΦΠΑ",
@@ -462,10 +475,12 @@ async def lookup_company(target: str) -> dict:
         "Το ΓΕΜΗ δίνεται ως σύνδεσμος χειροκίνητου ελέγχου (link-only)· "
         "η Διαύγεια αναζητείται ζωντανά.",
     ]
-    sources = ["Διαύγεια (ζωντανή αναζήτηση)"]
+    sources = []
     async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
                                  headers=UA, **http_client_kwargs()) as client:
         dia_items = await diavgeia_items(client, name, caveats)
+    if dia_items:
+        sources.append("Διαύγεια (ζωντανή αναζήτηση)")
     links = _search_links(f'"{name}"') + _greek_registry_links(name) + [
         {"label": "11888 — κατάλογος",
          "url": f"https://www.11888.gr/search/?query={quote(name)}"},
@@ -512,6 +527,13 @@ async def lookup_hash(target: str) -> dict:
         raise RegistryError(
             "Δεν αναγνωρίστηκε hash (MD5 32, SHA-1 40, SHA-256 64 ή "
             "SHA-512 128 hex χαρακτήρες).")
+    from . import keyed_sources
+    if modules.allowed("virustotal"):
+        vt_items = await keyed_sources.virustotal_items("hash", cleaned)
+    elif modules.current().skipped.get("virustotal") == "requires_key":
+        vt_items = [keyed_sources.requires_key_item("VirusTotal")]
+    else:
+        vt_items = []
     links = [
         {"label": "VirusTotal — αναζήτηση hash (χειροκίνητα)",
          "url": f"https://www.virustotal.com/gui/file/{cleaned}"},
@@ -531,6 +553,7 @@ async def lookup_hash(target: str) -> dict:
                  {"label": "Ταύτιση σε αποθηκευμένο υλικό",
                   "value": "Ελέγχεται αυτόματα στις έρευνες/αποδεικτικά της εφαρμογής"},
              ], "links": []},
+            {"title": "Φήμη (VirusTotal)", "items": vt_items, "links": []},
             {"title": "Δημόσιες βάσεις (χειροκίνητα)", "items": [], "links": links},
         ],
         "caveats": [

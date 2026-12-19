@@ -31,7 +31,7 @@ import httpx
 import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
-from . import deep, i18n, plate as plate_mod, registry, social
+from . import deep, i18n, keyed_sources, modules, plate as plate_mod, registry, social
 from .paths import VERSION, http_client_kwargs
 
 try:
@@ -53,6 +53,10 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9._\-]{2,64}$")
 ETH_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
 BTC_BECH32_RE = re.compile(r"^bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}$", re.IGNORECASE)
 BTC_LEGACY_RE = re.compile(r"^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$")
+
+
+class _ModuleSkipped(Exception):
+    pass
 
 
 class LookupError_(ValueError):
@@ -254,6 +258,15 @@ def _source_failed_caveat(source: str) -> str:
             "Οι έρευνες απαιτούν σύνδεση στο διαδίκτυο.")
 
 
+async def _run_keyed(module_id: str, provider_name: str, factory):
+    """Run a keyed source, or surface an honest requires-key item."""
+    if modules.allowed(module_id):
+        return await factory()
+    if modules.current().skipped.get(module_id) == "requires_key":
+        return [keyed_sources.requires_key_item(provider_name)]
+    return []
+
+
 def _fmt_ts14(ts: str) -> str:
     """Wayback CDX timestamp YYYYMMDDHHMMSS -> readable UTC."""
     ts = re.sub(r"\D", "", ts or "")
@@ -292,6 +305,8 @@ def parse_urlscan(data: dict) -> dict:
 async def _wayback_items(client: httpx.AsyncClient, target_url: str,
                          caveats: list[str]) -> list[dict]:
     """Wayback availability + CDX first/last/count (capped count)."""
+    if not modules.allowed("wayback"):
+        return []
     items = []
     try:
         data = await _get_json(
@@ -349,11 +364,16 @@ async def _wayback_items(client: httpx.AsyncClient, target_url: str,
 
 async def _urlscan_items(client: httpx.AsyncClient, query: str,
                          caveats: list[str]) -> list[dict]:
-    """urlscan.io public search summary (no API key, read-only search)."""
+    """urlscan.io search summary; deeper with an API key when configured."""
+    if not modules.allowed("urlscan"):
+        return []
+    key = modules.api_key("urlscan")
+    headers = {"API-Key": key} if key else {}
     try:
         data = await _get_json(
             client, "https://urlscan.io/api/v1/search/",
-            params={"q": query, "size": "3"})
+            params={"q": query, "size": "10" if key else "3"},
+            headers=headers)
     except Exception:
         caveats.append(_source_failed_caveat("urlscan.io"))
         return [{"label": "urlscan.io (δημόσια αναζήτηση)",
@@ -372,7 +392,24 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
     item = {"label": "urlscan.io (δημόσια αναζήτηση)", "value": value}
     if summary["latest_uuid"]:
         item["url"] = f"https://urlscan.io/result/{summary['latest_uuid']}/"
-    return [item]
+    items = [item]
+    if key:
+        verdicts = []
+        for res in (data.get("results") or [])[:10]:
+            verdict = ((res.get("verdicts") or {}).get("overall") or {})
+            if verdict.get("malicious"):
+                verdicts.append("malicious")
+            elif verdict.get("score") is not None:
+                verdicts.append(f"score {verdict['score']}")
+        items.append({"label": "urlscan.io — verdicts (με API key)",
+                      "value": ", ".join(verdicts) or
+                      "Κανένα malicious verdict στα πρόσφατα αποτελέσματα"})
+        servers = sorted({((res.get("page") or {}).get("server") or "")
+                          for res in (data.get("results") or [])} - {""})
+        if servers:
+            items.append({"label": "urlscan.io — servers (με API key)",
+                          "value": ", ".join(servers[:6])})
+    return items
 
 
 # ---------------------------------------------------------------- DNS helpers
@@ -380,6 +417,8 @@ async def dns_records_status(domain: str, rtype: str) -> tuple[list[str], bool]:
     """(records, source_failed). NXDOMAIN/no-answer is a real empty result;
     a resolver/network failure is flagged so callers can say "unknown"
     instead of falsely reporting that no records exist."""
+    if not modules.allowed("dns"):
+        return [], True
     no_answer = ()
     if dns is not None:
         no_answer = (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer,
@@ -458,6 +497,9 @@ TYPE_EL = {
 
 
 async def lookup_phone(target: str) -> dict:
+    modules.allowed("local_analysis")
+    modules.allowed("search_links")
+    modules.allowed("greek_registries")
     raw = target.strip()
     digits = re.sub(r"\D", "", raw)
     assumed_gr = False
@@ -693,20 +735,23 @@ async def lookup_username(target: str) -> dict:
         "ελέγχονται αυτόματα (απαιτούν σύνδεση, μπλοκάρουν/αλλοιώνουν τον "
         "αυτόματο έλεγχο ή θέλουν αριθμητικό ID) — δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.",
     ]
-    sources = [f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} πλατφορμών"]
+    sources = []
     entities = [{"type": "username", "value": username}]
     github_items: list[dict] = []
-    async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=5.0), headers=UA, **http_client_kwargs()) as client:
-        items = await asyncio.gather(*[
-            _check_profile(client, name, tpl.format(u=quote(username)), reliable)
-            for name, tpl, reliable in PLATFORMS
-        ])
+    items: list[dict] = []
+    if modules.allowed("username_probes"):
+        async with httpx.AsyncClient(timeout=httpx.Timeout(modules.timeout_for("username_probes", 8.0), connect=5.0), headers=UA, **http_client_kwargs()) as client:
+            items = await asyncio.gather(*[
+                _check_profile(client, name, tpl.format(u=quote(username)), reliable)
+                for name, tpl, reliable in PLATFORMS
+            ])
         github = next((i for i in items if i["label"] == "GitHub"), None)
-        if github and github["status"] == "found":
+        if github and github["status"] == "found" and modules.allowed("profile_apis"):
             try:
-                data = await _get_json(
-                    client, f"https://api.github.com/users/{quote(username)}",
-                    headers={"Accept": "application/vnd.github+json"})
+                async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
+                    data = await _get_json(
+                        client, f"https://api.github.com/users/{quote(username)}",
+                        headers={"Accept": "application/vnd.github+json"})
                 github_items = parse_github_profile(data)
                 sources.append("GitHub API (δημόσια στοιχεία προφίλ)")
                 blog = (data.get("blog") or "").strip()
@@ -720,6 +765,8 @@ async def lookup_username(target: str) -> dict:
     items = sorted(items, key=lambda i: order[i["status"]])
     if items and all(i["status"] == "unknown" for i in items):
         caveats.append(_source_failed_caveat("πλατφόρμες προφίλ (όλες)"))
+    if items:
+        sources.append(f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} πλατφορμών")
     hits = sum(1 for i in items if i["status"] in ("found", "possible"))
     links = _links_search(f'"{username}"') + [
         {"label": "Google — προφίλ (site:)", "url": f"https://www.google.com/search?q={quote(chr(34)+username+chr(34)+' (site:github.com OR site:reddit.com OR site:instagram.com OR site:x.com OR site:tiktok.com)')}"},
@@ -767,7 +814,9 @@ async def lookup_username(target: str) -> dict:
     sections.append({"title": "Αναζητήσεις στο web & ελληνικές πηγές", "items": [], "links": links})
     return {
         "target": username, "type": "username",
-        "summary": f"{hits} πιθανά/βρέθηκαν προφίλ σε {len(items)} πλατφόρμες",
+        "summary": (f"{hits} πιθανά/βρέθηκαν προφίλ σε {len(items)} πλατφόρμες"
+                    if items else
+                    "Έλεγχος πλατφορμών παραλείφθηκε (προφίλ/module) — χειροκίνητοι σύνδεσμοι"),
         "sections": sections,
         "caveats": caveats,
         "sources": sources,
@@ -825,37 +874,24 @@ async def lookup_email(target: str) -> dict:
     ]
     if dns_failed:
         caveats.append(_source_failed_caveat("DNS"))
-    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
-        try:
-            r = await client.get(f"https://gravatar.com/avatar/{md5}?d=404")
-            gravatar = "Υπάρχει avatar/προφίλ" if r.status_code == 200 else "Δεν βρέθηκε"
-        except Exception:
-            caveats.append(_source_failed_caveat("Gravatar"))
-        if gravatar.startswith("Υπάρχει"):
+    if modules.allowed("gravatar"):
+        async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
             try:
-                data = await _get_json(client, f"https://gravatar.com/{md5}.json")
-                gravatar_items, gravatar_entities = social.parse_gravatar_social(data)
+                r = await client.get(f"https://gravatar.com/avatar/{md5}?d=404")
+                gravatar = "Υπάρχει avatar/προφίλ" if r.status_code == 200 else "Δεν βρέθηκε"
             except Exception:
-                caveats.append(_source_failed_caveat("Gravatar (προφίλ JSON)"))
-        hibp_items = []
-        hibp_key = os.environ.get("HIBP_API_KEY", "").strip()
-        if hibp_key:
-            try:
-                r = await client.get(
-                    f"https://haveibeenpwned.com/api/v3/breachedaccount/{quote(email)}",
-                    headers={"hibp-api-key": hibp_key},
-                )
-                if r.status_code == 200:
-                    for b in r.json()[:20]:
-                        hibp_items.append({"label": b.get("Name", "?"),
-                                           "value": f"Ημερομηνία παραβίασης: {b.get('BreachDate', '?')}"})
-                elif r.status_code == 404:
-                    hibp_items.append({"label": "Have I Been Pwned", "value": "Δεν βρέθηκε σε γνωστές παραβιάσεις"})
-                else:
-                    hibp_items.append({"label": "Have I Been Pwned", "value": f"Άγνωστο (HTTP {r.status_code})"})
-            except Exception:
-                hibp_items.append({"label": "Have I Been Pwned", "value": "Άγνωστο (σφάλμα δικτύου)"})
-
+                caveats.append(_source_failed_caveat("Gravatar"))
+            if gravatar.startswith("Υπάρχει"):
+                try:
+                    data = await _get_json(client, f"https://gravatar.com/{md5}.json")
+                    gravatar_items, gravatar_entities = social.parse_gravatar_social(data)
+                except Exception:
+                    caveats.append(_source_failed_caveat("Gravatar (προφίλ JSON)"))
+    else:
+        gravatar = "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)"
+    hibp_items = await _run_keyed(
+        "hibp", "Have I Been Pwned",
+        lambda: keyed_sources.hibp_items(email))
     provider = ("Προσωρινός/disposable πάροχος (ένδειξη)" if domain in DISPOSABLE
                 else "Δωρεάν πάροχος" if domain in FREE_PROVIDERS else "Ιδιωτικό/εταιρικό domain (πιθανό)")
     items = [
@@ -914,8 +950,10 @@ async def lookup_email(target: str) -> dict:
                    + f" · συνδεδεμένα social: {len(linked)}",
         "sections": sections + [{"title": "Αναζητήσεις & ελληνικές πηγές", "items": [], "links": links}],
         "caveats": caveats,
-        "sources": ["DNS (MX/TXT/DMARC)", "Gravatar"] + social_sources
-                   + (["Have I Been Pwned API"] if hibp_items else []),
+        "sources": (["DNS (MX/TXT/DMARC)"] if "dns" in modules.current().used else [])
+                   + (["Gravatar"] if "gravatar" in modules.current().used else [])
+                   + social_sources
+                   + (["Have I Been Pwned API"] if hibp_items and modules.api_key("hibp") else []),
         "entities": [{"type": "email", "value": email},
                      {"type": "domain", "value": domain}]
                     + ([{"type": "username", "value": local}]
@@ -923,6 +961,45 @@ async def lookup_email(target: str) -> dict:
                        and local.lower() not in deep.ROLE_LOCALS else [])
                     + gravatar_entities + social_entities,
     }
+
+
+def parse_crtsh(data) -> list[dict]:
+    """crt.sh JSON -> subdomains, issuers, expiry window, wildcards."""
+    entries = data if isinstance(data, list) else []
+    subs, issuers, expiries = set(), set(), []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        for name in str(entry.get("name_value", "")).split("\n"):
+            name = name.strip().lower()
+            if name:
+                subs.add(name)
+        issuer = str(entry.get("issuer_name", "")).strip()
+        if issuer:
+            issuers.add(issuer)
+        not_after = str(entry.get("not_after", ""))[:10]
+        if not_after:
+            expiries.append(not_after)
+    if not subs:
+        return [{"label": "Υποτομείς", "value": "Δεν βρέθηκαν πιστοποιητικά"}]
+    subs_sorted = sorted(subs)
+    items = [{"label": f"Υποτομείς από πιστοποιητικά ({len(subs_sorted)})",
+              "value": ", ".join(subs_sorted[:50])
+                       + (" …" if len(subs_sorted) > 50 else "")}]
+    wildcards = [x for x in subs_sorted if x.startswith("*.")]
+    if wildcards:
+        items.append({"label": "Wildcard πιστοποιητικά",
+                      "value": ", ".join(wildcards[:10])})
+    if issuers:
+        items.append({"label": "Εκδότες πιστοποιητικών (CA)",
+                      "value": "; ".join(sorted(issuers)[:6])})
+    if expiries:
+        items.append({"label": "Λήξεις πιστοποιητικών",
+                      "value": f"πλησιέστερη: {min(expiries)} · "
+                               f"απώτερη: {max(expiries)}"})
+    items.append({"label": "Πλήθος εγγραφών CT",
+                  "value": str(len(entries))})
+    return items
 
 
 # ------------------------------------------------------------------ domain
@@ -960,11 +1037,15 @@ async def lookup_domain(target: str) -> dict:
             pass
 
     rdap_items, sub_items, history_items = [], [], []
-    sources = ["DNS", "RDAP (rdap.org)", "crt.sh (πιστοποιητικά)",
-               "Wayback Machine", "urlscan.io (δημόσια αναζήτηση)"]
+    sources = []
+    if "dns" in modules.current().used:
+        sources.append("DNS")
     async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), headers=UA, follow_redirects=True, **http_client_kwargs()) as client:
         try:
+            if not modules.allowed("rdap"):
+                raise _ModuleSkipped
             data = await _get_json(client, f"https://rdap.org/domain/{quote(domain)}")
+            sources.append("RDAP (rdap.org)")
             events = {e.get("eventAction"): e.get("eventDate", "")[:10] for e in data.get("events", [])}
             registrar = ""
             for ent in data.get("entities", []):
@@ -979,36 +1060,57 @@ async def lookup_domain(target: str) -> dict:
                 {"label": "Τελευταία αλλαγή", "value": events.get("last changed", "—")},
                 {"label": "Καταστάσεις", "value": ", ".join(data.get("status", [])) or "—"},
             ]
+        except _ModuleSkipped:
+            rdap_items = [{"label": "RDAP",
+                           "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
+                           "status": "unknown"}]
         except Exception as e:
             rdap_items = [{"label": "RDAP", "value": f"Άγνωστο — η πηγή δεν απάντησε ({type(e).__name__}) — έλεγξε χειροκίνητα από τους συνδέσμους."}]
             caveats.append(_source_failed_caveat("RDAP"))
         try:
+            if not modules.allowed("crtsh"):
+                raise _ModuleSkipped
             data = await _get_json(client, "https://crt.sh/", params={"q": f"%.{domain}", "output": "json"})
-            subs = sorted({s.strip().lower() for entry in data for s in str(entry.get("name_value", "")).split("\n") if s.strip()})
-            sub_items = [{"label": f"Υποτομείς από πιστοποιητικά ({len(subs)})",
-                          "value": ", ".join(subs[:50]) + (" …" if len(subs) > 50 else "")}] if subs else \
-                        [{"label": "Υποτομείς", "value": "Δεν βρέθηκαν πιστοποιητικά"}]
+            sub_items = parse_crtsh(data)
+            sources.append("crt.sh (πιστοποιητικά)")
+            for item in sub_items:
+                if item["label"].startswith("Υποτομείς από"):
+                    for sub in item["value"].replace(" …", "").split(", ")[:10]:
+                        if DOMAIN_RE.match(sub) and sub != domain:
+                            entities.append({"type": "domain", "value": sub})
+        except _ModuleSkipped:
+            sub_items = [{"label": "crt.sh",
+                          "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
+                          "status": "unknown"}]
         except Exception:
             sub_items = [{"label": "crt.sh", "value": "Άγνωστο — η υπηρεσία δεν απάντησε (συχνό φαινόμενο) — δοκίμασε τον σύνδεσμο χειροκίνητα."}]
             caveats.append(_source_failed_caveat("crt.sh"))
         history_items = await _wayback_items(client, domain, caveats)
+        if "wayback" in modules.current().used:
+            sources.append("Wayback Machine")
         history_items += await _urlscan_items(client, f"domain:{domain}", caveats)
-        vt_key = os.environ.get("VIRUSTOTAL_API_KEY", "").strip()
-        vt_items = []
-        if vt_key:
-            try:
-                data = await _get_json(client, f"https://www.virustotal.com/api/v3/domains/{quote(domain)}",
-                                       headers={"x-apikey": vt_key})
-                stats = data.get("data", {}).get("attributes", {}).get("last_analysis_stats", {})
-                vt_items = [{"label": "VirusTotal ανάλυση",
-                             "value": ", ".join(f"{k}: {v}" for k, v in stats.items()) or "—"}]
-                sources.append("VirusTotal API")
-            except Exception:
-                vt_items = [{"label": "VirusTotal", "value": "Άγνωστο (σφάλμα API)"}]
+        if "urlscan" in modules.current().used:
+            sources.append("urlscan.io (δημόσια αναζήτηση)")
+    vt_items = await _run_keyed(
+        "virustotal", "VirusTotal",
+        lambda: keyed_sources.virustotal_items("domain", domain))
+    if vt_items and modules.api_key("virustotal"):
+        sources.append("VirusTotal API")
+    shodan_items = await _run_keyed(
+        "shodan_api", "Shodan",
+        lambda: keyed_sources.shodan_items("domain", domain))
+    if shodan_items and modules.api_key("shodan"):
+        sources.append("Shodan API")
+    st_items = await _run_keyed(
+        "securitytrails", "SecurityTrails",
+        lambda: keyed_sources.securitytrails_items(domain))
+    if st_items and modules.api_key("securitytrails"):
+        sources.append("SecurityTrails API")
 
     deep_items = await deep.domain_deep_items(
         domain, results[5], results[0], caveats)
-    sources += ["TLS πιστοποιητικό", "Αρχική σελίδα/headers (ασφαλής λήψη)"]
+    if "domain_active" in modules.current().used:
+        sources += ["TLS πιστοποιητικό", "Αρχική σελίδα/headers (ασφαλής λήψη)"]
     links = [
         {"label": "RDAP (rdap.org)", "url": f"https://rdap.org/domain/{quote(domain)}"},
         {"label": "WHOIS (who.is)", "url": f"https://who.is/whois/{quote(domain)}"},
@@ -1031,7 +1133,28 @@ async def lookup_domain(target: str) -> dict:
     sections.append({"title": "TLS, headers & επιφάνεια επίθεσης",
                      "items": deep_items, "links": []})
     if vt_items:
-        sections.append({"title": "Φήμη (VirusTotal API)", "items": vt_items, "links": []})
+        sections.append({"title": "Φήμη (VirusTotal)", "items": vt_items, "links": []})
+    if shodan_items:
+        sections.append({"title": "Shodan (DNS/host)", "items": shodan_items, "links": []})
+    if st_items:
+        sections.append({"title": "SecurityTrails / passive DNS",
+                         "items": st_items, "links": []})
+    if modules.allowed("passive_dns"):
+        sections.append({
+            "title": "Passive DNS (σύνδεσμοι, link-only)",
+            "items": [{"label": "Passive DNS",
+                       "value": "Δεν επαληθεύτηκε δωρεάν δημόσιο API χωρίς key — "
+                                "έλεγξε χειροκίνητα από τους συνδέσμους "
+                                "(ιστορικό A/NS/MX εγγραφών)",
+                       "status": "unknown"}],
+            "links": [
+                {"label": "Robtex — passive DNS",
+                 "url": f"https://www.robtex.com/dns-lookup/{quote(domain)}"},
+                {"label": "HackerTarget — host search",
+                 "url": "https://hackertarget.com/hostsearch/"},
+                {"label": "SecurityTrails — DNS history",
+                 "url": f"https://securitytrails.com/domain/{quote(domain)}/history/a"},
+            ]})
     sections.append({"title": "Σύνδεσμοι επαλήθευσης & ελληνικές πηγές", "items": [], "links": links})
     return {
         "target": domain, "type": "domain",
@@ -1112,20 +1235,25 @@ async def lookup_ip(target: str) -> dict:
             "entities": [{"type": "ip", "value": str(ip)}],
         }
     items = []
-    sources = ["ipwho.is", "Reverse DNS", "Shodan InternetDB (δωρεάν, χωρίς key)",
-               "RIPEstat"]
+    sources = []
+    modules.allowed("local_analysis")
     caveats = ["Ο γεωεντοπισμός IP είναι κατά προσέγγιση και συχνά δείχνει το κέντρο του παρόχου, όχι το πρόσωπο. VPN/proxy/Tor αλλοιώνουν την εικόνα.",
                "Τα στοιχεία InternetDB/RIPEstat προέρχονται από δημόσιες σαρώσεις/μητρώα και μπορεί να είναι παλιά ή ελλιπή· ανοικτή θύρα δεν σημαίνει ευπάθεια."]
     internetdb_items: list[dict] = []
     ripestat_items: list[dict] = []
     hostname = ""
-    try:
-        import socket
-        hostname = await asyncio.to_thread(lambda: socket.gethostbyaddr(str(ip))[0])
-    except Exception:
-        hostname = ""
+    if modules.allowed("reverse_dns"):
+        sources.append("Reverse DNS")
+        try:
+            import socket
+            hostname = await asyncio.to_thread(lambda: socket.gethostbyaddr(str(ip))[0])
+        except Exception:
+            hostname = ""
     async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
         try:
+            if not modules.allowed("ip_geo"):
+                raise _ModuleSkipped
+            sources.append("ipwho.is")
             data = await _get_json(client, f"https://ipwho.is/{quote(str(ip))}")
             if data.get("success"):
                 conn = data.get("connection", {})
@@ -1142,11 +1270,18 @@ async def lookup_ip(target: str) -> dict:
                 ]
             else:
                 items = [{"label": "ipwho.is", "value": data.get("message", "Δεν βρέθηκαν στοιχεία")}]
+        except _ModuleSkipped:
+            items = [{"label": "Γεωεντοπισμός",
+                      "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
+                      "status": "unknown"}]
         except Exception:
             items = [{"label": "Γεωεντοπισμός", "value": "Άγνωστο — η υπηρεσία ipwho.is δεν απάντησε· έλεγξε χειροκίνητα."}]
             caveats.append(_source_failed_caveat("ipwho.is"))
         # Shodan InternetDB: free, no API key (distinct from Shodan API below).
         try:
+            if not modules.allowed("internetdb"):
+                raise _ModuleSkipped
+            sources.append("Shodan InternetDB (δωρεάν, χωρίς key)")
             r = await client.get(f"https://internetdb.shodan.io/{quote(str(ip))}")
             if r.status_code == 404:
                 internetdb_items = [{"label": "Shodan InternetDB",
@@ -1156,12 +1291,19 @@ async def lookup_ip(target: str) -> dict:
                 if len(r.content) > MAX_JSON_BYTES:
                     raise ValueError("oversized response")
                 internetdb_items = parse_internetdb(r.json())
+        except _ModuleSkipped:
+            internetdb_items = [{"label": "Shodan InternetDB",
+                                 "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
+                                 "status": "unknown"}]
         except Exception:
             internetdb_items = [{"label": "Shodan InternetDB",
                                  "value": "Άγνωστο — η πηγή δεν απάντησε"}]
             caveats.append(_source_failed_caveat("Shodan InternetDB"))
         # RIPEstat network + abuse contact (no key).
         try:
+            if not modules.allowed("ripestat"):
+                raise _ModuleSkipped
+            sources.append("RIPEstat")
             network_data = await _get_json(
                 client, "https://stat.ripe.net/data/network-info/data.json",
                 params={"resource": str(ip)})
@@ -1170,25 +1312,29 @@ async def lookup_ip(target: str) -> dict:
                 params={"resource": str(ip)})
             ripestat_items = parse_ripestat(network_data, abuse_data) or [
                 {"label": "RIPEstat", "value": "Δεν βρέθηκαν στοιχεία δικτύου/abuse"}]
+        except _ModuleSkipped:
+            ripestat_items = [{"label": "RIPEstat",
+                               "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
+                               "status": "unknown"}]
         except Exception:
             ripestat_items = [{"label": "RIPEstat",
                                "value": "Άγνωστο — η πηγή δεν απάντησε"}]
             caveats.append(_source_failed_caveat("RIPEstat"))
-        shodan_key = os.environ.get("SHODAN_API_KEY", "").strip()
-        shodan_items = []
-        if shodan_key:
-            try:
-                data = await _get_json(client, f"https://api.shodan.io/shodan/host/{quote(str(ip))}",
-                                       params={"key": shodan_key})
-                ports = ", ".join(str(p) for p in data.get("ports", []))
-                shodan_items = [
-                    {"label": "Shodan — ανοικτές θύρες", "value": ports or "—"},
-                    {"label": "Shodan — hostnames", "value": ", ".join(data.get("hostnames", [])) or "—"},
-                    {"label": "Shodan — τελευταία ενημέρωση", "value": data.get("last_update", "—")},
-                ]
-                sources.append("Shodan API")
-            except Exception:
-                shodan_items = [{"label": "Shodan", "value": "Άγνωστο (σφάλμα API ή δεν υπάρχουν δεδομένα)"}]
+    shodan_items = await _run_keyed(
+        "shodan_api", "Shodan",
+        lambda: keyed_sources.shodan_items("ip", str(ip)))
+    if shodan_items and modules.api_key("shodan"):
+        sources.append("Shodan API")
+    vt_items = await _run_keyed(
+        "virustotal", "VirusTotal",
+        lambda: keyed_sources.virustotal_items("ip", str(ip)))
+    if vt_items and modules.api_key("virustotal"):
+        sources.append("VirusTotal API")
+    abuse_items = await _run_keyed(
+        "abuseipdb", "AbuseIPDB",
+        lambda: keyed_sources.abuseipdb_items(str(ip)))
+    if abuse_items and modules.api_key("abuseipdb"):
+        sources.append("AbuseIPDB API")
     if hostname:
         items.append({"label": "Reverse DNS", "value": hostname})
     links = [
@@ -1200,7 +1346,10 @@ async def lookup_ip(target: str) -> dict:
         {"label": "RIPEstat", "url": f"https://stat.ripe.net/{quote(str(ip))}"},
     ]
     deep_ip_items = await deep.ip_deep_items(str(ip), caveats)
-    sources += ["ip-api (ενδείξεις proxy/hosting)", "Tor exit list"]
+    if "ip_geo" in modules.current().used:
+        sources.append("ip-api (ενδείξεις proxy/hosting)")
+    if "tor_flags" in modules.current().used:
+        sources.append("Tor exit list")
     sections = [{"title": "Γεωεντοπισμός & δίκτυο", "items": items, "links": []},
                 {"title": "Ενδείξεις δικτύου (VPN/hosting/Tor)",
                  "items": deep_ip_items, "links": []},
@@ -1209,7 +1358,12 @@ async def lookup_ip(target: str) -> dict:
                 {"title": "Δίκτυο & επαφή abuse (RIPEstat)",
                  "items": ripestat_items, "links": []}]
     if shodan_items:
-        sections.append({"title": "Εκτεθειμένες υπηρεσίες (Shodan API, με key)", "items": shodan_items, "links": []})
+        sections.append({"title": "Εκτεθειμένες υπηρεσίες (Shodan API)", "items": shodan_items, "links": []})
+    if vt_items:
+        sections.append({"title": "Φήμη (VirusTotal)", "items": vt_items, "links": []})
+    if abuse_items:
+        sections.append({"title": "Αναφορές κατάχρησης (AbuseIPDB)",
+                         "items": abuse_items, "links": []})
     sections.append({"title": "Σύνδεσμοι επαλήθευσης", "items": [], "links": links})
     entities = [{"type": "ip", "value": str(ip)}]
     if hostname and DOMAIN_RE.match(hostname):
@@ -1294,6 +1448,9 @@ async def lookup_url(target: str) -> dict:
         history_items += await _urlscan_items(
             client, f'page.url:"{clean_url}"', caveats)
     fetch_items = await deep.url_fetch_items(clean_url, caveats)
+    vt_items = await _run_keyed(
+        "virustotal", "VirusTotal",
+        lambda: keyed_sources.virustotal_items("url", clean_url))
     links = [
         {"label": "Wayback Machine — καταγραφές",
          "url": f"https://web.archive.org/web/*/{quote(clean_url)}"},
@@ -1312,6 +1469,7 @@ async def lookup_url(target: str) -> dict:
              "items": fetch_items, "links": []},
             {"title": "Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io)",
              "items": history_items, "links": []},
+            {"title": "Φήμη (VirusTotal)", "items": vt_items, "links": []},
             {"title": "Επόμενο βήμα & σύνδεσμοι",
              "items": [{"label": "Καταγραφή ως αποδεικτικό",
                         "value": "Χρησιμοποίησε την κάρτα «Καταγραφή web αποδεικτικού "
@@ -1319,8 +1477,15 @@ async def lookup_url(target: str) -> dict:
              "links": links},
         ],
         "caveats": caveats,
-        "sources": ["Ανάλυση δομής URL (τοπικά)", "Ζωντανή λήψη SSRF-guarded",
-                    "Wayback Machine", "urlscan.io (δημόσια αναζήτηση)"],
+        "sources": ["Ανάλυση δομής URL (τοπικά)"]
+                   + (["Ζωντανή λήψη SSRF-guarded"]
+                      if "url_fetch" in modules.current().used else [])
+                   + (["Wayback Machine"]
+                      if "wayback" in modules.current().used else [])
+                   + (["urlscan.io (δημόσια αναζήτηση)"]
+                      if "urlscan" in modules.current().used else [])
+                   + (["VirusTotal API"]
+                      if vt_items and modules.api_key("virustotal") else []),
         "entities": [{"type": "url", "value": clean_url}, host_entity],
     }
 
@@ -1400,20 +1565,25 @@ async def lookup_wallet(target: str) -> dict:
                  {"label": "Checksum", "value": "Έγκυρο"}]
         sources = ["Επικύρωση μορφής/checksum (τοπικά)"]
         chain_items: list[dict] = []
-        async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
-            for name, base in (("mempool.space", "https://mempool.space/api/address/"),
-                               ("Blockstream", "https://blockstream.info/api/address/")):
-                try:
-                    data = await _get_json(client, base + quote(addr))
-                    chain_items = parse_btc_address(data)
-                    sources.append(f"{name} API (δημόσιο)")
-                    break
-                except Exception:
-                    continue
-            if not chain_items:
-                chain_items = [{"label": "On-chain στοιχεία",
-                                "value": "Άγνωστο — καμία πηγή δεν απάντησε"}]
-                caveats.append(_source_failed_caveat("mempool.space / Blockstream"))
+        if not modules.allowed("wallet_chain"):
+            chain_items = [{"label": "On-chain στοιχεία",
+                            "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
+                            "status": "unknown"}]
+        else:
+            async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
+                for name, base in (("mempool.space", "https://mempool.space/api/address/"),
+                                   ("Blockstream", "https://blockstream.info/api/address/")):
+                    try:
+                        data = await _get_json(client, base + quote(addr))
+                        chain_items = parse_btc_address(data)
+                        sources.append(f"{name} API (δημόσιο)")
+                        break
+                    except Exception:
+                        continue
+                if not chain_items:
+                    chain_items = [{"label": "On-chain στοιχεία",
+                                    "value": "Άγνωστο — καμία πηγή δεν απάντησε"}]
+                    caveats.append(_source_failed_caveat("mempool.space / Blockstream"))
         tx_items, counterparties = await deep.wallet_tx_items("btc", addr, caveats)
         chain_items += tx_items
         links = [
@@ -1440,23 +1610,28 @@ async def lookup_wallet(target: str) -> dict:
              {"label": "Μορφή", "value": "Ethereum (0x + 40 hex)"}]
     sources = ["Επικύρωση μορφής (τοπικά)"]
     chain_items = []
-    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
-        try:
-            data = await _get_json(
-                client, f"https://eth.blockscout.com/api/v2/addresses/{addr}")
-            counters = None
+    if not modules.allowed("wallet_chain"):
+        chain_items = [{"label": "On-chain στοιχεία",
+                        "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
+                        "status": "unknown"}]
+    else:
+        async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
             try:
-                counters = await _get_json(
-                    client, f"https://eth.blockscout.com/api/v2/addresses/{addr}/counters")
-            except Exception:
+                data = await _get_json(
+                    client, f"https://eth.blockscout.com/api/v2/addresses/{addr}")
                 counters = None
-            chain_items = parse_eth_address(data, counters)
-            sources.append("Blockscout API (eth.blockscout.com, δημόσιο)")
-        except Exception:
-            chain_items = [{"label": "On-chain στοιχεία",
-                            "value": "Άγνωστο — η πηγή Blockscout δεν απάντησε· "
-                                     "έλεγξε χειροκίνητα από τους explorers"}]
-            caveats.append(_source_failed_caveat("Blockscout"))
+                try:
+                    counters = await _get_json(
+                        client, f"https://eth.blockscout.com/api/v2/addresses/{addr}/counters")
+                except Exception:
+                    counters = None
+                chain_items = parse_eth_address(data, counters)
+                sources.append("Blockscout API (eth.blockscout.com, δημόσιο)")
+            except Exception:
+                chain_items = [{"label": "On-chain στοιχεία",
+                                "value": "Άγνωστο — η πηγή Blockscout δεν απάντησε· "
+                                         "έλεγξε χειροκίνητα από τους explorers"}]
+                caveats.append(_source_failed_caveat("Blockscout"))
     tx_items, counterparties = await deep.wallet_tx_items("eth", addr, caveats)
     chain_items += tx_items
     links = [
@@ -1481,6 +1656,8 @@ async def lookup_wallet(target: str) -> dict:
 # -------------------------------------------------------------------- IBAN
 async def lookup_iban(target: str) -> dict:
     """Local IBAN validation only — no network call, no owner claim."""
+    modules.allowed("local_analysis")
+    modules.allowed("search_links")
     iban = normalize_iban(target)
     if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban):
         raise LookupError_("Μη έγκυρη μορφή IBAN (χώρα 2 γράμματα + 2 ψηφία ελέγχου + BBAN).")
@@ -1593,11 +1770,14 @@ LOOKUP_FUNCS = {
 
 
 async def investigate(target: str, type_: str | None = None,
-                      lang: str = "el", country: str | None = None) -> dict:
+                      lang: str = "el", country: str | None = None,
+                      profile: str | None = None) -> dict:
     """Run a lookup; result chrome is in ``lang`` (el default, or en).
 
     The result records the language it was produced in (``result["lang"]``)
-    and is stored as-is — stored evidence is never re-translated.
+    and is stored as-is — stored evidence is never re-translated. The
+    scan profile (fast/full/passive, default full) and the modules
+    used/skipped with reasons are recorded in ``result["scan"]``.
     """
     lang = i18n.normalize_lang(lang)
     target = (target or "").strip()
@@ -1605,6 +1785,9 @@ async def investigate(target: str, type_: str | None = None,
         raise LookupError_(i18n.translate_text(
             "Δώσε στόχο έως 2048 χαρακτήρες.", lang))
     resolved = type_ if type_ in TYPES else detect_type(target)
+    ctx = modules.begin_scan(profile, resolved)
+    modules.allowed("local_analysis")
+    modules.allowed("search_links")
     try:
         if resolved == "plate":
             result = await _lookup_plate(target, country)
@@ -1612,9 +1795,45 @@ async def investigate(target: str, type_: str | None = None,
             result = await LOOKUP_FUNCS[resolved](target)
     except LookupError_ as e:
         raise LookupError_(i18n.translate_text(str(e), lang)) from e
-    result["source_status"] = _source_status(result)
+    # Dork packs + dark-web mention links (manual links only).
+    if modules.allowed("dork_packs"):
+        result.setdefault("sections", []).append({
+            "title": "Dork packs (Google/Bing/Yandex, χειροκίνητα)",
+            "items": [], "links": modules.dork_links(
+                result.get("target", target), resolved, lang)})
+    if modules.allowed("darkweb_mentions"):
+        result.setdefault("sections", []).append({
+            "title": "Dark-web αναφορές (μόνο δημόσιο ευρετήριο)",
+            "items": [{"label": "Ahmia (δημόσιο ευρετήριο .onion)",
+                       "value": "Μόνο σύνδεσμος αναζήτησης στο δημόσιο "
+                                "ευρετήριο Ahmia. Δεν γίνεται πρόσβαση σε "
+                                ".onion υπηρεσίες από αυτό το εργαλείο· "
+                                "αναφορά δεν αποδεικνύει εμπλοκή.",
+                       "status": "unknown"}],
+            "links": modules.darkweb_links(result.get("target", target), lang)})
+    scan = ctx.summary(lang)
+    result["scan"] = scan
+    result["profile"] = scan["profile"]
+    result.setdefault("sections", []).append({
+        "title": "Προφίλ σάρωσης & modules",
+        "items": [
+            {"label": "Προφίλ σάρωσης",
+             "value": f"{scan['profile_name']} ({scan['profile']})"},
+            {"label": "Modules που χρησιμοποιήθηκαν",
+             "value": ", ".join(m["name"] for m in scan["modules_used"])
+                      or "—"},
+            {"label": "Modules που παραλείφθηκαν",
+             "value": "; ".join(
+                 f"{m['name']}: {m['reason_label']}"
+                 for m in scan["modules_skipped"]) or "Κανένα"},
+        ],
+        "links": []})
+    result["source_status"] = _source_status(result, ctx, lang)
     result["next_steps"] = _next_steps(result)
     translated = i18n.translate_result(result, lang)
+    # Scan metadata is already in the requested language; keep it exact.
+    translated["scan"] = scan
+    translated["profile"] = scan["profile"]
     if lang == "en":
         for step in translated.get("next_steps", []):
             step["label"] = i18n.translate_text(step.get("label", ""), lang)
@@ -1624,8 +1843,9 @@ async def investigate(target: str, type_: str | None = None,
     return translated
 
 
-def _source_status(result: dict) -> list[dict]:
-    """Per-source badges: answered / failed-unknown / link-only / local."""
+def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
+    """Per-source badges: answered / failed / link-only / local, plus
+    honest skipped badges (disabled / profile / requires-key)."""
     caveats = " ".join(result.get("caveats", []))
     out = []
     for source in result.get("sources", []):
@@ -1639,6 +1859,17 @@ def _source_status(result: dict) -> list[dict]:
         else:
             status = "answered"
         out.append({"name": source, "status": status})
+    if ctx is not None:
+        names = {m["id"]: (m["name_en"] if lang == "en" else m["name_el"])
+                 for m in modules.MODULES}
+        status_by_reason = {"disabled": "disabled",
+                            "profile_passive": "skipped-profile",
+                            "profile_fast": "skipped-profile",
+                            "requires_key": "requires-key"}
+        for module_id, reason in ctx.skipped.items():
+            out.append({"name": names.get(module_id, module_id),
+                        "status": status_by_reason.get(reason, "skipped-profile"),
+                        "module": module_id, "reason": reason})
     return out
 
 

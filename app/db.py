@@ -157,6 +157,43 @@ CREATE TABLE IF NOT EXISTS watch_checks (
     diff_json TEXT NOT NULL DEFAULT '[]',
     summary TEXT DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_by TEXT DEFAULT '',
+    updated_at TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS api_keys (
+    provider TEXT PRIMARY KEY,
+    ciphertext TEXT NOT NULL,
+    last4 TEXT DEFAULT '',
+    updated_by TEXT DEFAULT '',
+    updated_at TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL,
+    role TEXT DEFAULT '',
+    case_id INTEGER REFERENCES cases(id),
+    investigation_id INTEGER REFERENCES investigations(id),
+    watch_check_id INTEGER REFERENCES watch_checks(id),
+    kind TEXT NOT NULL DEFAULT 'watch_change',
+    title_el TEXT NOT NULL DEFAULT '',
+    title_en TEXT NOT NULL DEFAULT '',
+    summary_el TEXT NOT NULL DEFAULT '',
+    summary_en TEXT NOT NULL DEFAULT '',
+    severity TEXT NOT NULL DEFAULT 'normal',
+    dedupe_key TEXT NOT NULL DEFAULT '',
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    read_at TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(username, is_read, id);
+CREATE TABLE IF NOT EXISTS user_prefs (
+    username TEXT PRIMARY KEY,
+    guide_seen_version TEXT DEFAULT '',
+    updated_at TEXT DEFAULT ''
+);
 CREATE INDEX IF NOT EXISTS idx_watch_inv ON watch_checks(investigation_id);
 CREATE INDEX IF NOT EXISTS idx_pivots_case_status ON pivots(case_id, status);
 CREATE INDEX IF NOT EXISTS idx_evidence_case ON web_evidence(case_id);
@@ -195,6 +232,16 @@ def init_db() -> None:
         ):
             if col not in inv_cols:
                 conn.execute(f"ALTER TABLE investigations ADD COLUMN {col} {ddl}")
+        # v2.7.0 Sprint 7: manual entity links gain note/confidence/edit audit.
+        link_cols = {row[1] for row in conn.execute("PRAGMA table_info(entity_links)")}
+        for col, ddl in (
+            ("note", "TEXT DEFAULT ''"),
+            ("confidence", "TEXT NOT NULL DEFAULT 'ανεπιβεβαίωτο'"),
+            ("updated_by", "TEXT DEFAULT ''"),
+            ("updated_at", "TEXT DEFAULT ''"),
+        ):
+            if col not in link_cols:
+                conn.execute(f"ALTER TABLE entity_links ADD COLUMN {col} {ddl}")
         rows = conn.execute(
             "SELECT id, type, target FROM investigations "
             "WHERE normalized_target IS NULL OR normalized_target=''").fetchall()

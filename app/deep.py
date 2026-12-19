@@ -18,10 +18,15 @@ from urllib.parse import quote
 
 import httpx
 
+from . import modules
 from .paths import VERSION, http_client_kwargs
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+
+
+class _SkipModule(Exception):
+    pass
 
 
 def _failed(source: str) -> str:
@@ -91,6 +96,8 @@ async def domain_deep_items(domain: str, cname_values: list[str],
     Homepage/robots fetches go through capture.fetch_url, which re-validates
     every redirect hop against SSRF policy (public addresses only).
     """
+    if not modules.allowed("domain_active"):
+        return []
     from . import capture
     items: list[dict] = []
     # TLS certificate (direct socket; only after public-host validation).
@@ -174,10 +181,16 @@ _tor_cache: dict = {"at": 0.0, "ips": set()}
 
 async def ip_deep_items(ip: str, caveats: list[str]) -> list[dict]:
     items: list[dict] = []
+    geo_ok = modules.allowed("ip_geo")
+    tor_ok = modules.allowed("tor_flags")
+    if not geo_ok and not tor_ok:
+        return []
     async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
                                  **http_client_kwargs()) as client:
         # ip-api flags: proxy / hosting / mobile (free, http endpoint).
         try:
+            if not geo_ok:
+                raise _SkipModule
             r = await client.get(
                 f"http://ip-api.com/json/{quote(ip)}",
                 params={"fields": "status,country,isp,org,as,proxy,hosting,mobile"})
@@ -199,11 +212,15 @@ async def ip_deep_items(ip: str, caveats: list[str]) -> list[dict]:
                                   "value": str(data["as"])})
             else:
                 items.append(_unknown("Ενδείξεις δικτύου (ip-api)"))
+        except _SkipModule:
+            pass
         except Exception:
             items.append(_unknown("Ενδείξεις δικτύου (ip-api)"))
             caveats.append(_failed("ip-api"))
         # Tor exit-node list (cached 1h in-process).
         try:
+            if not tor_ok:
+                raise _SkipModule
             if time.time() - _tor_cache["at"] > 3600 or not _tor_cache["ips"]:
                 r = await client.get("https://check.torproject.org/torbulkexitlist")
                 r.raise_for_status()
@@ -218,6 +235,8 @@ async def ip_deep_items(ip: str, caveats: list[str]) -> list[dict]:
                                    if is_exit else
                                    "Όχι στη δημόσια λίστα Tor exit nodes",
                           "status": "possible" if is_exit else "not-found"})
+        except _SkipModule:
+            pass
         except Exception:
             items.append(_unknown("Tor exit node"))
             caveats.append(_failed("Tor exit list"))
@@ -250,6 +269,8 @@ def mx_provider(mx_records: list[str]) -> str:
 
 
 async def domain_age_items(domain: str, caveats: list[str]) -> list[dict]:
+    if not modules.allowed("domain_age"):
+        return []
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
                                      follow_redirects=True,
@@ -278,6 +299,8 @@ async def domain_age_items(domain: str, caveats: list[str]) -> list[dict]:
 async def username_metadata_items(username: str,
                                   caveats: list[str]) -> list[dict]:
     """Public JSON metadata: GitLab, Keybase, Hacker News, Reddit."""
+    if not modules.allowed("profile_apis"):
+        return []
     items: list[dict] = []
     u = quote(username)
     async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=5.0),
@@ -405,6 +428,8 @@ def parse_eth_txs(data: dict, address: str) -> tuple[list[dict], list[str]]:
 
 async def wallet_tx_items(kind: str, address: str,
                           caveats: list[str]) -> tuple[list[dict], list[str]]:
+    if not modules.allowed("wallet_txs"):
+        return [], []
     async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
                                  **http_client_kwargs()) as client:
         try:
@@ -429,6 +454,10 @@ async def wallet_tx_items(kind: str, address: str,
 # ---------------------------------------------------------------------- URL
 async def url_fetch_items(url: str, caveats: list[str]) -> list[dict]:
     """SSRF-guarded live fetch: status, redirect chain, title, headers."""
+    if not modules.allowed("url_fetch"):
+        return [{"label": "Ζωντανή λήψη (SSRF-guarded)",
+                 "value": "Παραλείφθηκε — ενεργό module εκτός προφίλ/απενεργοποιημένο",
+                 "status": "unknown"}]
     from . import capture
     try:
         payload = await capture.fetch_url(url)

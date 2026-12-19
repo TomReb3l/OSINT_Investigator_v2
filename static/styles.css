@@ -385,3 +385,123 @@ footer { padding: 1rem 1.5rem 1.4rem; border-top: 1px solid var(--border-soft);
   .manual-grid { grid-template-columns: 1fr; }
   .quick-save .row > button { width: 100%; }
 }
+
+/* Sprint 7 graph transforms / correlations */
+.graph-controls { margin-bottom: .6rem; }
+.graph-controls input[type="search"] { flex: 2 1 180px; }
+.graph-controls select { flex: 1 1 140px; }
+.graph-controls button, .graph-controls select, .graph-controls input { min-height: 48px; }
+.checkrow { display: inline-flex; align-items: center; gap: .4rem; min-height: 48px; margin: 0; }
+.checkrow input { width: 22px; height: 22px; margin: 0; }
+.tf-sheet { border: 1px solid var(--border); border-radius: var(--radius);
+  padding: .8rem .9rem; margin: .7rem 0; background: var(--panel2); }
+.tf-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(190px,1fr));
+  gap: .45rem; margin-bottom: .6rem; }
+.tf-btn { min-height: 48px; text-align: left; }
+.badge.newnode { background: rgba(63,185,80,.2); color: #3fb950; }
+.corritem { border: 1px solid var(--border-soft); border-radius: var(--radius-s);
+  padding: .55rem .7rem; margin: .45rem 0; background: var(--panel2); }
+.corritem summary { cursor: pointer; min-height: 48px; display: flex;
+  align-items: center; gap: .45rem; flex-wrap: wrap; }
+.linkitem { display: flex; justify-content: space-between; gap: .6rem; align-items: center; }
+.linkitem button { min-height: 48px; }
+.link-form input, .link-form select, .link-form button { min-height: 48px; }
+#graphsvg text { fill: var(--text); font-size: 12px; }
+#graphsvg .edge-label { fill: #f778ba; font-size: 11px; font-weight: 600; }
+#graphsvg .node-new circle { stroke: #3fb950; }
+.entityitem { min-height: 56px; }
+@media (max-width: 900px) {
+  .tf-sheet { position: sticky; bottom: 64px; z-index: 15;
+    border-radius: 16px 16px 12px 12px; box-shadow: var(--shadow);
+    max-height: 62vh; overflow-y: auto; }
+  .tf-grid { grid-template-columns: 1fr 1fr; }
+  .graph-controls > * { flex: 1 1 45%; }
+  .link-form > * { flex: 1 1 100% !important; }
+}
+
+/* Sprint 8: module/API-key settings (mobile-first, >=48px targets) */
+.moduleitem { border: 1px solid var(--border, #ccc); border-radius: 8px;
+  padding: .6rem; margin: .5rem 0; }
+.moduleitem .row { flex-wrap: wrap; }
+.moduleitem input[type="password"] { min-height: 48px; }
+.moduleitem button, .modtoggle { min-height: 48px; }
+.modtoggle { display: flex; align-items: center; gap: .6rem; cursor: pointer; }
+.modtoggle input[type="checkbox"] { width: 26px; height: 26px; flex: 0 0 auto; }
+#settingscard select, #profile, #bulk_profile, #deep_profile { min-height: 48px; }
+
+/* Sprint 9: guide, notifications, dashboard, monitoring */
+#guidebtn, #notifbtn { min-height: 44px; }
+#notifbadge { background: var(--bad); color: #fff; border-color: var(--bad);
+  font-weight: 700; padding: 0 .4rem; }
+body.overlay-open { overflow: hidden; }
+.overlay { position: fixed; inset: 0; z-index: 60; background: rgba(4,8,14,.72);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 1rem; overflow-y: auto; }
+.overlay-card { background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  width: min(980px, 100%); padding: 1rem 1.1rem; margin: auto 0; }
+.overlay-head { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center;
+  margin-bottom: .7rem; }
+.overlay-head h2 { margin: 0; flex: 1 1 auto; }
+.overlay-head button, .overlay-head input { min-height: 48px; }
+.welcome-card { width: min(560px, 100%); }
+.welcome-actions button { min-height: 50px; flex: 1 1 160px; }
+.notif-card { width: min(640px, 100%); }
+.notifitem { border: 1px solid var(--border-soft); border-radius: var(--radius-s);
+  padding: .65rem .8rem; margin-bottom: .5rem; cursor: pointer;
+  background: rgba(255,255,255,.012); overflow-wrap: anywhere; }
+.notifitem.unread { border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.guide-card { width: min(1180px, 100%); max-height: calc(100vh - 2rem);
+  display: flex; flex-direction: column; }
+.guide-head input[type="search"] { flex: 2 1 220px; width: auto; margin-top: 0; }
+.guide-layout { display: grid; grid-template-columns: 260px minmax(0,1fr);
+  gap: 1rem; overflow: hidden; min-height: 0; }
+#guidetoc { overflow-y: auto; padding-right: .4rem; }
+#guidetoc h3 { margin-top: 0; }
+#guidetoc a { display: flex; align-items: center; min-height: 44px;
+  padding: .3rem .5rem; border-radius: var(--radius-s); color: var(--muted); }
+#guidetoc a:hover { background: var(--panel2); color: var(--accent);
+  text-decoration: none; }
+#guidebody { overflow-y: auto; min-width: 0; padding-right: .3rem; }
+.guide-section { border: 1px solid var(--border-soft);
+  border-radius: var(--radius-s); margin-bottom: .55rem;
+  background: rgba(255,255,255,.012); }
+.guide-section summary { cursor: pointer; min-height: 52px; display: flex;
+  align-items: center; padding: .55rem .85rem; font-weight: 650;
+  overflow-wrap: anywhere; }
+.guide-section-body { padding: 0 .95rem .8rem; line-height: 1.55; }
+.guide-section-body p { margin: .55rem 0; }
+.guide-table-wrap { overflow-x: auto; }
+.guide-table td:first-child { width: auto; }
+#section-dashboard h3 { margin: .8rem 0 .4rem; }
+#monitoringbox, #smtpbox { margin-top: .8rem; }
+#monitoringbox button, #smtpbox button { min-height: 48px; }
+#monitoringbox select, #monitoringbox input, #smtpbox input { min-height: 48px; }
+@media (max-width: 900px) {
+  .overlay { padding: .5rem; }
+  .guide-layout { grid-template-columns: 1fr; overflow-y: auto; }
+  #guidetoc { display: flex; flex-wrap: wrap; gap: .3rem; overflow: visible; }
+  #guidetoc h3 { flex: 1 1 100%; }
+  #guidetoc a { border: 1px solid var(--border-soft); min-height: 44px; }
+  #guidebody { overflow: visible; }
+  .guide-card { max-height: calc(100vh - 1rem); overflow-y: auto; }
+  #guidebtn, #notifbtn { min-height: 48px; }
+}
+@media print {
+  body.printing-guide header, body.printing-guide main,
+  body.printing-guide footer, body.printing-guide .bottomnav,
+  body.printing-guide #notifpanel, body.printing-guide #welcomepanel,
+  body.printing-guide .guide-head input, body.printing-guide .guide-head button,
+  body.printing-guide #guidetoc { display: none !important; }
+  body.printing-guide { background: #fff; color: #000; padding: 0; }
+  body.printing-guide .overlay { position: static; background: #fff;
+    padding: 0; overflow: visible; }
+  body.printing-guide .guide-card { max-height: none; border: 0;
+    box-shadow: none; background: #fff; color: #000; width: 100%; }
+  body.printing-guide .guide-layout { display: block; overflow: visible; }
+  body.printing-guide #guidebody { overflow: visible; }
+  body.printing-guide .guide-section { break-inside: avoid;
+    border-color: #bbb; background: #fff; }
+  body.printing-guide .muted, body.printing-guide td:first-child { color: #333; }
+  body.printing-guide a { color: #0645ad; }
+}

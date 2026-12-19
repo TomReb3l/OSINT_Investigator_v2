@@ -248,7 +248,7 @@ class ApiFlowTests(unittest.TestCase):
         self.client.put(f"/api/investigations/{inv_id}/watch",
                         json={"value": True})
 
-        async def changed(target, type_=None, lang="el"):
+        async def changed(target, type_=None, lang="el", profile=None):
             return {"target": target, "type": "iban", "summary": "changed",
                     "sections": [{"title": "IBAN", "items": [
                         {"label": "Τράπεζα", "value": "Άλλη Τράπεζα"}],

@@ -23,6 +23,7 @@ hiddenimports = [
     "uvicorn.lifespan.on",
     "dns.asyncresolver",
     "dns.resolver",
+    "cryptography.fernet",
 ]
 
 a = Analysis(

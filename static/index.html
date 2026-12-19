@@ -27,6 +27,8 @@
     </select>
     <span id="connectivity" class="badge unknown" data-i18n="connectivity_checking" data-i18n-title="connectivity_title" title="Οι έρευνες απαιτούν διαδίκτυο">Έλεγχος σύνδεσης…</span>
     <button id="recheck" data-i18n="recheck" data-i18n-title="recheck_title" title="Επανέλεγχος σύνδεσης στο διαδίκτυο">Επανέλεγχος</button>
+    <button id="guidebtn" class="hidden" data-i18n="guide_btn" data-i18n-title="guide_btn_title" title="Πλήρης οδηγός χρήσης">📖 Οδηγίες</button>
+    <button id="notifbtn" class="hidden" data-i18n-title="notif_title" title="Ειδοποιήσεις">🔔 <span id="notifbadge" class="badge hidden">0</span></button>
     <span id="userbox"></span>
   </div>
 </header>
@@ -92,7 +94,14 @@
         <button id="dossierredacted" data-i18n="dossier_redacted">Φάκελος ανωνυμοποιημένος</button>
         <button id="exportzipredacted" data-i18n="zip_redacted">ZIP ανωνυμοποιημένο</button>
         <button id="integritybtn" data-i18n="integrity_btn">Έλεγχος ακεραιότητας</button>
-        <button id="deeppivotbtn" data-i18n="deep_pivot_btn">Deep pivot (όλα τα εκκρεμή)</button>
+        <label><span data-i18n="profile_label">Προφίλ σάρωσης</span>
+        <select id="deep_profile">
+          <option value="full" selected data-i18n="profile_full">Πλήρες</option>
+          <option value="fast" data-i18n="profile_fast">Γρήγορο</option>
+          <option value="passive" data-i18n="profile_passive">Παθητικό μόνο</option>
+        </select></label>
+      <button id="deeppivotbtn" data-i18n="deep_pivot_btn">Deep pivot (όλα τα εκκρεμή)</button>
+      <button id="deepcancelbtn" class="hidden" data-i18n="cancel_btn">Ακύρωση</button>
       </div>
       <div id="checklistbox"></div>
       <p id="exportmsg" class="muted"></p>
@@ -111,6 +120,15 @@
         </select>
       </label>
       <button id="createuser" class="primary" data-i18n="create_user">Δημιουργία χρήστη</button>
+    </section>
+    <section class="card hidden" id="settingscard">
+      <h2 data-i18n="settings_title">Ρυθμίσεις πηγών (modules)</h2>
+      <p class="muted" data-i18n="settings_intro">Κατάσταση πηγών έρευνας. Μόνο ο διαχειριστής αλλάζει modules και API keys· τα κλειδιά δεν εμφανίζονται ποτέ.</p>
+      <div id="modulelist" class="muted"></div>
+      <div id="apikeybox"></div>
+      <div id="monitoringbox"></div>
+      <div id="smtpbox"></div>
+      <p id="settingsmsg" class="muted"></p>
     </section>
   </aside>
 
@@ -161,6 +179,12 @@
         <select id="confidence">
           <option value="ανεπιβεβαίωτο" data-i18n="conf_unverified">ανεπιβεβαίωτο</option><option value="πιθανό" data-i18n="conf_probable">πιθανό</option><option value="επιβεβαιωμένο" data-i18n="conf_confirmed">επιβεβαιωμένο</option>
         </select>
+        <label><span data-i18n="profile_label">Προφίλ σάρωσης</span>
+          <select id="profile">
+            <option value="full" selected data-i18n="profile_full">Πλήρες</option>
+            <option value="fast" data-i18n="profile_fast">Γρήγορο</option>
+            <option value="passive" data-i18n="profile_passive">Παθητικό μόνο</option>
+          </select></label>
         <button id="run" class="primary" data-i18n="run_btn">Έρευνα</button>
       </div>
       <div class="row examples">
@@ -186,6 +210,10 @@
       <div id="result"></div>
     </section>
 
+    <section class="card" id="section-dashboard">
+      <h2 data-i18n="dashboard_title">Τι άλλαξε</h2>
+      <div id="dashboardbox"><p class="muted" data-i18n="loading">Φόρτωση…</p></div>
+    </section>
     <section class="card recent" id="section-recent">
       <h2 data-i18n="recent_title">Πρόσφατα &amp; αγαπημένα</h2>
       <div id="recentbox"></div>
@@ -258,13 +286,29 @@
       <p class="muted" data-i18n="graph_intro">Οντότητες της επιλεγμένης υπόθεσης. Κλικ σε κόμβο για τις σχετικές έρευνες.</p>
       <div id="graph"></div>
       <div id="graphdetail"></div>
+      <div id="correlations"></div>
       <h3 data-i18n="manual_link_title">Χειροκίνητη σύνδεση οντοτήτων</h3>
-      <div class="row">
+      <div class="row link-form">
         <input id="link_src" data-i18n-placeholder="link_src_placeholder" placeholder="π.χ. phone:+306971234567" style="flex:2">
-        <input id="link_rel" data-i18n-placeholder="link_rel_placeholder" placeholder="σχέση" value="συνδέεται με" style="flex:1">
+        <select id="link_rel" style="flex:1">
+          <option value="συνεργάζεται με" data-i18n="rel_works">συνεργάζεται με</option>
+          <option value="ιδιοκτήτης" data-i18n="rel_owner">ιδιοκτήτης</option>
+          <option value="συγγενής" data-i18n="rel_relative">συγγενής</option>
+          <option value="συνδεδεμένος λογαριασμός" data-i18n="rel_linked">συνδεδεμένος λογαριασμός</option>
+          <option value="ίδιο πρόσωπο (πιθανό)" data-i18n="rel_same">ίδιο πρόσωπο (πιθανό)</option>
+          <option value="συνδέεται με" data-i18n="rel_connected" selected>συνδέεται με</option>
+          <option value="άλλο" data-i18n="rel_other">άλλο</option>
+        </select>
         <input id="link_dst" data-i18n-placeholder="link_dst_placeholder" placeholder="π.χ. email:a@b.gr" style="flex:2">
+        <select id="link_conf" style="flex:1">
+          <option value="ανεπιβεβαίωτο" data-i18n="conf_unverified">ανεπιβεβαίωτο</option>
+          <option value="πιθανό" data-i18n="conf_probable">πιθανό</option>
+          <option value="επιβεβαιωμένο" data-i18n="conf_confirmed">επιβεβαιωμένο</option>
+        </select>
+        <input id="link_note" data-i18n-placeholder="link_note_placeholder" placeholder="σημείωση (προαιρετικά)" style="flex:2">
         <button id="addlink" data-i18n="link_btn">Σύνδεση</button>
       </div>
+      <div id="linklist"></div>
     </section>
 
     <section class="card tabpane hidden" id="tab-timeline"><div id="timeline"></div></section>
@@ -279,7 +323,16 @@
       <h3 data-i18n="bulk_title">Μαζική εισαγωγή στόχων</h3>
       <p class="muted"><span data-i18n="bulk_intro_before">Ένας στόχος ανά γραμμή (έως 50), προαιρετικά</span> <code data-i18n="bulk_code">στόχος,τύπος</code><span data-i18n="bulk_intro_after">. Οι έρευνες τρέχουν διαδοχικά και συνδέονται με την επιλεγμένη υπόθεση.</span></p>
       <textarea id="bulktext" rows="6" style="width:100%" placeholder="6971234567&#10;example.com,domain&#10;8.8.8.8,ip&#10;https://example.com/,url"></textarea>
-      <button id="runbulk" class="primary" data-i18n="run_bulk">Εκτέλεση μαζικής έρευνας</button>
+      <div class="row">
+        <label><span data-i18n="profile_label">Προφίλ σάρωσης</span>
+          <select id="bulk_profile">
+            <option value="full" selected data-i18n="profile_full">Πλήρες</option>
+            <option value="fast" data-i18n="profile_fast">Γρήγορο</option>
+            <option value="passive" data-i18n="profile_passive">Παθητικό μόνο</option>
+          </select></label>
+        <button id="runbulk" class="primary" data-i18n="run_bulk">Εκτέλεση μαζικής έρευνας</button>
+        <button id="cancelbulk" class="hidden" data-i18n="cancel_btn">Ακύρωση</button>
+      </div>
       <div id="bulkresult"></div>
       <h3 data-i18n="image_title">Ανάλυση εικόνας (EXIF)</h3>
       <p class="muted" data-i18n="image_intro">Ανέβασε εικόνα για εξαγωγή μεταδεδομένων EXIF/GPS και hash αρχείου. Αποθηκεύεται ως αποδεικτικό υλικό.</p>
@@ -312,6 +365,45 @@
     <button type="button" data-nav="section-export"><span class="navicon" aria-hidden="true">⇩</span><span data-i18n="nav_export">Εξαγωγή</span></button>
   </nav>
 </main>
+
+<div id="notifpanel" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-card notif-card">
+    <div class="overlay-head">
+      <h2 data-i18n="notif_title">Ειδοποιήσεις</h2>
+      <button id="notifreadall" data-i18n="notif_read_all">Σήμανση όλων ως διαβασμένες</button>
+      <button id="notifclose" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+    <div id="notiflist"></div>
+  </div>
+</div>
+
+<div id="welcomepanel" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-card welcome-card">
+    <h2 data-i18n="welcome_title">Καλώς ήρθες στο OSINT Investigator</h2>
+    <p data-i18n="welcome_body">Πριν ξεκινήσεις, διάβασε τον οδηγό χρήσης: τι κάνει το εργαλείο, βαθμοί βεβαιότητας, προφίλ σάρωσης, γράφημα/συσχετίσεις, monitoring, εξωτερικά API και όρια νομιμότητας. Ο οδηγός είναι πάντα διαθέσιμος από το κουμπί «Οδηγίες» πάνω.</p>
+    <div class="row welcome-actions">
+      <button id="welcomestart" class="primary" data-i18n="welcome_start">Ξεκίνα με τον οδηγό</button>
+      <button id="welcomelater" data-i18n="welcome_later">Αργότερα</button>
+      <button id="welcomedont" data-i18n="welcome_dont">Να μην εμφανίζεται ξανά</button>
+    </div>
+  </div>
+</div>
+
+<div id="guidepanel" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-card guide-card">
+    <div class="overlay-head guide-head">
+      <h2 id="guidetitle" data-i18n="guide_title">Οδηγός χρήσης</h2>
+      <span id="guideversion" class="badge"></span>
+      <input id="guidesearch" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="guide_search_ph" placeholder="Αναζήτηση στον οδηγό…">
+      <button id="guideprint" data-i18n="guide_print">Εκτύπωση / PDF</button>
+      <button id="guideclose" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+    <div class="guide-layout">
+      <nav id="guidetoc" aria-label="Guide contents"></nav>
+      <div id="guidebody"></div>
+    </div>
+  </div>
+</div>
 
 <footer class="muted" data-i18n="footer_text">
   Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.

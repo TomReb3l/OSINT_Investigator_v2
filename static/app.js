@@ -10,6 +10,10 @@ let investigationsCache = [];
 let casesCache = [];
 let graphCache = null;
 let selectedGraphNodeId = null;
+let graphNewNodeIds = new Set();
+let graphViewBox = null;
+let editingLinkId = null;
+let correlationsCache = [];
 let heroMode = "investigate";
 let lastQuick = null;
 
@@ -194,6 +198,39 @@ const I18N = {
     src_failed: "δεν απάντησε",
     src_link_only: "σύνδεσμος",
     src_local: "τοπικός έλεγχος",
+    profile_label: "Προφίλ σάρωσης",
+    profile_full: "Πλήρες",
+    profile_fast: "Γρήγορο",
+    profile_passive: "Παθητικό μόνο",
+    cancel_btn: "Ακύρωση",
+    settings_title: "Ρυθμίσεις πηγών (modules)",
+    settings_intro: "Κατάσταση πηγών έρευνας. Μόνο ο διαχειριστής αλλάζει modules και API keys· τα κλειδιά δεν εμφανίζονται ποτέ.",
+    module_enabled: "ενεργό",
+    module_disabled: "απενεργοποιημένο",
+    module_passive: "παθητικό",
+    module_active: "ενεργητικό",
+    module_requires_key: "απαιτεί API key",
+    module_optional_key: "προαιρετικό API key",
+    module_readonly: "Μόνο προβολή — αλλαγές μόνο από διαχειριστή.",
+    apikeys_title: "API keys (μόνο admin)",
+    apikey_configured: "ορισμένο",
+    apikey_not_configured: "δεν έχει οριστεί",
+    apikey_env: "από περιβάλλον (env)",
+    apikey_placeholder: "Νέο API key (δεν θα εμφανιστεί ξανά)",
+    apikey_save: "Αποθήκευση κλειδιού",
+    apikey_test: "Δοκιμή κλειδιού",
+    apikey_delete: "Διαγραφή κλειδιού",
+    apikey_get: "Απόκτησε κλειδί",
+    apikey_saved: "Το API key αποθηκεύτηκε κρυπτογραφημένα.",
+    apikey_deleted: "Το API key διαγράφηκε.",
+    encryption_backend: "Κρυπτογράφηση αποθήκευσης",
+    src_disabled: "απενεργοποιημένη από διαχειριστή",
+    src_skipped_profile: "εκτός προφίλ σάρωσης",
+    src_requires_key: "απαιτείται API key (ρυθμίσεις)",
+    bulk_cancelled: "Η μαζική έρευνα ακυρώθηκε από τον χρήστη.",
+    bulk_modules: "modules: {used} χρησιμοποιήθηκαν, {skipped} παραλείφθηκαν",
+    deep_cancelled: "Το αίτημα deep pivot ακυρώθηκε από τον χρήστη· ο server μπορεί να ολοκληρώσει το τρέχον pivot.",
+    deep_modules: "Deep pivot ({profile}): {done} εκτελέστηκαν, {failed} απέτυχαν.",
     copy_summary: "Αντιγραφή σύνοψης ερευνητή",
     copied: "Αντιγράφηκε ✓",
     pin: "📌 Κάρφωμα",
@@ -268,6 +305,32 @@ const I18N = {
     graph_view_list: "Λίστα οντοτήτων",
     graph_view_graph: "Γράφημα",
     graph_relations: "Σχέσεις",
+    corr_title: "Συσχετίσεις", corr_none: "Καμία συσχέτιση ακόμη.",
+    corr_note: "Παρατηρήσεις, όχι συμπεράσματα ταυτότητας. «Επιβεβαιωμένο» = ακριβής ταύτιση κανονικοποιημένης τιμής/hash.",
+    corr_filter_all: "Όλες οι βεβαιότητες", corr_evidence: "Αποδεικτικές έρευνες",
+    corr_cross_case: "μεταξύ υποθέσεων",
+    graph_search: "Αναζήτηση κόμβου…", graph_filter_type: "Όλοι οι τύποι",
+    graph_filter_conf: "Όλες οι βεβαιότητες", graph_only_connected: "Μόνο συνδεδεμένοι",
+    graph_central: "Κεντρικές οντότητες", graph_bridge: "γέφυρα",
+    graph_degree: "βαθμός", graph_export_png: "Εξαγωγή PNG", graph_export_svg: "Εξαγωγή SVG",
+    graph_fit: "Προσαρμογή", graph_new_node: "νέος κόμβος",
+    tf_title: "Transforms", tf_investigate: "🔎 Έρευνα οντότητας",
+    tf_pivots: "↪ Pivots / επόμενα βήματα", tf_cross_case: "🗂 Αναζήτηση σε άλλες υποθέσεις",
+    tf_watch: "👁 Παρακολούθηση (watch)", tf_copy: "⧉ Αντιγραφή τιμής",
+    tf_open: "📄 Άνοιγμα ερευνών", tf_link: "🔗 Χειροκίνητη σχέση",
+    tf_copied: "Αντιγράφηκε ✓", tf_watched: "Μπήκε σε παρακολούθηση ✓",
+    tf_no_pivots: "Κανένα εκκρεμές pivot για αυτή την οντότητα.",
+    tf_no_matches: "Δεν βρέθηκε σε άλλη υπόθεση.",
+    link_note_placeholder: "σημείωση (προαιρετικά)", link_edit: "Επεξεργασία",
+    link_delete: "Διαγραφή", link_save: "Αποθήκευση σχέσης",
+    link_confirm_delete: "Διαγραφή αυτής της χειροκίνητης σχέσης;",
+    rel_works: "συνεργάζεται με",
+    rel_owner: "ιδιοκτήτης",
+    rel_relative: "συγγενής",
+    rel_linked: "συνδεδεμένος λογαριασμός",
+    rel_same: "ίδιο πρόσωπο (πιθανό)",
+    rel_connected: "συνδέεται με",
+    rel_other: "άλλο",
     mode_investigate: "Νέα έρευνα",
     mode_quick: "⚡ Γρήγορη αναζήτηση",
     quick_note: "Εφήμερο αποτέλεσμα: δεν ανοίγει υπόθεση και δεν αποθηκεύεται στο ιστορικό. Αποθήκευσέ το σε υπόθεση μόνο αν χρειαστεί.",
@@ -300,6 +363,63 @@ const I18N = {
     oc_kteo_next: "Επόμενο ΚΤΕΟ",
     oc_mileage: "Χιλιόμετρα ΚΤΕΟ",
     oc_save_hint: "Σε γρήγορη αναζήτηση τα στοιχεία κρατούνται μόνο εδώ· αποθηκεύονται μαζί όταν πατήσεις «Αποθήκευση σε υπόθεση».",
+    guide_btn: "📖 Οδηγίες",
+    guide_btn_title: "Πλήρης οδηγός χρήσης",
+    guide_title: "Οδηγός χρήσης",
+    guide_search_ph: "Αναζήτηση στον οδηγό…",
+    guide_print: "Εκτύπωση / PDF",
+    guide_contents: "Περιεχόμενα",
+    guide_no_results: "Καμία ενότητα δεν ταιριάζει στην αναζήτηση.",
+    guide_version: "Έκδοση {version} · {date}",
+    close_btn: "Κλείσιμο",
+    welcome_title: "Καλώς ήρθες στο OSINT Investigator",
+    welcome_body: "Πριν ξεκινήσεις, διάβασε τον οδηγό χρήσης: τι κάνει το εργαλείο, βαθμοί βεβαιότητας, προφίλ σάρωσης, γράφημα/συσχετίσεις, monitoring, εξωτερικά API και όρια νομιμότητας. Ο οδηγός είναι πάντα διαθέσιμος από το κουμπί «Οδηγίες» πάνω.",
+    welcome_start: "Ξεκίνα με τον οδηγό",
+    welcome_later: "Αργότερα",
+    welcome_dont: "Να μην εμφανίζεται ξανά",
+    notif_title: "Ειδοποιήσεις",
+    notif_read_all: "Σήμανση όλων ως διαβασμένες",
+    notif_none: "Καμία ειδοποίηση.",
+    notif_unread: "αδιάβαστη",
+    notif_sev_high: "υψηλή",
+    notif_sev_normal: "κανονική",
+    dashboard_title: "Τι άλλαξε",
+    dashboard_changes: "Τελευταίες αλλαγές watched",
+    dashboard_no_changes: "Καμία αλλαγή σε παρακολουθούμενα στοιχεία ακόμη.",
+    dashboard_corr: "Εκκρεμείς συσχετίσεις",
+    dashboard_no_corr: "Καμία συσχέτιση στις πρόσφατες υποθέσεις.",
+    dashboard_recent_cases: "Πρόσφατες υποθέσεις",
+    dashboard_recent_invs: "Πρόσφατες έρευνες",
+    dashboard_corr_count: "{count} συσχετίσεις ({confirmed} επιβεβαιωμένες)",
+    mon_title: "Monitoring (αυτόματος επανέλεγχος)",
+    mon_enabled: "Ενεργό",
+    mon_interval: "Διάστημα (ώρες)",
+    mon_max: "Μέγιστο ανά κύκλο",
+    mon_save: "Αποθήκευση monitoring",
+    mon_run_now: "Έλεγχος τώρα",
+    mon_watched: "Παρακολουθούμενα: {count}",
+    mon_last: "Τελευταίος κύκλος: {value}",
+    mon_next: "Επόμενος: {value}",
+    mon_never: "ποτέ",
+    mon_result: "Ελέγχθηκαν {checked}, άλλαξαν {changed}, σφάλματα {errors}",
+    mon_error: "Τελευταίο σφάλμα: {value}",
+    mon_saved: "Ρυθμίσεις monitoring αποθηκεύτηκαν ✓",
+    mon_running: "Έλεγχος σε εξέλιξη…",
+    smtp_title: "Email ειδοποιήσεις (SMTP, μόνο admin)",
+    smtp_intro: "Προαιρετικό. Το email περιέχει μόνο τίτλο υπόθεσης, τύπο αλλαγής και σύνδεσμο — ποτέ στόχους/ευρήματα. Ο κωδικός αποθηκεύεται κρυπτογραφημένος και δεν εμφανίζεται.",
+    smtp_enabled: "Ενεργό",
+    smtp_host: "SMTP host",
+    smtp_port: "Θύρα",
+    smtp_user: "Όνομα χρήστη",
+    smtp_pass: "Κωδικός (κενό = ίδιος)",
+    smtp_from: "Από (from)",
+    smtp_to: "Προς (to)",
+    smtp_tls: "STARTTLS",
+    smtp_app_url: "Διεύθυνση εφαρμογής (link στο email)",
+    smtp_save: "Αποθήκευση SMTP",
+    smtp_test: "Δοκιμαστικό email",
+    smtp_saved: "Ρυθμίσεις SMTP αποθηκεύτηκαν ✓",
+    smtp_pass_set: "κωδικός ορισμένος",
   },
   en: {
     doc_title: "OSINT Investigator — Investigation Tool",
@@ -477,6 +597,39 @@ const I18N = {
     src_failed: "no answer",
     src_link_only: "link only",
     src_local: "local check",
+    profile_label: "Scan profile",
+    profile_full: "Full",
+    profile_fast: "Fast",
+    profile_passive: "Passive only",
+    cancel_btn: "Cancel",
+    settings_title: "Source settings (modules)",
+    settings_intro: "Research source status. Only the administrator changes modules and API keys; keys are never shown.",
+    module_enabled: "enabled",
+    module_disabled: "disabled",
+    module_passive: "passive",
+    module_active: "active",
+    module_requires_key: "requires API key",
+    module_optional_key: "optional API key",
+    module_readonly: "View only — changes by administrator only.",
+    apikeys_title: "API keys (admin only)",
+    apikey_configured: "configured",
+    apikey_not_configured: "not configured",
+    apikey_env: "from environment (env)",
+    apikey_placeholder: "New API key (never shown again)",
+    apikey_save: "Save key",
+    apikey_test: "Test key",
+    apikey_delete: "Delete key",
+    apikey_get: "Get a key",
+    apikey_saved: "API key stored encrypted.",
+    apikey_deleted: "API key deleted.",
+    encryption_backend: "Storage encryption",
+    src_disabled: "disabled by administrator",
+    src_skipped_profile: "outside scan profile",
+    src_requires_key: "API key required (settings)",
+    bulk_cancelled: "Bulk investigation cancelled by the user.",
+    bulk_modules: "modules: {used} used, {skipped} skipped",
+    deep_cancelled: "Deep-pivot request cancelled by the user; the server may finish the current pivot.",
+    deep_modules: "Deep pivot ({profile}): {done} done, {failed} failed.",
     copy_summary: "Copy investigator summary",
     copied: "Copied ✓",
     pin: "📌 Pin",
@@ -551,6 +704,32 @@ const I18N = {
     graph_view_list: "Entity list",
     graph_view_graph: "Graph",
     graph_relations: "Relations",
+    corr_title: "Correlations", corr_none: "No correlations yet.",
+    corr_note: "Observations, not identity conclusions. “Confirmed” = exact match of a normalized value/hash.",
+    corr_filter_all: "All confidence levels", corr_evidence: "Evidence investigations",
+    corr_cross_case: "across cases",
+    graph_search: "Search node…", graph_filter_type: "All types",
+    graph_filter_conf: "All confidence levels", graph_only_connected: "Connected only",
+    graph_central: "Central entities", graph_bridge: "bridge",
+    graph_degree: "degree", graph_export_png: "Export PNG", graph_export_svg: "Export SVG",
+    graph_fit: "Fit", graph_new_node: "new node",
+    tf_title: "Transforms", tf_investigate: "🔎 Investigate entity",
+    tf_pivots: "↪ Pivots / next steps", tf_cross_case: "🗂 Search other cases",
+    tf_watch: "👁 Watch", tf_copy: "⧉ Copy value",
+    tf_open: "📄 Open investigations", tf_link: "🔗 Manual relation",
+    tf_copied: "Copied ✓", tf_watched: "Now watched ✓",
+    tf_no_pivots: "No pending pivots for this entity.",
+    tf_no_matches: "Not found in another case.",
+    link_note_placeholder: "note (optional)", link_edit: "Edit",
+    link_delete: "Delete", link_save: "Save relation",
+    link_confirm_delete: "Delete this manual relation?",
+    rel_works: "works with",
+    rel_owner: "owner",
+    rel_relative: "relative",
+    rel_linked: "linked account",
+    rel_same: "same person (probable)",
+    rel_connected: "connected to",
+    rel_other: "other",
     mode_investigate: "New investigation",
     mode_quick: "⚡ Quick search",
     quick_note: "Ephemeral result: no case is opened and nothing is stored in history. Save it to a case only if needed.",
@@ -583,6 +762,63 @@ const I18N = {
     oc_kteo_next: "Next KTEO",
     oc_mileage: "KTEO mileage",
     oc_save_hint: "In quick search these stay only here; they are stored when you press “Save to case”.",
+    guide_btn: "📖 Guide",
+    guide_btn_title: "Full user guide",
+    guide_title: "User guide",
+    guide_search_ph: "Search the guide…",
+    guide_print: "Print / PDF",
+    guide_contents: "Contents",
+    guide_no_results: "No section matches the search.",
+    guide_version: "Version {version} · {date}",
+    close_btn: "Close",
+    welcome_title: "Welcome to OSINT Investigator",
+    welcome_body: "Before you start, read the user guide: what the tool does, confidence levels, scan profiles, graph/correlations, monitoring, external APIs and legal limits. The guide is always available from the “Guide” button at the top.",
+    welcome_start: "Start with the guide",
+    welcome_later: "Later",
+    welcome_dont: "Do not show again",
+    notif_title: "Notifications",
+    notif_read_all: "Mark all as read",
+    notif_none: "No notifications.",
+    notif_unread: "unread",
+    notif_sev_high: "high",
+    notif_sev_normal: "normal",
+    dashboard_title: "What changed",
+    dashboard_changes: "Latest watched changes",
+    dashboard_no_changes: "No changes in watched items yet.",
+    dashboard_corr: "Pending correlations",
+    dashboard_no_corr: "No correlations in recent cases.",
+    dashboard_recent_cases: "Recent cases",
+    dashboard_recent_invs: "Recent investigations",
+    dashboard_corr_count: "{count} correlations ({confirmed} confirmed)",
+    mon_title: "Monitoring (automatic re-check)",
+    mon_enabled: "Enabled",
+    mon_interval: "Interval (hours)",
+    mon_max: "Maximum per cycle",
+    mon_save: "Save monitoring",
+    mon_run_now: "Check now",
+    mon_watched: "Watched: {count}",
+    mon_last: "Last cycle: {value}",
+    mon_next: "Next: {value}",
+    mon_never: "never",
+    mon_result: "Checked {checked}, changed {changed}, errors {errors}",
+    mon_error: "Last error: {value}",
+    mon_saved: "Monitoring settings saved ✓",
+    mon_running: "Check in progress…",
+    smtp_title: "E-mail alerts (SMTP, admin only)",
+    smtp_intro: "Optional. The e-mail contains only the case title, change type and a link — never targets/findings. The password is stored encrypted and never shown.",
+    smtp_enabled: "Enabled",
+    smtp_host: "SMTP host",
+    smtp_port: "Port",
+    smtp_user: "Username",
+    smtp_pass: "Password (blank = keep)",
+    smtp_from: "From",
+    smtp_to: "To",
+    smtp_tls: "STARTTLS",
+    smtp_app_url: "App address (link in e-mail)",
+    smtp_save: "Save SMTP",
+    smtp_test: "Test e-mail",
+    smtp_saved: "SMTP settings saved ✓",
+    smtp_pass_set: "password set",
   },
 };
 
@@ -653,6 +889,9 @@ async function setLang(next) {
   const jobs = [loadEvidence(), loadPivots(), loadGraph(),
                 loadTimeline(), loadNotes(), loadAudit()];
   if (!$("admincard").classList.contains("hidden")) jobs.push(loadUsers());
+  if (!$("settingscard").classList.contains("hidden")) jobs.push(loadSettings());
+  jobs.push(loadDashboard(), refreshNotifBadge());
+  if (!$("guidepanel").classList.contains("hidden")) jobs.push(openGuide(guideSection));
   await Promise.allSettled(jobs);
   if ($("searchresults").innerHTML.trim()
       && $("globalsearch").value.trim().length >= 2) await runGlobalSearch();
@@ -746,6 +985,15 @@ async function init() {
   const u = me.user;
   renderUserbox();
   if (u.role === "admin" && me.auth_enabled) { $("admincard").classList.remove("hidden"); loadUsers(); }
+  $("settingscard").classList.remove("hidden"); loadSettings();
+  $("guidebtn").classList.remove("hidden");
+  $("notifbtn").classList.remove("hidden");
+  refreshNotifBadge(); loadDashboard();
+  if (location.hash.startsWith("#guide")) {
+    openGuide(location.hash.split("/")[1] || "");
+  } else if (me.guide_should_show) {
+    $("welcomepanel").classList.remove("hidden");
+  }
   await loadCases();
   await loadInvestigations();
   loadEvidence(); loadPivots(); loadRecent();
@@ -778,6 +1026,108 @@ $("createuser").onclick = async () => {
     loadUsers();
   } catch (e) { alert(e.message); }
 };
+
+/* ---------------------------------------------------- settings: modules */
+function scanProfile(id) {
+  const el = $(id || "profile");
+  return el ? el.value : "full";
+}
+let settingsCanEdit = false;
+async function loadSettings() {
+  try {
+    const data = await api("/api/settings/modules");
+    settingsCanEdit = !!data.can_edit;
+    const groups = {};
+    for (const m of data.modules) (groups[m.category] ||= []).push(m);
+    $("modulelist").innerHTML =
+      (settingsCanEdit ? "" : `<p class="muted">${esc(t("module_readonly"))}</p>`) +
+      Object.entries(groups).map(([cat, mods]) => `
+        <h3>${esc((data.categories[cat] || {})[lang] || cat)}</h3>
+        ${mods.map((m) => `
+          <div class="moduleitem">
+            <label class="modtoggle">
+              <input type="checkbox" data-module="${esc(m.id)}"
+                     ${m.enabled ? "checked" : ""} ${settingsCanEdit ? "" : "disabled"}>
+              <span><b>${esc(m.name)}</b>
+                <span class="badge">${esc(t(m.mode === "passive" ? "module_passive" : "module_active"))}</span>
+                ${m.requires_key && !m.key_optional ? `<span class="badge possible">${esc(t("module_requires_key"))}: ${esc(m.requires_key)}</span>` : ""}
+                ${m.key_optional && m.requires_key ? `<span class="badge">${esc(t("module_optional_key"))}: ${esc(m.requires_key)}</span>` : ""}
+                <span class="badge ${m.enabled ? "found" : "unknown"}">${esc(t(m.enabled ? "module_enabled" : "module_disabled"))}</span>
+              </span>
+            </label>
+            <div class="muted">${esc(m.description)}</div>
+          </div>`).join("")}`).join("");
+    $("modulelist").querySelectorAll("[data-module]").forEach((box) => {
+      box.onchange = async () => {
+        try {
+          await api(`/api/settings/modules/${box.dataset.module}`, {
+            method: "PUT", body: JSON.stringify({ enabled: box.checked }) });
+          loadSettings();
+        } catch (e) { alert(e.message); box.checked = !box.checked; }
+      };
+    });
+    if (settingsCanEdit) await loadApiKeys(data.encryption_backend);
+    else $("apikeybox").innerHTML = "";
+    await loadMonitoring(settingsCanEdit);
+  } catch { /* not logged in yet */ }
+}
+async function loadApiKeys(backend) {
+  const data = await api("/api/settings/api-keys");
+  $("apikeybox").innerHTML = `
+    <h3>${esc(t("apikeys_title"))}</h3>
+    <p class="muted">${esc(t("encryption_backend"))}: ${esc(backend || data.encryption_backend)}</p>
+    ${data.providers.map((pr) => `
+      <div class="moduleitem">
+        <b>${esc(pr.name)}</b>
+        <span class="badge ${pr.configured ? "found" : "unknown"}">${esc(t(pr.configured ? "apikey_configured" : "apikey_not_configured"))}${pr.masked ? " · " + esc(pr.masked) : ""}${pr.source === "env" ? " · " + esc(t("apikey_env")) : ""}</span>
+        <a href="${esc(pr.signup_url)}" target="_blank" rel="noopener noreferrer">${esc(t("apikey_get"))}</a>
+        <div class="row">
+          <input type="password" autocomplete="off" data-apikey="${esc(pr.id)}"
+                 placeholder="${esc(t("apikey_placeholder"))}" style="flex:2">
+          <button data-apikey-save="${esc(pr.id)}">${esc(t("apikey_save"))}</button>
+          <button data-apikey-test="${esc(pr.id)}">${esc(t("apikey_test"))}</button>
+          <button data-apikey-delete="${esc(pr.id)}">${esc(t("apikey_delete"))}</button>
+        </div>
+        <div class="muted" data-apikey-msg="${esc(pr.id)}"></div>
+      </div>`).join("")}`;
+  const msg = (id, text) => {
+    const el = $("apikeybox").querySelector(`[data-apikey-msg="${id}"]`);
+    if (el) el.textContent = text;
+  };
+  const input = (id) => $("apikeybox").querySelector(`[data-apikey="${id}"]`);
+  $("apikeybox").querySelectorAll("[data-apikey-save]").forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.dataset.apikeySave;
+      try {
+        await api(`/api/settings/api-keys/${id}`, { method: "PUT",
+          body: JSON.stringify({ key: input(id).value }) });
+        input(id).value = "";
+        $("settingsmsg").textContent = t("apikey_saved");
+        loadSettings();
+      } catch (e) { msg(id, e.message); }
+    };
+  });
+  $("apikeybox").querySelectorAll("[data-apikey-test]").forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.dataset.apikeyTest;
+      try {
+        const r = await api(`/api/settings/api-keys/${id}/test`, {
+          method: "POST", body: JSON.stringify({ key: input(id).value }) });
+        msg(id, r.message);
+      } catch (e) { msg(id, e.message); }
+    };
+  });
+  $("apikeybox").querySelectorAll("[data-apikey-delete]").forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.dataset.apikeyDelete;
+      try {
+        await api(`/api/settings/api-keys/${id}`, { method: "DELETE" });
+        $("settingsmsg").textContent = t("apikey_deleted");
+        loadSettings();
+      } catch (e) { msg(id, e.message); }
+    };
+  });
+}
 
 /* ----------------------------------------------------------------- cases */
 async function loadCases() {
@@ -911,21 +1261,39 @@ $("integritybtn").onclick = async () => {
     loadChecklist();
   } catch (e) { $("exportmsg").textContent = e.message; }
 };
+let deepAbort = null;
+$("deepcancelbtn").onclick = () => { if (deepAbort) deepAbort.abort(); };
 $("deeppivotbtn").onclick = async () => {
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
+  const profile = scanProfile("deep_profile");
   try {
     const plan = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
       method: "POST",
-    body: JSON.stringify({ confirm_count: -1, lang }) });
+    body: JSON.stringify({ confirm_count: -1, lang, profile }) });
     if (!plan.pending_count) { $("exportmsg").textContent = t("no_pivots"); return; }
     if (!confirm(t("deep_pivot_confirm", { count: plan.pending_count }))) return;
     $("exportmsg").textContent = t("run_in_progress");
+    deepAbort = new AbortController();
+    $("deepcancelbtn").classList.remove("hidden");
+    $("deeppivotbtn").disabled = true;
     const r = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
-      method: "POST",
-    body: JSON.stringify({ confirm_count: plan.pending_count, lang }) });
-    $("exportmsg").textContent = t("deep_pivot_done", { done: r.done, failed: r.failed });
+      method: "POST", signal: deepAbort.signal,
+    body: JSON.stringify({ confirm_count: plan.pending_count, lang, profile }) });
+    const used = (r.results || []).reduce((n, x) => n + (x.modules_used || []).length, 0);
+    const skipped = (r.results || []).reduce((n, x) => n + (x.modules_skipped || []).length, 0);
+    $("exportmsg").textContent =
+      t("deep_modules", { profile: r.profile || profile, done: r.done, failed: r.failed })
+      + " · " + t("bulk_modules", { used, skipped });
     await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadEvidence();
-  } catch (e) { $("exportmsg").textContent = e.message; }
+  } catch (e) {
+    $("exportmsg").textContent =
+      e.name === "AbortError" ? t("deep_cancelled") : e.message;
+    loadInvestigations(); loadPivots();
+  } finally {
+    deepAbort = null;
+    $("deepcancelbtn").classList.add("hidden");
+    $("deeppivotbtn").disabled = false;
+  }
 };
 $("case_select").onchange = () => {
   activeCaseId = $("case_select").value ? Number($("case_select").value) : null;
@@ -1024,7 +1392,7 @@ function renderInvestigation(inv) {
     </div>` : "";
   const badges = (r.source_status || []).length ? `<div class="row" style="flex-wrap:wrap;margin:.3rem 0">
     <span class="muted">${esc(t("source_badges"))}:</span>
-    ${r.source_status.map((x) => `<span class="badge ${x.status === "answered" ? "found" : x.status === "failed" ? "unknown" : ""}">${esc(x.name)} · ${esc(t("src_" + x.status.replace("-", "_")))}</span>`).join("")}
+    ${r.source_status.map((x) => `<span class="badge ${x.status === "answered" ? "found" : x.status === "failed" ? "unknown" : ""}">${esc(x.name)} · ${esc(t("src_" + x.status.replace(/-/g, "_")))}</span>`).join("")}
     </div>` : "";
   const nextSteps = (r.next_steps || []).length ? `<h3>${esc(t("next_steps"))}</h3>` +
     r.next_steps.map((n) => `<div class="pivotitem"><b>${esc(n.title || n.label || "")}</b>
@@ -1160,7 +1528,8 @@ function bindPivotActions(container) {
     btn.onclick = async () => {
       btn.disabled = true; btn.textContent = t("pivot_running");
       try {
-        const r = await api(`/api/pivots/${btn.dataset.pivotrun}/investigate`, { method: "POST" });
+        const r = await api(`/api/pivots/${btn.dataset.pivotrun}/investigate`, {
+          method: "POST", body: JSON.stringify({ profile: scanProfile(), lang }) });
         const row = container.querySelector(`[data-pivotrow="${btn.dataset.pivotrun}"]`);
         if (row) row.outerHTML = pivotRow(r.pivot);
         if (r.investigation) {
@@ -1246,7 +1615,8 @@ function bindInvestigationActions(container) {
         const inv = await api("/api/investigate", { method: "POST",
     body: JSON.stringify({
           target: btn.dataset.nextvalue, type: btn.dataset.nextpivot,
-          case_id: activeCaseId, lang, country: $("plate_country").value }) });
+          case_id: activeCaseId, lang, country: $("plate_country").value,
+          profile: scanProfile() }) });
         $("result").innerHTML = renderInvestigation(inv);
         bindInvestigationActions($("result"));
         scrollToResult();
@@ -1405,6 +1775,7 @@ function bindInvestigationActions(container) {
         body: JSON.stringify({
           target: lastQuick.target, type: lastQuick.type,
           country: lastQuick.country, lang,
+          profile: lastQuick.profile || scanProfile(),
           case_id: newCase ? null : (sel && sel.value ? Number(sel.value) : null),
           new_case_title: newTitle.trim(),
           manual_checks: oc ? [oc] : [] }) });
@@ -1434,9 +1805,11 @@ async function runQuick(target, type) {
   try {
     const inv = await api("/api/quick", { method: "POST",
       body: JSON.stringify({ target: target ?? $("target").value,
-        type: type ?? ($("type").value || null), country, lang }) });
+        type: type ?? ($("type").value || null), country, lang,
+        profile: scanProfile() }) });
     lastQuick = { target: inv.target, type: inv.type,
-                  country: inv.result.plate_country || country };
+                  country: inv.result.plate_country || country,
+                  profile: scanProfile() };
     $("result").innerHTML = renderInvestigation(inv);
     bindInvestigationActions($("result"));
     scrollToResult();
@@ -1472,7 +1845,7 @@ async function runInvestigation(force = false) {
     body: JSON.stringify({
       target: $("target").value, type: $("type").value || null,
       case_id: activeCaseId, confidence: $("confidence").value, lang, force,
-      country: $("plate_country").value }) });
+      country: $("plate_country").value, profile: scanProfile() }) });
     $("result").innerHTML = renderInvestigation(inv);
     bindInvestigationActions($("result"));
     await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadRecent();
@@ -1584,98 +1957,401 @@ const TYPE_COLORS = { username: "#2f81f7", email: "#3fb950", domain: "#d29922",
                       company: "#7ee787",
     hash: "#a5d6ff",
     file: "#d2a8ff", plate: "#f778ba", vin: "#ffa657", person: "#ff9e64" };
+function relationLabel(rel) {
+  const map = { "συνεργάζεται με": "rel_works", "ιδιοκτήτης": "rel_owner",
+    "συγγενής": "rel_relative", "συνδεδεμένος λογαριασμός": "rel_linked",
+    "ίδιο πρόσωπο (πιθανό)": "rel_same", "συνδέεται με": "rel_connected",
+    "άλλο": "rel_other" };
+  return map[rel] ? t(map[rel]) : rel;
+}
+const TRANSFORM_LABELS = { investigate: "tf_investigate", pivots: "tf_pivots",
+  cross_case: "tf_cross_case", watch: "tf_watch", copy: "tf_copy",
+  open_investigations: "tf_open", manual_link: "tf_link" };
+
 function renderGraphDetail() {
   const node = graphCache && graphCache.nodes.find((n) => n.id === selectedGraphNodeId);
   if (!node) { $("graphdetail").innerHTML = ""; return; }
   const invs = investigationsCache.filter((i) => node.investigations.includes(i.id));
-  $("graphdetail").innerHTML = `<h3>${esc(node.type)}: ${esc(node.value)}</h3>` +
-    (invs.length ? invs.map((i) => `<div class="invitem"><b>[${i.id}] ${esc(i.type)} — ${esc(i.target)}</b>
+  const transforms = (node.transforms || []).map((a) =>
+    `<button type="button" class="tf-btn" data-transform="${esc(a)}">${esc(t(TRANSFORM_LABELS[a] || a))}</button>`).join("");
+  $("graphdetail").innerHTML = `<div class="tf-sheet">
+    <h3><span class="entitydot" style="background:${TYPE_COLORS[node.type] || "#888"}"></span>
+    ${esc(node.type)}: ${esc(node.value)}
+    ${graphNewNodeIds.has(node.id) ? `<span class="badge newnode">${esc(t("graph_new_node"))}</span>` : ""}
+    ${node.bridge ? `<span class="badge">${esc(t("graph_bridge"))}</span>` : ""}</h3>
+    <p class="meta">${esc(t("graph_degree"))}: ${node.degree || 0} · centrality ${node.degree_centrality || 0} · betweenness ${node.betweenness || 0}</p>
+    <h4>${esc(t("tf_title"))}</h4>
+    <div class="tf-grid">${transforms}</div>
+    <div id="tfresult"></div>` +
+    (invs.length ? invs.map((i) => `<div class="invitem" data-openinv="${i.id}"><b>[${i.id}] ${esc(i.type)} — ${esc(i.target)}</b>
       <div class="meta">${esc(i.created_at)} UTC · ${esc(confidenceLabel(i.confidence))}</div></div>`).join("")
-                 : `<p class="muted">${esc(t("graph_manual_no_inv"))}</p>`);
+                 : `<p class="muted">${esc(t("graph_manual_no_inv"))}</p>`) + "</div>";
+  $("graphdetail").querySelectorAll("[data-transform]").forEach((btn) => {
+    btn.onclick = () => runTransform(node, btn.dataset.transform);
+  });
+  $("graphdetail").querySelectorAll("[data-openinv]").forEach((el) => {
+    el.onclick = () => openInvestigation(Number(el.dataset.openinv));
+  });
+}
+
+async function openInvestigation(id) {
+  try {
+    const inv = await api(`/api/investigations/${id}`);
+    $("result").innerHTML = renderInvestigation(inv);
+    bindInvestigationActions($("result"));
+    scrollToResult();
+  } catch (e) { alert(e.message); }
+}
+
+async function runTransform(node, action) {
+  const out = $("tfresult");
+  try {
+    if (action === "copy") {
+      await navigator.clipboard.writeText(node.value);
+      out.innerHTML = `<p class="muted">${esc(t("tf_copied"))}</p>`; return;
+    }
+    if (action === "manual_link") {
+      $("link_src").value = node.id;
+      $("link_dst").focus();
+      $("link_src").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (action === "open_investigations") {
+      if (node.investigations.length) openInvestigation(node.investigations[0]);
+      return;
+    }
+    const before = new Set((graphCache.nodes || []).map((n) => n.id));
+    const res = await api(`/api/cases/${activeCaseId}/transform`, {
+      method: "POST",
+      body: JSON.stringify({ entity_id: node.id, action, lang,
+                             profile: scanProfile() }) });
+    if (action === "investigate") {
+      graphNewNodeIds = new Set((res.graph.nodes || [])
+        .map((n) => n.id).filter((id) => !before.has(id)));
+      await loadInvestigations();
+      await loadGraph();
+      selectedGraphNodeId = node.id; renderGraphDetail();
+      if (res.investigation) {
+        $("result").innerHTML = renderInvestigation(res.investigation);
+        bindInvestigationActions($("result"));
+      }
+      return;
+    }
+    if (action === "pivots") {
+      out.innerHTML = res.pivots.length ? res.pivots.map((p) =>
+        `<div class="pivotitem"><b>${esc(p.type)}: ${esc(p.value)}</b>
+         <span class="muted">${esc(p.source_entity || "")}</span></div>`).join("")
+        : `<p class="muted">${esc(t("tf_no_pivots"))}</p>`;
+    } else if (action === "cross_case") {
+      const others = (res.matches || []).filter((m) => m.case_id !== activeCaseId);
+      out.innerHTML = others.length ? others.map((m) =>
+        `<div class="invitem" data-openinv="${m.id}"><b>[${m.id}] ${esc(m.type)} — ${esc(m.target)}</b>
+         <div class="meta">${esc(m.case_title || "")} · ${esc(m.created_at)} UTC</div></div>`).join("")
+        : `<p class="muted">${esc(t("tf_no_matches"))}</p>`;
+      out.querySelectorAll("[data-openinv]").forEach((el) => {
+        el.onclick = () => openInvestigation(Number(el.dataset.openinv));
+      });
+    } else if (action === "watch") {
+      out.innerHTML = `<p class="muted">${esc(t("tf_watched"))}</p>`;
+      loadInvestigations();
+    }
+  } catch (e) { out.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+
+async function loadCorrelations(confidence = "") {
+  const box = $("correlations");
+  if (activeCaseId === null) { box.innerHTML = ""; return; }
+  try {
+    const data = await api(`/api/cases/${activeCaseId}/correlations` +
+      (confidence ? `?confidence=${encodeURIComponent(confidence)}` : ""));
+    correlationsCache = data.correlations;
+    const rows = data.correlations.map((c) => {
+      const ents = c.entities.map((e) => `${e.type}: ${e.value}`).join(" · ");
+      const expl = lang === "en" ? c.explanation_en : c.explanation_el;
+      const evidence = c.evidence.map((ev) =>
+        `<div class="invitem" data-openinv="${ev.investigation_id}">
+           <b>[${ev.investigation_id}] ${esc(ev.type)} — ${esc(ev.target)}</b>
+           <div class="meta">${esc(ev.case_title || "")} · ${esc(ev.created_at)} UTC · ${esc(ev.via)}</div></div>`).join("");
+      return `<details class="corritem">
+        <summary><span class="badge ${esc(confidenceCanonical(c.confidence))}">${esc(confidenceLabel(c.confidence))}</span>
+        <b>${esc(ents)}</b>${c.cross_case ? ` <span class="badge">${esc(t("corr_cross_case"))}</span>` : ""}
+        <span class="muted">${esc(c.kind)}</span></summary>
+        <p>${esc(expl)}</p>
+        <h4>${esc(t("corr_evidence"))}</h4>${evidence}</details>`;
+    }).join("");
+    box.innerHTML = `<h3>${esc(t("corr_title"))} <span class="badge">${data.count}</span></h3>
+      <p class="muted">${esc(t("corr_note"))}</p>
+      <div class="row">
+        <select id="corrfilter">
+          <option value="">${esc(t("corr_filter_all"))}</option>
+          ${["επιβεβαιωμένο", "πιθανό"].map((c) =>
+            `<option value="${c}" ${c === confidence ? "selected" : ""}>${esc(confidenceLabel(c))}</option>`).join("")}
+        </select>
+      </div>` + (rows || `<p class="muted">${esc(t("corr_none"))}</p>`);
+    $("corrfilter").onchange = () => loadCorrelations($("corrfilter").value);
+    box.querySelectorAll("[data-openinv]").forEach((el) => {
+      el.onclick = () => openInvestigation(Number(el.dataset.openinv));
+    });
+  } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+
+function renderLinkList() {
+  const box = $("linklist");
+  const links = (graphCache && graphCache.links) || [];
+  box.innerHTML = links.length ? `<h4>${esc(t("graph_relations"))}</h4>` + links.map((l) =>
+    `<div class="pivotitem linkitem">
+       <span><b>${esc(l.source_entity)}</b> — ${esc(relationLabel(l.relation))} → <b>${esc(l.target_entity)}</b>
+       <span class="badge ${esc(confidenceCanonical(l.confidence))}">${esc(confidenceLabel(l.confidence))}</span>
+       ${l.note ? `<div class="meta">${esc(l.note)}</div>` : ""}
+       <div class="meta">${esc(l.created_by)} · ${esc(l.created_at)} UTC</div></span>
+       <span class="row">
+         <button type="button" data-editlink="${l.id}">${esc(t("link_edit"))}</button>
+         <button type="button" data-deletelink="${l.id}">${esc(t("link_delete"))}</button>
+       </span></div>`).join("") : "";
+  box.querySelectorAll("[data-editlink]").forEach((btn) => {
+    btn.onclick = () => {
+      const l = links.find((x) => x.id === Number(btn.dataset.editlink));
+      if (!l) return;
+      editingLinkId = l.id;
+      $("link_src").value = l.source_entity;
+      $("link_dst").value = l.target_entity;
+      $("link_rel").value = l.relation;
+      $("link_conf").value = confidenceCanonical(l.confidence);
+      $("link_note").value = l.note || "";
+      $("addlink").textContent = t("link_save");
+      $("link_src").scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+  });
+  box.querySelectorAll("[data-deletelink]").forEach((btn) => {
+    btn.onclick = async () => {
+      if (!confirm(t("link_confirm_delete"))) return;
+      try {
+        await api(`/api/cases/${activeCaseId}/links/${btn.dataset.deletelink}`,
+          { method: "DELETE" });
+        loadGraph();
+      } catch (e) { alert(e.message); }
+    };
+  });
+}
+
+function graphSvgMarkup(g, nodes, edges, W, H, pos) {
+  const edgeSvg = edges.map((e) => {
+    const [x1, y1] = pos[e.source], [x2, y2] = pos[e.target];
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+      class="${e.manual ? "edge-manual" : "edge-auto"}"
+      stroke="${e.manual ? "#f778ba" : "#4d9fff"}"
+      stroke-width="${e.manual ? 3 : 1.2}" ${e.manual ? 'stroke-dasharray="6 3"' : ""}>
+      <title>${esc(relationLabel(e.relation))}${e.note ? " — " + esc(e.note) : ""}</title></line>` +
+      (e.manual ? `<text x="${mx}" y="${my - 4}" text-anchor="middle" class="edge-label">${esc(relationLabel(e.relation))}</text>` : "");
+  }).join("");
+  const nodeSvg = nodes.map((n) => {
+    const [x, y] = pos[n.id];
+    const label = n.value.length > 26 ? n.value.slice(0, 25) + "…" : n.value;
+    const isNew = graphNewNodeIds.has(n.id);
+    return `<g data-node="${esc(n.id)}" style="cursor:pointer" class="${isNew ? "node-new" : ""}">
+      ${isNew ? `<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="#3fb950" stroke-width="2.5"></circle>` : ""}
+      <circle cx="${x}" cy="${y}" r="${13 + Math.min(8, (n.degree || 0) * 1.5)}" fill="${TYPE_COLORS[n.type] || "#888"}"></circle>
+      <text x="${x}" y="${y + 30}" text-anchor="middle">${esc(label)}</text>
+      <text x="${x}" y="${y + 43}" text-anchor="middle" fill="#8b949e">${esc(n.type)}${n.bridge ? " · " + esc(t("graph_bridge")) : ""}</text></g>`;
+  }).join("");
+  const vb = graphViewBox || `0 0 ${W} ${H}`;
+  return `<svg id="graphsvg" viewBox="${vb}" style="width:100%;height:auto;touch-action:none">${edgeSvg}${nodeSvg}</svg>`;
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 async function loadGraph() {
   const box = $("graph");
   if (activeCaseId === null) {
     graphCache = null; renderGraphDetail();
-    box.innerHTML = `<p class="muted">${esc(t("graph_select_case"))}</p>`; return;
+    box.innerHTML = `<p class="muted">${esc(t("graph_select_case"))}</p>`;
+    $("correlations").innerHTML = ""; $("linklist").innerHTML = ""; return;
   }
   const g = await api(`/api/cases/${activeCaseId}/graph`);
   graphCache = g;
+  loadCorrelations();
   if (!g.nodes.length) {
-    renderGraphDetail();
+    renderGraphDetail(); renderLinkList();
     box.innerHTML = `<p class="muted">${esc(t("graph_no_entities"))}</p>`; return;
   }
-  const W = 820, H = Math.max(360, g.nodes.length * 34), cx = W / 2, cy = H / 2;
-  const R = Math.min(cx, cy) - 90;
-  const pos = {};
-  g.nodes.forEach((n, i) => {
-    const a = (2 * Math.PI * i) / g.nodes.length - Math.PI / 2;
-    pos[n.id] = g.nodes.length === 1 ? [cx, cy] : [cx + R * Math.cos(a), cy + R * Math.sin(a)];
-  });
-  const edges = g.edges.map((e) => {
-    const [x1, y1] = pos[e.source], [x2, y2] = pos[e.target];
-    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${e.explicit ? 2.5 : 1}">
-      <title>${esc(e.relation)}</title></line>`;
-  }).join("");
-  const nodes = g.nodes.map((n) => {
-    const [x, y] = pos[n.id];
-    const label = n.value.length > 26 ? n.value.slice(0, 25) + "…" : n.value;
-    return `<g data-node="${esc(n.id)}" style="cursor:pointer">
-      <circle cx="${x}" cy="${y}" r="13" fill="${TYPE_COLORS[n.type] || "#888"}"></circle>
-      <text x="${x}" y="${y + 28}" text-anchor="middle">${esc(label)}</text>
-      <text x="${x}" y="${y + 41}" text-anchor="middle" fill="#8b949e">${esc(n.type)}</text></g>`;
-  }).join("");
-  const byId = {};
-  g.nodes.forEach((n) => { byId[n.id] = n; });
-  const entityList = g.nodes.map((n) => `
-    <button type="button" class="entityitem" data-node="${esc(n.id)}">
-      <span class="entitydot" style="background:${TYPE_COLORS[n.type] || "#888"}"></span>
-      <span class="entitymain"><b>${esc(n.value)}</b>
-      <span class="meta">${esc(n.type)} · ${esc(t("case_investigations_count", { count: (n.investigations || []).length }))}</span></span>
-    </button>`).join("");
-  const relations = g.edges.length ? `<h3>${esc(t("graph_relations"))}</h3>` + g.edges.map((e) =>
-    `<div class="pivotitem"><b>${esc(byId[e.source] ? byId[e.source].value : e.source)}</b>
-     <span class="muted">— ${esc(e.relation || "")} →</span>
-     <b>${esc(byId[e.target] ? byId[e.target].value : e.target)}</b></div>`).join("") : "";
-  /* Phones default to the tappable entity list; the SVG stays one tap away. */
+  const types = [...new Set(g.nodes.map((n) => n.type))].sort();
   const mobile = window.matchMedia("(max-width: 900px)").matches;
   box.innerHTML = `
+    <div class="row graph-controls">
+      <input id="graphsearch" type="search" placeholder="${esc(t("graph_search"))}">
+      <select id="graphfiltertype"><option value="">${esc(t("graph_filter_type"))}</option>
+        ${types.map((ty) => `<option value="${esc(ty)}">${esc(ty)}</option>`).join("")}</select>
+      <select id="graphfilterconf"><option value="">${esc(t("graph_filter_conf"))}</option>
+        ${["επιβεβαιωμένο", "πιθανό", "ανεπιβεβαίωτο"].map((c) =>
+          `<option value="${c}">${esc(confidenceLabel(c))}</option>`).join("")}</select>
+      <label class="checkrow"><input type="checkbox" id="graphonlyconnected">
+        ${esc(t("graph_only_connected"))}</label>
+      <button type="button" id="graphfit">${esc(t("graph_fit"))}</button>
+      <button type="button" id="graphexportsvg">${esc(t("graph_export_svg"))}</button>
+      <button type="button" id="graphexportpng">${esc(t("graph_export_png"))}</button>
+      <span class="badge">${esc(t("corr_title"))}: ${g.correlations_count || 0}</span>
+    </div>
     <div class="graph-toggle row" role="group">
       <button type="button" data-graphview="list" class="${mobile ? "primary" : ""}">${esc(t("graph_view_list"))}</button>
       <button type="button" data-graphview="graph" class="${mobile ? "" : "primary"}">${esc(t("graph_view_graph"))}</button>
     </div>
-    <div class="graph-list ${mobile ? "" : "hidden"}">${entityList}${relations}</div>
-    <div class="graph-svg ${mobile ? "hidden" : ""}">
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${edges}${nodes}</svg>
-      <p class="muted">${Object.entries(TYPE_COLORS).map(([t, c]) =>
-        `<span style="color:${c}">●</span> ${t}`).join(" · ")}</p>
-    </div>`;
+    <div id="graphbody"></div>
+    <div id="graphcentral"></div>`;
+  const renderBody = () => {
+    const q = $("graphsearch").value.trim().toLowerCase();
+    const ftype = $("graphfiltertype").value;
+    const fconf = $("graphfilterconf").value;
+    const onlyConn = $("graphonlyconnected").checked;
+    let nodes = g.nodes.filter((n) =>
+      (!q || n.value.toLowerCase().includes(q) || n.id.toLowerCase().includes(q)) &&
+      (!ftype || n.type === ftype) && (!onlyConn || (n.degree || 0) > 0));
+    let edges = g.edges.filter((e) =>
+      nodes.some((n) => n.id === e.source) && nodes.some((n) => n.id === e.target));
+    if (fconf) {
+      edges = edges.filter((e) => e.manual &&
+        confidenceCanonical(e.confidence) === fconf);
+      const keep = new Set(edges.flatMap((e) => [e.source, e.target]));
+      nodes = nodes.filter((n) => keep.has(n.id));
+    }
+    const W = 820, H = Math.max(360, nodes.length * 34), cx = W / 2, cy = H / 2;
+    const R = Math.max(60, Math.min(cx, cy) - 90);
+    const pos = {};
+    nodes.forEach((n, i) => {
+      const a = (2 * Math.PI * i) / Math.max(1, nodes.length) - Math.PI / 2;
+      pos[n.id] = nodes.length === 1 ? [cx, cy] : [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+    });
+    const byId = {}; g.nodes.forEach((n) => { byId[n.id] = n; });
+    const entityList = nodes.map((n) => `
+      <button type="button" class="entityitem" data-node="${esc(n.id)}">
+        <span class="entitydot" style="background:${TYPE_COLORS[n.type] || "#888"}"></span>
+        <span class="entitymain"><b>${esc(n.value)}</b>
+        ${graphNewNodeIds.has(n.id) ? `<span class="badge newnode">${esc(t("graph_new_node"))}</span>` : ""}
+        <span class="meta">${esc(n.type)} · ${esc(t("graph_degree"))} ${n.degree || 0}${n.bridge ? " · " + esc(t("graph_bridge")) : ""} · ${esc(t("case_investigations_count", { count: (n.investigations || []).length }))}</span></span>
+      </button>`).join("");
+    const relations = edges.length ? `<h3>${esc(t("graph_relations"))}</h3>` + edges.map((e) =>
+      `<div class="pivotitem"><b>${esc(byId[e.source] ? byId[e.source].value : e.source)}</b>
+       <span class="muted">— ${esc(relationLabel(e.relation || ""))} →</span>
+       <b>${esc(byId[e.target] ? byId[e.target].value : e.target)}</b>
+       ${e.manual ? `<span class="badge">${esc(confidenceLabel(e.confidence))}</span>` : ""}</div>`).join("") : "";
+    const listFirst = box.querySelector("[data-graphview='list']").classList.contains("primary");
+    $("graphbody").innerHTML = `
+      <div class="graph-list ${listFirst ? "" : "hidden"}">${entityList}${relations}</div>
+      <div class="graph-svg ${listFirst ? "hidden" : ""}">
+        ${graphSvgMarkup(g, nodes, edges, W, H, pos)}
+        <p class="muted">${Object.entries(TYPE_COLORS).map(([ty, c]) =>
+          `<span style="color:${c}">●</span> ${ty}`).join(" · ")}</p>
+      </div>`;
+    $("graphbody").querySelectorAll("[data-node]").forEach((el) => {
+      let pressTimer = null;
+      const select = () => {
+        selectedGraphNodeId = el.dataset.node; renderGraphDetail();
+        if (window.matchMedia("(max-width: 900px)").matches)
+          $("graphdetail").scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+      el.onclick = select;
+      el.onpointerdown = () => { pressTimer = setTimeout(select, 550); };
+      el.onpointerup = el.onpointerleave = () => clearTimeout(pressTimer);
+    });
+    const svg = $("graphsvg");
+    if (svg) {  // pan + wheel zoom on viewBox
+      let drag = null;
+      svg.onpointerdown = (ev) => {
+        if (ev.target.closest("[data-node]")) return;
+        drag = { x: ev.clientX, y: ev.clientY, vb: svg.viewBox.baseVal };
+        svg.setPointerCapture(ev.pointerId);
+      };
+      svg.onpointermove = (ev) => {
+        if (!drag) return;
+        const scale = drag.vb.width / svg.clientWidth;
+        const vb = { x: drag.vb.x - (ev.clientX - drag.x) * scale,
+                     y: drag.vb.y - (ev.clientY - drag.y) * scale,
+                     width: drag.vb.width, height: drag.vb.height };
+        graphViewBox = `${vb.x} ${vb.y} ${vb.width} ${vb.height}`;
+        svg.setAttribute("viewBox", graphViewBox);
+      };
+      svg.onpointerup = () => { drag = null; };
+      svg.onwheel = (ev) => {
+        ev.preventDefault();
+        const vb = svg.viewBox.baseVal;
+        const factor = ev.deltaY > 0 ? 1.15 : 0.87;
+        const w = Math.min(4000, Math.max(150, vb.width * factor));
+        const h = vb.height * (w / vb.width);
+        graphViewBox = `${vb.x + (vb.width - w) / 2} ${vb.y + (vb.height - h) / 2} ${w} ${h}`;
+        svg.setAttribute("viewBox", graphViewBox);
+      };
+    }
+    $("graphcentral").innerHTML = (g.central || []).length ?
+      `<h3>${esc(t("graph_central"))}</h3>` + g.central.map((c) =>
+        `<div class="pivotitem"><span class="entitydot" style="background:${TYPE_COLORS[c.type] || "#888"}"></span>
+         <b>${esc(c.value)}</b> <span class="muted">${esc(c.type)} · ${esc(t("graph_degree"))} ${c.degree}
+         · centrality ${c.degree_centrality} · betweenness ${c.betweenness}${c.bridge ? " · " + esc(t("graph_bridge")) : ""}</span></div>`).join("") : "";
+  };
+  ["graphsearch", "graphfiltertype", "graphfilterconf", "graphonlyconnected"]
+    .forEach((id) => { $(id).oninput = renderBody; $(id).onchange = renderBody; });
   box.querySelectorAll("[data-graphview]").forEach((btn) => {
     btn.onclick = () => {
-      const list = btn.dataset.graphview === "list";
-      box.querySelector(".graph-list").classList.toggle("hidden", !list);
-      box.querySelector(".graph-svg").classList.toggle("hidden", list);
       box.querySelectorAll("[data-graphview]").forEach((b) =>
         b.classList.toggle("primary", b === btn));
+      renderBody();
     };
   });
-  box.querySelectorAll("[data-node]").forEach((el) => {
-    el.onclick = () => {
-      selectedGraphNodeId = el.dataset.node; renderGraphDetail();
-      if (window.matchMedia("(max-width: 900px)").matches)
-        $("graphdetail").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("graphfit").onclick = () => { graphViewBox = null; renderBody(); };
+  $("graphexportsvg").onclick = () => {
+    const svg = $("graphsvg");
+    if (!svg) return;
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("style", "background:#0b0f14");
+    downloadBlob(new Blob([clone.outerHTML], { type: "image/svg+xml" }),
+      `case-${activeCaseId}-graph.svg`);
+  };
+  $("graphexportpng").onclick = () => {
+    const svg = $("graphsvg");
+    if (!svg) return;
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width * 2; canvas.height = img.height * 2;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#0b0f14"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => downloadBlob(blob, `case-${activeCaseId}-graph.png`));
     };
-  });
+    img.src = "data:image/svg+xml;charset=utf-8," +
+      encodeURIComponent(clone.outerHTML);
+  };
+  renderBody();
   renderGraphDetail();
+  renderLinkList();
 }
 $("addlink").onclick = async () => {
   if (activeCaseId === null) { alert(t("select_case")); return; }
+  const body = {
+    source_entity: $("link_src").value.trim(),
+    target_entity: $("link_dst").value.trim(),
+    relation: $("link_rel").value,
+    confidence: $("link_conf").value,
+    note: $("link_note").value.trim() };
   try {
-    await api(`/api/cases/${activeCaseId}/links`, { method: "POST",
-    body: JSON.stringify({
-      source_entity: $("link_src").value.trim(), target_entity: $("link_dst").value.trim(),
-      relation: $("link_rel").value.trim() || t("link_rel_default") }) });
+    if (editingLinkId) {
+      await api(`/api/cases/${activeCaseId}/links/${editingLinkId}`,
+        { method: "PUT", body: JSON.stringify(body) });
+      editingLinkId = null;
+      $("addlink").textContent = t("link_btn");
+    } else {
+      await api(`/api/cases/${activeCaseId}/links`,
+        { method: "POST", body: JSON.stringify(body) });
+    }
+    $("link_note").value = "";
     loadGraph();
   } catch (e) { alert(e.message); }
 };
@@ -1707,10 +2383,15 @@ $("addnote").onclick = async () => {
 };
 
 /* ------------------------------------------------------------- bulk/image */
+let bulkCancelled = false;
+$("cancelbulk").onclick = () => { bulkCancelled = true; };
 $("runbulk").onclick = async () => {
   const lines = $("bulktext").value.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 50);
   if (!lines.length) return;
+  bulkCancelled = false;
   $("runbulk").disabled = true;
+  $("cancelbulk").classList.remove("hidden");
+  const profile = scanProfile("bulk_profile");
   let done = 0, ok = 0, duplicates = 0;
   const rows = [];
   const render = () => {
@@ -1720,16 +2401,26 @@ $("runbulk").onclick = async () => {
   };
   render();
   for (const line of lines) {
+    if (bulkCancelled) {
+      rows.push(`<div class="invitem" style="cursor:default">⏹ ${esc(t("bulk_cancelled"))}</div>`);
+      render();
+      break;
+    }
     const parts = line.split(",");
     const target = parts[0].trim();
     const type = parts.length > 1 ? parts[parts.length - 1].trim() : null;
     try {
       const inv = await api("/api/investigate", { method: "POST",
     body: JSON.stringify({
-        target, type: type || null, case_id: activeCaseId, lang }) });
+        target, type: type || null, case_id: activeCaseId, lang, profile }) });
       ok += 1;
+      const scan = inv.result.scan || {};
       rows.push(`<div class="invitem" style="cursor:default">✓ ${esc(target)}
-        <span class="badge">${esc(inv.type)}</span> <span class="muted">${esc(inv.result.summary || "")}</span>
+        <span class="badge">${esc(inv.type)}</span> <span class="badge">${esc(scan.profile || profile)}</span>
+        <span class="muted">${esc(inv.result.summary || "")}</span>
+        <div class="muted">${esc(t("bulk_modules", {
+          used: (scan.modules_used || []).length,
+          skipped: (scan.modules_skipped || []).length }))}</div>
         ${(inv.seen_before || []).length ? `<div class="seenbefore">${esc(t("bulk_seen_before", { count: inv.seen_before.length }))}</div>` : ""}</div>`);
     } catch (e) {
       if (e.status === 409) {
@@ -1745,6 +2436,7 @@ $("runbulk").onclick = async () => {
   }
   await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadRecent();
   $("runbulk").disabled = false;
+  $("cancelbulk").classList.add("hidden");
 };
 $("runimage").onclick = async () => {
   const file = $("imagefile").files[0];
@@ -1835,7 +2527,7 @@ $("runcapture").onclick = async () => {
     const ev = await api("/api/capture", { method: "POST",
     body: JSON.stringify({
       url: $("captureurl").value, case_id: activeCaseId,
-      note: $("capturenote").value, lang }) });
+      note: $("capturenote").value, lang, profile: scanProfile() }) });
     $("captureresult").innerHTML = renderEvidence(ev);
     bindEvidenceActions($("captureresult"));
     loadEvidence(); loadPivots(); loadGraph(); loadTimeline(); loadCases();
@@ -1959,3 +2651,295 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/") { e.preventDefault(); $("target").focus(); $("target").select(); }
   if (e.key === "?") { alert(t("shortcuts_help")); }
 });
+
+/* ------------------------------------------- Sprint 9: guide/notifications */
+let guideCache = null;
+let guideSection = "";
+
+function guideBlockHtml(block) {
+  const c = block.content;
+  if (block.type === "p") return `<p>${esc(c)}</p>`;
+  if (block.type === "warn") return `<div class="caveat">⚠️ ${esc(c)}</div>`;
+  if (block.type === "tip") return `<div class="quick-banner">💡 ${esc(c)}</div>`;
+  if (block.type === "ul") return `<ul>${c.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
+  if (block.type === "steps") return `<ol>${c.map((i) => `<li>${esc(i)}</li>`).join("")}</ol>`;
+  if (block.type === "links") return `<ul class="report-links">${c.map((l) =>
+    `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a></li>`).join("")}</ul>`;
+  if (block.type === "table") {
+    const [head, ...rows] = c;
+    return `<div class="guide-table-wrap"><table class="guide-table"><thead><tr>${
+      head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${
+      rows.map((r) => `<tr>${r.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")
+      }</tbody></table></div>`;
+  }
+  return "";
+}
+
+function renderGuide(filter = "") {
+  if (!guideCache) return;
+  const q = filter.trim().toLowerCase();
+  const sections = guideCache.sections.filter((sec) => {
+    if (!q) return true;
+    const hay = (sec.title + " " + JSON.stringify(sec.blocks)).toLowerCase();
+    return hay.includes(q);
+  });
+  $("guidetoc").innerHTML = `<h3>${esc(t("guide_contents"))}</h3>` +
+    sections.map((sec) => `<a href="#guide/${esc(sec.id)}" data-guide-link="${esc(sec.id)}">${esc(sec.title)}</a>`).join("");
+  $("guidebody").innerHTML = sections.length ? sections.map((sec) => `
+    <details class="guide-section" id="guide-${esc(sec.id)}" ${q || sec.id === guideSection || sec.id === "welcome" ? "open" : ""}>
+      <summary>${esc(sec.title)}</summary>
+      <div class="guide-section-body">${sec.blocks.map(guideBlockHtml).join("")}</div>
+    </details>`).join("")
+    : `<p class="muted">${esc(t("guide_no_results"))}</p>`;
+  $("guidetoc").querySelectorAll("[data-guide-link]").forEach((a) => {
+    a.onclick = (e) => {
+      e.preventDefault();
+      guideSection = a.dataset.guideLink;
+      history.replaceState(null, "", `#guide/${guideSection}`);
+      const el = $(`guide-${guideSection}`);
+      if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    };
+  });
+}
+
+async function openGuide(sectionId = "") {
+  guideSection = sectionId || guideSection;
+  $("guidepanel").classList.remove("hidden");
+  document.body.classList.add("overlay-open");
+  try {
+    guideCache = await api(`/api/guide?lang=${lang}`);
+    $("guideversion").textContent = t("guide_version",
+      { version: guideCache.version, date: guideCache.date });
+    renderGuide($("guidesearch").value);
+    if (guideSection) {
+      const el = $(`guide-${guideSection}`);
+      if (el) { el.open = true; el.scrollIntoView({ block: "start" }); }
+    }
+  } catch (e) { $("guidebody").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+
+function closeGuide(markSeen) {
+  $("guidepanel").classList.add("hidden");
+  document.body.classList.remove("overlay-open");
+  if (location.hash.startsWith("#guide")) history.replaceState(null, "", location.pathname);
+  if (markSeen) api("/api/guide/seen", { method: "POST" }).catch(() => {});
+}
+
+$("guidebtn").onclick = () => openGuide();
+$("guideclose").onclick = () => closeGuide(true);
+$("guidesearch").addEventListener("input", (e) => renderGuide(e.target.value));
+$("guideprint").onclick = () => {
+  document.querySelectorAll(".guide-section").forEach((d) => { d.open = true; });
+  document.body.classList.add("printing-guide");
+  window.print();
+  setTimeout(() => document.body.classList.remove("printing-guide"), 500);
+};
+$("welcomestart").onclick = () => {
+  $("welcomepanel").classList.add("hidden");
+  openGuide("welcome");
+};
+$("welcomelater").onclick = () => $("welcomepanel").classList.add("hidden");
+$("welcomedont").onclick = async () => {
+  $("welcomepanel").classList.add("hidden");
+  try { await api("/api/guide/seen", { method: "POST" }); } catch { /* ignore */ }
+};
+
+async function refreshNotifBadge() {
+  try {
+    const data = await api("/api/notifications?limit=1");
+    const badge = $("notifbadge");
+    badge.textContent = data.unread > 99 ? "99+" : String(data.unread);
+    badge.classList.toggle("hidden", !data.unread);
+  } catch { /* not logged in */ }
+}
+
+async function loadNotifications() {
+  const data = await api("/api/notifications?limit=100");
+  const badge = $("notifbadge");
+  badge.textContent = data.unread > 99 ? "99+" : String(data.unread);
+  badge.classList.toggle("hidden", !data.unread);
+  $("notiflist").innerHTML = data.notifications.length
+    ? data.notifications.map((n) => `
+      <div class="notifitem ${n.is_read ? "" : "unread"}" data-notif="${n.id}"
+           data-inv="${n.investigation_id || ""}" data-case="${n.case_id || ""}">
+        <div><b>${esc(lang === "en" ? n.title_en : n.title_el)}</b>
+          <span class="badge ${n.severity === "high" ? "possible" : ""}">${esc(t(n.severity === "high" ? "notif_sev_high" : "notif_sev_normal"))}</span>
+          ${n.is_read ? "" : `<span class="badge found">${esc(t("notif_unread"))}</span>`}</div>
+        <div class="muted">${esc(lang === "en" ? n.summary_en : n.summary_el)}</div>
+        <div class="meta muted">${esc(n.target || "")} · ${esc(n.created_at)}</div>
+      </div>`).join("")
+    : `<p class="muted">${esc(t("notif_none"))}</p>`;
+  $("notiflist").querySelectorAll("[data-notif]").forEach((el) => {
+    el.onclick = async () => {
+      try { await api(`/api/notifications/${el.dataset.notif}/read`, { method: "POST" }); } catch { /* ignore */ }
+      $("notifpanel").classList.add("hidden");
+      document.body.classList.remove("overlay-open");
+      refreshNotifBadge();
+      if (el.dataset.case) {
+        activeCaseId = Number(el.dataset.case);
+        await loadCases(); await refreshCaseViews(casesCache);
+      }
+      if (el.dataset.inv) await openInvestigation(Number(el.dataset.inv));
+    };
+  });
+}
+
+$("notifbtn").onclick = async () => {
+  $("notifpanel").classList.remove("hidden");
+  document.body.classList.add("overlay-open");
+  try { await loadNotifications(); } catch (e) { $("notiflist").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+};
+$("notifclose").onclick = () => {
+  $("notifpanel").classList.add("hidden");
+  document.body.classList.remove("overlay-open");
+};
+$("notifreadall").onclick = async () => {
+  try { await api("/api/notifications/read-all", { method: "POST" }); await loadNotifications(); }
+  catch (e) { alert(e.message); }
+};
+setInterval(() => { if (!$("app").classList.contains("hidden")) refreshNotifBadge(); }, 120000);
+
+async function loadDashboard() {
+  const box = $("dashboardbox");
+  if (!box || $("app").classList.contains("hidden")) return;
+  try {
+    const d = await api("/api/dashboard");
+    const changes = d.changes.length ? d.changes.map((c) => `
+      <div class="invitem" data-dash-inv="${c.investigation_id}" data-dash-case="${c.case_id || ""}">
+        <b>${esc(c.inv_type)}: ${esc(c.target)}</b>
+        <span class="badge possible">${esc(c.summary)}</span>
+        <div class="meta">${esc(c.case_title || t("no_case"))} · ${esc(c.checked_at)}</div>
+      </div>`).join("")
+      : `<p class="muted">${esc(t("dashboard_no_changes"))}</p>`;
+    const corr = d.pending_correlations.length ? d.pending_correlations.map((c) => `
+      <div class="invitem" data-dash-case="${c.case_id}"><b>${esc(c.case_title)}</b>
+        <div class="meta">${esc(t("dashboard_corr_count", { count: c.count, confirmed: c.confirmed }))}</div></div>`).join("")
+      : `<p class="muted">${esc(t("dashboard_no_corr"))}</p>`;
+    box.innerHTML = `
+      <h3>${esc(t("dashboard_changes"))}</h3>${changes}
+      <h3>${esc(t("dashboard_corr"))}</h3>${corr}
+      <h3>${esc(t("dashboard_recent_cases"))}</h3>
+      ${d.recent_cases.length ? d.recent_cases.map((c) => `
+        <div class="invitem" data-dash-case="${c.id}"><b>${esc(c.title)}</b>
+        <span class="badge">${esc(caseStatusLabel(c.status))}</span>
+        <div class="meta">${esc(t("case_investigations_count", { count: c.investigation_count }))}</div></div>`).join("")
+        : `<p class="muted">${esc(t("no_case"))}</p>`}
+      <h3>${esc(t("dashboard_recent_invs"))}</h3>
+      ${d.recent_investigations.length ? d.recent_investigations.map((i) => `
+        <div class="invitem" data-dash-inv="${i.id}" data-dash-case="${i.case_id || ""}">
+        <b>${esc(i.type)}: ${esc(i.target)}</b>
+        <div class="meta">${esc(i.case_title || t("no_case"))} · ${esc(i.created_at)}</div></div>`).join("") : ""}`;
+    box.querySelectorAll("[data-dash-inv], [data-dash-case]").forEach((el) => {
+      el.onclick = async () => {
+        if (el.dataset.dashCase) {
+          activeCaseId = Number(el.dataset.dashCase);
+          await loadCases(); await refreshCaseViews(casesCache);
+        }
+        if (el.dataset.dashInv) await openInvestigation(Number(el.dataset.dashInv));
+      };
+    });
+  } catch { /* dashboard is best-effort */ }
+}
+
+async function loadMonitoring(canEdit) {
+  try {
+    const m = await api("/api/settings/monitoring");
+    const last = m.last_cycle_at || t("mon_never");
+    const next = m.next_cycle_at || "—";
+    const result = m.last_result && m.last_result.checked !== undefined
+      ? `<div class="muted">${esc(t("mon_result", m.last_result))}</div>` : "";
+    $("monitoringbox").innerHTML = `
+      <h3>${esc(t("mon_title"))}</h3>
+      <div class="muted">${esc(t("mon_watched", { count: m.watched_count }))} ·
+        ${esc(t("mon_last", { value: last }))} · ${esc(t("mon_next", { value: next }))}</div>
+      ${result}
+      ${m.last_error ? `<div class="error">${esc(t("mon_error", { value: m.last_error }))}</div>` : ""}
+      ${canEdit ? `
+      <label class="modtoggle"><input type="checkbox" id="mon_enabled" ${m.enabled ? "checked" : ""}>
+        <span>${esc(t("mon_enabled"))}</span></label>
+      <div class="row">
+        <label>${esc(t("mon_interval"))}
+          <select id="mon_interval">${m.intervals.map((h) =>
+            `<option value="${h}" ${h === m.interval_hours ? "selected" : ""}>${h}h</option>`).join("")}</select></label>
+        <label>${esc(t("mon_max"))}
+          <input id="mon_max" type="number" min="1" max="200" value="${m.max_per_cycle}"></label>
+      </div>
+      <div class="row">
+        <button id="mon_save" class="primary">${esc(t("mon_save"))}</button>
+        <button id="mon_run">${esc(t("mon_run_now"))}</button>
+      </div>` : `<p class="muted">${esc(t("module_readonly"))}</p>`}`;
+    if (canEdit) {
+      $("mon_save").onclick = async () => {
+        try {
+          await api("/api/settings/monitoring", { method: "PUT", body: JSON.stringify({
+            enabled: $("mon_enabled").checked,
+            interval_hours: Number($("mon_interval").value),
+            max_per_cycle: Number($("mon_max").value) }) });
+          $("settingsmsg").textContent = t("mon_saved");
+          loadSettings();
+        } catch (e) { alert(e.message); }
+      };
+      $("mon_run").onclick = async () => {
+        $("mon_run").disabled = true;
+        $("settingsmsg").textContent = t("mon_running");
+        try {
+          const r = await api("/api/settings/monitoring/run-now", { method: "POST" });
+          $("settingsmsg").textContent = r.skipped ? r.skipped : t("mon_result", r);
+          refreshNotifBadge(); loadDashboard(); loadSettings();
+        } catch (e) { alert(e.message); }
+        $("mon_run").disabled = false;
+      };
+      await loadSmtp();
+    } else {
+      $("smtpbox").innerHTML = "";
+    }
+  } catch { /* not logged in yet */ }
+}
+
+async function loadSmtp() {
+  const s = await api("/api/settings/smtp");
+  const field = (id, label, value, type = "text") => `
+    <label>${esc(t(label))}<input id="${id}" type="${type}" autocomplete="off"
+      value="${esc(value || "")}"></label>`;
+  $("smtpbox").innerHTML = `
+    <h3>${esc(t("smtp_title"))}</h3>
+    <p class="muted">${esc(t("smtp_intro"))}</p>
+    ${s.password_configured ? `<span class="badge found">${esc(t("smtp_pass_set"))} · ${esc(s.password_masked)}</span>` : ""}
+    <label class="modtoggle"><input type="checkbox" id="smtp_enabled" ${s.enabled ? "checked" : ""}>
+      <span>${esc(t("smtp_enabled"))}</span></label>
+    ${field("smtp_host", "smtp_host", s.host)}
+    <div class="row">
+      <label>${esc(t("smtp_port"))}<input id="smtp_port" type="number" min="1" max="65535" value="${s.port}"></label>
+      <label class="modtoggle"><input type="checkbox" id="smtp_tls" ${s.use_tls ? "checked" : ""}>
+        <span>${esc(t("smtp_tls"))}</span></label>
+    </div>
+    ${field("smtp_user", "smtp_user", s.username)}
+    ${field("smtp_pass", "smtp_pass", "", "password")}
+    ${field("smtp_from", "smtp_from", s.from_addr)}
+    ${field("smtp_to", "smtp_to", s.to_addr)}
+    ${field("smtp_app_url", "smtp_app_url", s.app_url)}
+    <div class="row">
+      <button id="smtp_save" class="primary">${esc(t("smtp_save"))}</button>
+      <button id="smtp_test">${esc(t("smtp_test"))}</button>
+    </div>
+    <div class="muted" id="smtpmsg"></div>`;
+  $("smtp_save").onclick = async () => {
+    try {
+      await api("/api/settings/smtp", { method: "PUT", body: JSON.stringify({
+        enabled: $("smtp_enabled").checked, host: $("smtp_host").value,
+        port: Number($("smtp_port").value), username: $("smtp_user").value,
+        password: $("smtp_pass").value, from_addr: $("smtp_from").value,
+        to_addr: $("smtp_to").value, use_tls: $("smtp_tls").checked,
+        app_url: $("smtp_app_url").value }) });
+      $("smtp_pass").value = "";
+      $("settingsmsg").textContent = t("smtp_saved");
+      loadSettings();
+    } catch (e) { $("smtpmsg").textContent = e.message; }
+  };
+  $("smtp_test").onclick = async () => {
+    try {
+      const r = await api("/api/settings/smtp/test", { method: "POST" });
+      $("smtpmsg").textContent = r.message;
+    } catch (e) { $("smtpmsg").textContent = e.message; }
+  };
+}

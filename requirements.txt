@@ -8,3 +8,5 @@ phonenumbers==8.13.52
 Pillow==11.0.0
 reportlab==4.2.5
 python-multipart==0.0.20
+# Fernet encryption for stored API keys (stdlib fallback if absent)
+cryptography>=42.0

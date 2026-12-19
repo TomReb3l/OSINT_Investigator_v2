@@ -20,6 +20,7 @@ from urllib.parse import quote
 
 import httpx
 
+from . import modules
 from .paths import VERSION, http_client_kwargs
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -244,6 +245,8 @@ def _fmt_date8(value: str) -> str:
 
 async def _rdw_lookup(plate: str) -> tuple[list[dict], list[str]]:
     """RDW open data; returns (items, caveats). Never raises."""
+    if not modules.allowed("plate_official"):
+        return [], []
     url = "https://opendata.rdw.nl/resource/m9d7-ebf2.json"
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
@@ -288,6 +291,7 @@ async def _rdw_lookup(plate: str) -> tuple[list[dict], list[str]]:
 
 
 async def lookup_plate(target: str, country: str | None = None) -> dict:
+    modules.allowed("plate_official")
     parsed = normalize_plate(target, country)
     cc, plate, display = parsed["country"], parsed["plate"], parsed["display"]
     fmt, fmt_label = FORMATS.get(cc, (None, "—"))
@@ -448,6 +452,18 @@ async def lookup_vin(target: str) -> dict:
         "τεχνικά χαρακτηριστικά κατασκευαστή.",
     ]
     sources = ["Ανάλυση VIN (τοπικά)"]
+    if not modules.allowed("vin_decode"):
+        items.append({"label": "NHTSA vPIC", "status": "unknown",
+                      "value": "Παραλείφθηκε — module απενεργοποιημένο/εκτός προφίλ"})
+        return {
+            "target": vin, "type": "vin",
+            "summary": f"VIN {vin[:3]}…{vin[-4:]}",
+            "sections": [{"title": "Ανάλυση VIN", "items": items, "links": [
+                {"label": "NHTSA vPIC — αποκωδικοποίηση VIN",
+                 "url": "https://vpic.nhtsa.dot.gov/decoder/"}]}],
+            "caveats": caveats, "sources": sources,
+            "entities": [{"type": "vin", "value": vin}],
+        }
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
                                      **http_client_kwargs()) as client:

@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 import httpx
 
+from . import modules
 from .paths import VERSION, http_client_kwargs
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -251,10 +252,13 @@ async def lookup_person(target: str) -> dict:
              f"https://www.google.com/search?tbm=nws&q={qq}"),
         ])
     # Diavgeia live (public decisions may mention the person).
-    from .registry import diavgeia_items
-    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
-                                 headers=UA, **http_client_kwargs()) as client:
-        dia_items = await diavgeia_items(client, name, caveats)
+    modules.allowed("person_search")
+    dia_items = []
+    if modules.allowed("diavgeia"):
+        from .registry import diavgeia_items
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
+                                     headers=UA, **http_client_kwargs()) as client:
+            dia_items = await diavgeia_items(client, name, caveats)
     greek_links = _search_links([
         ("Διαύγεια — αναζήτηση ονόματος",
          f"https://diavgeia.gov.gr/search?query={quote(name)}"),
@@ -298,6 +302,8 @@ def _bio_links(text: str) -> list[str]:
 
 
 async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list[dict], list[dict]]:
+    if not modules.allowed("profile_apis"):
+        return [], []
     """Public-API profile metadata: Bluesky, Mastodon, Chess.com, Roblox,
     Telegram preview. Returns (items, extra entities from bio links)."""
     items: list[dict] = []
@@ -533,6 +539,8 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
     items: list[dict] = []
     entities: list[dict] = []
     sources: list[str] = []
+    if not modules.allowed("email_social"):
+        return [], [], []
     async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
                                  **http_client_kwargs()) as client:
         async def github():

@@ -25,7 +25,11 @@ METHODOLOGY = (
     "Κάθε εύρημα φέρει βαθμό βεβαιότητας (επιβεβαιωμένο / πιθανό / ανεπιβεβαίωτο) και hash "
     "SHA-256 του αποθηκευμένου αποτελέσματος για έλεγχο ακεραιότητας (chain of custody). "
     "Οι καταγραφές web διατηρούν HTML, κείμενο και screenshot της σελίδας όπως εμφανίστηκε "
-    "τη στιγμή της καταγραφής (UTC), το καθένα με δικό του SHA-256 και manifest hash."
+    "τη στιγμή της καταγραφής (UTC), το καθένα με δικό του SHA-256 και manifest hash. "
+    "Για κάθε έρευνα καταγράφονται το προφίλ σάρωσης (γρήγορο/πλήρες/παθητικό) και τα "
+    "modules που χρησιμοποιήθηκαν ή παραλείφθηκαν και γιατί (απενεργοποιημένα από "
+    "διαχειριστή, εκτός προφίλ ή χωρίς API key). Τα API keys δεν περιλαμβάνονται "
+    "ποτέ σε αναφορές."
 )
 
 
@@ -61,7 +65,26 @@ def _inv_lines(inv: dict, lang: str = "el") -> list[str]:
         lines.append(_t("    ! Επιφύλαξη:", lang) + f" {caveat}")
     if inv.get("sources"):
         lines.append(_t("    Πηγές:", lang) + f" {', '.join(inv['sources'])}")
+    lines += _scan_lines(inv, lang)
     return lines
+
+
+def _scan_lines(inv: dict, lang: str = "el") -> list[str]:
+    """Scan profile + modules used/skipped (never any API key)."""
+    scan = (inv.get("result") or {}).get("scan") or {}
+    if not scan:
+        return []
+    used = ", ".join(m.get("name", m.get("id", ""))
+                     for m in scan.get("modules_used", [])) or "—"
+    skipped = "; ".join(
+        f"{m.get('name', m.get('id', ''))}: {m.get('reason_label', m.get('reason', ''))}"
+        for m in scan.get("modules_skipped", [])) or _t("Κανένα", lang)
+    return [
+        _t("    Προφίλ σάρωσης:", lang)
+        + f" {scan.get('profile_name', '')} ({scan.get('profile', '')})",
+        _t("    Modules που χρησιμοποιήθηκαν:", lang) + f" {used}",
+        _t("    Modules που παραλείφθηκαν:", lang) + f" {skipped}",
+    ]
 
 
 def _evidence_lines(ev: dict, lang: str = "el") -> list[str]:
@@ -160,7 +183,8 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
           <p>{e(result.get('summary', ''))}</p>
           {sections}
           {f'<p><b>{e(_t("Επιφυλάξεις", lang))}:</b></p><ul>{caveats}</ul>' if caveats else ''}
-          <p class="meta">{e(_t('Πηγές', lang))}: {e(', '.join(inv.get('sources', [])))}</p>
+          <p class="meta">{e(_t('Πηγές', lang))}: {e(', '.join(inv.get('sources', [])))}<br>
+          {e(' · '.join(line.strip() for line in _scan_lines(inv, lang)))}</p>
         </section>"""
     evidence = evidence or []
     evidence_html = ""
@@ -400,7 +424,10 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
                  redacted: bool = False, integrity: dict | None = None,
                  checklist: list | None = None,
                  watch_checks: list | None = None,
-                 entities: list | None = None) -> str:
+                 entities: list | None = None,
+                 correlations: list | None = None,
+                 manual_links: list | None = None,
+                 central: list | None = None) -> str:
     """Print-ready case dossier (Sprint 6): cover, contents, executive
     summary, key findings, entities, timeline, annexes, evidence inventory,
     watch history, integrity, audit, methodology, declaration."""
@@ -536,8 +563,46 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
     notes_html = "".join(
         f"<li>[{e(n['created_at'])}] <b>{R(n['author'])}</b>: {R(n['body'])}</li>"
         for n in notes) or "<li>—</li>"
+
+    corr_rows = ""
+    for corr in correlations or []:
+        ents = ", ".join(f"{en.get('type')}: {en.get('value')}"
+                         for en in corr.get("entities", []))
+        expl = corr.get("explanation_en") if lang == "en" else corr.get("explanation_el")
+        corr_rows += (
+            f"<tr><td>{R(corr.get('kind', ''))}</td><td>{R(ents)}</td>"
+            f"<td>{e(i18n.display_confidence(corr.get('confidence', ''), lang))}</td>"
+            f"<td>{R(expl or '')}</td>"
+            f"<td>{e(', '.join('#' + str(i) for i in corr.get('investigation_ids', [])))}</td></tr>")
+    link_rows = "".join(
+        f"<tr><td>{R(l.get('source_entity', ''))}</td>"
+        f"<td>{R(_t(l.get('relation', ''), lang))}</td>"
+        f"<td>{R(l.get('target_entity', ''))}</td>"
+        f"<td>{e(i18n.display_confidence(l.get('confidence', ''), lang))}</td>"
+        f"<td>{R(l.get('note', ''))}</td>"
+        f"<td>{R(l.get('created_by', ''))} · {e(l.get('created_at', ''))} UTC</td></tr>"
+        for l in manual_links or [])
+    central_rows = "".join(
+        f"<tr><td>{R(c.get('type', ''))}: {R(c.get('value', ''))}</td>"
+        f"<td>{e(str(c.get('degree', 0)))}</td><td>{e(str(c.get('degree_centrality', 0)))}</td>"
+        f"<td>{e(str(c.get('betweenness', 0)))}</td>"
+        f"<td>{e(_t('Ναι', lang) if c.get('bridge') else _t('Όχι', lang))}</td></tr>"
+        for c in central or [])
+    def _sec_table(headers, rows_html, empty_key):
+        if not rows_html:
+            return f"<p>{e(_t(empty_key, lang))}</p>"
+        th = "".join(f"<th>{e(_t(h, lang))}</th>" for h in headers)
+        return f"<table><tr>{th}</tr>{rows_html}</table>"
+    sprint7_html = (
+        f"<h2>{e(_t('Συσχετίσεις', lang))} ({len(correlations or [])})</h2>"
+        f"<p class=\"meta\">{e(_t('Οι συσχετίσεις είναι παρατηρήσεις, όχι συμπεράσματα ταυτότητας. «Επιβεβαιωμένο» σημαίνει μόνο ακριβή ταύτιση κανονικοποιημένης τιμής/hash.', lang))}</p>"
+        + _sec_table(["Τύπος", "Οντότητες", "Βεβαιότητα", "Εξήγηση", "Έρευνες"], corr_rows, "Καμία συσχέτιση.")
+        + f"<h2>{e(_t('Χειροκίνητες σχέσεις', lang))} ({len(manual_links or [])})</h2>"
+        + _sec_table(["Από", "Σχέση", "Προς", "Βεβαιότητα", "Σημείωση", "Δημιουργός"], link_rows, "Καμία χειροκίνητη σχέση.")
+        + f"<h2>{e(_t('Κεντρικές οντότητες', lang))}</h2>"
+        + _sec_table(["Οντότητα", "Βαθμός", "Κεντρικότητα βαθμού", "Betweenness", "Γέφυρα"], central_rows, "Καμία οντότητα."))
     toc = [
-        "Εκτελεστική σύνοψη", "Βασικά ευρήματα", "Οντότητες", "Χρονολόγιο",
+        "Εκτελεστική σύνοψη", "Βασικά ευρήματα", "Οντότητες", "Συσχετίσεις", "Χειροκίνητες σχέσεις", "Κεντρικές οντότητες", "Χρονολόγιο",
         "Παραρτήματα ερευνών", "Απογραφή αποδεικτικού υλικού",
         "Χειροκίνητοι έλεγχοι (foritotita.gr / OpenCar)", "Παρακολούθηση αλλαγών",
         "Έλεγχος ακεραιότητας", "Λίστα πληρότητας", "Σημειώσεις",
@@ -585,6 +650,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
 <table><tr><th>{e(_t('Έρευνα', lang))}</th><th>{e(_t('Εύρημα', lang))}</th><th>{e(_t('Βεβαιότητα', lang))}</th></tr>{findings_rows}</table>
 <h2>{e(_t('Οντότητες', lang))}</h2>
 <table><tr><th>{e(_t('Τύπος', lang))}</th><th>{e(_t('Τιμή', lang))}</th></tr>{entity_rows}</table>
+{sprint7_html}
 <h2>{e(_t('Χρονολόγιο', lang))}</h2>
 <table><tr><th>{e(_t('Χρόνος (UTC)', lang))}</th><th>{e(_t('Γεγονός', lang))}</th></tr>{timeline_rows}</table>
 <h2>{e(_t('Παραρτήματα ερευνών', lang))} ({len(investigations)})</h2>
