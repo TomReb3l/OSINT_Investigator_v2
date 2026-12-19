@@ -1,0 +1,172 @@
+name: Build local executables
+
+# Unified builds for the investigator's computer: Windows + macOS + Linux.
+# - Manual run (workflow_dispatch): three artifacts, each smoke-tested.
+# - Tag v* (e.g. v2.13.0): same builds + GitHub Release with the three
+#   archives and a combined SHA256SUMS.
+# Binaries are unsigned: Windows SmartScreen / macOS Gatekeeper will warn
+# on first launch (see BUILD.md). Verify SHA-256 before distributing.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            key: windows
+            archive: OSINT-Investigator-v2.13.0-windows.zip
+            binary: dist/OSINT-Investigator.exe
+          - os: macos-latest
+            key: macos
+            archive: OSINT-Investigator-v2.13.0-macos.zip
+            binary: dist/OSINT-Investigator
+          - os: ubuntu-latest
+            key: linux
+            archive: OSINT-Investigator-v2.13.0-linux.tar.gz
+            binary: dist/OSINT-Investigator
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-capture.txt
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          # Core + Playwright package (no Chromium download: locally an
+          # installed Chrome/Edge is used for screenshots).
+          python -m pip install -r requirements-capture.txt
+          python -m pip install pyinstaller==6.11.1
+
+      - name: Run tests
+        shell: bash
+        env:
+          MONITORING_SCHEDULER: "false"
+        run: python -m unittest discover -s tests
+
+      - name: Build executable
+        shell: bash
+        run: python -m PyInstaller --clean --noconfirm osint-investigator.spec
+
+      - name: Smoke test (health endpoint)
+        shell: bash
+        env:
+          DATA_DIR: ${{ runner.temp }}/osint-smoke-data
+        run: |
+          "${{ matrix.binary }}" --port 3210 --no-browser &
+          APP_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:3210/api/health | tee health.json; then
+              echo
+              grep -q '"version":"2.13.0"' health.json || grep -q '"version": "2.13.0"' health.json
+              echo "Smoke test OK"
+              kill $APP_PID || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Application did not answer /api/health"
+          kill $APP_PID || true
+          exit 1
+
+      - name: Package archive + checksum
+        shell: bash
+        run: |
+          cd dist
+          if [ "${{ matrix.key }}" = "windows" ]; then
+            python -c "import zipfile; z=zipfile.ZipFile('${{ matrix.archive }}','w',zipfile.ZIP_DEFLATED); z.write('OSINT-Investigator.exe'); z.close()"
+          elif [ "${{ matrix.key }}" = "macos" ]; then
+            python - <<'EOF'
+          import zipfile
+          from pathlib import Path
+          archive = "${{ matrix.archive }}"
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+              app = Path("OSINT-Investigator.app")
+              if app.exists():
+                  for p in sorted(app.rglob("*")):
+                      if p.is_file() or p.is_symlink():
+                          z.write(p, p)
+              if Path("OSINT-Investigator").exists():
+                  z.write("OSINT-Investigator")
+          EOF
+          else
+            tar -czf "${{ matrix.archive }}" OSINT-Investigator
+          fi
+          python - <<'EOF'
+          import hashlib
+          from pathlib import Path
+          archive = Path("${{ matrix.archive }}")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          Path("SHA256SUMS").write_text(f"{digest}  {archive.name}\n")
+          print(digest, archive.name)
+          EOF
+          ls -la
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: |
+            dist/${{ matrix.archive }}
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Combine checksums
+        shell: bash
+        run: |
+          cd release-assets
+          # Each build job uploaded its own SHA256SUMS; merge into one file
+          # (download-artifact with merge-multiple keeps the last one, so
+          # recompute from the archives to be safe and complete).
+          sha256sum OSINT-Investigator-v*-windows.zip \
+                    OSINT-Investigator-v*-macos.zip \
+                    OSINT-Investigator-v*-linux.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+          ls -la
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: OSINT Investigator ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            OSINT Investigator ${{ github.ref_name }} — local builds for
+            Windows, macOS and Linux (see README.md / BUILD.md).
+
+            Binaries are unsigned: Windows SmartScreen / macOS Gatekeeper
+            will warn on first launch. Verify your download against
+            SHA256SUMS before running.
+          files: |
+            release-assets/OSINT-Investigator-v*-windows.zip
+            release-assets/OSINT-Investigator-v*-macos.zip
+            release-assets/OSINT-Investigator-v*-linux.tar.gz
+            release-assets/SHA256SUMS
