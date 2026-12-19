@@ -305,24 +305,39 @@ const I18N = {
     graph_view_list: "Λίστα οντοτήτων",
     graph_view_graph: "Γράφημα",
     graph_relations: "Σχέσεις",
-    corr_title: "Συσχετίσεις", corr_none: "Καμία συσχέτιση ακόμη.",
+    corr_title: "Συσχετίσεις",
+    corr_none: "Καμία συσχέτιση ακόμη.",
     corr_note: "Παρατηρήσεις, όχι συμπεράσματα ταυτότητας. «Επιβεβαιωμένο» = ακριβής ταύτιση κανονικοποιημένης τιμής/hash.",
-    corr_filter_all: "Όλες οι βεβαιότητες", corr_evidence: "Αποδεικτικές έρευνες",
+    corr_filter_all: "Όλες οι βεβαιότητες",
+    corr_evidence: "Αποδεικτικές έρευνες",
     corr_cross_case: "μεταξύ υποθέσεων",
-    graph_search: "Αναζήτηση κόμβου…", graph_filter_type: "Όλοι οι τύποι",
-    graph_filter_conf: "Όλες οι βεβαιότητες", graph_only_connected: "Μόνο συνδεδεμένοι",
-    graph_central: "Κεντρικές οντότητες", graph_bridge: "γέφυρα",
-    graph_degree: "βαθμός", graph_export_png: "Εξαγωγή PNG", graph_export_svg: "Εξαγωγή SVG",
-    graph_fit: "Προσαρμογή", graph_new_node: "νέος κόμβος",
-    tf_title: "Transforms", tf_investigate: "🔎 Έρευνα οντότητας",
-    tf_pivots: "↪ Pivots / επόμενα βήματα", tf_cross_case: "🗂 Αναζήτηση σε άλλες υποθέσεις",
-    tf_watch: "👁 Παρακολούθηση (watch)", tf_copy: "⧉ Αντιγραφή τιμής",
-    tf_open: "📄 Άνοιγμα ερευνών", tf_link: "🔗 Χειροκίνητη σχέση",
-    tf_copied: "Αντιγράφηκε ✓", tf_watched: "Μπήκε σε παρακολούθηση ✓",
+    graph_search: "Αναζήτηση κόμβου…",
+    graph_filter_type: "Όλοι οι τύποι",
+    graph_filter_conf: "Όλες οι βεβαιότητες",
+    graph_only_connected: "Μόνο συνδεδεμένοι",
+    graph_central: "Κεντρικές οντότητες",
+    graph_bridge: "γέφυρα",
+    graph_degree: "βαθμός",
+    graph_export_png: "Εξαγωγή PNG",
+    graph_export_svg: "Εξαγωγή SVG",
+    graph_fit: "Προσαρμογή",
+    graph_new_node: "νέος κόμβος",
+    tf_title: "Transforms",
+    tf_investigate: "🔎 Έρευνα οντότητας",
+    tf_pivots: "↪ Pivots / επόμενα βήματα",
+    tf_cross_case: "🗂 Αναζήτηση σε άλλες υποθέσεις",
+    tf_watch: "👁 Παρακολούθηση (watch)",
+    tf_copy: "⧉ Αντιγραφή τιμής",
+    tf_open: "📄 Άνοιγμα ερευνών",
+    tf_link: "🔗 Χειροκίνητη σχέση",
+    tf_copied: "Αντιγράφηκε ✓",
+    tf_watched: "Μπήκε σε παρακολούθηση ✓",
     tf_no_pivots: "Κανένα εκκρεμές pivot για αυτή την οντότητα.",
     tf_no_matches: "Δεν βρέθηκε σε άλλη υπόθεση.",
-    link_note_placeholder: "σημείωση (προαιρετικά)", link_edit: "Επεξεργασία",
-    link_delete: "Διαγραφή", link_save: "Αποθήκευση σχέσης",
+    link_note_placeholder: "σημείωση (προαιρετικά)",
+    link_edit: "Επεξεργασία",
+    link_delete: "Διαγραφή",
+    link_save: "Αποθήκευση σχέσης",
     link_confirm_delete: "Διαγραφή αυτής της χειροκίνητης σχέσης;",
     rel_works: "συνεργάζεται με",
     rel_owner: "ιδιοκτήτης",
@@ -422,20 +437,55 @@ const I18N = {
     smtp_pass_set: "κωδικός ορισμένος",
     admin_temp_password: "Κωδικός (κενό = προσωρινός αυτόματα)",
     admin_account_expiry: "Λήξη λογαριασμού (προαιρετικά)",
+    settings_btn: "⚙️ Ρυθμίσεις",
+    settings_btn_title: "Ρυθμίσεις εφαρμογής",
+    settings_page_title: "⚙️ Ρυθμίσεις",
+    settings_back: "← Επιστροφή στην έρευνα",
+    settings_tab_users: "👥 Χρήστες",
+    settings_tab_modules: "🧩 Modules & API keys",
+    settings_tab_monitoring: "🔔 Monitoring & ειδοποιήσεις",
+    settings_tab_retention: "🗄️ Διατήρηση & καθαρισμός",
+    settings_tab_security: "🔐 Ασφάλεια / κωδικοί",
+    settings_tab_system: "💾 Σύστημα / χώρος",
+    user_search_ph: "Αναζήτηση χρήστη…",
+    user_filter_all_roles: "Όλοι οι ρόλοι",
+    user_filter_all_status: "Όλες οι καταστάσεις",
+    user_action_title: "Ενέργεια σε λογαριασμό",
+    user_action_account: "Λογαριασμός",
+    user_action_label: "Ενέργεια",
+    user_action_run: "Εκτέλεση ενέργειας",
+    user_action_none: "Δεν βρέθηκε λογαριασμός με αυτά τα φίλτρα.",
+    user_action_self_hint: "Δεν μπορείς να απενεργοποιήσεις, διαγράψεις ή υποβιβάσεις τον εαυτό σου.",
+    user_action_last_admin_hint: "Είναι ο τελευταίος ενεργός διαχειριστής και δεν μπορεί να αφαιρεθεί.",
+    user_new_role: "Νέος ρόλος",
+    user_delete_mode_label: "Τι θα γίνει με τα δεδομένα του",
+    user_delete_keep: "Διατήρηση (ορφανά, created_by στο audit)",
+    user_delete_transfer: "Μεταφορά σε άλλον χρήστη",
+    user_delete_data: "Διαγραφή των ερευνών του",
+    user_confirm_username: "Πληκτρολόγησε το username για επιβεβαίωση",
+    system_version: "Έκδοση εφαρμογής",
+    system_user: "Συνδεδεμένος χρήστης",
     admin_users_csv: "Εξαγωγή χρηστών CSV",
     pw_policy_title: "Πολιτική κωδικού",
     pw_min_length: "Ελάχιστο μήκος",
     pw_expiry_days: "Λήξη κωδικού (ημέρες, 0=ποτέ)",
     pw_policy_save: "Αποθήκευση πολιτικής",
     pw_policy_saved: "Πολιτική κωδικού αποθηκεύτηκε ✓",
-    user_status_active: "ενεργός", user_status_disabled: "απενεργοποιημένος",
-    user_status_locked: "κλειδωμένος", user_status_expired: "ληγμένος",
-    user_last_login: "τελευταία σύνδεση", user_sessions: "συνεδρίες",
+    user_status_active: "ενεργός",
+    user_status_disabled: "απενεργοποιημένος",
+    user_status_locked: "κλειδωμένος",
+    user_status_expired: "ληγμένος",
+    user_last_login: "τελευταία σύνδεση",
+    user_sessions: "συνεδρίες",
     user_cases_invs: "{cases} υποθέσεις · {invs} έρευνες",
-    user_reset: "Reset κωδικού", user_disable: "Απενεργοποίηση",
-    user_enable: "Ενεργοποίηση", user_revoke: "Ανάκληση συνεδριών",
-    user_unlock: "Ξεκλείδωμα", user_delete: "Διαγραφή προφίλ",
-    user_history: "Ιστορικό συνδέσεων", user_expiry_btn: "Λήξη λογαριασμού",
+    user_reset: "Reset κωδικού",
+    user_disable: "Απενεργοποίηση",
+    user_enable: "Ενεργοποίηση",
+    user_revoke: "Ανάκληση συνεδριών",
+    user_unlock: "Ξεκλείδωμα",
+    user_delete: "Διαγραφή προφίλ",
+    user_history: "Ιστορικό συνδέσεων",
+    user_expiry_btn: "Λήξη λογαριασμού",
     user_temp_shown: "Προσωρινός κωδικός για {username} (εμφανίζεται μία φορά): {password}",
     user_delete_confirm: "Πληκτρολόγησε το username «{username}» για επιβεβαίωση διαγραφής:",
     user_delete_mode: "Δεδομένα χρήστη: keep=διατήρηση ορφανά, transfer=μεταφορά, delete=διαγραφή ερευνών του. Γράψε μία επιλογή:",
@@ -452,7 +502,8 @@ const I18N = {
     password_mismatch: "Οι νέοι κωδικοί δεν ταιριάζουν.",
     password_changed: "Ο κωδικός άλλαξε ✓",
     filter_expiring: "Λήγει σύντομα",
-    legal_hold: "⚖️ Legal hold", legal_hold_release: "⚖️ Άρση legal hold",
+    legal_hold: "⚖️ Legal hold",
+    legal_hold_release: "⚖️ Άρση legal hold",
     retention_title: "Διατήρηση ερευνών & καθαρισμός",
     retention_intro: "Ανοικτές υποθέσεις, pinned, αστερισμένα και legal hold δεν διαγράφονται ποτέ αυτόματα. Ειδοποίηση πριν τη λήξη, κάδος μετά.",
     retention_enabled: "Ενεργή πολιτική",
@@ -469,13 +520,161 @@ const I18N = {
     retention_banner: "⏳ {count} έρευνες λήγουν σύντομα — εξήγαγε, μετακίνησε σε ανοικτή υπόθεση, καρφίτσωσε ή βάλε legal hold για να διατηρηθούν.",
     retention_expires_in: "λήγει σε {days} ημέρες ({date})",
     trash_title: "Κάδος ερευνών (admin)",
-    trash_restore: "Επαναφορά", trash_purge: "Οριστική διαγραφή",
+    trash_restore: "Επαναφορά",
+    trash_purge: "Οριστική διαγραφή",
     trash_purge_confirm: "Οριστική διαγραφή έρευνας #{id}; Δεν αναιρείται.",
     storage_title: "Χώρος αποθήκευσης",
     storage_line: "DB {db} · uploads {uploads} · evidence {evidence} · σύνολο {total}",
     orphan_cleanup: "Καθαρισμός ορφανών αρχείων",
     orphan_result: "Ορφανά: {count} ({bytes} bytes), αφαιρέθηκαν: {removed}",
     vacuum_btn: "VACUUM βάσης",
+    palette_btn: "⌘ Αναζήτηση",
+    palette_title: "Γρήγορη πλοήγηση",
+    palette_ph: "Υπόθεση, έρευνα, οντότητα, σημείωση, ενέργεια…",
+    palette_hint: "↑↓ πλοήγηση · Enter άνοιγμα · Esc κλείσιμο",
+    palette_empty: "Κανένα αποτέλεσμα. Δοκίμασε όνομα υπόθεσης, στόχο ή ενέργεια.",
+    palette_recent: "Πρόσφατα", palette_actions: "Ενέργειες",
+    act_new_inv: "Νέα έρευνα", act_quick: "Γρήγορη αναζήτηση",
+    act_new_case: "Νέα υπόθεση", act_settings: "Ρυθμίσεις",
+    act_guide: "Οδηγός χρήσης", act_export: "Εξαγωγή / φάκελος",
+    act_demo: "Δημιουργία DEMO υπόθεσης εκπαίδευσης",
+    tab_summary: "Σύνοψη",
+    tab_correlations: "Συσχετίσεις",
+    tab_dossier: "Φάκελος", summary_empty: "Επίλεξε υπόθεση για σύνοψη, ετικέτες και γρήγορες ενέργειες.",
+    summary_counts: "{inv} έρευνες · {notes} σημειώσεις · {evidence} αποδεικτικά",
+    tags_label: "Ετικέτες", tags_ph: "ετικέτα, ετικέτα…",
+    tags_save: "Αποθήκευση ετικετών", tags_saved: "Ετικέτες αποθηκεύτηκαν ✓",
+    filter_tag: "Ετικέτα", filter_all_tags: "Όλες οι ετικέτες",
+    filter_priority: "Προτεραιότητα",
+    filter_status: "Κατάσταση",
+    saved_searches: "Αποθηκευμένες αναζητήσεις",
+    saved_name_ph: "Όνομα αναζήτησης",
+    saved_save: "Αποθήκευση φίλτρων",
+    saved_none: "Καμία αποθηκευμένη αναζήτηση ακόμη.",
+    notes_title_ph: "Τίτλος σημείωσης (προαιρετικά)",
+    notes_tags_ph: "ετικέτες, χωρισμένες με κόμμα",
+    notes_entity_ph: "Οντότητα π.χ. email:a@b.gr (προαιρετικά)",
+    notes_pin: "Καρφίτσωμα",
+    notes_search_ph: "Αναζήτηση σημειώσεων…",
+    notes_general: "Γενικές σημειώσεις (χωρίς υπόθεση)",
+    note_edit: "Επεξεργασία", note_delete: "Διαγραφή",
+    note_delete_confirm: "Διαγραφή σημείωσης; Δεν αναιρείται.",
+    note_cancel_edit: "Ακύρωση επεξεργασίας",
+    notes_format_hint: "Μορφοποίηση: **έντονα**, λίστες με -, σύνδεσμοι https://…",
+    demo_btn: "🎓 DEMO υπόθεση εκπαίδευσης",
+    demo_delete: "Διαγραφή DEMO", demo_badge: "DEMO",
+    demo_confirm_delete: "Διαγραφή ολόκληρης της DEMO υπόθεσης εκπαίδευσης;",
+    dossier_intro: "Φάκελος, εξαγωγές και έλεγχοι της επιλεγμένης υπόθεσης.",
+    empty_cases_hint: "Δεν υπάρχουν υποθέσεις ακόμη. Δημιούργησε μία ή ξεκίνα με DEMO εκπαίδευσης.",
+    empty_inv_hint: "Καμία έρευνα ακόμη. Επικόλλησε στόχο στην κεντρική μπάρα για να ξεκινήσεις.",
+    tab_map: "Χάρτης",
+    map_intro: "Σημεία από EXIF GPS, IP (κατά προσέγγιση), δηλωμένες τοποθεσίες και χειροκίνητα σημεία. Χωρίς tiles δουλεύει offline με πλέγμα συντεταγμένων.",
+    map_tiles: "Tiles OpenStreetMap (online)",
+    map_tiles_warn: "⚠️ Με tiles ενεργά, η περιοχή του χάρτη αποκαλύπτεται στον πάροχο OpenStreetMap. Κλειστά από προεπιλογή.",
+    map_filter_all: "Όλοι οι τύποι σημείων",
+    map_kind_exif: "EXIF GPS",
+    map_kind_ip: "IP κατά προσέγγιση",
+    map_kind_manual: "Χειροκίνητο",
+    map_kind_place: "Τοποθεσία χωρίς συντεταγμένες",
+    map_kind_source: "Πηγή",
+    map_approx: "κατά προσέγγιση",
+    map_unlocated: "Χωρίς συντεταγμένες (δεν εικάζονται)",
+    map_add: "Προσθήκη σημείου",
+    map_title_ph: "Τίτλος σημείου",
+    map_note_ph: "Σημείωση (προαιρετικά)",
+    map_place_ph: "Τοποθεσία (προαιρετικά)",
+    map_entity_ph: "Οντότητα π.χ. person:… (προαιρετικά)",
+    map_click_hint: "Κλικ στον χάρτη συμπληρώνει lat/lon.",
+    map_save: "Αποθήκευση σημείου",
+    map_delete_confirm: "Διαγραφή σημείου χάρτη;",
+    map_none: "Κανένα σημείο ακόμη. Πρόσθεσε χειροκίνητο σημείο ή ανέβασε εικόνα με EXIF GPS.",
+    map_open_osm: "OpenStreetMap",
+    map_open_gmaps: "Google Maps",
+    map_export_geojson: "Εξαγωγή GeoJSON",
+    map_export_csv: "Εξαγωγή CSV",
+    map_fit: "Προσαρμογή",
+    map_open_source: "Άνοιγμα πηγής",
+    tl_zoom_all: "Όλα",
+    tl_zoom_day: "Ημέρα",
+    tl_zoom_week: "Εβδομάδα",
+    tl_zoom_month: "Μήνας",
+    tl_filter_all: "Όλα τα γεγονότα",
+    tl_kind_investigation: "Έρευνες",
+    tl_kind_evidence: "Αποδεικτικά",
+    tl_kind_watch: "Watch",
+    tl_kind_note: "Σημειώσεις",
+    tl_kind_audit: "Audit",
+    tl_kind_manual: "Χειροκίνητα",
+    tl_add: "Νέο χειροκίνητο γεγονός",
+    tl_title_ph: "Τίτλος γεγονότος",
+    tl_note_ph: "Σημείωση (προαιρετικά)",
+    tl_entity_ph: "Οντότητα (προαιρετικά)",
+    tl_save: "Αποθήκευση γεγονότος",
+    tl_delete_confirm: "Διαγραφή γεγονότος;",
+    tl_export_png: "Εξαγωγή εικόνας PNG",
+    tl_none: "Κανένα γεγονός με αυτά τα φίλτρα.",
+    tl_start: "Αρχή",
+    tl_end: "Τέλος (προαιρετικά)",
+    gallery_title: "Gallery αποδεικτικών",
+    gallery_filter_all: "Όλα",
+    gallery_filter_images: "Εικόνες/screenshots",
+    gallery_filter_files: "Αρχεία",
+    gallery_filter_web: "Καταγραφές web",
+    gallery_none: "Κανένα αποδεικτικό ακόμη.",
+    gallery_download: "Λήψη πρωτοτύπου",
+    gallery_verify: "Επαλήθευση hash",
+    gallery_close: "Κλείσιμο",
+    gallery_zoom: "Ζουμ",
+    compare_title: "Σύγκριση A/B",
+    compare_run: "Σύγκριση",
+    compare_same: "Ίδιο hash ✓",
+    compare_diff: "Διαφορές κειμένου",
+    compare_meta: "Metadata / hashes",
+    compare_select: "Επίλεξε A και B",
+    template_label: "Πρότυπο υπόθεσης (προαιρετικά)",
+    template_none: "Χωρίς πρότυπο",
+    template_warnings: "Προειδοποιήσεις",
+    template_suggested: "Προτεινόμενες έρευνες",
+    template_entities: "Οντότητες-κλειδιά",
+    template_checklist: "Βήματα (checklist)",
+    mine_filter: "Οι δικές μου / ανατεθειμένες σε εμένα",
+    assignee_label: "Ανάθεση σε",
+    assignee_none: "— χωρίς ανάθεση —",
+    assign_btn: "Ανάθεση",
+    assignment_history: "Ιστορικό ανάθεσης",
+    collab_title: "Συνεργασία ομάδας",
+    members_title: "Μέλη υπόθεσης",
+    members_none: "Χωρίς μέλη — η υπόθεση είναι ανοικτή σε όλους τους συνδεδεμένους (legacy). Με το πρώτο μέλος γίνεται περιορισμένη.",
+    member_add: "Πρόσκληση μέλους",
+    member_role_viewer: "viewer (μόνο ανάγνωση)",
+    member_role_editor: "editor (επεξεργασία)",
+    member_remove: "Αφαίρεση",
+    restricted_badge: "περιορισμένη",
+    my_level: "Η πρόσβασή μου",
+    comments_title: "Σχόλια ομάδας",
+    comment_ph: "Σχόλιο… χρησιμοποίησε @username για αναφορά",
+    comment_btn: "Σχολιασμός",
+    checklist_progress: "Πρόοδος checklist {percent}% ({done}/{total})",
+    checklist_add_ph: "Νέο βήμα…",
+    checklist_add: "Προσθήκη βήματος",
+    checklist_note_ph: "Σημείωση βήματος",
+    checklist_delete: "Διαγραφή βήματος",
+    save_template_btn: "Αποθήκευση ως πρότυπο (admin)",
+    save_template_name: "Όνομα προτύπου",
+    apply_template_btn: "Εφαρμογή προτύπου",
+    stix_export: "Εξαγωγή STIX 2.1",
+    csv_export: "Εξαγωγή CSV οντοτήτων",
+    export_redacted_opt: "Ανωνυμοποίηση (redaction)",
+    import_title: "Εισαγωγή STIX / CSV οντοτήτων",
+    import_format: "Μορφή",
+    import_file: "Αρχείο ή επικόλληση περιεχομένου",
+    import_preview_btn: "Προεπισκόπηση",
+    import_confirm_btn: "Επιβεβαίωση εισαγωγής",
+    import_preview_result: "{count} οντότητες, {notes} σημειώσεις, {links} σχέσεις, {errors} σφάλματα",
+    import_done: "Εισήχθησαν {created}, παραλείφθηκαν διπλότυπα {skipped}, σημειώσεις {notes}, σχέσεις {links}.",
+    dashboard_team: "Δραστηριότητα ομάδας",
+    dashboard_assigned: "Ανατεθειμένες σε εμένα",
+    dashboard_none: "Τίποτα ακόμη.",
   },
   en: {
     doc_title: "OSINT Investigator — Investigation Tool",
@@ -760,24 +959,39 @@ const I18N = {
     graph_view_list: "Entity list",
     graph_view_graph: "Graph",
     graph_relations: "Relations",
-    corr_title: "Correlations", corr_none: "No correlations yet.",
+    corr_title: "Correlations",
+    corr_none: "No correlations yet.",
     corr_note: "Observations, not identity conclusions. “Confirmed” = exact match of a normalized value/hash.",
-    corr_filter_all: "All confidence levels", corr_evidence: "Evidence investigations",
+    corr_filter_all: "All confidence levels",
+    corr_evidence: "Evidence investigations",
     corr_cross_case: "across cases",
-    graph_search: "Search node…", graph_filter_type: "All types",
-    graph_filter_conf: "All confidence levels", graph_only_connected: "Connected only",
-    graph_central: "Central entities", graph_bridge: "bridge",
-    graph_degree: "degree", graph_export_png: "Export PNG", graph_export_svg: "Export SVG",
-    graph_fit: "Fit", graph_new_node: "new node",
-    tf_title: "Transforms", tf_investigate: "🔎 Investigate entity",
-    tf_pivots: "↪ Pivots / next steps", tf_cross_case: "🗂 Search other cases",
-    tf_watch: "👁 Watch", tf_copy: "⧉ Copy value",
-    tf_open: "📄 Open investigations", tf_link: "🔗 Manual relation",
-    tf_copied: "Copied ✓", tf_watched: "Now watched ✓",
+    graph_search: "Search node…",
+    graph_filter_type: "All types",
+    graph_filter_conf: "All confidence levels",
+    graph_only_connected: "Connected only",
+    graph_central: "Central entities",
+    graph_bridge: "bridge",
+    graph_degree: "degree",
+    graph_export_png: "Export PNG",
+    graph_export_svg: "Export SVG",
+    graph_fit: "Fit",
+    graph_new_node: "new node",
+    tf_title: "Transforms",
+    tf_investigate: "🔎 Investigate entity",
+    tf_pivots: "↪ Pivots / next steps",
+    tf_cross_case: "🗂 Search other cases",
+    tf_watch: "👁 Watch",
+    tf_copy: "⧉ Copy value",
+    tf_open: "📄 Open investigations",
+    tf_link: "🔗 Manual relation",
+    tf_copied: "Copied ✓",
+    tf_watched: "Now watched ✓",
     tf_no_pivots: "No pending pivots for this entity.",
     tf_no_matches: "Not found in another case.",
-    link_note_placeholder: "note (optional)", link_edit: "Edit",
-    link_delete: "Delete", link_save: "Save relation",
+    link_note_placeholder: "note (optional)",
+    link_edit: "Edit",
+    link_delete: "Delete",
+    link_save: "Save relation",
     link_confirm_delete: "Delete this manual relation?",
     rel_works: "works with",
     rel_owner: "owner",
@@ -877,20 +1091,55 @@ const I18N = {
     smtp_pass_set: "password set",
     admin_temp_password: "Password (blank = temporary, auto-generated)",
     admin_account_expiry: "Account expiry (optional)",
+    settings_btn: "⚙️ Settings",
+    settings_btn_title: "Application settings",
+    settings_page_title: "⚙️ Settings",
+    settings_back: "← Back to research",
+    settings_tab_users: "👥 Users",
+    settings_tab_modules: "🧩 Modules & API keys",
+    settings_tab_monitoring: "🔔 Monitoring & notifications",
+    settings_tab_retention: "🗄️ Retention & cleanup",
+    settings_tab_security: "🔐 Security / passwords",
+    settings_tab_system: "💾 System / storage",
+    user_search_ph: "Search users…",
+    user_filter_all_roles: "All roles",
+    user_filter_all_status: "All statuses",
+    user_action_title: "Action on an account",
+    user_action_account: "Account",
+    user_action_label: "Action",
+    user_action_run: "Run action",
+    user_action_none: "No account matches these filters.",
+    user_action_self_hint: "You cannot disable, delete or demote yourself.",
+    user_action_last_admin_hint: "This is the last active administrator and cannot be removed.",
+    user_new_role: "New role",
+    user_delete_mode_label: "What happens to their data",
+    user_delete_keep: "Keep (orphaned, created_by in audit)",
+    user_delete_transfer: "Transfer to another user",
+    user_delete_data: "Delete their investigations",
+    user_confirm_username: "Type the username to confirm",
+    system_version: "Application version",
+    system_user: "Signed-in user",
     admin_users_csv: "Export users CSV",
     pw_policy_title: "Password policy",
     pw_min_length: "Minimum length",
     pw_expiry_days: "Password expiry (days, 0=never)",
     pw_policy_save: "Save policy",
     pw_policy_saved: "Password policy saved ✓",
-    user_status_active: "active", user_status_disabled: "disabled",
-    user_status_locked: "locked", user_status_expired: "expired",
-    user_last_login: "last login", user_sessions: "sessions",
+    user_status_active: "active",
+    user_status_disabled: "disabled",
+    user_status_locked: "locked",
+    user_status_expired: "expired",
+    user_last_login: "last login",
+    user_sessions: "sessions",
     user_cases_invs: "{cases} cases · {invs} investigations",
-    user_reset: "Reset password", user_disable: "Disable",
-    user_enable: "Enable", user_revoke: "Revoke sessions",
-    user_unlock: "Unlock", user_delete: "Delete profile",
-    user_history: "Login history", user_expiry_btn: "Account expiry",
+    user_reset: "Reset password",
+    user_disable: "Disable",
+    user_enable: "Enable",
+    user_revoke: "Revoke sessions",
+    user_unlock: "Unlock",
+    user_delete: "Delete profile",
+    user_history: "Login history",
+    user_expiry_btn: "Account expiry",
     user_temp_shown: "Temporary password for {username} (shown once): {password}",
     user_delete_confirm: "Type the username “{username}” to confirm deletion:",
     user_delete_mode: "User data: keep=keep orphaned, transfer=transfer, delete=delete their investigations. Type one option:",
@@ -907,7 +1156,8 @@ const I18N = {
     password_mismatch: "The new passwords do not match.",
     password_changed: "Password changed ✓",
     filter_expiring: "Expiring soon",
-    legal_hold: "⚖️ Legal hold", legal_hold_release: "⚖️ Release legal hold",
+    legal_hold: "⚖️ Legal hold",
+    legal_hold_release: "⚖️ Release legal hold",
     retention_title: "Investigation retention & cleanup",
     retention_intro: "Open cases, pinned, starred and legal-hold items are never auto-deleted. Warning before expiry, trash afterwards.",
     retention_enabled: "Policy enabled",
@@ -924,13 +1174,161 @@ const I18N = {
     retention_banner: "⏳ {count} investigations expire soon — export, move to an open case, pin or set legal hold to keep them.",
     retention_expires_in: "expires in {days} days ({date})",
     trash_title: "Investigation trash (admin)",
-    trash_restore: "Restore", trash_purge: "Purge permanently",
+    trash_restore: "Restore",
+    trash_purge: "Purge permanently",
     trash_purge_confirm: "Permanently purge investigation #{id}? This cannot be undone.",
     storage_title: "Storage",
     storage_line: "DB {db} · uploads {uploads} · evidence {evidence} · total {total}",
     orphan_cleanup: "Clean orphan files",
     orphan_result: "Orphans: {count} ({bytes} bytes), removed: {removed}",
     vacuum_btn: "Database VACUUM",
+    palette_btn: "⌘ Search",
+    palette_title: "Quick navigation",
+    palette_ph: "Case, investigation, entity, note, action…",
+    palette_hint: "↑↓ navigate · Enter open · Esc close",
+    palette_empty: "No results. Try a case name, target or action.",
+    palette_recent: "Recent", palette_actions: "Actions",
+    act_new_inv: "New investigation", act_quick: "Quick search",
+    act_new_case: "New case", act_settings: "Settings",
+    act_guide: "User guide", act_export: "Export / dossier",
+    act_demo: "Create DEMO training case",
+    tab_summary: "Summary",
+    tab_correlations: "Correlations",
+    tab_dossier: "Dossier", summary_empty: "Select a case for summary, tags and quick actions.",
+    summary_counts: "{inv} investigations · {notes} notes · {evidence} evidence items",
+    tags_label: "Tags", tags_ph: "tag, tag…",
+    tags_save: "Save tags", tags_saved: "Tags saved ✓",
+    filter_tag: "Tag", filter_all_tags: "All tags",
+    filter_priority: "Priority",
+    filter_status: "Status",
+    saved_searches: "Saved searches",
+    saved_name_ph: "Search name",
+    saved_save: "Save filters",
+    saved_none: "No saved searches yet.",
+    notes_title_ph: "Note title (optional)",
+    notes_tags_ph: "tags, comma separated",
+    notes_entity_ph: "Entity e.g. email:a@b.gr (optional)",
+    notes_pin: "Pin",
+    notes_search_ph: "Search notes…",
+    notes_general: "General notes (no case)",
+    note_edit: "Edit", note_delete: "Delete",
+    note_delete_confirm: "Delete this note? This cannot be undone.",
+    note_cancel_edit: "Cancel editing",
+    notes_format_hint: "Formatting: **bold**, lists with -, https:// links",
+    demo_btn: "🎓 DEMO training case",
+    demo_delete: "Delete DEMO", demo_badge: "DEMO",
+    demo_confirm_delete: "Delete the whole DEMO training case?",
+    dossier_intro: "Dossier, exports and checks for the selected case.",
+    empty_cases_hint: "No cases yet. Create one or start with the training DEMO.",
+    empty_inv_hint: "No investigations yet. Paste a target in the central bar to start.",
+    tab_map: "Map",
+    map_intro: "Points from EXIF GPS, IP (approximate), declared places and manual points. Without tiles it works offline on a coordinate grid.",
+    map_tiles: "OpenStreetMap tiles (online)",
+    map_tiles_warn: "⚠️ With tiles on, the map area is revealed to the OpenStreetMap provider. Off by default.",
+    map_filter_all: "All point types",
+    map_kind_exif: "EXIF GPS",
+    map_kind_ip: "IP approximate",
+    map_kind_manual: "Manual",
+    map_kind_place: "Place without coordinates",
+    map_kind_source: "Source",
+    map_approx: "approximate",
+    map_unlocated: "No coordinates (never guessed)",
+    map_add: "Add point",
+    map_title_ph: "Point title",
+    map_note_ph: "Note (optional)",
+    map_place_ph: "Place (optional)",
+    map_entity_ph: "Entity e.g. person:… (optional)",
+    map_click_hint: "Clicking the map fills lat/lon.",
+    map_save: "Save point",
+    map_delete_confirm: "Delete map point?",
+    map_none: "No points yet. Add a manual point or upload an image with EXIF GPS.",
+    map_open_osm: "OpenStreetMap",
+    map_open_gmaps: "Google Maps",
+    map_export_geojson: "Export GeoJSON",
+    map_export_csv: "Export CSV",
+    map_fit: "Fit",
+    map_open_source: "Open source",
+    tl_zoom_all: "All",
+    tl_zoom_day: "Day",
+    tl_zoom_week: "Week",
+    tl_zoom_month: "Month",
+    tl_filter_all: "All events",
+    tl_kind_investigation: "Investigations",
+    tl_kind_evidence: "Evidence",
+    tl_kind_watch: "Watch",
+    tl_kind_note: "Notes",
+    tl_kind_audit: "Audit",
+    tl_kind_manual: "Manual",
+    tl_add: "New manual event",
+    tl_title_ph: "Event title",
+    tl_note_ph: "Note (optional)",
+    tl_entity_ph: "Entity (optional)",
+    tl_save: "Save event",
+    tl_delete_confirm: "Delete event?",
+    tl_export_png: "Export PNG image",
+    tl_none: "No events with these filters.",
+    tl_start: "Start",
+    tl_end: "End (optional)",
+    gallery_title: "Evidence gallery",
+    gallery_filter_all: "All",
+    gallery_filter_images: "Images/screenshots",
+    gallery_filter_files: "Files",
+    gallery_filter_web: "Web captures",
+    gallery_none: "No evidence yet.",
+    gallery_download: "Download original",
+    gallery_verify: "Verify hash",
+    gallery_close: "Close",
+    gallery_zoom: "Zoom",
+    compare_title: "Compare A/B",
+    compare_run: "Compare",
+    compare_same: "Same hash ✓",
+    compare_diff: "Text differences",
+    compare_meta: "Metadata / hashes",
+    compare_select: "Select A and B",
+    template_label: "Case template (optional)",
+    template_none: "No template",
+    template_warnings: "Warnings",
+    template_suggested: "Suggested investigations",
+    template_entities: "Key entities",
+    template_checklist: "Steps (checklist)",
+    mine_filter: "Mine / assigned to me",
+    assignee_label: "Assign to",
+    assignee_none: "— unassigned —",
+    assign_btn: "Assign",
+    assignment_history: "Assignment history",
+    collab_title: "Team collaboration",
+    members_title: "Case members",
+    members_none: "No members — the case is open to all signed-in users (legacy). Adding the first member makes it restricted.",
+    member_add: "Invite member",
+    member_role_viewer: "viewer (read-only)",
+    member_role_editor: "editor",
+    member_remove: "Remove",
+    restricted_badge: "restricted",
+    my_level: "My access",
+    comments_title: "Team comments",
+    comment_ph: "Comment… use @username to mention",
+    comment_btn: "Comment",
+    checklist_progress: "Checklist progress {percent}% ({done}/{total})",
+    checklist_add_ph: "New step…",
+    checklist_add: "Add step",
+    checklist_note_ph: "Step note",
+    checklist_delete: "Delete step",
+    save_template_btn: "Save as template (admin)",
+    save_template_name: "Template name",
+    apply_template_btn: "Apply template",
+    stix_export: "Export STIX 2.1",
+    csv_export: "Export entities CSV",
+    export_redacted_opt: "Redaction",
+    import_title: "Import STIX / entity CSV",
+    import_format: "Format",
+    import_file: "File or paste content",
+    import_preview_btn: "Preview",
+    import_confirm_btn: "Confirm import",
+    import_preview_result: "{count} entities, {notes} notes, {links} relationships, {errors} errors",
+    import_done: "Imported {created}, skipped duplicates {skipped}, notes {notes}, relationships {links}.",
+    dashboard_team: "Team activity",
+    dashboard_assigned: "Assigned to me",
+    dashboard_none: "Nothing yet.",
   },
 };
 
@@ -952,10 +1350,14 @@ function t(key, vars = {}) {
 const CONFIDENCE_KEYS = {
   "ανεπιβεβαίωτο": "conf_unverified", "πιθανό": "conf_probable",
   "επιβεβαιωμένο": "conf_confirmed",
-  unverified: "conf_unverified", probable: "conf_probable", confirmed: "conf_confirmed",
+  unverified: "conf_unverified",
+  probable: "conf_probable",
+  confirmed: "conf_confirmed",
 };
 const CONFIDENCE_CANONICAL = {
-  unverified: "ανεπιβεβαίωτο", probable: "πιθανό", confirmed: "επιβεβαιωμένο",
+  unverified: "ανεπιβεβαίωτο",
+  probable: "πιθανό",
+  confirmed: "επιβεβαιωμένο",
 };
 const confidenceCanonical = (v) => CONFIDENCE_CANONICAL[v] || v;
 const confidenceLabel = (v) => (CONFIDENCE_KEYS[v] ? t(CONFIDENCE_KEYS[v]) : v);
@@ -1000,9 +1402,12 @@ async function setLang(next) {
   try { await loadCases(); await loadInvestigations(); } catch { /* auth transitions */ }
   const jobs = [loadEvidence(), loadPivots(), loadGraph(),
                 loadTimeline(), loadNotes(), loadAudit()];
-  if (!$("admincard").classList.contains("hidden")) jobs.push(loadUsers());
-  if (!$("settingscard").classList.contains("hidden")) jobs.push(loadSettings());
-  jobs.push(loadDashboard(), refreshNotifBadge());
+  if (!$("settingsview").classList.contains("hidden")) {
+    jobs.push(loadSettings());
+    if (me && me.user && me.user.role === "admin") jobs.push(loadUsers());
+    renderSettingsTabs();
+  }
+  jobs.push(loadDashboard(), refreshNotifBadge(), loadTemplates());
   if (!$("guidepanel").classList.contains("hidden")) jobs.push(openGuide(guideSection));
   await Promise.allSettled(jobs);
   if ($("searchresults").innerHTML.trim()
@@ -1099,13 +1504,15 @@ async function init() {
   $("app").classList.remove("hidden");
   const u = me.user;
   renderUserbox();
-  if (u.role === "admin" && me.auth_enabled) { $("admincard").classList.remove("hidden"); loadUsers(); }
-  $("settingscard").classList.remove("hidden"); loadSettings();
+  $("settingsbtn").classList.remove("hidden");
+  $("palettebtn").classList.remove("hidden");
   $("guidebtn").classList.remove("hidden");
   $("notifbtn").classList.remove("hidden");
-  refreshNotifBadge(); loadDashboard();
+  refreshNotifBadge(); loadDashboard(); loadTemplates();
   if (u.force_password_change) openChangePassword(true);
-  if (location.hash.startsWith("#guide")) {
+  if (location.hash.startsWith("#settings")) {
+    openSettings(location.hash.split("/")[1] || "");
+  } else if (location.hash.startsWith("#guide")) {
     openGuide(location.hash.split("/")[1] || "");
   } else if (me.guide_should_show) {
     $("welcomepanel").classList.remove("hidden");
@@ -1147,78 +1554,162 @@ $("cp_save").onclick = async () => {
   } catch (e) { $("cp_error").textContent = e.message; }
 };
 
-async function loadUsers() {
-  try {
-    const users = await api("/api/users");
-    $("userlist").innerHTML = users.map((u) => `
-      <div class="invitem" style="cursor:default">
-        <b>${esc(u.username)}</b> <span class="badge">${esc(u.role)}</span>
+let usersCache = [];
+let selectedUserId = null;
+
+function isAdminUser() {
+  return !!(me && me.user && me.user.role === "admin" && me.auth_enabled);
+}
+function lastActiveAdmin(u) {
+  return u.role === "admin" && u.active &&
+    usersCache.filter((x) => x.role === "admin" && x.active).length <= 1;
+}
+function filteredUsers() {
+  const q = ($("user_search").value || "").trim().toLowerCase();
+  const role = $("user_filter_role").value;
+  const status = $("user_filter_status").value;
+  return usersCache.filter((u) =>
+    (!q || u.username.toLowerCase().includes(q)) &&
+    (!role || u.role === role) &&
+    (!status || u.status === status));
+}
+function renderUsers() {
+  const users = filteredUsers();
+  if (!users.some((u) => u.id === selectedUserId))
+    selectedUserId = users.length ? users[0].id : null;
+  $("userlist").innerHTML = users.length ? users.map((u) => `
+    <button type="button" class="userrow ${u.id === selectedUserId ? "active" : ""}"
+            data-select-user="${u.id}">
+      <span class="userrow-main"><b>${esc(u.username)}</b>
+        <span class="badge">${esc(u.role)}</span>
         <span class="badge ${u.status === "active" ? "found" : "not-found"}">${esc(t("user_status_" + u.status))}</span>
-        ${u.force_password_change ? '<span class="badge possible">🔑</span>' : ""}
-        <div class="meta">${esc(u.created_at)} · ${esc(t("user_last_login"))}: ${esc(u.last_login_at || "—")}
-          · ${u.active_sessions} ${esc(t("user_sessions"))}
-          · ${esc(t("user_cases_invs", { cases: u.case_count, invs: u.investigation_count }))}
-          ${u.expires_at ? ` · ⏳ ${esc(u.expires_at)}` : ""}</div>
-        <div class="row" style="flex-wrap:wrap">
-          <button data-uact="reset" data-uid="${u.id}" data-uname="${esc(u.username)}">${esc(t("user_reset"))}</button>
-          ${u.active
-            ? `<button data-uact="disable" data-uid="${u.id}">${esc(t("user_disable"))}</button>`
-            : `<button data-uact="enable" data-uid="${u.id}">${esc(t("user_enable"))}</button>`}
-          <button data-uact="revoke" data-uid="${u.id}">${esc(t("user_revoke"))}</button>
-          <button data-uact="unlock" data-uid="${u.id}">${esc(t("user_unlock"))}</button>
-          <button data-uact="role" data-uid="${u.id}">${esc(t("user_role_btn"))}</button>
-          <button data-uact="expiry" data-uid="${u.id}">${esc(t("user_expiry_btn"))}</button>
-          <button data-uact="history" data-uid="${u.id}">${esc(t("user_history"))}</button>
-          <button data-uact="delete" data-uid="${u.id}" data-uname="${esc(u.username)}">${esc(t("user_delete"))}</button>
-        </div>
-      </div>`).join("");
-    $("userlist").querySelectorAll("[data-uact]").forEach((btn) => {
-      btn.onclick = async () => {
-        const id = btn.dataset.uid, act = btn.dataset.uact;
-        try {
-          if (act === "reset") {
-            const r = await api(`/api/users/${id}/reset-password`, { method: "POST" });
-            $("usermsg").textContent = t("user_temp_shown",
-              { username: r.username, password: r.temporary_password });
-          } else if (act === "role") {
-            const role = prompt(t("user_role_prompt"));
-            if (!role) return;
-            await api(`/api/users/${id}/role`, { method: "PUT",
-              body: JSON.stringify({ role: role.trim() }) });
-          } else if (act === "expiry") {
-            const value = prompt(t("user_expiry_prompt"), "");
-            if (value === null) return;
-            await api(`/api/users/${id}/expiry`, { method: "PUT",
-              body: JSON.stringify({ expires_at: value.trim() ? value.trim() + "T23:59:59Z" : "" }) });
-          } else if (act === "history") {
-            const rows = await api(`/api/users/${id}/login-history`);
-            $("usermsg").textContent = rows.map((r) =>
-              `${r.ts} ${r.action}`).join(" · ") || "—";
-            return;
-          } else if (act === "delete") {
-            const confirmName = prompt(t("user_delete_confirm",
-              { username: btn.dataset.uname }));
-            if (!confirmName) return;
-            const mode = (prompt(t("user_delete_mode"), "keep") || "keep").trim();
-            let transferTo = "";
-            if (mode === "transfer") transferTo = prompt(t("user_transfer_to")) || "";
-            await api(`/api/users/${id}`, { method: "DELETE", body: JSON.stringify({
-              confirm_username: confirmName, data_mode: mode,
-              transfer_to: transferTo }) });
-          } else {
-            await api(`/api/users/${id}/${act}`, { method: "POST" });
-          }
-          loadUsers();
-        } catch (e) { alert(e.message); }
-      };
-    });
-    try {
-      const policy = await api("/api/settings/password-policy");
-      $("pw_min").value = policy.min_length;
-      $("pw_expiry").value = policy.expiry_days;
-    } catch { /* ignore */ }
+        ${u.force_password_change ? '<span class="badge possible">🔑</span>' : ""}</span>
+      <span class="meta">${esc(t("user_last_login"))}: ${esc(u.last_login_at || "—")}
+        · ${u.active_sessions} ${esc(t("user_sessions"))}
+        · ${esc(t("user_cases_invs", { cases: u.case_count, invs: u.investigation_count }))}
+        ${u.expires_at ? ` · ⏳ ${esc(u.expires_at.slice(0, 10))}` : ""}</span>
+    </button>`).join("")
+    : `<p class="muted">${esc(t("user_action_none"))}</p>`;
+  $("userlist").querySelectorAll("[data-select-user]").forEach((el) => {
+    el.onclick = () => {
+      selectedUserId = Number(el.dataset.selectUser);
+      renderUsers();
+    };
+  });
+  $("user_action_account").innerHTML = users.map((u) =>
+    `<option value="${u.id}" ${u.id === selectedUserId ? "selected" : ""}>${esc(u.username)} · ${esc(u.role)} · ${esc(t("user_status_" + u.status))}</option>`).join("");
+  updateUserActionPanel();
+}
+function selectedUser() {
+  return usersCache.find((u) => u.id === selectedUserId) || null;
+}
+function updateUserActionPanel() {
+  const u = selectedUser();
+  const act = $("user_action").value;
+  const extra = $("user_action_extra");
+  const hint = $("user_action_hint");
+  const run = $("user_action_run");
+  if (!u) { extra.innerHTML = ""; hint.textContent = t("user_action_none"); run.disabled = true; return; }
+  run.disabled = false;
+  hint.textContent = "";
+  if (act === "role") {
+    extra.innerHTML = `<label>${esc(t("user_new_role"))}
+      <select id="user_action_role">
+        ${["investigator", "viewer", "admin"].map((r) =>
+          `<option value="${r}" ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}
+      </select></label>`;
+    $("user_action_role").onchange = updateUserActionPanel;
+  } else if (act === "expiry") {
+    extra.innerHTML = `<label>${esc(t("admin_account_expiry"))}
+      <input id="user_action_expiry" type="date"
+             value="${esc((u.expires_at || "").slice(0, 10))}"></label>`;
+  } else if (act === "delete") {
+    extra.innerHTML = `
+      <label>${esc(t("user_delete_mode_label"))}
+        <select id="user_delete_mode_sel">
+          <option value="keep">${esc(t("user_delete_keep"))}</option>
+          <option value="transfer">${esc(t("user_delete_transfer"))}</option>
+          <option value="delete">${esc(t("user_delete_data"))}</option>
+        </select></label>
+      <label id="user_transfer_wrap" class="hidden">${esc(t("user_transfer_to"))}
+        <select id="user_transfer_sel">${usersCache
+          .filter((x) => x.id !== u.id && x.active)
+          .map((x) => `<option value="${esc(x.username)}">${esc(x.username)}</option>`).join("")}</select></label>
+      <label>${esc(t("user_confirm_username"))} «${esc(u.username)}»
+        <input id="user_delete_confirm_input" autocomplete="off" autocapitalize="none"></label>`;
+    $("user_delete_mode_sel").onchange = () =>
+      $("user_transfer_wrap").classList.toggle("hidden",
+        $("user_delete_mode_sel").value !== "transfer");
+  } else {
+    extra.innerHTML = "";
+  }
+  const self = me && me.user && me.user.username === u.username;
+  const demoting = act === "role" && $("user_action_role") &&
+    $("user_action_role").value !== "admin" && u.role === "admin";
+  if (self && (act === "disable" || act === "delete" || demoting)) {
+    hint.textContent = t("user_action_self_hint"); run.disabled = true;
+  } else if (lastActiveAdmin(u) && (act === "disable" || act === "delete" || demoting)) {
+    hint.textContent = t("user_action_last_admin_hint"); run.disabled = true;
+  }
+}
+async function runUserAction() {
+  const u = selectedUser();
+  if (!u) return;
+  const act = $("user_action").value;
+  try {
+    if (act === "reset") {
+      const r = await api(`/api/users/${u.id}/reset-password`, { method: "POST" });
+      $("usermsg").textContent = t("user_temp_shown",
+        { username: r.username, password: r.temporary_password });
+    } else if (act === "role") {
+      await api(`/api/users/${u.id}/role`, { method: "PUT",
+        body: JSON.stringify({ role: $("user_action_role").value }) });
+    } else if (act === "expiry") {
+      const value = $("user_action_expiry").value;
+      await api(`/api/users/${u.id}/expiry`, { method: "PUT",
+        body: JSON.stringify({ expires_at: value ? value + "T23:59:59Z" : "" }) });
+    } else if (act === "history") {
+      const rows = await api(`/api/users/${u.id}/login-history`);
+      $("usermsg").textContent = rows.map((r) => `${r.ts} ${r.action}`).join(" · ") || "—";
+      return;
+    } else if (act === "delete") {
+      const mode = $("user_delete_mode_sel").value;
+      await api(`/api/users/${u.id}`, { method: "DELETE", body: JSON.stringify({
+        confirm_username: $("user_delete_confirm_input").value.trim(),
+        data_mode: mode,
+        transfer_to: mode === "transfer" ? $("user_transfer_sel").value : "" }) });
+      selectedUserId = null;
+    } else if (act === "revoke") {
+      await api(`/api/users/${u.id}/revoke-sessions`, { method: "POST" });
+    } else {
+      await api(`/api/users/${u.id}/${act}`, { method: "POST" });
+    }
+    await loadUsers();
+  } catch (e) { alert(e.message); }
+}
+async function loadPasswordPolicy() {
+  try {
+    const policy = await api("/api/settings/password-policy");
+    $("pw_min").value = policy.min_length;
+    $("pw_expiry").value = policy.expiry_days;
   } catch { /* not admin */ }
 }
+async function loadUsers() {
+  try {
+    usersCache = await api("/api/users");
+    renderUsers();
+    await loadPasswordPolicy();
+  } catch { /* not admin */ }
+}
+$("user_search").addEventListener("input", renderUsers);
+$("user_filter_role").onchange = renderUsers;
+$("user_filter_status").onchange = renderUsers;
+$("user_action_account").onchange = () => {
+  selectedUserId = Number($("user_action_account").value);
+  renderUsers();
+};
+$("user_action").onchange = updateUserActionPanel;
+$("user_action_run").onclick = runUserAction;
 $("createuser").onclick = async () => {
   try {
     const expiry = $("new_expiry").value;
@@ -1241,9 +1732,10 @@ $("pwpolicy_save").onclick = async () => {
     await api("/api/settings/password-policy", { method: "PUT", body: JSON.stringify({
       min_length: Number($("pw_min").value),
       expiry_days: Number($("pw_expiry").value) }) });
-    $("usermsg").textContent = t("pw_policy_saved");
+    $("settingsmsg").textContent = t("pw_policy_saved");
   } catch (e) { alert(e.message); }
 };
+$("security_changepw").onclick = () => openChangePassword(false);
 
 /* ---------------------------------------------------- settings: modules */
 function scanProfile(id) {
@@ -1350,16 +1842,22 @@ async function loadApiKeys(backend) {
 
 /* ----------------------------------------------------------------- cases */
 async function loadCases() {
-  const cases = await api("/api/cases");
+  const cp = new URLSearchParams();
+  if ($("case_filter_priority") && $("case_filter_priority").value) cp.set("priority", $("case_filter_priority").value);
+  if ($("case_filter_status") && $("case_filter_status").value) cp.set("status", $("case_filter_status").value);
+  if ($("case_filter_tag") && $("case_filter_tag").value.trim()) cp.set("tag", $("case_filter_tag").value.trim());
+  if ($("case_filter_mine") && $("case_filter_mine").checked) cp.set("mine", "true");
+  const cases = await api("/api/cases" + (cp.toString() ? `?${cp}` : ""));
   casesCache = cases;
+  if ($("cases-count")) $("cases-count").textContent = cases.length || "";
   $("caselist").innerHTML =
     `<div class="caseitem ${activeCaseId === null ? "active" : ""}" data-case="">
        <b>${esc(t("no_case"))}</b><div class="meta">${esc(t("general_investigations"))}</div></div>` +
     cases.map((c) => `
       <div class="caseitem ${activeCaseId === c.id ? "active" : ""}" data-case="${c.id}">
-        <b>${esc(c.title)}</b> <span class="badge">${esc(caseStatusLabel(c.status))}</span>
+        <b>${esc(c.title)}</b> ${c.is_demo ? `<span class="badge possible">${esc(t("demo_badge"))}</span>` : ""} <span class="badge">${esc(caseStatusLabel(c.status))}</span> ${tagChips(c.tags)}
         ${c.priority && c.priority !== "κανονική" ? `<span class="badge possible">${esc(priorityLabel(c.priority))}</span>` : ""}
-        <div class="meta">${esc(c.reference || "")} · ${esc(t("case_investigations_count", { count: c.investigation_count }))} · ${esc(c.created_by)}</div>
+        <div class="meta">${esc(c.reference || "")} · ${esc(t("case_investigations_count", { count: c.investigation_count }))} · ${esc(c.created_by)}${c.assignee ? ` · 👤 ${esc(c.assignee)}` : ""}${c.checklist_progress && c.checklist_progress.total ? ` · ☑ ${c.checklist_progress.percent}%` : ""}</div>
         <button data-edit="${c.id}">${esc(t("edit_close_case"))}</button>
       </div>`).join("");
   document.querySelectorAll("[data-case]").forEach((el) => {
@@ -1440,6 +1938,8 @@ $("caseform").onsubmit = async (e) => {
     investigator_name: $("case_inv_name").value,
     investigator_unit: $("case_inv_unit").value,
     executive_summary: $("case_exec").value,
+    template_id: editingCaseId ? "" : ($("case_template") ? $("case_template").value : ""),
+    lang,
   });
   try {
     if (editingCaseId) {
@@ -2110,19 +2610,20 @@ async function loadInvestigations() {
   if ($("f_watched") && $("f_watched").checked) params.set("watched", "true");
   if ($("f_unassigned") && $("f_unassigned").checked) params.set("unassigned", "true");
   if ($("f_expiring") && $("f_expiring").checked) params.set("expiring", "true");
+  if ($("f_tag") && $("f_tag").value.trim()) params.set("tag", $("f_tag").value.trim());
   const qs = params.toString();
   const path = "/api/investigations" + (qs ? `?${qs}` : "");
   investigationsCache = await api(path);
   $("invlist").innerHTML = investigationsCache.length
     ? investigationsCache.map((inv) => `
       <div class="invitem" data-inv="${inv.id}">
-        <b>[${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b>
+        <b>${entityIcon(inv.type)} [${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b> ${tagChips(inv.tags)}
         ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}
         ${inv.retention && inv.retention.days_remaining <= 30 ? `<span class="badge possible">⏳ ${esc(t("retention_expires_in", { days: Math.max(0, inv.retention.days_remaining), date: inv.retention.expires_at.slice(0, 10) }))}</span>` : ""}
         <span class="badge ${esc(confidenceCanonical(inv.confidence))}">${esc(confidenceLabel(inv.confidence))}</span>
         <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(inv.result.summary || "")}</div>
       </div>`).join("")
-    : `<p class="muted">${esc(t("no_investigations"))}</p>`;
+    : `<div class="empty-state">🔎<p>${esc(t("empty_inv_hint"))}</p></div>`;
   document.querySelectorAll("[data-inv]").forEach((el) => {
     el.onclick = async () => {
       let inv = investigationsCache.find((i) => i.id === Number(el.dataset.inv));
@@ -2141,6 +2642,7 @@ async function loadRecent() {
   if (!box) return;
   try {
     const all = await api("/api/investigations");
+    if ($("recent-count")) $("recent-count").textContent = all.length || "";
     const pinned = all.filter((i) => i.pinned).slice(0, 5);
     const recent = all.slice(0, 5);
     const row = (inv) => `<div class="invitem" data-recent="${inv.id}">
@@ -2172,7 +2674,8 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
     if (btn.dataset.tab === "evidence") loadEvidence();
     if (btn.dataset.tab === "pivots") loadPivots();
     if (btn.dataset.tab === "graph") loadGraph();
-    if (btn.dataset.tab === "timeline") loadTimeline();
+    if (btn.dataset.tab === "timeline") { bindTimelineControls(); loadTimeline(); }
+    if (btn.dataset.tab === "map") { bindMapControls(); loadMap(); }
     if (btn.dataset.tab === "notes") loadNotes();
     if (btn.dataset.tab === "audit") loadAudit();
   };
@@ -2590,13 +3093,6 @@ $("addlink").onclick = async () => {
 };
 
 /* ------------------------------------------------------- timeline / notes */
-async function loadTimeline() {
-  if (activeCaseId === null) { $("timeline").innerHTML = `<p class="muted">${esc(t("select_case"))}</p>`; return; }
-  const events = await api(`/api/cases/${activeCaseId}/timeline`);
-  $("timeline").innerHTML = events.map((e) => `
-    <div class="timeline-item"><b>${esc(e.ts)} UTC</b> · ${esc(e.title)}
-    <div class="muted">${esc(e.actor)} · ${esc(e.kind)}</div></div>`).join("");
-}
 async function loadNotes() {
   if (activeCaseId === null) { $("noteslist").innerHTML = `<p class="muted">${esc(t("select_case"))}</p>`; return; }
   const detail = await api(`/api/cases/${activeCaseId}`);
@@ -2750,6 +3246,7 @@ async function loadEvidence() {
       ? rows.map((ev) => renderEvidence(ev)).join("")
       : `<p class="muted">${esc(t("no_evidence"))}</p>`;
     bindEvidenceActions($("evidencelist"));
+    bindGalleryControls(); loadGallery();
   } catch { /* viewer/auth transitions */ }
 }
 
@@ -2823,6 +3320,8 @@ $("loadaudit").onclick = loadAudit;
     btn.onclick = () => {
       const target = $(btn.dataset.nav);
       if (!target) return;
+      closeSettings(false);
+      if (target.dataset.acc) openAccordion(target.dataset.acc);
       setActive(btn.dataset.nav);
       target.scrollIntoView({ behavior: "smooth", block: "start" });
       if (btn.dataset.mode === "quick") { heroMode = "quick"; applyHeroMode(); }
@@ -2844,6 +3343,92 @@ $("loadaudit").onclick = loadAudit;
     buttons.forEach((b) => { const el = $(b.dataset.nav); if (el) observer.observe(el); });
   }
 })();
+
+
+/* ------------------------------------------- settings page + sidebar accordion */
+const SETTINGS_TABS = ["users", "modules", "monitoring", "retention", "security", "system"];
+let settingsTab = "users";
+function allowedSettingsTabs() {
+  return isAdminUser() ? SETTINGS_TABS
+    : ["modules", "monitoring", "retention", "security"];
+}
+function renderSettingsTabs() {
+  const allowed = allowedSettingsTabs();
+  if (!allowed.includes(settingsTab)) settingsTab = allowed[0];
+  document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+    const tab = btn.dataset.settingsTab;
+    btn.classList.toggle("hidden", !allowed.includes(tab));
+    btn.classList.toggle("active", tab === settingsTab);
+    btn.setAttribute("aria-selected", tab === settingsTab ? "true" : "false");
+  });
+  document.querySelectorAll("[data-settings-pane]").forEach((pane) =>
+    pane.classList.toggle("hidden", pane.dataset.settingsPane !== settingsTab));
+  $("pwpolicybox").classList.toggle("hidden", !isAdminUser());
+  if ($("systembox") && me && me.user) {
+    $("systembox").innerHTML =
+      `<div>${esc(t("system_version"))}: <b>${esc(me.version || "")}</b></div>
+       <div>${esc(t("system_user"))}: <b>${esc(me.user.username)}</b> · ${esc(me.user.role)}</div>
+       <div id="systemstorage"></div>`;
+  }
+}
+async function loadSettingsTab(tab) {
+  renderSettingsTabs();
+  if (tab === "users" && isAdminUser()) await loadUsers();
+  else if (tab === "security" && isAdminUser()) await loadPasswordPolicy();
+  else await loadSettings();
+}
+function openSettings(tab) {
+  if (tab && SETTINGS_TABS.includes(tab)) settingsTab = tab;
+  else if (!isAdminUser()) settingsTab = "modules";
+  $("app").classList.add("hidden");
+  $("settingsview").classList.remove("hidden");
+  history.replaceState(null, "", `#settings/${settingsTab}`);
+  window.scrollTo({ top: 0 });
+  loadSettingsTab(settingsTab);
+}
+function closeSettings(updateHash = true) {
+  if ($("settingsview").classList.contains("hidden")) return;
+  $("settingsview").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  if (updateHash && location.hash.startsWith("#settings"))
+    history.replaceState(null, "", location.pathname);
+}
+$("settingsbtn").onclick = () => {
+  if ($("settingsview").classList.contains("hidden")) openSettings();
+  else closeSettings();
+};
+$("settingsback").onclick = () => closeSettings();
+document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+  btn.onclick = () => {
+    settingsTab = btn.dataset.settingsTab;
+    history.replaceState(null, "", `#settings/${settingsTab}`);
+    loadSettingsTab(settingsTab);
+  };
+});
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#settings") && me && me.user)
+    openSettings(location.hash.split("/")[1] || "");
+});
+
+let openAcc = "cases";
+try {
+  const savedAcc = localStorage.getItem("osint-sidebar-acc");
+  if (["cases", "search", "recent", "export"].includes(savedAcc)) openAcc = savedAcc;
+} catch { /* storage unavailable */ }
+function openAccordion(acc) {
+  openAcc = acc;
+  try { localStorage.setItem("osint-sidebar-acc", acc); } catch { /* ignore */ }
+  document.querySelectorAll("[data-acc]").forEach((sec) => {
+    const isOpen = sec.dataset.acc === acc;
+    sec.classList.toggle("acc-open", isOpen);
+    const head = sec.querySelector("[data-acc-toggle]");
+    if (head) head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  });
+}
+document.querySelectorAll("[data-acc-toggle]").forEach((head) => {
+  head.onclick = () => openAccordion(head.dataset.accToggle);
+});
+openAccordion(openAcc);
 
 init().catch((e) => { document.body.insertAdjacentHTML("beforeend",
   `<p class="error" style="padding:1rem">${esc(e.message)}</p>`); });
@@ -3056,7 +3641,21 @@ async function loadDashboard() {
         ${esc(i.type)}: ${esc(i.target)} · ${esc(t("retention_expires_in",
           { days: Math.max(0, i.days_remaining), date: i.expires_at.slice(0, 10) }))}</div>`).join("")}
       </div>` : "";
+    const assigned = (d.assigned_to_me || []).length
+      ? d.assigned_to_me.map((c) => `
+        <div class="invitem" data-dash-case="${c.id}"><b>${esc(c.title)}</b>
+        <span class="badge">${esc(caseStatusLabel(c.status))}</span>
+        <div class="meta">${esc(t("case_investigations_count", { count: c.investigation_count }))}${c.checklist_progress && c.checklist_progress.total ? ` · ☑ ${c.checklist_progress.percent}%` : ""}</div></div>`).join("")
+      : `<p class="muted">${esc(t("dashboard_none"))}</p>`;
+    const team = (d.team_activity || []).length
+      ? d.team_activity.map((a) => `
+        <div class="invitem" data-dash-case="${a.case_id || ""}"><b>${esc(a.actor)}</b>
+        <span class="badge">${esc(a.action)}</span>
+        <div class="meta">${esc(a.case_title || "")} · ${esc(a.ts)} · ${esc((a.details || "").slice(0, 120))}</div></div>`).join("")
+      : `<p class="muted">${esc(t("dashboard_none"))}</p>`;
     box.innerHTML = `${retBanner}
+      <h3>${esc(t("dashboard_assigned"))}</h3>${assigned}
+      <h3>${esc(t("dashboard_team"))}</h3>${team}
       <h3>${esc(t("dashboard_changes"))}</h3>${changes}
       <h3>${esc(t("dashboard_corr"))}</h3>${corr}
       <h3>${esc(t("dashboard_recent_cases"))}</h3>
@@ -3127,7 +3726,7 @@ async function loadMonitoring(canEdit) {
           const r = await api("/api/settings/monitoring/run-now", { method: "POST" });
           $("settingsmsg").textContent = r.skipped ? r.skipped : t("mon_result", r);
           refreshNotifBadge(); loadDashboard();
-  if (u.force_password_change) openChangePassword(true); loadSettings();
+          loadSettings();
         } catch (e) { alert(e.message); }
         $("mon_run").disabled = false;
       };
@@ -3213,7 +3812,13 @@ async function loadRetention(canEdit) {
         db: fmtBytes(data.storage.db_bytes),
         uploads: fmtBytes(data.storage.uploads_bytes),
         evidence: fmtBytes(data.storage.evidence_bytes),
-        total: fmtBytes(data.storage.total_bytes) }))}</div>` : "";
+        total: fmtBytes(data.storage.total_bytes) }))}</div>
+      ${canEdit ? `<div class="row" style="flex-wrap:wrap">
+        <button id="ret_orphan">${esc(t("orphan_cleanup"))}</button>
+        <button id="ret_vacuum">${esc(t("vacuum_btn"))}</button></div>
+        <div class="muted" id="sysmsg"></div>` : ""}` : "";
+    const sysBox = $("systemstorage");
+    if (sysBox) sysBox.innerHTML = storage;
     box.innerHTML = `
       <h3>${esc(t("retention_title"))}</h3>
       <p class="muted">${esc(t("retention_intro"))}</p>
@@ -3232,11 +3837,9 @@ async function loadRetention(canEdit) {
         <button id="ret_save" class="primary">${esc(t("retention_save"))}</button>
         <button id="ret_preview">${esc(t("retention_preview"))}</button>
         <button id="ret_run">${esc(t("retention_run"))}</button>
-        <button id="ret_orphan">${esc(t("orphan_cleanup"))}</button>
-        <button id="ret_vacuum">${esc(t("vacuum_btn"))}</button>
       </div>
       <div class="muted" id="retmsg"></div>` : `<p class="muted">${esc(t("module_readonly"))}</p>`}
-      ${storage}${trashHtml}`;
+      ${trashHtml}`;
     if (!canEdit) return;
     $("ret_save").onclick = async () => {
       try {
@@ -3263,19 +3866,19 @@ async function loadRetention(canEdit) {
         warned: r.warned, soft: r.soft_deleted, purged: r.purged });
       refreshNotifBadge(); loadDashboard(); loadInvestigations(); loadSettings();
     };
-    $("ret_orphan").onclick = async () => {
+    if ($("ret_orphan")) $("ret_orphan").onclick = async () => {
       const dry = await api("/api/admin/orphan-cleanup?dry_run=true", { method: "POST" });
       if (dry.count && confirm(t("orphan_result",
           { count: dry.count, bytes: dry.bytes, removed: 0 }))) {
         const r = await api("/api/admin/orphan-cleanup?dry_run=false", { method: "POST" });
-        $("retmsg").textContent = t("orphan_result", r);
+        ($("sysmsg") || $("retmsg")).textContent = t("orphan_result", r);
       } else {
-        $("retmsg").textContent = t("orphan_result", dry);
+        ($("sysmsg") || $("retmsg")).textContent = t("orphan_result", dry);
       }
     };
-    $("ret_vacuum").onclick = async () => {
+    if ($("ret_vacuum")) $("ret_vacuum").onclick = async () => {
       const r = await api("/api/admin/vacuum", { method: "POST" });
-      $("retmsg").textContent = `${fmtBytes(r.before_bytes)} → ${fmtBytes(r.after_bytes)}`;
+      ($("sysmsg") || $("retmsg")).textContent = `${fmtBytes(r.before_bytes)} → ${fmtBytes(r.after_bytes)}`;
     };
     box.querySelectorAll("[data-trash-restore]").forEach((btn) => {
       btn.onclick = async () => {
@@ -3292,3 +3895,1166 @@ async function loadRetention(canEdit) {
     });
   } catch { /* not logged in yet */ }
 }
+
+/* ------------------------------------------------ Sprint 11 workspace */
+const ENTITY_ICONS = { username: "👤", email: "✉️", domain: "🌐", ip: "📍",
+  url: "🔗", phone: "📞", wallet: "₿", iban: "🏦", taxid: "🧾",
+  company: "🏢", person: "🧑", hash: "#️⃣", plate: "🚗", vin: "🚙",
+  image: "🖼️", file: "📄" };
+function entityIcon(type) { return ENTITY_ICONS[type] || "◆"; }
+function tagChips(tags) {
+  return (tags || []).map((tg) =>
+    `<span class="tagchip tag-${esc(tg.color || "blue")}">#${esc(tg.name)}</span>`).join(" ");
+}
+function parseTagInput(value) {
+  return (value || "").split(",").map((x) => x.trim()).filter(Boolean)
+    .map((name) => ({ name, color: "blue" }));
+}
+/* Markdown-lite, XSS-safe: escape everything first, then **bold**,
+   "- " lists and http(s) links only. */
+function renderMarkdownLite(text) {
+  const lines = String(text ?? "").split("\n");
+  let html = "", inList = false;
+  const inline = (line) => esc(line)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(https?:\/\/[^\s<]+)/g,
+      '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+  for (const line of lines) {
+    if (/^\s*[-*]\s+/.test(line)) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${inline(line.replace(/^\s*[-*]\s+/, ""))}</li>`;
+    } else {
+      if (inList) { html += "</ul>"; inList = false; }
+      if (line.trim()) html += `<p>${inline(line)}</p>`;
+    }
+  }
+  if (inList) html += "</ul>";
+  return html;
+}
+
+/* Case tabs: memory + badges + summary/correlations/dossier panes. */
+function activateCaseTab(name, focusPane = false) {
+  document.querySelectorAll(".tabs button").forEach((b) => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document.querySelectorAll(".tabpane").forEach((p) =>
+    p.classList.toggle("hidden", p.id !== `tab-${name}`));
+  try { localStorage.setItem("osint-case-tab", name); } catch { /* noop */ }
+  if (name === "summary") loadSummary();
+  if (name === "correlations") loadCorrelationsTab();
+  if (name === "dossier") renderDossierTab();
+  if (name === "notes") loadNotes();
+  if (focusPane) {
+    const pane = $(`tab-${name}`);
+    if (pane) pane.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+document.querySelectorAll(".tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => activateCaseTab(btn.dataset.tab));
+});
+function setBadge(id, count) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = count || "";
+  el.classList.toggle("hidden", !count);
+}
+async function loadSummary() {
+  const box = $("summarybox");
+  if (!box) return;
+  if (activeCaseId === null) {
+    box.innerHTML = `<div class="empty-state">🗂️<p>${esc(t("summary_empty"))}</p>
+      <button id="summary-demo" class="primary">${esc(t("demo_btn"))}</button></div>`;
+    $("summary-demo").onclick = createDemoCase;
+    if ($("collabbox")) $("collabbox").innerHTML = "";
+    return;
+  }
+  box.innerHTML = `<div class="skeleton"></div>`;
+  try {
+    const detail = await api(`/api/cases/${activeCaseId}`);
+    const c = detail.case;
+    setBadge("badge-investigations", detail.investigations.length);
+    setBadge("badge-notes", detail.notes.length);
+    setBadge("badge-evidence", detail.evidence.length);
+    box.innerHTML = `
+      <h3>${esc(c.title)} ${c.is_demo ? `<span class="badge possible">${esc(t("demo_badge"))}</span>` : ""}
+        <span class="badge">${esc(caseStatusLabel(c.status))}</span>
+        <span class="badge possible">${esc(priorityLabel(c.priority || "κανονική"))}</span></h3>
+      <p class="meta">${esc(c.reference || "")} · ${esc(c.created_by)} · ${esc(c.created_at)} UTC</p>
+      <p>${esc(c.description || "")}</p>
+      ${c.executive_summary ? `<p><b>${esc(t("exec_summary"))}:</b> ${esc(c.executive_summary)}</p>` : ""}
+      <p class="meta">${esc(t("summary_counts", { inv: detail.investigations.length,
+        notes: detail.notes.length, evidence: detail.evidence.length }))}
+        ${c.assignee ? ` · 👤 ${esc(c.assignee)}` : ""}
+        ${detail.checklist && detail.checklist.total ? ` · ${esc(t("checklist_progress", detail.checklist))}` : ""}</p>
+      <div class="row"><b>${esc(t("tags_label"))}</b> ${tagChips(c.tags)}</div>
+      <div class="row">
+        <input id="case_tags_input" data-i18n-placeholder="tags_ph"
+          placeholder="${esc(t("tags_ph"))}" style="flex:2"
+          value="${esc((c.tags || []).map((x) => x.name).join(", "))}">
+        <button id="case_tags_save">${esc(t("tags_save"))}</button>
+        ${c.is_demo ? `<button id="demo_delete_btn">${esc(t("demo_delete"))}</button>` : ""}
+      </div>
+      <p class="muted" id="summarymsg"></p>`;
+    $("case_tags_save").onclick = async () => {
+      try {
+        await api(`/api/cases/${activeCaseId}/tags`, { method: "PUT",
+          body: JSON.stringify({ tags: parseTagInput($("case_tags_input").value) }) });
+        $("summarymsg").textContent = t("tags_saved");
+        loadCases(); loadSummary();
+      } catch (e) { alert(e.message); }
+    };
+    renderCollab(detail);
+    if ($("demo_delete_btn")) $("demo_delete_btn").onclick = async () => {
+      if (!confirm(t("demo_confirm_delete"))) return;
+      await api(`/api/cases/${activeCaseId}/demo`, { method: "DELETE" });
+      activeCaseId = null;
+      await refreshCaseViews(); activateCaseTab("summary");
+    };
+  } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+async function loadCorrelationsTab() {
+  const box = $("correlations-tab");
+  if (!box) return;
+  if (activeCaseId === null) {
+    box.innerHTML = `<div class="empty-state">🕸️<p>${esc(t("select_case"))}</p></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="skeleton"></div>`;
+  await loadGraph();
+  const src = $("correlations");
+  box.innerHTML = src && src.innerHTML.trim() ? src.innerHTML
+    : `<div class="empty-state">🕸️<p>${esc(t("corr_none"))}</p></div>`;
+  setBadge("badge-correlations", (correlationsCache || []).length);
+}
+function renderDossierTab() {
+  const box = $("dossierbox");
+  if (!box) return;
+  if (activeCaseId === null) {
+    box.innerHTML = `<div class="empty-state">📁<p>${esc(t("select_case"))}</p></div>`;
+    return;
+  }
+  const c = casesCache.find((x) => x.id === activeCaseId);
+  box.innerHTML = `<h3>${esc(c ? c.title : "")}</h3>
+    <div class="exportgrid">
+      <button class="primary wide" id="dossier-open">${esc(t("dossier_btn"))}</button>
+      <button id="dossier-zip">${esc(t("export_zip"))}</button>
+      <button id="dossier-redacted">${esc(t("dossier_redacted"))}</button>
+      <button id="dossier-integrity">${esc(t("integrity_btn"))}</button>
+    </div><div id="dossier-checklist"></div><p class="muted" id="dossiermsg"></p>`;
+  $("dossier-open").onclick = () =>
+    window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}`, "_blank");
+  $("dossier-zip").onclick = () =>
+    window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}`, "_blank");
+  $("dossier-redacted").onclick = () =>
+    window.open(`/api/cases/${activeCaseId}/report?format=dossier&redacted=true&lang=${lang}`, "_blank");
+  $("dossier-integrity").onclick = async () => {
+    const r = await api(`/api/cases/${activeCaseId}/integrity?lang=${lang}`,
+      { method: "POST" });
+    $("dossiermsg").innerHTML =
+      `<span class="badge ${r.ok ? "found" : "unknown"}">${esc(r.summary)}</span>`;
+  };
+  loadChecklist();
+  const cl = $("checklistbox");
+  if (cl) $("dossier-checklist").innerHTML = cl.innerHTML;
+}
+async function createDemoCase() {
+  try {
+    const created = await api("/api/cases/demo", { method: "POST" });
+    activeCaseId = created.id;
+    await refreshCaseViews();
+    activateCaseTab("summary", true);
+  } catch (e) { alert(e.message); }
+}
+if ($("democasebtn")) $("democasebtn").onclick = createDemoCase;
+["case_filter_priority", "case_filter_status", "case_filter_tag"].forEach((id) => {
+  if ($(id)) $(id).addEventListener("change", () => loadCases());
+});
+
+/* Notes: rich CRUD overriding the plain Sprint-4 list. */
+let editingNoteId = null;
+async function loadNotes() {
+  const params = new URLSearchParams();
+  if (activeCaseId !== null) params.set("case_id", activeCaseId);
+  if ($("notesearch") && $("notesearch").value.trim())
+    params.set("q", $("notesearch").value.trim());
+  if ($("notepinnedonly") && $("notepinnedonly").checked)
+    params.set("pinned", "true");
+  const notes = await api(`/api/notes?${params}`);
+  setBadge("badge-notes", notes.length);
+  $("noteslist").innerHTML = notes.length ? notes.map((n) => `
+    <article class="invitem noteitem" style="cursor:default">
+      <b>${n.pinned ? "📌 " : ""}${esc(n.title || "")}</b> ${tagChips(n.tags)}
+      ${n.entity_ref ? `<span class="badge">${esc(n.entity_ref)}</span>` : ""}
+      ${n.investigation_id ? `<span class="badge">#${n.investigation_id}</span>` : ""}
+      <div class="notebody">${renderMarkdownLite(n.body)}</div>
+      <div class="meta">${esc(n.created_at)} UTC · ${esc(n.author)}
+        ${n.updated_at && n.updated_at !== n.created_at
+          ? ` · ✏️ ${esc(n.updated_at)} ${esc(n.updated_by || "")}` : ""}</div>
+      <div class="row">
+        <button data-note-edit="${n.id}">${esc(t("note_edit"))}</button>
+        <button data-note-del="${n.id}">${esc(t("note_delete"))}</button>
+      </div>
+    </article>`).join("")
+    : `<div class="empty-state">📝<p>${esc(t("no_notes"))}</p></div>`;
+  $("noteslist").querySelectorAll("[data-note-edit]").forEach((btn) => {
+    btn.onclick = () => {
+      const n = notes.find((x) => x.id === Number(btn.dataset.noteEdit));
+      editingNoteId = n.id;
+      $("notetitle").value = n.title || "";
+      $("notebody").value = n.body || "";
+      $("notetags").value = (n.tags || []).map((x) => x.name).join(", ");
+      $("noteentity").value = n.entity_ref || "";
+      $("notepin").checked = !!n.pinned;
+      $("cancelnoteedit").classList.remove("hidden");
+      $("notebody").focus();
+    };
+  });
+  $("noteslist").querySelectorAll("[data-note-del]").forEach((btn) => {
+    btn.onclick = async () => {
+      if (!confirm(t("note_delete_confirm"))) return;
+      await api(`/api/notes/${btn.dataset.noteDel}`, { method: "DELETE" });
+      loadNotes(); loadTimeline();
+    };
+  });
+}
+$("addnote").onclick = async () => {
+  const body = { title: $("notetitle").value, body: $("notebody").value,
+    tags: parseTagInput($("notetags").value),
+    entity_ref: $("noteentity").value, pinned: $("notepin").checked,
+    case_id: activeCaseId };
+  if (!body.body.trim()) return;
+  try {
+    if (editingNoteId) {
+      await api(`/api/notes/${editingNoteId}`,
+        { method: "PUT", body: JSON.stringify(body) });
+    } else if (activeCaseId !== null) {
+      await api(`/api/cases/${activeCaseId}/notes`,
+        { method: "POST", body: JSON.stringify(body) });
+    } else {
+      await api("/api/notes", { method: "POST", body: JSON.stringify(body) });
+    }
+    editingNoteId = null;
+    ["notetitle", "notebody", "notetags", "noteentity"].forEach((id) => { $(id).value = ""; });
+    $("notepin").checked = false;
+    $("cancelnoteedit").classList.add("hidden");
+    loadNotes(); loadTimeline();
+  } catch (e) { alert(e.message); }
+};
+$("cancelnoteedit").onclick = () => {
+  editingNoteId = null;
+  ["notetitle", "notebody", "notetags", "noteentity"].forEach((id) => { $(id).value = ""; });
+  $("cancelnoteedit").classList.add("hidden");
+};
+if ($("notesearch")) $("notesearch").addEventListener("input", () => loadNotes());
+if ($("notepinnedonly")) $("notepinnedonly").addEventListener("change", () => loadNotes());
+
+/* Saved searches (per user). */
+function currentFilters() {
+  return { q: $("f_q").value, type: $("f_type").value,
+    confidence: $("f_conf").value, tag: $("f_tag") ? $("f_tag").value : "",
+    pinned: $("f_pinned").checked, watched: $("f_watched").checked,
+    unassigned: $("f_unassigned").checked,
+    expiring: $("f_expiring") ? $("f_expiring").checked : false };
+}
+async function loadSavedSearches() {
+  const box = $("savedlist");
+  if (!box) return;
+  try {
+    const saved = await api("/api/saved-searches");
+    box.innerHTML = saved.length ? saved.map((s) =>
+      `<span class="tagchip tag-blue"><button type="button" data-saved="${s.id}">${esc(s.name)}</button>
+       <button type="button" data-saved-del="${s.id}" aria-label="delete">×</button></span>`).join("")
+      : `<span class="muted">${esc(t("saved_none"))}</span>`;
+    box.querySelectorAll("[data-saved]").forEach((btn) => {
+      btn.onclick = () => {
+        const s = saved.find((x) => x.id === Number(btn.dataset.saved));
+        const f = s.filters || {};
+        $("f_q").value = f.q || ""; $("f_type").value = f.type || "";
+        $("f_conf").value = f.confidence || "";
+        if ($("f_tag")) $("f_tag").value = f.tag || "";
+        $("f_pinned").checked = !!f.pinned;
+        $("f_watched").checked = !!f.watched;
+        $("f_unassigned").checked = !!f.unassigned;
+        if ($("f_expiring")) $("f_expiring").checked = !!f.expiring;
+        loadInvestigations();
+      };
+    });
+    box.querySelectorAll("[data-saved-del]").forEach((btn) => {
+      btn.onclick = async () => {
+        await api(`/api/saved-searches/${btn.dataset.savedDel}`,
+          { method: "DELETE" });
+        loadSavedSearches();
+      };
+    });
+  } catch { /* auth transitions */ }
+}
+if ($("saved_save")) $("saved_save").onclick = async () => {
+  const name = $("saved_name").value.trim();
+  if (!name) return;
+  await api("/api/saved-searches", { method: "POST",
+    body: JSON.stringify({ name, filters: currentFilters() }) });
+  $("saved_name").value = "";
+  loadSavedSearches();
+};
+
+/* Command palette. */
+let paletteItems = [];
+let paletteIndex = 0;
+function paletteActions() {
+  const acts = [
+    { kind: "action", id: "new", title: t("act_new_inv"), icon: "🔎" },
+    { kind: "action", id: "quick", title: t("act_quick"), icon: "⚡" },
+    { kind: "action", id: "case", title: t("act_new_case"), icon: "🗂️" },
+    { kind: "action", id: "demo", title: t("act_demo"), icon: "🎓" },
+    { kind: "action", id: "settings", title: t("act_settings"), icon: "⚙️" },
+    { kind: "action", id: "guide", title: t("act_guide"), icon: "📖" },
+    { kind: "action", id: "export", title: t("act_export"), icon: "📁" },
+  ];
+  if (me && me.user && me.user.role === "viewer")
+    return acts.filter((a) => !["new", "case", "demo"].includes(a.id));
+  return acts;
+}
+function renderPalette() {
+  const box = $("palettelist");
+  box.innerHTML = paletteItems.length ? paletteItems.map((item, i) => `
+    <button type="button" role="option" aria-selected="${i === paletteIndex}"
+      class="palette-item ${i === paletteIndex ? "active" : ""}"
+      data-palette="${i}">
+      <span aria-hidden="true">${esc(item.icon || entityIcon(item.kind))}</span>
+      <span class="palette-main"><b>${esc(item.title)}</b>
+      ${item.subtitle ? `<small>${esc(item.subtitle)}</small>` : ""}</span>
+      <span class="badge">${esc(item.kind)}</span>
+    </button>`).join("")
+    : `<div class="empty-state">⌘<p>${esc(t("palette_empty"))}</p></div>`;
+  box.querySelectorAll("[data-palette]").forEach((btn) => {
+    btn.onclick = () => runPaletteItem(paletteItems[Number(btn.dataset.palette)]);
+  });
+}
+let paletteTimer = null;
+async function refreshPalette() {
+  const q = $("paletteinput").value.trim();
+  const acts = paletteActions().filter((a) =>
+    !q || a.title.toLowerCase().includes(q.toLowerCase()));
+  let remote = [];
+  try {
+    const data = await api(`/api/palette?q=${encodeURIComponent(q)}`);
+    remote = data.results.map((r) => ({ ...r,
+      icon: r.kind === "case" ? "🗂️" : r.kind === "note" ? "📝"
+        : r.kind === "tag" ? "🏷️" : entityIcon((r.entity || "").split(":")[0]) }));
+  } catch { /* keep actions */ }
+  paletteItems = [...acts, ...remote];
+  paletteIndex = 0;
+  renderPalette();
+}
+function openPalette() {
+  $("palettepanel").classList.remove("hidden");
+  $("paletteinput").value = "";
+  refreshPalette();
+  setTimeout(() => $("paletteinput").focus(), 30);
+}
+function closePalette() { $("palettepanel").classList.add("hidden"); }
+async function runPaletteItem(item) {
+  if (!item) return;
+  closePalette();
+  if (item.kind === "action") {
+    if (item.id === "new") { heroMode = "investigate"; applyHeroMode(); $("target").focus(); }
+    if (item.id === "quick") { heroMode = "quick"; applyHeroMode(); $("target").focus(); }
+    if (item.id === "case") { $("newcasebtn").click(); }
+    if (item.id === "demo") { createDemoCase(); }
+    if (item.id === "settings") { openSettings(""); }
+    if (item.id === "guide") { openGuide(""); }
+    if (item.id === "export") { activateCaseTab("dossier", true); }
+    return;
+  }
+  if (item.case_id) activeCaseId = item.case_id;
+  if (item.kind === "tag") {
+    if ($("f_tag")) $("f_tag").value = item.title.replace(/^#/, "");
+    activateCaseTab("investigations", true);
+    loadInvestigations();
+    return;
+  }
+  await refreshCaseViews();
+  if (item.kind === "investigation" && item.ref_id) {
+    const inv = await api(`/api/investigations/${item.ref_id}`);
+    $("result").innerHTML = renderInvestigation(inv);
+    bindInvestigationActions($("result"));
+    scrollToResult();
+  } else if (item.kind === "note") {
+    activateCaseTab("notes", true);
+  } else if (item.kind === "entity") {
+    activateCaseTab("graph", true);
+  } else {
+    activateCaseTab("summary", true);
+  }
+}
+if ($("palettebtn")) $("palettebtn").onclick = openPalette;
+if ($("paletteclose")) $("paletteclose").onclick = closePalette;
+if ($("paletteinput")) {
+  $("paletteinput").addEventListener("input", () => {
+    clearTimeout(paletteTimer);
+    paletteTimer = setTimeout(refreshPalette, 160);
+  });
+  $("paletteinput").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      paletteIndex = Math.min(paletteItems.length - 1, paletteIndex + 1);
+      renderPalette();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      paletteIndex = Math.max(0, paletteIndex - 1);
+      renderPalette();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      runPaletteItem(paletteItems[paletteIndex]);
+    } else if (e.key === "Escape") {
+      closePalette();
+    }
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    if ($("app").classList.contains("hidden")) return;
+    openPalette();
+  }
+  if (e.key === "Escape" && !$("palettepanel").classList.contains("hidden"))
+    closePalette();
+});
+/* Restore last case tab + saved searches once the app is up. */
+setTimeout(() => {
+  try {
+    const saved = localStorage.getItem("osint-case-tab");
+    if (saved && document.querySelector(`[data-tab="${saved}"]`))
+      activateCaseTab(saved);
+  } catch { /* noop */ }
+  loadSavedSearches();
+}, 600);
+
+
+/* ------------------------------------------- Sprint 12 map/timeline/gallery */
+let mapPointsCache = [], mapView = null, mapSelectedId = null;
+let timelineCache = [], galleryCache = [];
+const MAP_KIND_KEYS = { exif: "map_kind_exif", ip_approx: "map_kind_ip",
+  manual: "map_kind_manual", place: "map_kind_place", source: "map_kind_source" };
+const MAP_COLORS = { exif: "#39c5cf", ip_approx: "#f85149", manual: "#3fb950",
+  place: "#d29922", source: "#2f81f7" };
+const canWrite = () => !(me && me.user && me.user.role === "viewer");
+
+function mercator(lat, lon) {
+  const x = (lon + 180) / 360;
+  const s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180);
+  const y = 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+  return [x, y];
+}
+function unmercator(x, y) {
+  const lon = x * 360 - 180;
+  const n = Math.PI - 2 * Math.PI * y;
+  const lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+  return [lat, lon];
+}
+function filteredMapPoints() {
+  const kind = $("map_filter") ? $("map_filter").value : "";
+  const from = $("map_from") ? $("map_from").value : "";
+  const to = $("map_to") ? $("map_to").value : "";
+  return mapPointsCache.filter((p) =>
+    (!kind || p.kind === kind) &&
+    (!from || (p.created_at || "") >= from) &&
+    (!to || (p.created_at || "") <= to + "T23:59:59Z"));
+}
+function fitMap(points) {
+  const located = points.filter((p) => p.lat !== null && p.lat !== undefined);
+  if (!located.length) { mapView = { cx: 0.56, cy: 0.38, scale: 900 }; return; }
+  const pts = located.map((p) => mercator(p.lat, p.lon));
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const spanX = Math.max(0.002, Math.max(...xs) - Math.min(...xs));
+  const spanY = Math.max(0.002, Math.max(...ys) - Math.min(...ys));
+  const canvas = $("map_canvas");
+  const w = canvas.clientWidth || 800, h = 420;
+  mapView = { cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+              cy: (Math.min(...ys) + Math.max(...ys)) / 2,
+              scale: Math.min(w / spanX, h / spanY) * 0.82 };
+}
+function mapProject(lat, lon, w, h) {
+  const [x, y] = mercator(lat, lon);
+  return [w / 2 + (x - mapView.cx) * mapView.scale,
+          h / 2 + (y - mapView.cy) * mapView.scale];
+}
+function drawMap() {
+  const canvas = $("map_canvas");
+  if (!canvas || !mapView) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 800, h = 420;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.height = h + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0d1520"; ctx.fillRect(0, 0, w, h);
+  const tilesOn = $("map_tiles") && $("map_tiles").checked;
+  if (tilesOn) {
+    const zoom = Math.max(2, Math.min(18,
+      Math.round(Math.log2(mapView.scale / 256))));
+    const world = 256 * Math.pow(2, zoom);
+    const scaleRatio = mapView.scale / world;
+    const x0 = Math.floor((mapView.cx * world - (w / 2) / scaleRatio) / 256);
+    const x1 = Math.floor((mapView.cx * world + (w / 2) / scaleRatio) / 256);
+    const y0 = Math.floor((mapView.cy * world - (h / 2) / scaleRatio) / 256);
+    const y1 = Math.floor((mapView.cy * world + (h / 2) / scaleRatio) / 256);
+    for (let tx = x0; tx <= x1; tx++) {
+      for (let ty = y0; ty <= y1; ty++) {
+        if (ty < 0 || ty >= Math.pow(2, zoom)) continue;
+        const wrapped = ((tx % Math.pow(2, zoom)) + Math.pow(2, zoom)) % Math.pow(2, zoom);
+        const img = new Image();
+        img.onload = () => {
+          const px = w / 2 + (tx * 256 - mapView.cx * world) * scaleRatio;
+          const py = h / 2 + (ty * 256 - mapView.cy * world) * scaleRatio;
+          ctx.drawImage(img, px, py, 256 * scaleRatio + 1, 256 * scaleRatio + 1);
+          drawMapPoints(ctx, w, h);
+        };
+        img.src = `https://tile.openstreetmap.org/${zoom}/${wrapped}/${ty}.png`;
+      }
+    }
+    ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "11px sans-serif";
+    ctx.fillText("© OpenStreetMap contributors", 8, h - 8);
+  } else {
+    ctx.strokeStyle = "rgba(120,160,200,.25)"; ctx.fillStyle = "rgba(180,200,220,.8)";
+    ctx.font = "11px sans-serif";
+    for (let lon = -180; lon <= 180; lon += 20) {
+      const [x] = mapProject(0, lon, w, h);
+      if (x < 0 || x > w) continue;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      ctx.fillText(String(lon) + "°", x + 3, 14);
+    }
+    for (let lat = -80; lat <= 80; lat += 20) {
+      const [, y] = mapProject(lat, 0, w, h);
+      if (y < 0 || y > h) continue;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      ctx.fillText(String(lat) + "°", 6, y - 4);
+    }
+  }
+  drawMapPoints(ctx, w, h);
+}
+function drawMapPoints(ctx, w, h) {
+  for (const p of filteredMapPoints()) {
+    if (p.lat === null || p.lat === undefined) continue;
+    const [x, y] = mapProject(p.lat, p.lon, w, h);
+    if (x < -20 || x > w + 20 || y < -20 || y > h + 20) continue;
+    ctx.beginPath();
+    ctx.arc(x, y, String(p.id) === String(mapSelectedId) ? 10 : 7, 0, 7);
+    ctx.fillStyle = MAP_COLORS[p.kind] || "#2f81f7"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+    ctx.fillStyle = "#e6edf3"; ctx.font = "12px sans-serif";
+    ctx.fillText((p.title || "").slice(0, 34), x + 11, y + 4);
+  }
+}
+function mapPointRow(p) {
+  const coords = (p.lat === null || p.lat === undefined)
+    ? `${esc(t("map_unlocated"))}: ${esc(p.place || "")}`
+    : `${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}` +
+      (p.approximate ? ` (${esc(t("map_approx"))})` : "");
+  const osm = (p.lat !== null && p.lat !== undefined)
+    ? `<a href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=15/${p.lat}/${p.lon}" target="_blank" rel="noopener">${esc(t("map_open_osm"))}</a>
+       <a href="https://www.google.com/maps?q=${p.lat},${p.lon}" target="_blank" rel="noopener">${esc(t("map_open_gmaps"))}</a>` : "";
+  return `<div class="invitem" data-mappoint="${esc(p.id)}" style="cursor:pointer">
+    <b><span class="entitydot" style="background:${MAP_COLORS[p.kind] || "#888"}"></span>
+    ${esc(p.title)}</b> <span class="badge">${esc(t(MAP_KIND_KEYS[p.kind] || p.kind))}</span>
+    <div class="meta">${coords}${p.place ? " · " + esc(p.place) : ""} · ${esc(p.created_at || "")} UTC · ${esc(p.created_by || "")}</div>
+    ${p.note ? `<div>${esc(p.note)}</div>` : ""}
+    <div class="row">${osm}
+      ${p.investigation_id ? `<button data-mapinv="${p.investigation_id}">${esc(t("map_open_source"))}</button>` : ""}
+      ${p.manual && canWrite() ? `<button data-mapdel="${p.id}">🗑</button>` : ""}
+    </div></div>`;
+}
+function renderMapList() {
+  const points = filteredMapPoints();
+  $("map_list").innerHTML = points.length
+    ? points.map(mapPointRow).join("")
+    : `<div class="empty-state">🗺️<p>${esc(t("map_none"))}</p></div>`;
+  $("map_list").querySelectorAll("[data-mappoint]").forEach((el) => {
+    el.onclick = (e) => {
+      if (e.target.closest("a,button")) return;
+      mapSelectedId = el.dataset.mappoint;
+      const p = mapPointsCache.find((x) => String(x.id) === String(mapSelectedId));
+      if (p && p.lat !== null && p.lat !== undefined) {
+        const [x, y] = mercator(p.lat, p.lon);
+        mapView.cx = x; mapView.cy = y;
+        mapView.scale = Math.max(mapView.scale, 60000);
+      }
+      drawMap();
+      $("map_detail").innerHTML = p ? mapPointRow(p) : "";
+      bindMapRowActions($("map_detail"));
+    };
+  });
+  bindMapRowActions($("map_list"));
+}
+function bindMapRowActions(container) {
+  if (!container) return;
+  container.querySelectorAll("[data-mapinv]").forEach((btn) => {
+    btn.onclick = async () => {
+      const inv = await api(`/api/investigations/${btn.dataset.mapinv}`);
+      $("result").innerHTML = renderInvestigation(inv);
+      bindInvestigationActions($("result")); scrollToResult();
+    };
+  });
+  container.querySelectorAll("[data-mapdel]").forEach((btn) => {
+    btn.onclick = async () => {
+      if (!confirm(t("map_delete_confirm"))) return;
+      await api(`/api/cases/${activeCaseId}/map/points/${btn.dataset.mapdel}`,
+                { method: "DELETE" });
+      loadMap();
+    };
+  });
+}
+async function loadMap() {
+  if (activeCaseId === null) {
+    $("map_list").innerHTML = `<p class="muted">${esc(t("select_case"))}</p>`;
+    return;
+  }
+  const data = await api(`/api/cases/${activeCaseId}/map`);
+  mapPointsCache = data.points || [];
+  setBadge("badge-map", mapPointsCache.length);
+  $("map_geojson").href = `/api/cases/${activeCaseId}/map/export?format=geojson`;
+  $("map_csv").href = `/api/cases/${activeCaseId}/map/export?format=csv`;
+  if (!mapView) fitMap(mapPointsCache);
+  drawMap(); renderMapList();
+}
+function bindMapControls() {
+  const canvas = $("map_canvas");
+  if (!canvas || canvas.dataset.bound) return;
+  canvas.dataset.bound = "1";
+  let drag = null, moved = false;
+  canvas.addEventListener("pointerdown", (e) => {
+    drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cy: mapView.cy };
+    moved = false; canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+    mapView.cx = drag.cx - dx / mapView.scale;
+    mapView.cy = drag.cy - dy / mapView.scale;
+    drawMap();
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    const wasDrag = moved; drag = null;
+    if (wasDrag) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left, py = e.clientY - rect.top;
+    const w = canvas.clientWidth || 800, h = 420;
+    for (const p of filteredMapPoints()) {
+      if (p.lat === null || p.lat === undefined) continue;
+      const [x, y] = mapProject(p.lat, p.lon, w, h);
+      if (Math.hypot(x - px, y - py) < 16) {
+        mapSelectedId = p.id;
+        $("map_detail").innerHTML = mapPointRow(p);
+        bindMapRowActions($("map_detail")); drawMap(); return;
+      }
+    }
+    const [lat, lon] = unmercator(
+      mapView.cx + (px - w / 2) / mapView.scale,
+      mapView.cy + (py - h / 2) / mapView.scale);
+    $("map_lat").value = lat.toFixed(6);
+    $("map_lon").value = lon.toFixed(6);
+  });
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    mapView.scale *= e.deltaY < 0 ? 1.18 : 0.85;
+    mapView.scale = Math.max(500, Math.min(5000000, mapView.scale));
+    drawMap();
+  }, { passive: false });
+  ["map_filter", "map_from", "map_to"].forEach((id) => {
+    $(id).onchange = () => { drawMap(); renderMapList(); };
+  });
+  $("map_tiles").onchange = () => {
+    $("map_tiles_warn").classList.toggle("hidden", !$("map_tiles").checked);
+    drawMap();
+  };
+  $("map_fit").onclick = () => { fitMap(filteredMapPoints()); drawMap(); };
+  $("map_save").onclick = async () => {
+    if (activeCaseId === null) { alert(t("select_case")); return; }
+    try {
+      await api(`/api/cases/${activeCaseId}/map/points`, { method: "POST",
+        body: JSON.stringify({ title: $("map_title").value,
+          note: $("map_note").value, lat: Number($("map_lat").value),
+          lon: Number($("map_lon").value), place: $("map_place").value,
+          entity_ref: $("map_entity").value }) });
+      $("map_title").value = ""; $("map_note").value = "";
+      loadMap();
+    } catch (e) { alert(e.message); }
+  };
+}
+
+/* visual timeline */
+const TL_COLORS = { investigation: "#2f81f7", web_evidence: "#39c5cf",
+  watch: "#d29922", note: "#3fb950", audit: "#8b949e", manual: "#f778ba",
+  case: "#bc8cff" };
+function filteredTimeline() {
+  const kind = $("tl_filter") ? $("tl_filter").value : "";
+  const zoom = $("tl_zoom") ? $("tl_zoom").value : "all";
+  let events = timelineCache.filter((e) => !kind || e.kind === kind);
+  if (zoom !== "all" && events.length) {
+    const span = { day: 864e5, week: 6048e5, month: 2592e6 }[zoom];
+    const latest = Math.max(...events.map((e) => Date.parse(e.ts) || 0));
+    events = events.filter((e) => (Date.parse(e.ts) || 0) >= latest - span);
+  }
+  return events;
+}
+function drawTimelineCanvas(canvas, events, forExport) {
+  const w = forExport ? 1400 : (canvas.clientWidth || 800);
+  const h = forExport ? 420 : 220;
+  const dpr = forExport ? 1 : (window.devicePixelRatio || 1);
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  if (!forExport) canvas.style.height = h + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0d1520"; ctx.fillRect(0, 0, w, h);
+  if (!events.length) return;
+  const times = events.map((e) => Date.parse(e.ts) || 0);
+  let min = Math.min(...times), max = Math.max(...times);
+  if (min === max) { min -= 36e5; max += 36e5; }
+  const pad = (max - min) * 0.05; min -= pad; max += pad;
+  const x = (ts) => 50 + (w - 100) * ((Date.parse(ts) || min) - min) / (max - min);
+  ctx.strokeStyle = "rgba(160,190,220,.6)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(40, h / 2); ctx.lineTo(w - 40, h / 2); ctx.stroke();
+  ctx.fillStyle = "#c9d6e3"; ctx.font = "12px sans-serif";
+  ctx.fillText(new Date(min).toISOString().slice(0, 10), 40, h - 14);
+  const maxLabel = new Date(max).toISOString().slice(0, 10);
+  ctx.fillText(maxLabel, w - 40 - ctx.measureText(maxLabel).width, h - 14);
+  events.forEach((e, i) => {
+    const px = x(e.ts), up = i % 2 === 0;
+    const py = up ? h / 2 - 46 : h / 2 + 46;
+    ctx.strokeStyle = TL_COLORS[e.kind] || "#2f81f7";
+    ctx.beginPath(); ctx.moveTo(px, h / 2); ctx.lineTo(px, py); ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, h / 2, 6, 0, 7);
+    ctx.fillStyle = TL_COLORS[e.kind] || "#2f81f7"; ctx.fill();
+    ctx.fillStyle = "#e6edf3"; ctx.font = "11px sans-serif";
+    const label = (e.title || "").slice(0, 30);
+    ctx.fillText(label, Math.max(4, Math.min(w - 190, px - 40)),
+                 up ? py - 8 : py + 16);
+    ctx.fillStyle = "#9aa7b4";
+    ctx.fillText((e.ts || "").slice(0, 16).replace("T", " "),
+                 Math.max(4, Math.min(w - 190, px - 40)),
+                 up ? py - 22 : py + 30);
+  });
+}
+function renderTimeline() {
+  const events = filteredTimeline();
+  drawTimelineCanvas($("tl_canvas"), events, false);
+  $("timeline").innerHTML = events.length ? events.map((e) => `
+    <div class="timeline-item" ${e.investigation_id ? `data-tlinv="${e.investigation_id}" style="cursor:pointer"` : ""}>
+      <span class="entitydot" style="background:${TL_COLORS[e.kind] || "#888"}"></span>
+      <b>${esc(e.ts)} UTC</b>${e.ends_at ? " → " + esc(e.ends_at) : ""} · ${esc(e.title)}
+      ${e.note ? `<div>${esc(e.note)}</div>` : ""}
+      <div class="muted">${esc(e.actor || "")} · ${esc(e.kind)}
+      ${e.kind === "manual" && e.event_id && canWrite()
+        ? `<button data-tldel="${e.event_id}">🗑</button>` : ""}</div>
+    </div>`).join("")
+    : `<div class="empty-state">🕘<p>${esc(t("tl_none"))}</p></div>`;
+  $("timeline").querySelectorAll("[data-tlinv]").forEach((el) => {
+    el.onclick = async (ev) => {
+      if (ev.target.closest("button")) return;
+      const inv = await api(`/api/investigations/${el.dataset.tlinv}`);
+      $("result").innerHTML = renderInvestigation(inv);
+      bindInvestigationActions($("result")); scrollToResult();
+    };
+  });
+  $("timeline").querySelectorAll("[data-tldel]").forEach((btn) => {
+    btn.onclick = async () => {
+      if (!confirm(t("tl_delete_confirm"))) return;
+      await api(`/api/cases/${activeCaseId}/timeline/events/${btn.dataset.tldel}`,
+                { method: "DELETE" });
+      loadTimeline();
+    };
+  });
+}
+async function loadTimeline() {
+  if (activeCaseId === null) {
+    $("timeline").innerHTML = `<p class="muted">${esc(t("select_case"))}</p>`;
+    return;
+  }
+  timelineCache = await api(`/api/cases/${activeCaseId}/timeline`);
+  renderTimeline();
+}
+function bindTimelineControls() {
+  if (!$("tl_zoom") || $("tl_zoom").dataset.bound) return;
+  $("tl_zoom").dataset.bound = "1";
+  $("tl_zoom").onchange = renderTimeline;
+  $("tl_filter").onchange = renderTimeline;
+  $("tl_export_png").onclick = () => {
+    const canvas = document.createElement("canvas");
+    drawTimelineCanvas(canvas, filteredTimeline(), true);
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `case-${activeCaseId}-timeline.png`;
+    a.click();
+  };
+  $("tl_save").onclick = async () => {
+    if (activeCaseId === null) { alert(t("select_case")); return; }
+    try {
+      await api(`/api/cases/${activeCaseId}/timeline/events`, { method: "POST",
+        body: JSON.stringify({ title: $("tl_title").value,
+          note: $("tl_note").value, starts_at: $("tl_starts").value,
+          ends_at: $("tl_ends").value, entity_ref: $("tl_entity").value }) });
+      $("tl_title").value = ""; $("tl_note").value = "";
+      loadTimeline();
+    } catch (e) { alert(e.message); }
+  };
+}
+
+/* evidence gallery + compare */
+function galleryCard(item) {
+  const thumb = item.thumb_url
+    ? `<img class="gallery-thumb" alt="" src="${esc(item.thumb_url)}" data-lightbox="${esc(item.kind)}:${item.id}">`
+    : `<div class="gallery-thumb gallery-icon">${item.kind === "file" ? "📄" : "🌐"}</div>`;
+  const hashes = Object.entries(item.hashes || {})
+    .filter(([, v]) => v).map(([k, v]) => `${esc(k)}: ${esc(String(v).slice(0, 16))}…`).join("<br>");
+  const exif = Object.entries(item.exif || {}).slice(0, 6)
+    .map(([k, v]) => `${esc(k)}: ${esc(String(v).slice(0, 80))}`).join("<br>");
+  return `<div class="gallery-card">${thumb}
+    <b>${esc(item.title)}</b>
+    <div class="meta">${esc(item.ts)} UTC · ${esc(item.actor)} · ${esc(item.kind)}</div>
+    <div class="meta">${esc(item.subtitle || "")}</div>
+    ${exif ? `<div class="meta">${exif}</div>` : ""}
+    <div class="hash">${hashes}</div>
+    <div class="row">
+      <a href="${esc(item.download_url)}"><button type="button">${esc(t("gallery_download"))}</button></a>
+      <button type="button" data-galleryverify="${esc(item.kind)}:${item.id}">${esc(t("gallery_verify"))}</button>
+      <span data-galleryverifyout="${esc(item.kind)}:${item.id}"></span>
+    </div></div>`;
+}
+function renderGallery() {
+  const filter = $("gallery_filter") ? $("gallery_filter").value : "";
+  const items = galleryCache.filter((i) =>
+    !filter || (filter === "images" && i.is_image) ||
+    (filter === "files" && i.kind === "file") ||
+    (filter === "web" && i.kind === "web_evidence"));
+  $("gallerygrid").innerHTML = items.length
+    ? items.map(galleryCard).join("")
+    : `<div class="empty-state">🖼️<p>${esc(t("gallery_none"))}</p></div>`;
+  const options = galleryCache.map((i) =>
+    `<option value="${esc(i.kind)}:${i.id}">${esc(i.kind)} #${i.id} — ${esc(i.title.slice(0, 60))}</option>`).join("");
+  $("compare_a").innerHTML = options;
+  $("compare_b").innerHTML = options;
+  if (galleryCache.length > 1) $("compare_b").selectedIndex = 1;
+  $("gallerygrid").querySelectorAll("[data-lightbox]").forEach((img) => {
+    img.onclick = () => openLightbox(img.dataset.lightbox);
+  });
+  $("gallerygrid").querySelectorAll("[data-galleryverify]").forEach((btn) => {
+    btn.onclick = async () => {
+      const [kind, id] = btn.dataset.galleryverify.split(":");
+      const out = document.querySelector(
+        `[data-galleryverifyout="${btn.dataset.galleryverify}"]`);
+      try {
+        const v = kind === "web_evidence"
+          ? await api(`/api/evidence/${id}/verify`, { method: "POST" })
+          : await api(`/api/investigations/${id}/verify`, { method: "POST" });
+        out.innerHTML = v.match
+          ? `<span class="badge found">${esc(t("evidence_hashes_match"))}</span>`
+          : `<span class="badge" style="color:var(--bad)">${esc(t("evidence_hash_mismatch"))}</span>`;
+      } catch (e) { out.textContent = e.message; }
+    };
+  });
+}
+function openLightbox(key) {
+  const [kind, id] = key.split(":");
+  const item = galleryCache.find((i) => i.kind === kind && String(i.id) === id);
+  if (!item) return;
+  $("lightbox_title").textContent = item.title;
+  $("lightbox_img").src = kind === "image"
+    ? `/api/investigations/${id}/file` : item.thumb_url;
+  $("lightbox_img").style.width = "100%";
+  $("lightbox_zoom").value = 100;
+  $("lightbox_meta").textContent = Object.entries(item.hashes || {})
+    .map(([k, v]) => `${k}: ${v}`).join("\n");
+  $("lightbox").classList.remove("hidden");
+}
+async function loadGallery() {
+  if (activeCaseId === null) { galleryCache = []; renderGallery(); return; }
+  const data = await api(`/api/cases/${activeCaseId}/gallery`);
+  galleryCache = data.items || [];
+  renderGallery();
+}
+function bindGalleryControls() {
+  if (!$("gallery_filter") || $("gallery_filter").dataset.bound) return;
+  $("gallery_filter").dataset.bound = "1";
+  $("gallery_filter").onchange = renderGallery;
+  $("lightbox_close").onclick = () => $("lightbox").classList.add("hidden");
+  $("lightbox").onclick = (e) => {
+    if (e.target === $("lightbox")) $("lightbox").classList.add("hidden");
+  };
+  $("lightbox_zoom").oninput = () => {
+    $("lightbox_img").style.width = $("lightbox_zoom").value + "%";
+  };
+  $("compare_run").onclick = async () => {
+    const [aKind, aId] = ($("compare_a").value || "").split(":");
+    const [bKind, bId] = ($("compare_b").value || "").split(":");
+    if (!aKind || !bKind) { alert(t("compare_select")); return; }
+    try {
+      const r = await api("/api/compare", { method: "POST",
+        body: JSON.stringify({ a_kind: aKind, a_id: Number(aId),
+                               b_kind: bKind, b_id: Number(bId) }) });
+      const side = (s) => `<div class="compare-side"><h4>${esc(s.title)}</h4>
+        <div class="meta">${esc(s.ts)} UTC · ${esc(s.actor)}</div>
+        ${s.image_url ? `<img class="gallery-thumb" alt="" src="${esc(s.image_url)}">` : ""}
+        <div class="hash">${Object.entries(s.hashes || {}).map(([k, v]) =>
+          `${esc(k)}: ${esc(v)}`).join("<br>")}</div>
+        <div class="meta">${Object.entries(s.metadata || {}).slice(0, 12).map(([k, v]) =>
+          `${esc(k)}: ${esc(String(v).slice(0, 120))}`).join("<br>")}</div></div>`;
+      $("compareresult").innerHTML =
+        (r.same_hash ? `<p><span class="badge found">${esc(t("compare_same"))}</span></p>` : "") +
+        `<div class="compare-grid">${side(r.a)}${side(r.b)}</div>` +
+        `<h4>${esc(t("compare_diff"))}</h4><pre class="excerpt diffbox">` +
+        r.diff.map((d) => `<span class="diff-${d.kind}">${
+          d.kind === "add" ? "+ " : d.kind === "del" ? "- " : "  "}${esc(d.text)}</span>`).join("\n") +
+        `</pre>`;
+    } catch (e) { alert(e.message); }
+  };
+}
+
+/* --------------------------------- Sprint 13: templates/collab/STIX */
+let templatesCache = [];
+let usersLiteCache = [];
+
+async function loadTemplates() {
+  try {
+    const r = await api(`/api/case-templates?lang=${lang}`);
+    templatesCache = r.templates || [];
+    const sel = $("case_template");
+    if (sel) {
+      const current = sel.value;
+      sel.innerHTML = `<option value="">${esc(t("template_none"))}</option>` +
+        templatesCache.map((x) =>
+          `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+      sel.value = current;
+      renderTemplateDetails();
+    }
+  } catch { /* not logged in yet */ }
+}
+
+function renderTemplateDetails() {
+  const box = $("template_details");
+  const sel = $("case_template");
+  if (!box || !sel) return;
+  const tpl = templatesCache.find((x) => x.id === sel.value);
+  if (!tpl) { box.innerHTML = ""; return; }
+  box.innerHTML = `<p>${esc(tpl.description)}</p>
+    ${(tpl.warnings || []).map((w) =>
+      `<p class="error">⚠️ ${esc(w)}</p>`).join("")}
+    <p><b>${esc(t("template_suggested"))}:</b> ${esc((tpl.suggested || []).map((x) => typeof x === "string" ? x : `${x.type}${x.hint ? " — " + x.hint : ""}`).join(" · "))}</p>
+    <p><b>${esc(t("template_entities"))}:</b> ${esc((tpl.key_entities || []).join(" · "))}</p>
+    <p><b>${esc(t("template_checklist"))} (${(tpl.checklist || []).length}):</b></p>
+    <ul>${(tpl.checklist || []).map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
+}
+if ($("case_template")) $("case_template").addEventListener("change", renderTemplateDetails);
+if ($("case_filter_mine")) $("case_filter_mine").addEventListener("change", () => loadCases());
+
+async function loadUsersLite() {
+  try {
+    const r = await api("/api/users-lite");
+    usersLiteCache = r.users || [];
+  } catch { usersLiteCache = []; }
+  return usersLiteCache;
+}
+
+function userOptions(selected, includeNone) {
+  return (includeNone
+    ? `<option value="">${esc(t("assignee_none"))}</option>` : "") +
+    usersLiteCache.map((u) =>
+      `<option value="${esc(u.username)}" ${u.username === selected ? "selected" : ""}>${esc(u.username)} (${esc(u.role)})</option>`).join("");
+}
+
+async function renderCollab(detail) {
+  const box = $("collabbox");
+  if (!box) return;
+  if (activeCaseId === null || !detail) { box.innerHTML = ""; return; }
+  const c = detail.case;
+  const cl = detail.checklist || { items: [], done: 0, total: 0, percent: 0 };
+  const canWrite = c.my_level === "editor";
+  await loadUsersLite();
+  box.innerHTML = `
+    <h3>${esc(t("template_checklist"))}</h3>
+    <p class="meta">${esc(t("checklist_progress", cl))}</p>
+    <div class="progress"><div style="width:${cl.percent}%"></div></div>
+    ${cl.items.map((i) => `
+      <div class="checklist-item">
+        <label class="modtoggle"><input type="checkbox" data-cl-done="${i.id}"
+          ${i.done ? "checked" : ""} ${canWrite ? "" : "disabled"}>
+          <span>${esc(i.label)}</span></label>
+        ${i.done_by ? `<span class="meta">${esc(i.done_by)} · ${esc(i.done_at)}</span>` : ""}
+        ${canWrite ? `<input data-cl-note="${i.id}" value="${esc(i.note || "")}"
+          placeholder="${esc(t("checklist_note_ph"))}">
+          <button type="button" data-cl-save="${i.id}">✓</button>
+          <button type="button" data-cl-del="${i.id}" title="${esc(t("checklist_delete"))}">🗑</button>` : ""}
+      </div>`).join("")}
+    ${canWrite ? `<div class="row">
+      <input id="cl_new" placeholder="${esc(t("checklist_add_ph"))}" style="flex:2">
+      <button type="button" id="cl_add">${esc(t("checklist_add"))}</button></div>
+    <div class="row">
+      <select id="apply_template_sel">${templatesCache.map((x) =>
+        `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>
+      <button type="button" id="apply_template_btn">${esc(t("apply_template_btn"))}</button>
+      ${isAdminUser() ? `<input id="save_template_name" placeholder="${esc(t("save_template_name"))}">
+      <button type="button" id="save_template_btn">${esc(t("save_template_btn"))}</button>` : ""}
+    </div>` : ""}
+    <h3>${esc(t("collab_title"))}</h3>
+    <p class="meta">${esc(t("my_level"))}: ${esc(c.my_level || "—")}
+      ${(c.members || []).length ? `<span class="badge possible">${esc(t("restricted_badge"))}</span>` : ""}</p>
+    <div class="row">
+      <label>${esc(t("assignee_label"))}
+        <select id="assignee_sel" ${canWrite ? "" : "disabled"}>${userOptions(c.assignee || "", true)}</select></label>
+      ${canWrite ? `<button type="button" id="assign_btn">${esc(t("assign_btn"))}</button>` : ""}
+    </div>
+    ${(detail.assignment_history || []).length ? `<p class="meta"><b>${esc(t("assignment_history"))}:</b>
+      ${detail.assignment_history.slice(0, 5).map((h) =>
+        `${esc(h.from_user || "—")} → ${esc(h.to_user || "—")} (${esc(h.actor)}, ${esc(h.created_at)})`).join(" · ")}</p>` : ""}
+    <h4>${esc(t("members_title"))}</h4>
+    ${(c.members || []).length ? c.members.map((m) => `
+      <div class="invitem" style="cursor:default"><b>${esc(m.username)}</b>
+        <span class="badge">${esc(m.role)}</span>
+        <span class="meta">${esc(m.added_by)} · ${esc(m.created_at)}</span>
+        ${canWrite ? `<button type="button" data-member-del="${esc(m.username)}">${esc(t("member_remove"))}</button>` : ""}
+      </div>`).join("")
+      : `<p class="muted">${esc(t("members_none"))}</p>`}
+    ${canWrite ? `<div class="row">
+      <select id="member_user">${userOptions("", false)}</select>
+      <select id="member_role">
+        <option value="viewer">${esc(t("member_role_viewer"))}</option>
+        <option value="editor">${esc(t("member_role_editor"))}</option>
+      </select>
+      <button type="button" id="member_add">${esc(t("member_add"))}</button>
+    </div>` : ""}
+    <h4>${esc(t("comments_title"))}</h4>
+    <div id="commentslist">${(detail.comments || []).map((cm) => `
+      <div class="invitem" style="cursor:default"><b>${esc(cm.author)}</b>
+        <span class="meta">${esc(cm.created_at)} UTC</span>
+        <div>${esc(cm.body)}</div></div>`).join("")}</div>
+    <div class="row">
+      <input id="comment_input" placeholder="${esc(t("comment_ph"))}" style="flex:2">
+      <button type="button" id="comment_btn" class="primary">${esc(t("comment_btn"))}</button>
+    </div>
+    <p class="muted" id="collabmsg"></p>`;
+  const refresh = async () => { await loadCases(); await loadSummary(); loadDashboard(); };
+  box.querySelectorAll("[data-cl-done]").forEach((el) => {
+    el.onchange = async () => {
+      try {
+        await api(`/api/cases/${activeCaseId}/checklist/${el.dataset.clDone}`,
+          { method: "PUT", body: JSON.stringify({ done: el.checked }) });
+        await refresh();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  box.querySelectorAll("[data-cl-save]").forEach((btn) => {
+    btn.onclick = async () => {
+      const note = box.querySelector(`[data-cl-note="${btn.dataset.clSave}"]`).value;
+      try {
+        await api(`/api/cases/${activeCaseId}/checklist/${btn.dataset.clSave}`,
+          { method: "PUT", body: JSON.stringify({ note }) });
+        await refresh();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  box.querySelectorAll("[data-cl-del]").forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        await api(`/api/cases/${activeCaseId}/checklist/${btn.dataset.clDel}`,
+          { method: "DELETE" });
+        await refresh();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  if ($("cl_add")) $("cl_add").onclick = async () => {
+    try {
+      await api(`/api/cases/${activeCaseId}/checklist`,
+        { method: "POST", body: JSON.stringify({ label: $("cl_new").value }) });
+      await refresh();
+    } catch (e) { alert(e.message); }
+  };
+  if ($("apply_template_btn")) $("apply_template_btn").onclick = async () => {
+    try {
+      await api(`/api/cases/${activeCaseId}/template`,
+        { method: "POST",
+          body: JSON.stringify({ template_id: $("apply_template_sel").value }) });
+      await refresh();
+    } catch (e) { alert(e.message); }
+  };
+  if ($("save_template_btn")) $("save_template_btn").onclick = async () => {
+    try {
+      await api(`/api/cases/${activeCaseId}/save-template`,
+        { method: "POST",
+          body: JSON.stringify({ name: $("save_template_name").value }) });
+      await loadTemplates();
+      $("collabmsg").textContent = "✓";
+    } catch (e) { alert(e.message); }
+  };
+  if ($("assign_btn")) $("assign_btn").onclick = async () => {
+    try {
+      await api(`/api/cases/${activeCaseId}/assignee`,
+        { method: "PUT",
+          body: JSON.stringify({ assignee: $("assignee_sel").value }) });
+      await refresh();
+    } catch (e) { alert(e.message); }
+  };
+  if ($("member_add")) $("member_add").onclick = async () => {
+    try {
+      await api(`/api/cases/${activeCaseId}/members`,
+        { method: "POST", body: JSON.stringify({
+          username: $("member_user").value, role: $("member_role").value }) });
+      await refresh();
+    } catch (e) { alert(e.message); }
+  };
+  box.querySelectorAll("[data-member-del]").forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        await api(`/api/cases/${activeCaseId}/members/${encodeURIComponent(btn.dataset.memberDel)}`,
+          { method: "DELETE" });
+        await refresh();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  if ($("comment_btn")) $("comment_btn").onclick = async () => {
+    try {
+      await api(`/api/cases/${activeCaseId}/comments`,
+        { method: "POST",
+          body: JSON.stringify({ body: $("comment_input").value }) });
+      await refresh();
+    } catch (e) { alert(e.message); }
+  };
+}
+
+function exportExchange(kind) {
+  if (activeCaseId === null) { alert(t("select_case_first")); return; }
+  const redacted = $("export_redacted") && $("export_redacted").checked;
+  window.open(`/api/cases/${activeCaseId}/export/${kind}${redacted ? "?redacted=true" : ""}`, "_blank");
+}
+if ($("exportstix")) $("exportstix").onclick = () => exportExchange("stix");
+if ($("exportcsv")) $("exportcsv").onclick = () => exportExchange("csv");
+if ($("import_file")) $("import_file").addEventListener("change", async () => {
+  const file = $("import_file").files[0];
+  if (!file) return;
+  $("import_content").value = await file.text();
+  $("import_format").value = file.name.endsWith(".csv") ? "csv" : "stix";
+});
+async function runImport(confirm) {
+  if (activeCaseId === null) { alert(t("select_case_first")); return; }
+  try {
+    const r = await api(`/api/cases/${activeCaseId}/import`, {
+      method: "POST", body: JSON.stringify({
+        format: $("import_format").value,
+        content: $("import_content").value, confirm }) });
+    const lines = (r.entities || []).slice(0, 50).map((e) =>
+      `${esc(e.type)}: ${esc(e.value)} (${esc(e.confidence || "")})`).join("<br>");
+    const errs = (r.errors || []).map((e) => `<div class="error">${esc(e)}</div>`).join("");
+    $("import_result").innerHTML =
+      `<p>${esc(t("import_preview_result", { count: r.entity_count,
+        notes: (r.notes || []).length, links: (r.links || []).length,
+        errors: (r.errors || []).length }))}</p>${lines}${errs}` +
+      (confirm ? `<p>${esc(t("import_done", { created: r.created,
+        skipped: r.skipped_duplicates, notes: r.notes_created,
+        links: r.links_created }))}</p>` : "");
+    $("import_confirm").classList.toggle("hidden", confirm);
+    if (confirm) { await refreshCaseViews(); }
+  } catch (e) { $("import_result").textContent = e.message; }
+}
+if ($("import_preview")) $("import_preview").onclick = () => runImport(false);
+if ($("import_confirm")) $("import_confirm").onclick = () => runImport(true);

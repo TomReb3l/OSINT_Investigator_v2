@@ -269,6 +269,152 @@ def init_db() -> None:
             if col not in inv_cols:
                 conn.execute(f"ALTER TABLE investigations ADD COLUMN {col} {ddl}")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_inv_deleted ON investigations(deleted_at)")
+        # v2.11.0 Sprint 11 workspace: richer notes, tags, saved
+        # searches, DEMO training cases. All additive.
+        note_cols = {row[1] for row in conn.execute("PRAGMA table_info(notes)")}
+        for col, ddl in (
+            ("title", "TEXT DEFAULT ''"),
+            ("tags_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("pinned", "INTEGER NOT NULL DEFAULT 0"),
+            ("entity_ref", "TEXT DEFAULT ''"),
+            ("updated_at", "TEXT DEFAULT ''"),
+            ("updated_by", "TEXT DEFAULT ''"),
+        ):
+            if col not in note_cols:
+                conn.execute(f"ALTER TABLE notes ADD COLUMN {col} {ddl}")
+        case_cols = {row[1] for row in conn.execute("PRAGMA table_info(cases)")}
+        if "is_demo" not in case_cols:
+            conn.execute(
+                "ALTER TABLE cases ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0")
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS entity_tags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL CHECK (kind IN ('case','investigation')),
+            ref_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            color TEXT NOT NULL DEFAULT 'blue',
+            created_by TEXT DEFAULT '',
+            created_at TEXT DEFAULT '',
+            UNIQUE(kind, ref_id, name)
+        );
+        CREATE INDEX IF NOT EXISTS idx_entity_tags_ref
+            ON entity_tags(kind, ref_id);
+        CREATE INDEX IF NOT EXISTS idx_entity_tags_name
+            ON entity_tags(name);
+        CREATE TABLE IF NOT EXISTS saved_searches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL,
+            name TEXT NOT NULL,
+            filters_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            updated_at TEXT DEFAULT '',
+            UNIQUE(username, name)
+        );
+        CREATE INDEX IF NOT EXISTS idx_notes_case ON notes(case_id, pinned, id);
+        CREATE TABLE IF NOT EXISTS map_points (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL REFERENCES cases(id),
+            title TEXT NOT NULL,
+            note TEXT DEFAULT '',
+            lat REAL NOT NULL,
+            lon REAL NOT NULL,
+            place TEXT DEFAULT '',
+            approximate INTEGER NOT NULL DEFAULT 0,
+            investigation_id INTEGER REFERENCES investigations(id),
+            entity_ref TEXT DEFAULT '',
+            created_by TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT DEFAULT '',
+            updated_by TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_map_points_case ON map_points(case_id);
+        CREATE TABLE IF NOT EXISTS timeline_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL REFERENCES cases(id),
+            title TEXT NOT NULL,
+            note TEXT DEFAULT '',
+            starts_at TEXT NOT NULL,
+            ends_at TEXT DEFAULT '',
+            investigation_id INTEGER REFERENCES investigations(id),
+            entity_ref TEXT DEFAULT '',
+            created_by TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT DEFAULT '',
+            updated_by TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_timeline_events_case
+            ON timeline_events(case_id, starts_at);
+        """)
+        # v2.13.0 Sprint 13: templates/checklist, collaboration
+        # (assignee/members/comments), import note/confidence on pivots.
+        case_cols = {row[1] for row in conn.execute("PRAGMA table_info(cases)")}
+        for col, ddl in (("template_id", "TEXT DEFAULT ''"),
+                         ("assignee", "TEXT DEFAULT ''")):
+            if col not in case_cols:
+                conn.execute(f"ALTER TABLE cases ADD COLUMN {col} {ddl}")
+        pivot_cols = {row[1] for row in conn.execute("PRAGMA table_info(pivots)")}
+        for col, ddl in (("note", "TEXT DEFAULT ''"),
+                         ("confidence", "TEXT NOT NULL DEFAULT 'ανεπιβεβαίωτο'")):
+            if col not in pivot_cols:
+                conn.execute(f"ALTER TABLE pivots ADD COLUMN {col} {ddl}")
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS case_checklist (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL REFERENCES cases(id),
+            label_el TEXT NOT NULL,
+            label_en TEXT DEFAULT '',
+            note TEXT DEFAULT '',
+            done INTEGER NOT NULL DEFAULT 0,
+            done_by TEXT DEFAULT '',
+            done_at TEXT DEFAULT '',
+            sort INTEGER NOT NULL DEFAULT 0,
+            created_by TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_checklist_case
+            ON case_checklist(case_id, sort);
+        CREATE TABLE IF NOT EXISTS case_templates_custom (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            checklist_json TEXT NOT NULL DEFAULT '[]',
+            suggested_json TEXT NOT NULL DEFAULT '[]',
+            key_entities_json TEXT NOT NULL DEFAULT '[]',
+            warnings_json TEXT NOT NULL DEFAULT '[]',
+            note_skeleton TEXT DEFAULT '',
+            created_by TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS case_members (
+            case_id INTEGER NOT NULL REFERENCES cases(id),
+            username TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'viewer'
+                CHECK (role IN ('viewer','editor')),
+            added_by TEXT DEFAULT '',
+            created_at TEXT DEFAULT '',
+            PRIMARY KEY (case_id, username)
+        );
+        CREATE INDEX IF NOT EXISTS idx_case_members_user
+            ON case_members(username);
+        CREATE TABLE IF NOT EXISTS case_assignment_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL REFERENCES cases(id),
+            from_user TEXT DEFAULT '',
+            to_user TEXT DEFAULT '',
+            actor TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS case_comments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL REFERENCES cases(id),
+            author TEXT NOT NULL,
+            body TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_case_comments_case
+            ON case_comments(case_id, id);
+        """)
         rows = conn.execute(
             "SELECT id, type, target FROM investigations "
             "WHERE normalized_target IS NULL OR normalized_target=''").fetchall()

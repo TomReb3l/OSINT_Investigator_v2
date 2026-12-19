@@ -92,7 +92,8 @@ def _rows(include_trash: bool = False) -> list[dict]:
             "i.retention_warned_at, i.retention_warning_level, "
             "LENGTH(i.result_json) AS result_bytes, "
             "c.title AS case_title, c.status AS case_status, "
-            "COALESCE(c.legal_hold,0) AS case_legal_hold "
+            "COALESCE(c.legal_hold,0) AS case_legal_hold, "
+            "COALESCE(c.is_demo,0) AS case_is_demo "
             f"FROM investigations i LEFT JOIN cases c ON c.id=i.case_id {where} "
             "ORDER BY i.id").fetchall()
     return [dict(r) for r in rows]
@@ -100,7 +101,7 @@ def _rows(include_trash: bool = False) -> list[dict]:
 
 def classify(row: dict, settings: dict, now: datetime) -> dict | None:
     """None = exempt/never auto-deleted. Else expiry classification."""
-    if row.get("pinned") or row.get("legal_hold") or row.get("case_legal_hold"):
+    if row.get("pinned") or row.get("legal_hold") or row.get("case_legal_hold") or row.get("case_is_demo"):
         return None
     try:
         if json.loads(row.get("starred_findings_json") or "[]"):

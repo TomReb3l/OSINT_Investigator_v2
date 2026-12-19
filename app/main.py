@@ -24,9 +24,9 @@ from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
 from pydantic import BaseModel, Field
 
-from . import (admin_users, auth, capture, connectivity, correlation, db,
-               entities, guide, i18n, keyed_sources, lookups, modules,
-               monitoring, reports, retention)
+from . import (admin_users, auth, capture, collab, connectivity, correlation, db,
+               entities, geo_timeline, guide, i18n, keyed_sources, lookups, modules,
+               monitoring, reports, retention, workspace)
 from .paths import VERSION, resource_base
 
 BASE = resource_base()
@@ -59,7 +59,7 @@ async def security_headers(request: Request, call_next):
             request.url.scheme == "https":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; "
         "script-src 'self'; connect-src 'self'; frame-ancestors 'none'"
     )
     return response
@@ -132,6 +132,39 @@ def get_case_or_404(case_id: int) -> dict:
     return dict(row)
 
 
+def get_case_for_user(user: dict, case_id: int, write: bool = False) -> dict:
+    """Case access check (Sprint 13): restricted cases (with members)
+    are visible only to admin/creator/assignee/members; per-case viewer
+    members cannot write. Cases without members keep legacy open access."""
+    case = get_case_or_404(case_id)
+    level = collab.case_level(user, case)
+    if level is None:
+        raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτή την υπόθεση.")
+    if write and level != "editor":
+        raise HTTPException(403, "Έχεις ρόλο μόνο ανάγνωσης σε αυτή την υπόθεση.")
+    case["my_level"] = level
+    return case
+
+
+def enrich_case(case: dict, user: dict) -> dict:
+    case["is_demo"] = bool(case.get("is_demo"))
+    case.setdefault("assignee", "")
+    case.setdefault("template_id", "")
+    case["my_level"] = collab.case_level(user, case)
+    case["members"] = collab.case_members(case["id"])
+    case["checklist_progress"] = collab.checklist_progress_map(
+        [case["id"]]).get(case["id"], {"done": 0, "total": 0, "percent": 0})
+    return case
+
+
+def filter_accessible(user: dict, rows: list[dict],
+                      key: str = "case_id") -> list[dict]:
+    allowed = collab.accessible_case_ids(user)
+    if allowed is None:
+        return rows
+    return [r for r in rows if r.get(key) is None or r.get(key) in allowed]
+
+
 def case_investigations(case_id: int) -> list[dict]:
     with db.connect() as conn:
         rows = conn.execute(
@@ -142,8 +175,10 @@ def case_investigations(case_id: int) -> list[dict]:
 
 def case_notes(case_id: int) -> list[dict]:
     with db.connect() as conn:
-        rows = conn.execute("SELECT * FROM notes WHERE case_id=? ORDER BY id", (case_id,)).fetchall()
-    return [dict(r) for r in rows]
+        rows = conn.execute(
+            "SELECT * FROM notes WHERE case_id=? "
+            "ORDER BY pinned DESC, id DESC", (case_id,)).fetchall()
+    return [workspace.note_to_dict(r) for r in rows]
 
 
 def case_audit(case_id: int) -> list[dict]:
@@ -175,7 +210,7 @@ def case_pivots(case_id: int | None, status: str | None = None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def all_investigations() -> list[dict]:
+def all_investigations(user: dict | None = None) -> list[dict]:
     with db.connect() as conn:
         rows = conn.execute(
             """SELECT i.*, c.title AS case_title FROM investigations i
@@ -186,6 +221,8 @@ def all_investigations() -> list[dict]:
         d = db.investigation_to_dict(row)
         d["case_title"] = row["case_title"] or ""
         out.append(d)
+    if user is not None:
+        out = filter_accessible(user, out)
     return out
 
 
@@ -282,7 +319,7 @@ def store_investigation(result: dict, case_id, confidence: str, actor: str,
     db.audit(actor, "investigation_run", case_id=case_id, investigation_id=inv_id,
              details=f"{result['type']}: {result['target']}")
     inv = db.investigation_to_dict(row)
-    inv["seen_before"] = seen_before(result["type"], result["target"], exclude_id=inv_id)
+    inv["seen_before"] = seen_before(result["type"], result["target"], exclude_id=inv_id)  # filtered by caller endpoints where user known
     inv["pivots"] = []
     if make_pivots and result["type"] != "image":
         candidates = entities.extract_entities(
@@ -360,6 +397,42 @@ class CaseIn(BaseModel):
     investigator_name: str = Field(default="", max_length=200)
     investigator_unit: str = Field(default="", max_length=200)
     executive_summary: str = Field(default="", max_length=8000)
+    template_id: str = Field(default="", max_length=60)
+    assignee: str = Field(default="", max_length=60)
+    lang: str = Field(default="el", max_length=5)
+
+
+class ChecklistItemIn(BaseModel):
+    label: str = Field(default="", max_length=400)
+    done: bool | None = None
+    note: str = Field(default="", max_length=1000)
+
+
+class TemplateApplyIn(BaseModel):
+    template_id: str = Field(min_length=1, max_length=60)
+
+
+class AssignCaseIn(BaseModel):
+    assignee: str = Field(default="", max_length=60)
+
+
+class MemberIn(BaseModel):
+    username: str = Field(min_length=1, max_length=60)
+    role: str = Field(default="viewer", max_length=20)
+
+
+class CommentIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class CustomTemplateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+class ImportIn(BaseModel):
+    content: str = Field(min_length=1, max_length=2_000_000)
+    format: str = Field(default="stix", max_length=10)
+    confirm: bool = False
 
 
 class InvestigateIn(BaseModel):
@@ -374,8 +447,49 @@ class InvestigateIn(BaseModel):
 
 
 class NoteIn(BaseModel):
-    body: str = Field(min_length=1, max_length=4000)
+    body: str = Field(min_length=1, max_length=8000)
     investigation_id: int | None = None
+    title: str = Field(default="", max_length=200)
+    tags: list = Field(default_factory=list, max_length=20)
+    pinned: bool = False
+    entity_ref: str = Field(default="", max_length=400)
+    case_id: int | None = None
+
+
+class TagsIn(BaseModel):
+    tags: list = Field(default_factory=list, max_length=20)
+
+
+class SavedSearchIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    filters: dict = Field(default_factory=dict)
+
+
+class MapPointIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=2000)
+    lat: float
+    lon: float
+    place: str = Field(default="", max_length=200)
+    approximate: bool = False
+    investigation_id: int | None = None
+    entity_ref: str = Field(default="", max_length=400)
+
+
+class TimelineEventIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=2000)
+    starts_at: str = Field(min_length=4, max_length=40)
+    ends_at: str = Field(default="", max_length=40)
+    investigation_id: int | None = None
+    entity_ref: str = Field(default="", max_length=400)
+
+
+class CompareIn(BaseModel):
+    a_kind: str = Field(max_length=20)
+    a_id: int
+    b_kind: str = Field(max_length=20)
+    b_id: int
 
 
 class ConfidenceIn(BaseModel):
@@ -827,27 +941,27 @@ def db_vacuum(request: Request):
 @app.put("/api/investigations/{inv_id}/legal-hold")
 def investigation_legal_hold(inv_id: int, body: FlagIn, request: Request):
     user = require_write(request)
-    inv = get_investigation(inv_id, request)
+    inv = get_investigation(inv_id, request, write=True)
     with db.connect() as conn:
         conn.execute("UPDATE investigations SET legal_hold=? WHERE id=?",
                      (1 if body.value else 0, inv_id))
     db.audit(user["username"],
              "legal_hold_set" if body.value else "legal_hold_released",
              case_id=inv["case_id"], investigation_id=inv_id)
-    return get_investigation(inv_id, request)
+    return get_investigation(inv_id, request, write=True)
 
 
 @app.put("/api/cases/{case_id}/legal-hold")
 def case_legal_hold(case_id: int, body: FlagIn, request: Request):
     user = require_write(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
     with db.connect() as conn:
         conn.execute("UPDATE cases SET legal_hold=? WHERE id=?",
                      (1 if body.value else 0, case_id))
     db.audit(user["username"],
              "case_legal_hold_set" if body.value else "case_legal_hold_released",
              case_id=case_id)
-    return get_case_or_404(case_id)
+    return get_case_for_user(user, case_id, write=True)
 
 
 # ------------------------------------------------------ settings: modules
@@ -931,7 +1045,7 @@ async def settings_api_key_test(provider: str, body: ApiKeyTestIn,
 # ------------------------------------------- guide / notifications / dash
 @app.get("/api/guide")
 def guide_content(request: Request):
-    require_user(request)
+    user = require_user(request)
     return guide.guide_view(request_lang(request))
 
 
@@ -990,9 +1104,38 @@ def dashboard(request: Request):
             "LEFT JOIN cases c ON c.id = i.case_id "
             "WHERE COALESCE(i.deleted_at,'')='' "
             "ORDER BY i.id DESC LIMIT 5").fetchall()]
+    changes = filter_accessible(user, changes)
+    allowed = collab.accessible_case_ids(user)
+    recent_cases = [c for c in recent_cases
+                    if allowed is None or c["id"] in allowed]
+    recent_invs = filter_accessible(user, recent_invs)
+    progress = collab.checklist_progress_map([c["id"] for c in recent_cases])
+    for c in recent_cases:
+        c["is_demo"] = bool(c.get("is_demo"))
+        c.setdefault("assignee", ""); c.setdefault("template_id", "")
+        c["checklist_progress"] = progress.get(
+            c["id"], {"done": 0, "total": 0, "percent": 0})
+    with db.connect() as conn:
+        team_activity = [dict(r) for r in conn.execute(
+            "SELECT a.*, c.title AS case_title FROM audit_log a "
+            "LEFT JOIN cases c ON c.id=a.case_id "
+            "WHERE a.case_id IS NOT NULL ORDER BY a.id DESC LIMIT 30"
+        ).fetchall()]
+        assigned = [dict(r) for r in conn.execute(
+            "SELECT c.*, COUNT(i.id) AS investigation_count FROM cases c "
+            "LEFT JOIN investigations i ON i.case_id=c.id "
+            "AND COALESCE(i.deleted_at,'')='' WHERE c.assignee=? "
+            "GROUP BY c.id ORDER BY c.updated_at DESC LIMIT 10",
+            (user["username"],)).fetchall()]
+    team_activity = filter_accessible(user, team_activity)[:12]
+    aprogress = collab.checklist_progress_map([c["id"] for c in assigned])
+    for c in assigned:
+        c["is_demo"] = bool(c.get("is_demo"))
+        c["checklist_progress"] = aprogress.get(
+            c["id"], {"done": 0, "total": 0, "percent": 0})
     pending_correlations = []
     try:
-        all_invs = all_investigations()
+        all_invs = all_investigations(user)
         for case in recent_cases[:5]:
             items = correlation.find_correlations(case["id"], all_invs)
             if items:
@@ -1004,6 +1147,7 @@ def dashboard(request: Request):
     except Exception:
         pending_correlations = []
     return {"changes": changes, "pending_correlations": pending_correlations,
+            "team_activity": team_activity, "assigned_to_me": assigned,
             "recent_cases": recent_cases,
             "recent_investigations": recent_invs,
             "unread_notifications": monitoring.unread_count(user["username"]),
@@ -1062,15 +1206,47 @@ async def settings_smtp_test(request: Request):
 
 # --------------------------------------------------------------------- cases
 @app.get("/api/cases")
-def list_cases(request: Request):
-    require_user(request)
+def list_cases(request: Request, tag: str = "", priority: str = "",
+               status: str = "", q: str = "", mine: bool = False):
+    user = require_user(request)
+    clauses, params = [], []
+    if mine:
+        clauses.append("(c.assignee=? OR c.created_by=? OR EXISTS "
+                       "(SELECT 1 FROM case_members cm WHERE "
+                       "cm.case_id=c.id AND cm.username=?))")
+        params += [user["username"]] * 3
+    if priority:
+        clauses.append("c.priority=?"); params.append(priority)
+    if status:
+        clauses.append("c.status=?"); params.append(status)
+    if q.strip():
+        clauses.append("(c.title LIKE ? OR c.reference LIKE ?)")
+        params += [f"%{q.strip()}%"] * 2
+    if tag.strip():
+        clauses.append("EXISTS (SELECT 1 FROM entity_tags et WHERE "
+                       "et.kind='case' AND et.ref_id=c.id AND et.name=?)")
+        params.append(tag.strip())
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     with db.connect() as conn:
         rows = conn.execute(
-            """SELECT c.*, COUNT(i.id) AS investigation_count FROM cases c
+            f"""SELECT c.*, COUNT(i.id) AS investigation_count FROM cases c
                LEFT JOIN investigations i ON i.case_id = c.id
-               GROUP BY c.id ORDER BY c.updated_at DESC"""
+                 AND COALESCE(i.deleted_at,'')=''
+               {where} GROUP BY c.id ORDER BY c.updated_at DESC""", params
         ).fetchall()
-    return [dict(r) for r in rows]
+    allowed = collab.accessible_case_ids(user)
+    out = [dict(r) for r in rows
+           if allowed is None or r["id"] in allowed]
+    tag_map = workspace.tags_map("case", [c["id"] for c in out])
+    progress = collab.checklist_progress_map([c["id"] for c in out])
+    for c in out:
+        c["tags"] = tag_map.get(c["id"], [])
+        c["is_demo"] = bool(c.get("is_demo"))
+        c.setdefault("assignee", ""); c.setdefault("template_id", "")
+        c["my_level"] = collab.case_level(user, c)
+        c["checklist_progress"] = progress.get(
+            c["id"], {"done": 0, "total": 0, "percent": 0})
+    return out
 
 
 @app.post("/api/cases")
@@ -1090,22 +1266,40 @@ def create_case(body: CaseIn, request: Request):
         )
         case_id = cur.lastrowid
     db.audit(user["username"], "case_created", case_id=case_id, details=body.title.strip())
-    return get_case_or_404(case_id)
+    if body.template_id.strip():
+        try:
+            collab.apply_template(case_id, body.template_id.strip(),
+                                  user["username"],
+                                  lang="en" if body.lang == "en" else "el")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    if body.assignee.strip():
+        try:
+            collab.assign_case(case_id, body.assignee.strip(),
+                               user["username"])
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    return enrich_case(get_case_for_user(user, case_id, write=True), user)
 
 
 @app.get("/api/cases/{case_id}")
 def case_detail(case_id: int, request: Request):
-    require_user(request)
-    case = get_case_or_404(case_id)
+    user = require_user(request)
+    case = enrich_case(get_case_for_user(user, case_id), user)
+    case["tags"] = workspace.tags_for("case", case_id)
+    lang = request_lang(request)
     return {"case": case, "investigations": case_investigations(case_id),
             "notes": case_notes(case_id), "audit": case_audit(case_id),
-            "evidence": case_evidence(case_id), "pivots": case_pivots(case_id)}
+            "evidence": case_evidence(case_id), "pivots": case_pivots(case_id),
+            "checklist": collab.checklist_items(case_id, lang),
+            "comments": collab.list_comments(case_id),
+            "assignment_history": collab.assignment_history(case_id)}
 
 
 @app.put("/api/cases/{case_id}")
 def update_case(case_id: int, body: CaseIn, request: Request):
     user = require_write(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
     with db.connect() as conn:
         conn.execute(
             """UPDATE cases SET title=?, reference=?, description=?, status=?, legal_basis=?,
@@ -1118,23 +1312,485 @@ def update_case(case_id: int, body: CaseIn, request: Request):
         )
     db.audit(user["username"], "case_updated", case_id=case_id,
              details=f"{body.title.strip()} · κατάσταση: {body.status}")
-    return get_case_or_404(case_id)
+    return enrich_case(get_case_for_user(user, case_id, write=True), user)
+
+
+# --------------------------------------- Sprint 13: templates/collab/STIX
+@app.get("/api/users-lite")
+def users_lite(request: Request):
+    """Usernames for assignee/member/mention pickers (no emails/hashes)."""
+    require_user(request)
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT username, role FROM users WHERE active=1 "
+            "ORDER BY username").fetchall()
+    return {"users": [dict(r) for r in rows]}
+
+
+@app.get("/api/case-templates")
+def case_templates(request: Request):
+    require_user(request)
+    return {"templates": collab.list_templates(request_lang(request))}
+
+
+@app.post("/api/cases/{case_id}/template")
+def apply_case_template(case_id: int, body: TemplateApplyIn, request: Request):
+    """Apply a template to an existing case (checklist + notes skeleton)."""
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    try:
+        result = collab.apply_template(
+            case_id, body.template_id.strip(), user["username"],
+            lang=request_lang(request))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {**result,
+            "checklist": collab.checklist_items(case_id,
+                                                request_lang(request))}
+
+
+@app.post("/api/cases/{case_id}/save-template")
+def save_case_template(case_id: int, body: CustomTemplateIn,
+                       request: Request):
+    admin = require_admin(request)
+    get_case_for_user(admin, case_id)
+    try:
+        return collab.save_custom_template(case_id, body.name,
+                                           admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/cases/{case_id}/checklist")
+def get_checklist(case_id: int, request: Request):
+    """Dossier completeness (Sprint 6, `items`, backward compatible)
+    plus template checklist under `template` (Sprint 13)."""
+    user = require_user(request)
+    get_case_for_user(user, case_id)
+    lang = request_lang(request)
+    completeness = [
+        {**i, "label": i18n.translate_text(i["label"], lang)}
+        for i in case_checklist(case_id)]
+    return {"case_id": case_id, "items": completeness,
+            "completeness": completeness,
+            "template": collab.checklist_items(case_id, lang)}
+
+
+@app.post("/api/cases/{case_id}/checklist")
+def add_checklist_item(case_id: int, body: ChecklistItemIn,
+                       request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    label = body.label.strip()
+    if not label:
+        raise HTTPException(400, "Δώσε κείμενο βήματος.")
+    with db.connect() as conn:
+        pos = conn.execute(
+            "SELECT COALESCE(MAX(sort),-1)+1 FROM case_checklist "
+            "WHERE case_id=?", (case_id,)).fetchone()[0]
+        cur = conn.execute(
+            "INSERT INTO case_checklist (case_id, label_el, label_en, note, "
+            "sort, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
+            (case_id, label, label, body.note.strip(), pos,
+             user["username"], db.utcnow()))
+        item_id = cur.lastrowid
+    db.audit(user["username"], "checklist_item_added", case_id=case_id,
+             details=label[:160])
+    return {"ok": True, "id": item_id,
+            **collab.checklist_items(case_id, request_lang(request))}
+
+
+@app.put("/api/cases/{case_id}/checklist/{item_id}")
+def update_checklist_item(case_id: int, item_id: int,
+                          body: ChecklistItemIn, request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM case_checklist WHERE id=? AND case_id=?",
+            (item_id, case_id)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Το βήμα δεν βρέθηκε.")
+        done = row["done"] if body.done is None else (1 if body.done else 0)
+        label_el = body.label.strip() or row["label_el"]
+        label_en = body.label.strip() or row["label_en"]
+        conn.execute(
+            "UPDATE case_checklist SET done=?, done_by=?, done_at=?, "
+            "note=?, label_el=?, label_en=? WHERE id=?",
+            (done, user["username"] if done else "",
+             db.utcnow() if done else "", body.note.strip(),
+             label_el, label_en, item_id))
+    db.audit(user["username"],
+             "checklist_item_done" if done else "checklist_item_updated",
+             case_id=case_id, details=label_el[:160])
+    return {"ok": True,
+            **collab.checklist_items(case_id, request_lang(request))}
+
+
+@app.delete("/api/cases/{case_id}/checklist/{item_id}")
+def delete_checklist_item(case_id: int, item_id: int, request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    with db.connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM case_checklist WHERE id=? AND case_id=?",
+            (item_id, case_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Το βήμα δεν βρέθηκε.")
+    db.audit(user["username"], "checklist_item_deleted", case_id=case_id)
+    return {"ok": True,
+            **collab.checklist_items(case_id, request_lang(request))}
+
+
+@app.put("/api/cases/{case_id}/assignee")
+def set_case_assignee(case_id: int, body: AssignCaseIn, request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    try:
+        result = collab.assign_case(case_id, body.assignee.strip(),
+                                    user["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {**result,
+            "assignment_history": collab.assignment_history(case_id)}
+
+
+@app.get("/api/cases/{case_id}/members")
+def list_case_members(case_id: int, request: Request):
+    user = require_user(request)
+    case = get_case_for_user(user, case_id)
+    return {"members": collab.case_members(case_id),
+            "restricted": bool(collab.case_members(case_id)),
+            "my_level": case.get("my_level")}
+
+
+@app.post("/api/cases/{case_id}/members")
+def add_case_member(case_id: int, body: MemberIn, request: Request):
+    """Invite a user with per-case role. Only admin/creator/assignee or
+    a per-case editor may manage members; adding the first member makes
+    the case restricted (see collab.case_level)."""
+    user = require_write(request)
+    case = get_case_for_user(user, case_id, write=True)
+    if body.role not in ("viewer", "editor"):
+        raise HTTPException(400, "Ρόλος μέλους: viewer ή editor.")
+    if not collab.user_exists(body.username.strip()):
+        raise HTTPException(400, "Ο χρήστης δεν βρέθηκε ή είναι ανενεργός.")
+    now = db.utcnow()
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO case_members (case_id, username, role, added_by, "
+            "created_at) VALUES (?,?,?,?,?) ON CONFLICT(case_id, username) "
+            "DO UPDATE SET role=excluded.role",
+            (case_id, body.username.strip(), body.role,
+             user["username"], now))
+    db.audit(user["username"], "case_member_added", case_id=case_id,
+             details=f"{body.username.strip()} ({body.role})")
+    if body.username.strip() != user["username"]:
+        collab.notify(body.username.strip(), "case_member",
+                      "Προστέθηκες σε υπόθεση", "You were added to a case",
+                      f"«{case['title']}» — ρόλος {body.role}.",
+                      f"“{case['title']}” — role {body.role}.",
+                      case_id=case_id)
+    return {"ok": True, "members": collab.case_members(case_id),
+            "restricted": True}
+
+
+@app.delete("/api/cases/{case_id}/members/{username}")
+def remove_case_member(case_id: int, username: str, request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    with db.connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM case_members WHERE case_id=? AND username=?",
+            (case_id, username))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Το μέλος δεν βρέθηκε.")
+    db.audit(user["username"], "case_member_removed", case_id=case_id,
+             details=username)
+    members = collab.case_members(case_id)
+    return {"ok": True, "members": members,
+            "restricted": bool(members)}
+
+
+@app.get("/api/cases/{case_id}/comments")
+def list_case_comments(case_id: int, request: Request):
+    user = require_user(request)
+    get_case_for_user(user, case_id)
+    return {"comments": collab.list_comments(case_id)}
+
+
+@app.post("/api/cases/{case_id}/comments")
+def add_case_comment(case_id: int, body: CommentIn, request: Request):
+    """Comments are collaboration: per-case viewers may comment too
+    (read access required; global viewer role stays read-only)."""
+    user = require_write(request)
+    case = get_case_for_user(user, case_id)
+    try:
+        comment = collab.add_comment(case_id, body.body, user["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "comment": comment,
+            "comments": collab.list_comments(case_id)}
+
+
+@app.get("/api/cases/{case_id}/export/stix")
+def export_case_stix(case_id: int, request: Request,
+                     redacted: bool = False):
+    user = require_user(request)
+    case = get_case_for_user(user, case_id)
+    bundle = collab.export_stix(case, user["username"], redacted=redacted)
+    db.audit(user["username"], "stix_exported", case_id=case_id,
+             details=f"objects={len(bundle['objects'])}"
+                     f"{' redacted' if redacted else ''}")
+    return Response(
+        json.dumps(bundle, ensure_ascii=False, indent=2),
+        media_type="application/stix+json",
+        headers={"Content-Disposition":
+                 f'attachment; filename="case-{case_id}-stix.json"'})
+
+
+@app.get("/api/cases/{case_id}/export/csv")
+def export_case_csv(case_id: int, request: Request,
+                    redacted: bool = False):
+    user = require_user(request)
+    case = get_case_for_user(user, case_id)
+    text = collab.export_csv(case, redacted=redacted)
+    db.audit(user["username"], "csv_exported", case_id=case_id,
+             details="redacted" if redacted else "")
+    return Response(
+        text, media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition":
+                 f'attachment; filename="case-{case_id}-entities.csv"'})
+
+
+@app.post("/api/cases/{case_id}/import")
+def import_case_entities(case_id: int, body: ImportIn, request: Request):
+    """Preview (confirm=false) or apply STIX/CSV import with dedupe."""
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    fmt = body.format.lower()
+    if fmt == "stix":
+        try:
+            bundle = json.loads(body.content)
+        except Exception:
+            raise HTTPException(400, "Μη έγκυρο JSON για STIX bundle.")
+        parsed = collab.parse_stix(bundle)
+    elif fmt == "csv":
+        parsed = collab.parse_csv(body.content)
+    else:
+        raise HTTPException(400, "Μορφή εισαγωγής: stix ή csv.")
+    preview = {"format": fmt, "entities": parsed["entities"],
+               "notes": parsed.get("notes", []), "links": parsed.get("relationships", []),
+               "errors": parsed["errors"],
+               "entity_count": len(parsed["entities"])}
+    if not body.confirm:
+        return {"preview": True, **preview}
+    result = collab.import_entities(case_id, parsed, user["username"])
+    return {"preview": False, **preview, **result}
+
+
+def _note_insert(case_id, body: NoteIn, user) -> dict:
+    tags = workspace.clean_tags(body.tags)
+    now = db.utcnow()
+    with db.connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO notes (case_id, investigation_id, title, body, "
+            "tags_json, pinned, entity_ref, author, created_at, updated_at, "
+            "updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (case_id, body.investigation_id, body.title.strip(),
+             body.body.strip(), json.dumps(tags, ensure_ascii=False),
+             1 if body.pinned else 0, body.entity_ref.strip(),
+             user["username"], now, now, user["username"]))
+        row = conn.execute("SELECT * FROM notes WHERE id=?",
+                           (cur.lastrowid,)).fetchone()
+    db.audit(user["username"], "note_added", case_id=case_id,
+             investigation_id=body.investigation_id,
+             details=(body.title.strip() or body.body.strip())[:200])
+    return workspace.note_to_dict(row)
 
 
 @app.post("/api/cases/{case_id}/notes")
 def add_note(case_id: int, body: NoteIn, request: Request):
     user = require_write(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
+    return _note_insert(case_id, body, user)
+
+
+@app.get("/api/notes")
+def list_notes(request: Request, case_id: int | None = None,
+               q: str = "", tag: str = "", pinned: bool = False):
+    user = require_user(request)
+    clauses, params = [], []
+    if case_id is not None:
+        clauses.append("case_id=?"); params.append(case_id)
+    if pinned:
+        clauses.append("pinned=1")
+    if q.strip():
+        clauses.append("(title LIKE ? OR body LIKE ? OR entity_ref LIKE ?)")
+        params += [f"%{q.strip()}%"] * 3
+    if tag.strip():
+        clauses.append("tags_json LIKE ?")
+        params.append(f"%{tag.strip()}%")
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    with db.connect() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM notes{where} ORDER BY pinned DESC, id DESC "
+            "LIMIT 500", params).fetchall()
+    return filter_accessible(user, [workspace.note_to_dict(r) for r in rows])
+
+
+@app.post("/api/notes")
+def add_general_note(body: NoteIn, request: Request):
+    user = require_write(request)
+    if body.case_id is not None:
+        get_case_for_user(user, body.case_id, write=True)
+    return _note_insert(body.case_id, body, user)
+
+
+@app.put("/api/notes/{note_id}")
+def update_note(note_id: int, body: NoteIn, request: Request):
+    user = require_write(request)
+    with db.connect() as conn:
+        row = conn.execute("SELECT * FROM notes WHERE id=?",
+                           (note_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Η σημείωση δεν βρέθηκε.")
+    if user["role"] != "admin" and row["author"] != user["username"]:
+        raise HTTPException(403, "Μόνο ο δημιουργός ή διαχειριστής επεξεργάζεται τη σημείωση.")
+    if row["case_id"] is not None:
+        get_case_for_user(user, row["case_id"], write=True)
+    tags = workspace.clean_tags(body.tags)
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE notes SET title=?, body=?, tags_json=?, pinned=?, "
+            "entity_ref=?, investigation_id=?, updated_at=?, updated_by=? "
+            "WHERE id=?",
+            (body.title.strip(), body.body.strip(),
+             json.dumps(tags, ensure_ascii=False),
+             1 if body.pinned else 0, body.entity_ref.strip(),
+             body.investigation_id, db.utcnow(), user["username"], note_id))
+        row = conn.execute("SELECT * FROM notes WHERE id=?",
+                           (note_id,)).fetchone()
+    db.audit(user["username"], "note_updated", case_id=row["case_id"],
+             investigation_id=row["investigation_id"],
+             details=(body.title.strip() or body.body.strip())[:200])
+    return workspace.note_to_dict(row)
+
+
+@app.delete("/api/notes/{note_id}")
+def delete_note(note_id: int, request: Request):
+    user = require_write(request)
+    with db.connect() as conn:
+        row = conn.execute("SELECT * FROM notes WHERE id=?",
+                           (note_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Η σημείωση δεν βρέθηκε.")
+    if user["role"] != "admin" and row["author"] != user["username"]:
+        raise HTTPException(403, "Μόνο ο δημιουργός ή διαχειριστής διαγράφει τη σημείωση.")
+    if row["case_id"] is not None:
+        get_case_for_user(user, row["case_id"], write=True)
+    with db.connect() as conn:
+        conn.execute("DELETE FROM notes WHERE id=?", (note_id,))
+    db.audit(user["username"], "note_deleted", case_id=row["case_id"],
+             investigation_id=row["investigation_id"],
+             details=(row["title"] or row["body"])[:200])
+    return {"ok": True, "id": note_id}
+
+
+# ------------------------------------------------- workspace (Sprint 11)
+@app.get("/api/palette")
+def command_palette(request: Request, q: str = ""):
+    user = require_user(request)
+    return {"query": q, "role": user["role"],
+            "results": workspace.palette_search(
+                q, accessible=collab.accessible_case_ids(user))}
+
+
+@app.get("/api/tags")
+def list_tags(request: Request):
+    user = require_user(request)
+    return workspace.all_tags()
+
+
+@app.put("/api/cases/{case_id}/tags")
+def set_case_tags(case_id: int, body: TagsIn, request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    tags = workspace.set_tags("case", case_id, body.tags, user["username"])
+    db.audit(user["username"], "case_tags_updated", case_id=case_id,
+             details=", ".join(t["name"] for t in tags))
+    return {"case_id": case_id, "tags": tags}
+
+
+@app.put("/api/investigations/{inv_id}/tags")
+def set_investigation_tags(inv_id: int, body: TagsIn, request: Request):
+    user = require_write(request)
+    inv = get_investigation(inv_id, request, write=True)
+    tags = workspace.set_tags("investigation", inv_id, body.tags,
+                              user["username"])
+    db.audit(user["username"], "investigation_tags_updated",
+             case_id=inv["case_id"], investigation_id=inv_id,
+             details=", ".join(t["name"] for t in tags))
+    return {"investigation_id": inv_id, "tags": tags}
+
+
+@app.get("/api/saved-searches")
+def list_saved_searches(request: Request):
+    user = require_user(request)
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM saved_searches WHERE username=? ORDER BY name",
+            (user["username"],)).fetchall()
+    return [{"id": r["id"], "name": r["name"],
+             "filters": json.loads(r["filters_json"] or "{}"),
+             "created_at": r["created_at"]} for r in rows]
+
+
+@app.post("/api/saved-searches")
+def save_search(body: SavedSearchIn, request: Request):
+    user = require_user(request)
+    name = body.name.strip()
+    filters = {str(k)[:40]: v for k, v in list(body.filters.items())[:20]
+               if isinstance(v, (str, int, float, bool)) or v is None}
+    now = db.utcnow()
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO saved_searches (username, name, filters_json, "
+            "created_at, updated_at) VALUES (?,?,?,?,?) "
+            "ON CONFLICT(username, name) DO UPDATE SET "
+            "filters_json=excluded.filters_json, updated_at=excluded.updated_at",
+            (user["username"], name,
+             json.dumps(filters, ensure_ascii=False), now, now))
+        row = conn.execute(
+            "SELECT * FROM saved_searches WHERE username=? AND name=?",
+            (user["username"], name)).fetchone()
+    return {"id": row["id"], "name": name, "filters": filters}
+
+
+@app.delete("/api/saved-searches/{search_id}")
+def delete_saved_search(search_id: int, request: Request):
+    user = require_user(request)
     with db.connect() as conn:
         cur = conn.execute(
-            "INSERT INTO notes (case_id, investigation_id, body, author, created_at) VALUES (?,?,?,?,?)",
-            (case_id, body.investigation_id, body.body.strip(), user["username"], db.utcnow()),
-        )
-        note_id = cur.lastrowid
-        row = conn.execute("SELECT * FROM notes WHERE id=?", (note_id,)).fetchone()
-    db.audit(user["username"], "note_added", case_id=case_id,
-             investigation_id=body.investigation_id, details=body.body.strip()[:200])
-    return dict(row)
+            "DELETE FROM saved_searches WHERE id=? AND username=?",
+            (search_id, user["username"]))
+    if not cur.rowcount:
+        raise HTTPException(404, "Η αποθηκευμένη αναζήτηση δεν βρέθηκε.")
+    return {"ok": True, "id": search_id}
+
+
+@app.post("/api/cases/demo")
+def create_demo(request: Request):
+    user = require_write(request)
+    return workspace.create_demo_case(user["username"])
+
+
+@app.delete("/api/cases/{case_id}/demo")
+def delete_demo(case_id: int, request: Request):
+    user = require_write(request)
+    if not workspace.delete_demo_case(case_id, user["username"]):
+        raise HTTPException(400, "Μόνο DEMO υπόθεση διαγράφεται έτσι.")
+    return {"ok": True, "id": case_id}
 
 
 
@@ -1198,7 +1854,7 @@ async def investigate(body: InvestigateIn, request: Request):
     user = require_write(request)
     rate_check(f"inv:{user['username']}:{request.client.host if request.client else '?'}")
     if body.case_id is not None:
-        get_case_or_404(body.case_id)
+        get_case_for_user(user, body.case_id, write=True)
     if not body.force:
         dup_type = body.type if body.type in lookups.TYPES else lookups.detect_type(body.target)
         normalized = entities.normalize_target(dup_type, body.target.strip())
@@ -1232,7 +1888,7 @@ async def investigate(body: InvestigateIn, request: Request):
                  "ως «δεν βρέθηκε».")
     inv = store_investigation(result, body.case_id, body.confidence, user["username"])
     if inv["type"] == "hash":
-        inv["hash_matches"] = hash_matches(inv["target"], exclude_id=inv["id"])
+        inv["hash_matches"] = filter_accessible(user, hash_matches(inv["target"], exclude_id=inv["id"]))
     return inv
 
 
@@ -1271,7 +1927,7 @@ async def quick_search(body: QuickIn, request: Request):
         "confidence": "ανεπιβεβαίωτο", "result": result,
         "sources": result.get("sources", []), "sha256": "",
         "created_by": user["username"], "created_at": db.utcnow(),
-        "seen_before": seen_before(result["type"], result["target"]),
+        "seen_before": filter_accessible(user, seen_before(result["type"], result["target"])),
         "pivots": pivots, "manual_checks": [], "starred_findings": [],
         "pinned": False, "watched": False,
     }
@@ -1295,7 +1951,7 @@ async def quick_save(body: QuickSaveIn, request: Request):
         db.audit(user["username"], "case_created", case_id=case_id,
                  details=body.new_case_title.strip())
     if case_id is not None:
-        get_case_or_404(case_id)
+        get_case_for_user(user, case_id, write=True)
     try:
         result = await lookups.investigate(
             body.target, body.type, lang=request_lang(request, body.lang),
@@ -1328,7 +1984,9 @@ def hash_matches(hash_value: str, exclude_id: int | None = None) -> list[dict]:
 @app.get("/api/duplicate")
 def duplicate_check(request: Request, target: str, type: str | None = None,
                     case_id: int | None = None):
-    require_user(request)
+    user = require_user(request)
+    if case_id is not None:
+        get_case_for_user(user, case_id)
     dup_type = type if type in lookups.TYPES else lookups.detect_type(target)
     normalized = entities.normalize_target(dup_type, target.strip())
     with db.connect() as conn:
@@ -1341,7 +1999,7 @@ def duplicate_check(request: Request, target: str, type: str | None = None,
             (case_id, dup_type, normalized)).fetchone()
     return {"duplicate": row is not None, "type": dup_type,
             "existing_id": row["id"] if row else None,
-            "seen_before": seen_before(dup_type, target)}
+            "seen_before": filter_accessible(user, seen_before(dup_type, target))}
 
 
 @app.get("/api/investigations")
@@ -1349,8 +2007,10 @@ def list_investigations(request: Request, case_id: int | None = None,
                         limit: int = 100, unassigned: bool = False,
                         q: str = "", type: str | None = None,
                         confidence: str | None = None, pinned: bool = False,
-                        watched: bool = False, expiring: bool = False):
-    require_user(request)
+                        watched: bool = False, expiring: bool = False, tag: str = ""):
+    user = require_user(request)
+    if case_id is not None:
+        get_case_for_user(user, case_id)
     limit = max(1, min(limit, 500))
     clauses, params = ["COALESCE(deleted_at,'')=''"], []
     if unassigned:
@@ -1368,6 +2028,11 @@ def list_investigations(request: Request, case_id: int | None = None,
         clauses.append("pinned=1")
     if watched:
         clauses.append("watched=1")
+    if tag.strip():
+        clauses.append("EXISTS (SELECT 1 FROM entity_tags et WHERE "
+                       "et.kind='investigation' AND et.ref_id=investigations.id "
+                       "AND et.name=?)")
+        params.append(tag.strip())
     if q.strip():
         clauses.append("(target LIKE ? OR result_json LIKE ?)")
         params += [f"%{q.strip()}%", f"%{q.strip()}%"]
@@ -1377,7 +2042,11 @@ def list_investigations(request: Request, case_id: int | None = None,
             f"SELECT * FROM investigations{where} "
             "ORDER BY pinned DESC, id DESC LIMIT ?",
             (*params, limit)).fetchall()
-    out = [db.investigation_to_dict(r) for r in rows]
+    out = filter_accessible(
+        user, [db.investigation_to_dict(r) for r in rows])
+    tag_map = workspace.tags_map("investigation", [i["id"] for i in out])
+    for inv in out:
+        inv["tags"] = tag_map.get(inv["id"], [])
     if expiring:
         expiring_ids = {i["id"] for i in
                         retention.preview()["warning"]}
@@ -1404,14 +2073,18 @@ def list_investigations(request: Request, case_id: int | None = None,
 
 
 @app.get("/api/investigations/{inv_id}")
-def get_investigation(inv_id: int, request: Request):
-    require_user(request)
+def get_investigation(inv_id: int, request: Request, write: bool = False):
+    user = require_user(request)
     with db.connect() as conn:
         row = conn.execute("SELECT * FROM investigations WHERE id=? AND COALESCE(deleted_at,'')=''", (inv_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Η έρευνα δεν βρέθηκε.")
+    if row["case_id"] is not None:
+        get_case_for_user(user, row["case_id"], write=write)
     inv = db.investigation_to_dict(row)
-    inv["seen_before"] = seen_before(inv["type"], inv["target"], exclude_id=inv_id)
+    inv["tags"] = workspace.tags_for("investigation", inv_id)
+    inv["seen_before"] = filter_accessible(
+        user, seen_before(inv["type"], inv["target"], exclude_id=inv_id))
     with db.connect() as conn:
         inv["watch_history"] = [dict(r) for r in conn.execute(
             "SELECT * FROM watch_checks WHERE investigation_id=? ORDER BY id DESC",
@@ -1426,12 +2099,12 @@ def set_confidence(inv_id: int, body: ConfidenceIn, request: Request):
             body.confidence.lower() not in i18n.CONFIDENCE_EN.values():
         raise HTTPException(400, "Μη έγκυρος βαθμός βεβαιότητας.")
     canonical = i18n.canonical_confidence(body.confidence)
-    inv = get_investigation(inv_id, request)
+    inv = get_investigation(inv_id, request, write=True)
     with db.connect() as conn:
         conn.execute("UPDATE investigations SET confidence=? WHERE id=?", (canonical, inv_id))
     db.audit(user["username"], "confidence_changed", case_id=inv["case_id"],
              investigation_id=inv_id, details=f"{inv['confidence']} → {canonical}")
-    return get_investigation(inv_id, request)
+    return get_investigation(inv_id, request, write=True)
 
 
 @app.post("/api/investigations/{inv_id}/verify")
@@ -1450,42 +2123,42 @@ def verify_evidence(inv_id: int, request: Request):
 @app.put("/api/investigations/{inv_id}/case")
 def assign_investigation(inv_id: int, body: AssignIn, request: Request):
     user = require_write(request)
-    inv = get_investigation(inv_id, request)
+    inv = get_investigation(inv_id, request, write=True)
     if body.case_id is not None:
-        get_case_or_404(body.case_id)
+        get_case_for_user(user, body.case_id, write=True)
     with db.connect() as conn:
         conn.execute("UPDATE investigations SET case_id=? WHERE id=?",
                      (body.case_id, inv_id))
     db.audit(user["username"], "investigation_assigned", case_id=body.case_id,
              investigation_id=inv_id,
              details=f"υπόθεση {inv['case_id']} → {body.case_id}")
-    return get_investigation(inv_id, request)
+    return get_investigation(inv_id, request, write=True)
 
 
 @app.put("/api/investigations/{inv_id}/pin")
 def pin_investigation(inv_id: int, body: FlagIn, request: Request):
     user = require_write(request)
-    inv = get_investigation(inv_id, request)
+    inv = get_investigation(inv_id, request, write=True)
     with db.connect() as conn:
         conn.execute("UPDATE investigations SET pinned=? WHERE id=?",
                      (1 if body.value else 0, inv_id))
     db.audit(user["username"], "investigation_pinned" if body.value
              else "investigation_unpinned", case_id=inv["case_id"],
              investigation_id=inv_id)
-    return get_investigation(inv_id, request)
+    return get_investigation(inv_id, request, write=True)
 
 
 @app.put("/api/investigations/{inv_id}/watch")
 def watch_investigation(inv_id: int, body: FlagIn, request: Request):
     user = require_write(request)
-    inv = get_investigation(inv_id, request)
+    inv = get_investigation(inv_id, request, write=True)
     with db.connect() as conn:
         conn.execute("UPDATE investigations SET watched=? WHERE id=?",
                      (1 if body.value else 0, inv_id))
     db.audit(user["username"], "watch_started" if body.value else "watch_stopped",
              case_id=inv["case_id"], investigation_id=inv_id,
              details=f"{inv['type']}: {inv['target']}")
-    return get_investigation(inv_id, request)
+    return get_investigation(inv_id, request, write=True)
 
 
 def _flatten_result(result: dict) -> dict[str, str]:
@@ -1499,7 +2172,7 @@ async def recheck_investigation(inv_id: int, request: Request):
     The stored original investigation is never overwritten."""
     user = require_write(request)
     rate_check(f"inv:{user['username']}")
-    inv = get_investigation(inv_id, request)
+    inv = get_investigation(inv_id, request, write=True)
     if inv["type"] in ("image", "file"):
         raise HTTPException(400, "Επανέλεγχος δεν υποστηρίζεται για αρχεία/εικόνες.")
     try:
@@ -1511,7 +2184,7 @@ async def recheck_investigation(inv_id: int, request: Request):
 @app.put("/api/investigations/{inv_id}/star")
 def star_finding(inv_id: int, body: StarIn, request: Request):
     user = require_write(request)
-    inv = get_investigation(inv_id, request)
+    inv = get_investigation(inv_id, request, write=True)
     findings = [f for f in inv.get("starred_findings", [])
                 if not (f.get("label") == body.label and f.get("value") == body.value)]
     if body.starred:
@@ -1526,14 +2199,14 @@ def star_finding(inv_id: int, body: StarIn, request: Request):
     db.audit(user["username"], "finding_starred" if body.starred else "finding_unstarred",
              case_id=inv["case_id"], investigation_id=inv_id,
              details=f"{body.label}: {body.value[:160]}")
-    return get_investigation(inv_id, request)
+    return get_investigation(inv_id, request, write=True)
 
 
 @app.post("/api/investigations/{inv_id}/manual-checks")
 def add_manual_check(inv_id: int, body: ManualCheckIn, request: Request):
     """Structured manual result (e.g. foritotita.gr — CAPTCHA, never auto)."""
     user = require_write(request)
-    inv = get_investigation(inv_id, request)
+    inv = get_investigation(inv_id, request, write=True)
     check = _manual_check_dict(body, user["username"])
     checks = list(inv.get("manual_checks", [])) + [check]
     with db.connect() as conn:
@@ -1543,14 +2216,14 @@ def add_manual_check(inv_id: int, body: ManualCheckIn, request: Request):
     db.audit(user["username"], "manual_check_recorded", case_id=inv["case_id"],
              investigation_id=inv_id,
              details=f"{check['source']}: χειροκίνητη καταγραφή αποτελέσματος")
-    return get_investigation(inv_id, request)
+    return get_investigation(inv_id, request, write=True)
 
 
 @app.post("/api/cases/{case_id}/deep-pivot")
 async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
     """Run all pending pivots of a case one level deep (count confirmed)."""
     user = require_write(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
     pending = case_pivots(case_id, status="pending")
     if body.confirm_count != len(pending):
         return {"needs_confirmation": True, "pending": len(pending),
@@ -1641,7 +2314,7 @@ def case_integrity(case_id: int) -> dict:
 @app.post("/api/cases/{case_id}/integrity")
 def integrity_check(case_id: int, request: Request):
     user = require_user(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id)
     result = case_integrity(case_id)
     result["summary"] = i18n.translate_text(
         result["summary"], request_lang(request))
@@ -1651,6 +2324,7 @@ def integrity_check(case_id: int, request: Request):
 
 
 def case_checklist(case_id: int) -> list[dict]:
+    # Internal helper: callers enforce case access first.
     case = get_case_or_404(case_id)
     investigations = case_investigations(case_id)
     audit = case_audit(case_id)
@@ -1687,19 +2361,8 @@ def case_checklist(case_id: int) -> list[dict]:
     ]
 
 
-@app.get("/api/cases/{case_id}/checklist")
-def checklist(case_id: int, request: Request):
-    require_user(request)
-    get_case_or_404(case_id)
-    lang = request_lang(request)
-    items = [{**i, "label": i18n.translate_text(i["label"], lang)}
-             for i in case_checklist(case_id)]
-    return {"case_id": case_id, "items": items}
-
-
-
 # ------------------------------------------------------------- graph/timeline
-def build_graph(case_id: int) -> dict:
+def build_graph(case_id: int, user: dict | None = None) -> dict:
     investigations = case_investigations(case_id)
     nodes: dict[str, dict] = {}
     edges: dict[tuple, dict] = {}
@@ -1785,7 +2448,7 @@ def build_graph(case_id: int) -> dict:
         node["betweenness"] = a.get("betweenness", 0.0)
         node["bridge"] = a.get("bridge", False)
         node["transforms"] = correlation.transforms_for(node)
-    correlations = correlation.find_correlations(case_id, all_investigations())
+    correlations = correlation.find_correlations(case_id, all_investigations(user))
     return {"nodes": node_list, "edges": edge_list, "links": links,
             "central": analysis[:10], "analysis": analysis,
             "correlations_count": len(correlations)}
@@ -1793,19 +2456,19 @@ def build_graph(case_id: int) -> dict:
 
 @app.get("/api/cases/{case_id}/graph")
 def case_graph(case_id: int, request: Request):
-    require_user(request)
-    get_case_or_404(case_id)
-    return build_graph(case_id)
+    user = require_user(request)
+    get_case_for_user(user, case_id)
+    return build_graph(case_id, user)
 
 
 @app.get("/api/cases/{case_id}/correlations")
 def case_correlations(case_id: int, request: Request,
                       confidence: str | None = None):
     user = require_user(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id)
     wanted = i18n.canonical_confidence(confidence) if confidence else None
     items = correlation.find_correlations(
-        case_id, all_investigations(), confidence=wanted)
+        case_id, all_investigations(user), confidence=wanted)
     db.audit(user["username"], "correlations_viewed", case_id=case_id,
              details=f"συσχετίσεις: {len(items)}")
     return {"case_id": case_id, "count": len(items), "correlations": items}
@@ -1826,8 +2489,8 @@ def _validate_link(body: LinkIn) -> tuple[str, str, str]:
 
 @app.get("/api/cases/{case_id}/links")
 def list_links(case_id: int, request: Request):
-    require_user(request)
-    get_case_or_404(case_id)
+    user = require_user(request)
+    get_case_for_user(user, case_id)
     return {"links": manual_links(case_id),
             "relations": list(correlation.RELATIONS)}
 
@@ -1835,7 +2498,7 @@ def list_links(case_id: int, request: Request):
 @app.post("/api/cases/{case_id}/links")
 def add_link(case_id: int, body: LinkIn, request: Request):
     user = require_write(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
     source, target, relation = _validate_link(body)
     confidence = i18n.canonical_confidence(body.confidence)
     with db.connect() as conn:
@@ -1856,7 +2519,7 @@ def add_link(case_id: int, body: LinkIn, request: Request):
 @app.put("/api/cases/{case_id}/links/{link_id}")
 def update_link(case_id: int, link_id: int, body: LinkIn, request: Request):
     user = require_write(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
     source, target, relation = _validate_link(body)
     confidence = i18n.canonical_confidence(body.confidence)
     with db.connect() as conn:
@@ -1877,7 +2540,7 @@ def update_link(case_id: int, link_id: int, body: LinkIn, request: Request):
 @app.delete("/api/cases/{case_id}/links/{link_id}")
 def delete_link(case_id: int, link_id: int, request: Request):
     user = require_write(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
     existing = [l for l in manual_links(case_id) if l["id"] == link_id]
     if not existing:
         raise HTTPException(404, "Η σχέση δεν βρέθηκε.")
@@ -1895,7 +2558,7 @@ def delete_link(case_id: int, link_id: int, request: Request):
 async def run_transform(case_id: int, body: TransformIn, request: Request):
     """Maltego-style transform executed without leaving the case graph."""
     user = require_user(request)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
     entity_id = correlation.canonical_entity_id(body.entity_id)
     if not entity_id:
         raise HTTPException(400, "Οι οντότητες έχουν μορφή «τύπος:τιμή», π.χ. email:a@b.gr.")
@@ -1970,37 +2633,387 @@ async def run_transform(case_id: int, body: TransformIn, request: Request):
     raise HTTPException(400, "Άγνωστο transform.")
 
 
+# ------------------------------------------- map / timeline / gallery (S12)
+def _point_or_404(case_id: int, point_id: int) -> dict:
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM map_points WHERE id=? AND case_id=?",
+            (point_id, case_id)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Το σημείο χάρτη δεν βρέθηκε.")
+    d = dict(row); d["manual"] = True; d["kind"] = "manual"
+    d["approximate"] = bool(d.get("approximate"))
+    return d
+
+
+@app.get("/api/cases/{case_id}/map")
+def case_map(case_id: int, request: Request):
+    user = require_user(request)
+    get_case_for_user(user, case_id)
+    points = geo_timeline.all_points(case_id, case_investigations(case_id))
+    return {"case_id": case_id, "points": points,
+            "located": sum(1 for p in points if p.get("lat") is not None),
+            "unlocated": sum(1 for p in points if p.get("lat") is None),
+            "tiles_note": i18n.translate_text(
+                "Τα tiles OpenStreetMap είναι προαιρετικά και κλειστά από "
+                "προεπιλογή: αν τα ενεργοποιήσεις, η περιοχή του χάρτη "
+                "αποκαλύπτεται στον πάροχο tiles.", request_lang(request))}
+
+
+@app.post("/api/cases/{case_id}/map/points")
+def create_map_point(case_id: int, body: MapPointIn, request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    if not geo_timeline.valid_coords(body.lat, body.lon):
+        raise HTTPException(400, "Μη έγκυρες συντεταγμένες (lat -90..90, lon -180..180).")
+    now = db.utcnow()
+    with db.connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO map_points (case_id, title, note, lat, lon, place, "
+            "approximate, investigation_id, entity_ref, created_by, "
+            "created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (case_id, body.title.strip(), body.note.strip(), body.lat,
+             body.lon, body.place.strip(), 1 if body.approximate else 0,
+             body.investigation_id, body.entity_ref.strip(),
+             user["username"], now, now, user["username"]))
+        point_id = cur.lastrowid
+    db.audit(user["username"], "map_point_created", case_id=case_id,
+             investigation_id=body.investigation_id,
+             details=f"#{point_id} {body.title.strip()} {body.lat:.5f},{body.lon:.5f}")
+    return _point_or_404(case_id, point_id)
+
+
+@app.put("/api/cases/{case_id}/map/points/{point_id}")
+def update_map_point(case_id: int, point_id: int, body: MapPointIn,
+                     request: Request):
+    user = require_write(request)
+    _point_or_404(case_id, point_id)
+    if not geo_timeline.valid_coords(body.lat, body.lon):
+        raise HTTPException(400, "Μη έγκυρες συντεταγμένες (lat -90..90, lon -180..180).")
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE map_points SET title=?, note=?, lat=?, lon=?, place=?, "
+            "approximate=?, investigation_id=?, entity_ref=?, updated_at=?, "
+            "updated_by=? WHERE id=? AND case_id=?",
+            (body.title.strip(), body.note.strip(), body.lat, body.lon,
+             body.place.strip(), 1 if body.approximate else 0,
+             body.investigation_id, body.entity_ref.strip(), db.utcnow(),
+             user["username"], point_id, case_id))
+    db.audit(user["username"], "map_point_updated", case_id=case_id,
+             details=f"#{point_id} {body.title.strip()}")
+    return _point_or_404(case_id, point_id)
+
+
+@app.delete("/api/cases/{case_id}/map/points/{point_id}")
+def delete_map_point(case_id: int, point_id: int, request: Request):
+    user = require_write(request)
+    point = _point_or_404(case_id, point_id)
+    with db.connect() as conn:
+        conn.execute("DELETE FROM map_points WHERE id=? AND case_id=?",
+                     (point_id, case_id))
+    db.audit(user["username"], "map_point_deleted", case_id=case_id,
+             details=f"#{point_id} {point['title']}")
+    return {"deleted": point_id}
+
+
+@app.get("/api/cases/{case_id}/map/export")
+def export_map(case_id: int, request: Request, format: str = "geojson",
+               redacted: bool = False):
+    user = require_user(request)
+    get_case_for_user(user, case_id)
+    points = geo_timeline.all_points(case_id, case_investigations(case_id))
+    fmt = format.lower()
+    db.audit(user["username"], "map_exported", case_id=case_id,
+             details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if redacted else ""))
+    if fmt == "csv":
+        text = geo_timeline.points_csv(points, redacted=redacted)
+        if redacted:
+            text = reports.mask_identifiers(text)
+        return PlainTextResponse(
+            text, media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition":
+                     f'attachment; filename="case-{case_id}-map-points.csv"'})
+    if fmt != "geojson":
+        raise HTTPException(400, "Μορφή χάρτη: geojson ή csv.")
+    payload = geo_timeline.points_geojson(points, redacted=redacted)
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if redacted:
+        text = reports.mask_identifiers(text)
+    return Response(text, media_type="application/geo+json",
+                    headers={"Content-Disposition":
+                             f'attachment; filename="case-{case_id}-map-points.geojson"'})
+
+
+def _event_or_404(case_id: int, event_id: int) -> dict:
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM timeline_events WHERE id=? AND case_id=?",
+            (event_id, case_id)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Το γεγονός χρονολογίου δεν βρέθηκε.")
+    return dict(row)
+
+
+def _validate_event_time(value: str, required: bool = True) -> str:
+    value = (value or "").strip()
+    if not value:
+        if required:
+            raise HTTPException(400, "Δώσε χρόνο γεγονότος (π.χ. 2026-12-19T14:30).")
+        return ""
+    if not re.match(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?Z?$", value):
+        raise HTTPException(400, "Μη έγκυρος χρόνος γεγονότος (π.χ. 2026-12-19T14:30).")
+    return value.replace(" ", "T")
+
+
+@app.post("/api/cases/{case_id}/timeline/events")
+def create_timeline_event(case_id: int, body: TimelineEventIn,
+                          request: Request):
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    starts = _validate_event_time(body.starts_at)
+    ends = _validate_event_time(body.ends_at, required=False)
+    if ends and ends < starts:
+        raise HTTPException(400, "Το τέλος γεγονότος είναι πριν την αρχή.")
+    now = db.utcnow()
+    with db.connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO timeline_events (case_id, title, note, starts_at, "
+            "ends_at, investigation_id, entity_ref, created_by, created_at, "
+            "updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (case_id, body.title.strip(), body.note.strip(), starts, ends,
+             body.investigation_id, body.entity_ref.strip(),
+             user["username"], now, now, user["username"]))
+        event_id = cur.lastrowid
+    db.audit(user["username"], "timeline_event_created", case_id=case_id,
+             investigation_id=body.investigation_id,
+             details=f"#{event_id} {starts} {body.title.strip()}")
+    return _event_or_404(case_id, event_id)
+
+
+@app.put("/api/cases/{case_id}/timeline/events/{event_id}")
+def update_timeline_event(case_id: int, event_id: int,
+                          body: TimelineEventIn, request: Request):
+    user = require_write(request)
+    _event_or_404(case_id, event_id)
+    starts = _validate_event_time(body.starts_at)
+    ends = _validate_event_time(body.ends_at, required=False)
+    if ends and ends < starts:
+        raise HTTPException(400, "Το τέλος γεγονότος είναι πριν την αρχή.")
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE timeline_events SET title=?, note=?, starts_at=?, "
+            "ends_at=?, investigation_id=?, entity_ref=?, updated_at=?, "
+            "updated_by=? WHERE id=? AND case_id=?",
+            (body.title.strip(), body.note.strip(), starts, ends,
+             body.investigation_id, body.entity_ref.strip(), db.utcnow(),
+             user["username"], event_id, case_id))
+    db.audit(user["username"], "timeline_event_updated", case_id=case_id,
+             details=f"#{event_id} {body.title.strip()}")
+    return _event_or_404(case_id, event_id)
+
+
+@app.delete("/api/cases/{case_id}/timeline/events/{event_id}")
+def delete_timeline_event(case_id: int, event_id: int, request: Request):
+    user = require_write(request)
+    event = _event_or_404(case_id, event_id)
+    with db.connect() as conn:
+        conn.execute("DELETE FROM timeline_events WHERE id=? AND case_id=?",
+                     (event_id, case_id))
+    db.audit(user["username"], "timeline_event_deleted", case_id=case_id,
+             details=f"#{event_id} {event['title']}")
+    return {"deleted": event_id}
+
+
 @app.get("/api/cases/{case_id}/timeline")
 def case_timeline(case_id: int, request: Request):
-    require_user(request)
+    user = require_user(request)
     lang = request_lang(request)
-    case = get_case_or_404(case_id)
-    events = [{"ts": case["created_at"], "kind": "case",
+    case = get_case_for_user(user, case_id)
+    events = [{"ts": case["created_at"], "ends_at": "", "kind": "case",
                "title": i18n.translate_text(
                    f"Δημιουργία υπόθεσης: {case['title']}", lang),
-               "actor": case["created_by"]}]
+               "note": "", "actor": case["created_by"],
+               "investigation_id": None, "evidence_id": None,
+               "entity_ref": ""}]
     for inv in case_investigations(case_id):
-        events.append({"ts": inv["created_at"], "kind": "investigation",
+        events.append({"ts": inv["created_at"], "ends_at": "",
+                       "kind": "investigation",
                        "title": i18n.translate_text(
                            f"Έρευνα {inv['type']}: {inv['target']} "
                            f"({i18n.display_confidence(inv['confidence'], lang)})", lang),
-                       "actor": inv["created_by"], "investigation_id": inv["id"]})
+                       "note": (inv.get("result") or {}).get("summary", ""),
+                       "actor": inv["created_by"],
+                       "investigation_id": inv["id"], "evidence_id": None,
+                       "entity_ref": ""})
     for note in case_notes(case_id):
-        events.append({"ts": note["created_at"], "kind": "note",
-                       "title": f"{i18n.translate_text('Σημείωση', lang)}: {note['body'][:120]}",
-                       "actor": note["author"]})
+        events.append({"ts": note["created_at"], "ends_at": "", "kind": "note",
+                       "title": f"{i18n.translate_text('Σημείωση', lang)}: "
+                                f"{note.get('title') or note['body'][:120]}",
+                       "note": note["body"][:500], "actor": note["author"],
+                       "investigation_id": note.get("investigation_id"),
+                       "evidence_id": None,
+                       "entity_ref": note.get("entity_ref", "")})
     for ev in case_evidence(case_id):
-        events.append({"ts": ev["captured_at"], "kind": "web_evidence",
+        events.append({"ts": ev["captured_at"], "ends_at": "",
+                       "kind": "web_evidence",
                        "title": f"{i18n.translate_text('Καταγραφή web', lang)}: {ev['final_url']}"
                                 + (f" — {ev['title'][:80]}" if ev["title"] else ""),
-                       "actor": ev["captured_by"], "evidence_id": ev["id"]})
+                       "note": ev.get("note", ""), "actor": ev["captured_by"],
+                       "investigation_id": None, "evidence_id": ev["id"],
+                       "entity_ref": ""})
+    with db.connect() as conn:
+        watch = [dict(r) for r in conn.execute(
+            "SELECT * FROM watch_checks WHERE case_id=? ORDER BY id",
+            (case_id,)).fetchall()]
+        audit_rows = [dict(r) for r in conn.execute(
+            "SELECT * FROM audit_log WHERE case_id=? ORDER BY id",
+            (case_id,)).fetchall()]
+    for w in watch:
+        events.append({"ts": w["checked_at"], "ends_at": "", "kind": "watch",
+                       "title": i18n.translate_text(
+                           "Επανέλεγχος watch — αλλαγή" if w["changed"]
+                           else "Επανέλεγχος watch — χωρίς αλλαγή", lang),
+                       "note": w.get("summary", ""), "actor": w["checked_by"],
+                       "investigation_id": w["investigation_id"],
+                       "evidence_id": None, "entity_ref": ""})
+    for a in audit_rows:
+        events.append({"ts": a["ts"], "ends_at": "", "kind": "audit",
+                       "title": a["action"], "note": a.get("details", ""),
+                       "actor": a["actor"],
+                       "investigation_id": a.get("investigation_id"),
+                       "evidence_id": None, "entity_ref": ""})
+    for e in geo_timeline.manual_events(case_id):
+        events.append({"ts": e["starts_at"], "ends_at": e.get("ends_at", ""),
+                       "kind": "manual", "title": e["title"],
+                       "note": e.get("note", ""), "actor": e["created_by"],
+                       "investigation_id": e.get("investigation_id"),
+                       "evidence_id": None,
+                       "entity_ref": e.get("entity_ref", ""),
+                       "event_id": e["id"]})
     events.sort(key=lambda e: e["ts"])
     return events
 
 
+@app.get("/api/cases/{case_id}/gallery")
+def case_gallery(case_id: int, request: Request):
+    user = require_user(request)
+    get_case_for_user(user, case_id)
+    items = geo_timeline.gallery_items(
+        case_investigations(case_id), case_evidence(case_id))
+    return {"case_id": case_id, "items": items, "count": len(items)}
+
+
+def _upload_path_for(inv: dict) -> Path | None:
+    fields = geo_timeline._result_items(inv)
+    sha = next((v for k, v in fields.items()
+                if "SHA-256" in k and len(v) == 64), "")
+    if not sha:
+        return None
+    folder = db.data_dir() / "uploads"
+    matches = sorted(folder.glob(f"{sha[:16]}-*"))
+    return matches[0] if matches else None
+
+
+@app.get("/api/investigations/{inv_id}/file")
+def investigation_file(inv_id: int, request: Request):
+    user = require_user(request)
+    inv = get_investigation(inv_id, request)
+    if inv["type"] not in ("image", "file"):
+        raise HTTPException(404, "Δεν υπάρχει αρχείο για αυτή την έρευνα.")
+    path = _upload_path_for(inv)
+    if path is None:
+        raise HTTPException(404, "Το αρχείο δεν υπάρχει στον δίσκο.")
+    db.audit(user["username"], "evidence_downloaded", case_id=inv["case_id"],
+             investigation_id=inv_id, details=f"αρχείο {path.name}")
+    return FileResponse(
+        path, headers={"Content-Disposition":
+                       f'attachment; filename="{path.name}"',
+                       "Content-Security-Policy": "sandbox",
+                       "X-Content-Type-Options": "nosniff"})
+
+
+@app.get("/api/investigations/{inv_id}/thumb")
+def investigation_thumb(inv_id: int, request: Request):
+    user = require_user(request)
+    inv = get_investigation(inv_id, request)
+    if inv["type"] != "image":
+        raise HTTPException(404, "Δεν υπάρχει μικρογραφία.")
+    path = _upload_path_for(inv)
+    if path is None:
+        raise HTTPException(404, "Το αρχείο δεν υπάρχει στον δίσκο.")
+    try:
+        with Image.open(path) as img:
+            img = img.convert("RGB")
+            img.thumbnail((320, 320))
+            buf = io.BytesIO()
+            img.save(buf, "JPEG", quality=80)
+    except Exception:
+        raise HTTPException(404, "Δεν δημιουργήθηκε μικρογραφία.")
+    return Response(buf.getvalue(), media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _compare_side(kind: str, ref_id: int, request: Request) -> dict:
+    if kind == "investigation":
+        inv = get_investigation(ref_id, request)
+        fields = geo_timeline._result_items(inv)
+        sha = next((v for k, v in fields.items()
+                    if "SHA-256" in k and len(v) == 64), inv.get("sha256", ""))
+        return {"kind": kind, "id": ref_id,
+                "title": f"{inv['type']}: {inv['target']}",
+                "ts": inv["created_at"], "actor": inv["created_by"],
+                "case_id": inv["case_id"],
+                "image_url": (f"/api/investigations/{ref_id}/thumb"
+                              if inv["type"] == "image" else ""),
+                "hashes": {"sha256": sha, "result": inv.get("sha256", "")},
+                "metadata": fields,
+                "text": geo_timeline.investigation_text(inv)}
+    if kind in ("evidence", "web_evidence"):
+        ev = get_evidence_or_404(ref_id)
+        if ev.get("case_id") is not None:
+            get_case_for_user(require_user(request), ev["case_id"])
+        text_path = db.data_dir() / "evidence" / str(ref_id) / "text.txt"
+        text = (text_path.read_text(encoding="utf-8", errors="replace")
+                if text_path.exists() else ev.get("text_excerpt", ""))
+        return {"kind": "evidence", "id": ref_id,
+                "title": ev.get("title") or ev.get("final_url", ""),
+                "ts": ev["captured_at"], "actor": ev["captured_by"],
+                "case_id": ev["case_id"],
+                "image_url": (f"/api/evidence/{ref_id}/files/screenshot.png"
+                              if ev.get("has_screenshot") else ""),
+                "hashes": {"html": ev.get("html_sha256", ""),
+                           "screenshot": ev.get("screenshot_sha256", ""),
+                           "text": ev.get("text_sha256", ""),
+                           "manifest": ev.get("manifest_sha256", "")},
+                "metadata": {"url": ev["url"], "final_url": ev["final_url"],
+                             "status_code": ev.get("status_code"),
+                             "content_type": ev.get("content_type", ""),
+                             "size_bytes": ev.get("size_bytes", 0),
+                             "note": ev.get("note", "")},
+                "text": text[:20000]}
+    raise HTTPException(400, "Είδος σύγκρισης: investigation ή evidence.")
+
+
+@app.post("/api/compare")
+def compare_items(body: CompareIn, request: Request):
+    user = require_user(request)
+    a = _compare_side(body.a_kind, body.a_id, request)
+    b = _compare_side(body.b_kind, body.b_id, request)
+    db.audit(user["username"], "evidence_compared",
+             case_id=a.get("case_id") or b.get("case_id"),
+             details=f"{a['kind']}#{a['id']} vs {b['kind']}#{b['id']}")
+    return {"a": a, "b": b,
+            "diff": geo_timeline.text_diff(a["text"], b["text"]),
+            "same_hash": bool(
+                set(a["hashes"].values()) & set(b["hashes"].values())
+                - {""})}
+
+
 @app.get("/api/audit")
 def audit_log(request: Request, case_id: int | None = None, limit: int = 200):
-    require_user(request)
+    user = require_user(request)
+    if case_id is not None:
+        get_case_for_user(user, case_id)
     limit = max(1, min(limit, 1000))
     with db.connect() as conn:
         if case_id is not None:
@@ -2010,7 +3023,7 @@ def audit_log(request: Request, case_id: int | None = None, limit: int = 200):
         else:
             rows = conn.execute(
                 "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+    return filter_accessible(user, [dict(r) for r in rows])
 
 
 # -------------------------------------------------------------------- report
@@ -2019,7 +3032,7 @@ def export_report(case_id: int, request: Request, format: str = "html",
                   lang: str | None = None, redacted: bool = False):
     lang = request_lang(request, lang)
     user = require_user(request)
-    case = get_case_or_404(case_id)
+    case = get_case_for_user(user, case_id)
     investigations, notes, audit = case_investigations(case_id), case_notes(case_id), case_audit(case_id)
     evidence = evidence_for_report(case_id)
     fmt = format.lower()
@@ -2044,7 +3057,9 @@ def export_report(case_id: int, request: Request, format: str = "html",
                 entities=graph["nodes"],
                 correlations=correlation.find_correlations(
                     case_id, all_investigations()),
-                manual_links=graph["links"], central=graph["central"]),
+                manual_links=graph["links"], central=graph["central"],
+                map_points=geo_timeline.all_points(case_id, investigations),
+                timeline_events=geo_timeline.manual_events(case_id)),
             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
     if fmt == "html":
         return HTMLResponse(reports.report_html(case, investigations, notes, audit, evidence, lang=lang),
@@ -2074,7 +3089,7 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
                     redacted: bool = False):
     user = require_user(request)
     lang = request_lang(request, lang)
-    case = get_case_or_404(case_id)
+    case = get_case_for_user(user, case_id)
     db.audit(user["username"], "case_exported_zip", case_id=case_id,
              details=f"εξαγωγή ZIP υπόθεσης: {case['title']}"
                      + (" (ανωνυμοποιημένο)" if redacted else ""))
@@ -2092,7 +3107,9 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
         entities=graph["nodes"],
         correlations=correlation.find_correlations(
             case_id, all_investigations()),
-        manual_links=graph["links"], central=graph["central"])
+        manual_links=graph["links"], central=graph["central"],
+        map_points=geo_timeline.all_points(case_id, investigations),
+        timeline_events=geo_timeline.manual_events(case_id))
     if redacted:
         # A redacted package must not leak the unredacted reports/evidence:
         # only the masked dossier + manifest leave the system.
@@ -2110,6 +3127,14 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
         except Exception as e:  # e.g. missing font — ZIP must still succeed
             files["report-pdf-error.txt"] = i18n.translate_text(
                 f"Η δημιουργία PDF απέτυχε: {e}", lang).encode()
+    if not redacted:
+        _points = geo_timeline.all_points(case_id, investigations)
+        files["map-points.geojson"] = json.dumps(
+            geo_timeline.points_geojson(_points),
+            ensure_ascii=False, indent=2).encode()
+        files["map-points.csv"] = geo_timeline.points_csv(_points).encode()
+        files["timeline.csv"] = geo_timeline.events_csv(
+            case_timeline(case_id, request)).encode()
     for ev in evidence:
         folder = db.data_dir() / "evidence" / str(ev["id"])
         for name in ("page.html", "screenshot.png", "text.txt", "metadata.json"):
@@ -2172,7 +3197,7 @@ async def image_metadata(request: Request, file: UploadFile = File(...),
     user = require_write(request)
     rate_check(f"img:{user['username']}")
     if case_id is not None:
-        get_case_or_404(case_id)
+        get_case_for_user(user, case_id, write=True)
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "Το αρχείο ξεπερνά τα 15 MB.")
@@ -2256,7 +3281,7 @@ async def file_metadata(request: Request, file: UploadFile = File(...),
     user = require_write(request)
     rate_check(f"img:{user['username']}")
     if case_id is not None:
-        get_case_or_404(case_id)
+        get_case_for_user(user, case_id, write=True)
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "Το αρχείο ξεπερνά τα 15 MB.")
@@ -2317,7 +3342,7 @@ async def bulk_import(body: BulkIn, request: Request):
     user = require_write(request)
     lang = request_lang(request, body.lang)
     if body.case_id is not None:
-        get_case_or_404(body.case_id)
+        get_case_for_user(user, body.case_id, write=True)
     rows = []
     for raw_line in body.text.splitlines():
         line = raw_line.strip()
@@ -2481,7 +3506,7 @@ async def capture_url(body: CaptureIn, request: Request):
     user = require_write(request)
     rate_check(f"capture:{user['username']}:{request.client.host if request.client else '?'}", cost=2)
     if body.case_id is not None:
-        get_case_or_404(body.case_id)
+        get_case_for_user(user, body.case_id, write=True)
     return await run_capture(body.url, body.case_id, body.note.strip(),
                              user["username"], lang=request_lang(request, body.lang),
                              profile=body.profile)
@@ -2491,7 +3516,7 @@ async def capture_url(body: CaptureIn, request: Request):
 async def capture_url_in_case(case_id: int, body: CaptureIn, request: Request):
     user = require_write(request)
     rate_check(f"capture:{user['username']}:{request.client.host if request.client else '?'}", cost=2)
-    get_case_or_404(case_id)
+    get_case_for_user(user, case_id, write=True)
     return await run_capture(body.url, case_id, body.note.strip(),
                              user["username"], lang=request_lang(request, body.lang),
                              profile=body.profile)
@@ -2499,7 +3524,9 @@ async def capture_url_in_case(case_id: int, body: CaptureIn, request: Request):
 
 @app.get("/api/evidence")
 def list_evidence(request: Request, case_id: int | None = None, limit: int = 100):
-    require_user(request)
+    user = require_user(request)
+    if case_id is not None:
+        get_case_for_user(user, case_id)
     limit = max(1, min(limit, 500))
     with db.connect() as conn:
         if case_id is not None:
@@ -2509,7 +3536,7 @@ def list_evidence(request: Request, case_id: int | None = None, limit: int = 100
         else:
             rows = conn.execute(
                 "SELECT * FROM web_evidence ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [db.evidence_to_dict(r) for r in rows]
+    return filter_accessible(user, [db.evidence_to_dict(r) for r in rows])
 
 
 def get_evidence_or_404(evidence_id: int) -> dict:
@@ -2522,8 +3549,10 @@ def get_evidence_or_404(evidence_id: int) -> dict:
 
 @app.get("/api/evidence/{evidence_id}")
 def evidence_detail(evidence_id: int, request: Request):
-    require_user(request)
+    user = require_user(request)
     evidence = get_evidence_or_404(evidence_id)
+    if evidence.get("case_id") is not None:
+        get_case_for_user(user, evidence["case_id"])
     with db.connect() as conn:
         rows = conn.execute(
             "SELECT * FROM pivots WHERE source_evidence_id=? ORDER BY id",
@@ -2536,6 +3565,8 @@ def evidence_detail(evidence_id: int, request: Request):
 def evidence_file(evidence_id: int, filename: str, request: Request):
     user = require_user(request)
     evidence = get_evidence_or_404(evidence_id)
+    if evidence.get("case_id") is not None:
+        get_case_for_user(user, evidence["case_id"])
     if filename not in EVIDENCE_FILES:
         raise HTTPException(404, "Το αρχείο δεν βρέθηκε.")
     path = db.data_dir() / "evidence" / str(evidence_id) / filename
@@ -2555,6 +3586,8 @@ def evidence_file(evidence_id: int, filename: str, request: Request):
 def verify_web_evidence(evidence_id: int, request: Request):
     user = require_user(request)
     evidence = get_evidence_or_404(evidence_id)
+    if evidence.get("case_id") is not None:
+        get_case_for_user(user, evidence["case_id"])
     folder = db.data_dir() / "evidence" / str(evidence_id)
     checks = {}
     for name, stored in (("page.html", evidence["html_sha256"]),
@@ -2599,7 +3632,9 @@ def verify_web_evidence(evidence_id: int, request: Request):
 @app.get("/api/pivots")
 def list_pivots(request: Request, case_id: int | None = None,
                 status: str | None = None, all_cases: bool = False):
-    require_user(request)
+    user = require_user(request)
+    if case_id is not None:
+        get_case_for_user(user, case_id)
     if all_cases:
         with db.connect() as conn:
             query = "SELECT * FROM pivots"
@@ -2608,7 +3643,7 @@ def list_pivots(request: Request, case_id: int | None = None,
                 query += " WHERE status=?"
                 params.append(status)
             rows = conn.execute(query + " ORDER BY id DESC LIMIT 300", params).fetchall()
-        return [dict(r) for r in rows]
+        return filter_accessible(user, [dict(r) for r in rows])
     return case_pivots(case_id, status=status)
 
 
@@ -2626,6 +3661,8 @@ async def investigate_pivot(pivot_id: int, request: Request,
     user = require_write(request)
     rate_check(f"inv:{user['username']}:{request.client.host if request.client else '?'}")
     pivot = get_pivot_or_404(pivot_id)
+    if pivot.get("case_id") is not None:
+        get_case_for_user(user, pivot["case_id"], write=True)
     if pivot["status"] == "investigated" and pivot["investigated_investigation_id"]:
         raise HTTPException(409, "Αυτό το pivot έχει ήδη ερευνηθεί.")
     profile = body.profile if body else "full"
@@ -2672,6 +3709,8 @@ async def investigate_pivot(pivot_id: int, request: Request,
 def dismiss_pivot(pivot_id: int, request: Request):
     user = require_write(request)
     pivot = get_pivot_or_404(pivot_id)
+    if pivot.get("case_id") is not None:
+        get_case_for_user(user, pivot["case_id"], write=True)
     with db.connect() as conn:
         conn.execute("UPDATE pivots SET status='dismissed', updated_at=? WHERE id=?",
                      (db.utcnow(), pivot_id))
@@ -2694,7 +3733,7 @@ def _snippet(text: str, query: str, width: int = 160) -> str:
 
 @app.get("/api/search")
 def global_search(request: Request, q: str = ""):
-    require_user(request)
+    user = require_user(request)
     lang = request_lang(request)
     query = q.strip()
     if len(query) < 2:
@@ -2717,7 +3756,7 @@ def global_search(request: Request, q: str = ""):
         cases = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM cases").fetchall()}
         investigations = conn.execute(
             "SELECT id, case_id, target, type, normalized_target, result_json, created_at "
-            "FROM investigations ORDER BY id DESC LIMIT 2000").fetchall()
+            "FROM investigations WHERE COALESCE(deleted_at,'')='' ORDER BY id DESC LIMIT 2000").fetchall()
         notes = conn.execute("SELECT * FROM notes ORDER BY id DESC LIMIT 2000").fetchall()
         evidence_rows = conn.execute(
             "SELECT * FROM web_evidence ORDER BY id DESC LIMIT 1000").fetchall()
@@ -2744,7 +3783,7 @@ def global_search(request: Request, q: str = ""):
                 f"[{row['id']}] {row['type']}: {row['target']}", context,
                 exact=exact, ref_id=row["id"], ts=row["created_at"])
     for note in notes:
-        if qfold in note["body"].casefold():
+        if qfold in (note["body"] + " " + (note["title"] or "") + " " + (note["tags_json"] or "")).casefold():
             add("note", note["case_id"], case_title(note["case_id"]),
                 f"{i18n.translate_text('Σημείωση', lang)} ({note['author']})",
                 _snippet(note["body"], query),
@@ -2769,6 +3808,7 @@ def global_search(request: Request, q: str = ""):
                 exact=exact,
                 ref_id=pivot["id"], ts=pivot["created_at"])
 
+    results = filter_accessible(user, results)
     results.sort(key=lambda r: (not r["exact_match"], r["ts"]), reverse=False)
     groups: dict = {}
     for item in results[:300]:

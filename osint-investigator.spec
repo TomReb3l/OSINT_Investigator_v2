@@ -24,6 +24,8 @@ hiddenimports = [
     "dns.asyncresolver",
     "dns.resolver",
     "cryptography.fernet",
+    "PIL.Image",
+    "reportlab.pdfbase.ttfonts",
 ]
 
 a = Analysis(
@@ -60,3 +62,18 @@ exe = EXE(
     codesign_identity=None,  # χωρίς υπογραφή — βλ. README (SmartScreen)
     entitlements_file=None,
 )
+
+# macOS: also produce a .app bundle (unsigned — Gatekeeper warning on first
+# launch; see BUILD.md). On Windows/Linux this block is skipped.
+if sys.platform == "darwin":
+    app = BUNDLE(
+        exe,
+        name="OSINT-Investigator.app",
+        icon=None,
+        bundle_identifier="org.osint-investigator.app",
+        info_plist={
+            "CFBundleName": "OSINT Investigator",
+            "CFBundleDisplayName": "OSINT Investigator",
+            "NSHighResolutionCapable": True,
+        },
+    )

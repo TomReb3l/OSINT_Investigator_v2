@@ -108,6 +108,27 @@ def _public_evidence(evidence: list | None) -> list[dict]:
             for ev in (evidence or [])]
 
 
+def _note_label(n: dict, lang: str) -> str:
+    """Investigator-authored note heading: pin/title/tags/entity."""
+    parts = []
+    if n.get("pinned"):
+        parts.append("📌")
+    if n.get("title"):
+        parts.append(str(n["title"]))
+    tags = n.get("tags") or []
+    if isinstance(tags, str):
+        tags = []
+    names = [t.get("name", "") if isinstance(t, dict) else str(t)
+             for t in tags]
+    if names:
+        parts.append(" ".join("#" + x for x in names if x))
+    if n.get("entity_ref"):
+        parts.append(str(n["entity_ref"]))
+    if n.get("investigation_id"):
+        parts.append(f"#{n['investigation_id']}")
+    return " · ".join(parts)
+
+
 def report_txt(case: dict, investigations: list, notes: list, audit: list,
                evidence: list | None = None, lang: str = "el") -> str:
     lang = i18n.normalize_lang(lang)
@@ -134,8 +155,11 @@ def report_txt(case: dict, investigations: list, notes: list, audit: list,
     for ev in evidence:
         out += _evidence_lines(ev, lang) + [""]
     out += [f"{_t('ΣΗΜΕΙΩΣΕΙΣ', lang)} ({len(notes)})", "-" * 60]
+    out.append(_t("Περιεχόμενο ερευνητή — οι σημειώσεις είναι δικές του καταγραφές, όχι ευρήματα πηγών.", lang))
     for n in notes:
-        out.append(f"- [{n['created_at']}] {n['author']}: {n['body']}")
+        label = _note_label(n, lang)
+        out.append(f"- [{n['created_at']}] {n['author']}"
+                   + (f" · {label}" if label else "") + f": {n['body']}")
     out += ["", f"{_t('ΣΥΝΟΨΗ AUDIT LOG', lang)} ({len(audit)} {_t('εγγραφές', lang)})", "-" * 60]
     for a in audit:
         out.append(f"- [{a['ts']}] {a['actor']} · {a['action']} · {_t(a.get('details', ''), lang)}")
@@ -210,7 +234,10 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
           {shot_html}
           <p class="meta">{e(_t('Απόσπασμα κειμένου', lang))}: {e((ev.get('text_excerpt') or '')[:600])}</p>
         </section>"""
-    notes_html = "".join(f"<li>[{e(n['created_at'])}] <b>{e(n['author'])}</b>: {e(n['body'])}</li>" for n in notes)
+    notes_html = "".join(
+        f"<li>[{e(n['created_at'])}] <b>{e(n['author'])}</b>"
+        + (f" · {e(_note_label(n, lang))}" if _note_label(n, lang) else "")
+        + f": {e(n['body'])}</li>" for n in notes)
     audit_html = "".join(
         f"<tr><td>{e(a['ts'])}</td><td>{e(a['actor'])}</td><td>{e(a['action'])}</td><td>{e(_t(a.get('details', ''), lang))}</td></tr>"
         for a in audit)
@@ -345,7 +372,10 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
         story.append(Spacer(1, 8))
     story.append(Paragraph(f"{_t('Σημειώσεις', lang)} ({len(notes)})", h2))
     for n in notes:
-        story.append(Paragraph(f"[{e(n['created_at'])}] <b>{e(n['author'])}</b>: {e(n['body'])}", body))
+        label = _note_label(n, lang)
+        story.append(Paragraph(
+            f"[{e(n['created_at'])}] <b>{e(n['author'])}</b>"
+            + (f" · {e(label)}" if label else "") + f": {e(n['body'])}", body))
     story += [Spacer(1, 8), Paragraph(f"{_t('Σύνοψη audit log', lang)} ({len(audit)} {_t('εγγραφές', lang)})", h2)]
     for a in audit:
         story.append(Paragraph(f"[{e(a['ts'])}] {e(a['actor'])} · {e(a['action'])} · {e(_t(a.get('details', ''), lang))}", small))
@@ -427,7 +457,9 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
                  entities: list | None = None,
                  correlations: list | None = None,
                  manual_links: list | None = None,
-                 central: list | None = None) -> str:
+                 central: list | None = None,
+                 map_points: list | None = None,
+                 timeline_events: list | None = None) -> str:
     """Print-ready case dossier (Sprint 6): cover, contents, executive
     summary, key findings, entities, timeline, annexes, evidence inventory,
     watch history, integrity, audit, methodology, declaration."""
@@ -484,6 +516,10 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
         timeline.append((check.get("checked_at", ""),
                          f"{_t('Χειροκίνητος έλεγχος', lang)} "
                          f"{check.get('source', '')}: {inv['target']}"))
+    for ev in timeline_events or []:
+        timeline.append((ev.get("starts_at", ""),
+                         f"{_t('Χειροκίνητο γεγονός', lang)}: {ev.get('title', '')}"
+                         + (f" — {ev.get('note', '')}" if ev.get("note") else "")))
     timeline.sort()
     timeline_rows = "".join(
         f"<tr><td>{e(ts)} UTC</td><td>{R(title)}</td></tr>"
@@ -561,7 +597,9 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
         f"<td>{e(a['action'])}</td><td>{R(_t(a.get('details', ''), lang))}</td></tr>"
         for a in audit)
     notes_html = "".join(
-        f"<li>[{e(n['created_at'])}] <b>{R(n['author'])}</b>: {R(n['body'])}</li>"
+        f"<li>[{e(n['created_at'])}] <b>{R(n['author'])}</b>"
+        + (f" · {R(_note_label(n, lang))}" if _note_label(n, lang) else "")
+        + f": {R(n['body'])}</li>"
         for n in notes) or "<li>—</li>"
 
     corr_rows = ""
@@ -601,8 +639,27 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
         + _sec_table(["Από", "Σχέση", "Προς", "Βεβαιότητα", "Σημείωση", "Δημιουργός"], link_rows, "Καμία χειροκίνητη σχέση.")
         + f"<h2>{e(_t('Κεντρικές οντότητες', lang))}</h2>"
         + _sec_table(["Οντότητα", "Βαθμός", "Κεντρικότητα βαθμού", "Betweenness", "Γέφυρα"], central_rows, "Καμία οντότητα."))
+    def _coords(pt):
+        if pt.get("lat") is None:
+            return pt.get("place") or "—"
+        lat, lon = float(pt["lat"]), float(pt["lon"])
+        if redacted:
+            lat, lon = round(lat, 1), round(lon, 1)
+        approx = _t("κατά προσέγγιση", lang) if (pt.get("approximate") or redacted) else ""
+        return f"{lat:.5f}, {lon:.5f}" + (f" ({approx})" if approx else "")
+    map_rows = "".join(
+        f"<tr><td>{R(pt.get('kind', ''))}</td><td>{R(pt.get('title', ''))}</td>"
+        f"<td>{R(_coords(pt))}</td><td>{R(pt.get('place', ''))}</td>"
+        f"<td>{R(pt.get('note', ''))}</td>"
+        f"<td>{R(pt.get('created_by', ''))} · {e(pt.get('created_at', ''))} UTC</td></tr>"
+        for pt in map_points or [])
+    map_html = (
+        f"<h2>{e(_t('Χάρτης — σημεία', lang))} ({len(map_points or [])})</h2>"
+        f"<p class=\"meta\">{e(_t('Σημεία από EXIF GPS, γεωεντοπισμό IP (κατά προσέγγιση, ποτέ ακριβής διεύθυνση), δηλωμένες τοποθεσίες και χειροκίνητα σημεία ερευνητή. Στην ανωνυμοποιημένη έκδοση οι συντεταγμένες στρογγυλοποιούνται.', lang))}</p>"
+        + _sec_table(["Τύπος", "Τίτλος", "Συντεταγμένες", "Τοποθεσία", "Σημείωση", "Δημιουργός"],
+                     map_rows, "Κανένα σημείο χάρτη."))
     toc = [
-        "Εκτελεστική σύνοψη", "Βασικά ευρήματα", "Οντότητες", "Συσχετίσεις", "Χειροκίνητες σχέσεις", "Κεντρικές οντότητες", "Χρονολόγιο",
+        "Εκτελεστική σύνοψη", "Βασικά ευρήματα", "Οντότητες", "Συσχετίσεις", "Χειροκίνητες σχέσεις", "Κεντρικές οντότητες", "Χρονολόγιο", "Χάρτης — σημεία",
         "Παραρτήματα ερευνών", "Απογραφή αποδεικτικού υλικού",
         "Χειροκίνητοι έλεγχοι (foritotita.gr / OpenCar)", "Παρακολούθηση αλλαγών",
         "Έλεγχος ακεραιότητας", "Λίστα πληρότητας", "Σημειώσεις",
@@ -653,6 +710,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
 {sprint7_html}
 <h2>{e(_t('Χρονολόγιο', lang))}</h2>
 <table><tr><th>{e(_t('Χρόνος (UTC)', lang))}</th><th>{e(_t('Γεγονός', lang))}</th></tr>{timeline_rows}</table>
+{map_html}
 <h2>{e(_t('Παραρτήματα ερευνών', lang))} ({len(investigations)})</h2>
 {annexes or f"<p>{e(_t('Καμία έρευνα.', lang))}</p>"}
 <h2>{e(_t('Απογραφή αποδεικτικού υλικού', lang))}</h2>

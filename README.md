@@ -1,638 +1,270 @@
-# OSINT Investigator v2.10.0 (Python)
+# OSINT Investigator
 
-Εργαλείο ερευνών ανοικτών πηγών (OSINT) για επαγγελματίες ερευνητές. Από το
-Sprint 2 τρέχει **τοπικά στον υπολογιστή του κάθε ερευνητή** (Windows/Linux/macOS,
-χωρίς Docker), με προϋπόθεση σύνδεση στο διαδίκτυο για τις πηγές έρευνας.
-Παραμένει δυνατή και η φιλοξενία σε δικό σου server με Docker. Δίγλωσσο
-περιβάλλον **ελληνικά/αγγλικά** (προεπιλογή ελληνικά), υποθέσεις, αποδεικτικό
-υλικό με hash ακεραιότητας, audit log,
-γράφημα οντοτήτων και αναφορές έτοιμες για φάκελο.
+**Version 2.13.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
-> **Σημαντικό:** Το εργαλείο χρησιμοποιεί αποκλειστικά δημόσιες πηγές. Δεν ταυτοποιεί
-> κατόχους τηλεφώνων/email, δεν εμφανίζει κωδικούς ή δεδομένα διαρροών και κάθε εύρημα
-> χρειάζεται επαλήθευση. Η χρήση του πρέπει να γίνεται με νόμιμη εξουσιοδότηση και
-> τεκμηριωμένη νομική βάση (υπάρχει σχετικό πεδίο σε κάθε υπόθεση).
+OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
+built for professional investigators, including law-enforcement analysts. It
+runs on each investigator's own computer (single-file executable, no Docker
+required) or on an organisation's server with Docker, and it queries **public
+sources only**. Cases, evidence, notes and reports stay on the investigator's
+machine or server; an internet connection is needed only for the research
+lookups themselves.
 
-## English summary
+The design goal is evidentiary discipline: every finding carries an honest
+status (**found / probable / unknown / not found**) and a confidence grade
+(confirmed / probable / unverified). A source that does not answer is reported
+as *unknown*, never as "not found". Evidence is preserved with SHA-256 hashes,
+an append-only audit log records who did what, and reports are produced ready
+for a case file.
 
-OSINT Investigator is a local-first open-source intelligence tool for
-professional investigators. It runs on each investigator's own computer
-(Windows/Linux/macOS, no Docker required) and only queries public sources
-over the internet: username, email, domain, IP, phone, URL, crypto wallet
-(BTC/ETH), IBAN, tax ID/VAT (Greek AFM check digit + live EU VIES),
-company/name, hash and image/file EXIF investigations, with cases, evidence hashing
-(SHA-256 chain of custody), web evidence capture with screenshots, automatic
-pivoting, cross-case search, an entity graph, an append-only audit log and
-case reports (HTML/PDF/JSON/TXT + ZIP export). Findings carry an honest
-status (found / probable / unknown / not found) and a confidence grade; a
-source that does not answer is reported as unknown, never as "not found".
-The interface is bilingual Greek/English (Greek by default); stored
-evidence keeps the language it was produced in. It does not identify
-phone/email/IBAN/wallet owners and shows no passwords or breach data. Use
-only with lawful authorisation and a documented legal basis.
+> **Ethical and lawful use.** Use this tool only with lawful authorisation and
+> a documented legal basis (there is a dedicated field on every case). It uses
+> public sources only: it does **not** identify owners of phone numbers,
+> e-mail addresses, IBANs, wallets or vehicle plates, it shows **no passwords
+> or breach data**, it does not bypass login walls or CAPTCHAs, and it does
+> not perform facial recognition. Findings always require independent
+> verification before operational use.
 
-## Δίγλωσση λειτουργία (ελληνικά / αγγλικά)
+## Screenshots
 
-- **Επιλογέας EL/EN** στο header της εφαρμογής· η επιλογή αποθηκεύεται στον
-  browser (`localStorage`) και η αλλαγή γίνεται χωρίς reload.
-  **Προεπιλογή: ελληνικά** — οι υπάρχοντες χρήστες δεν βλέπουν καμία αλλαγή.
-- Σε EN mode μεταφράζονται όλο το περιβάλλον, τα αποτελέσματα νέων ερευνών
-  (summary, ενότητες, ετικέτες, επιφυλάξεις, πηγές), τα σφάλματα, η ένδειξη
-  online/offline και οι αναφορές (HTML/PDF/TXT/JSON και ZIP).
-- **Αποθηκευμένο αποδεικτικό υλικό δεν ξαναγράφεται:** κάθε έρευνα
-  αποθηκεύεται στη γλώσσα που παρήχθη (καταγράφεται `lang` στο αποτέλεσμα)
-  και εμφανίζεται ως έχει, ακόμη κι αν αλλάξεις γλώσσα μετά. Το ίδιο ισχύει
-  για τα ενσωματωμένα αποτελέσματα μέσα σε αναφορές — η μεθοδολογία της
-  αναφοράς το δηλώνει ρητά.
-- Οι βαθμοί βεβαιότητας αποθηκεύονται κανονικά στα ελληνικά
-  (επιβεβαιωμένο/πιθανό/ανεπιβεβαίωτο)· το API δέχεται και αγγλικές τιμές
-  (`confirmed`/`probable`/`unverified`) και τις αντιστοιχίζει.
-- API: πεδίο `lang` (`el`/`en`) στα investigate/bulk/capture, query
-  `?lang=` σε report/export.zip/connectivity, header `X-Lang` παντού.
-- Κονσόλα τοπικής εκκίνησης: `python run_local.py --lang en` ή μεταβλητή
-  περιβάλλοντος `OSINT_LANG=en` (προεπιλογή `el`).
+<!-- Maintainer: add real screenshots here before public/EPE submission.
+     Suggested: dashboard, case workspace with graph, map + timeline,
+     investigation result, in-app guide. Do not use real case data. -->
 
-## Τι νέο στη v2.10.0 (διαχείριση χρηστών + διατήρηση ερευνών)
+*Screenshots to be added by the maintainer (use the built-in DEMO training
+case, which contains only fictitious data).*
 
-- **Admin user management**: λίστα χρηστών με κατάσταση/τελευταία σύνδεση/
-  συνεδρίες/πλήθη, δημιουργία με προσωρινό κωδικό (εμφανίζεται μία φορά,
-  υποχρεωτική αλλαγή), reset κωδικού ερευνητή, ανάκληση credentials
-  (απενεργοποίηση + άμεση ακύρωση συνεδριών), ανάκληση συνεδριών,
-  ξεκλείδωμα, αλλαγή ρόλου με άμεση ισχύ, λήξη λογαριασμού, διαγραφή
-  προφίλ με επιβεβαίωση username και επιλογή δεδομένων
-  (μεταφορά/ορφανά/ρητή διαγραφή), πολιτική κωδικού, ιστορικό συνδέσεων,
-  CSV χωρίς hashes. Προστασίες εαυτού/τελευταίου admin.
-- **Retention**: πολιτική admin (προεπιλογή ενεργή: εκτός υπόθεσης 180
-  ημέρες, κλειστή υπόθεση 730, προειδοποίηση 30+7 ημέρες, κάδος 30).
-  Ανοικτές υποθέσεις/pinned/αστερισμένα/legal hold εξαιρούνται. Ειδοποίηση
-  + dashboard banner πριν τη λήξη, grace πριν οποιαδήποτε διαγραφή,
-  soft-delete κάδος με επαναφορά admin, οριστική διαγραφή με audit
-  id/hash/ηλικία/πολιτική. Προεπισκόπηση καθαρισμού, στατιστικά χώρου,
-  ορφανά αρχεία, VACUUM. Οδηγός: νέες ενότητες διαχείρισης χρηστών και
-  διατήρησης EL/EN.
+## Features
 
-## Τι νέο στη v2.9.0 (Sprint 9: monitoring + ειδοποιήσεις + οδηγός χρήσης)
+### Investigations and sources
+- One "paste anything" bar with live type detection. Target types: username
+  (46 platforms, categorised confirmed/probable/manual), e-mail (incl.
+  connected social accounts via public proofs), domain, IP, phone, URL,
+  crypto wallet (BTC/ETH), IBAN, tax ID / VAT (Greek AFM check digit + live
+  EU VIES), vehicle plate / VIN (incl. Netherlands RDW open data; Greek
+  OpenCar as a guided manual flow), company/name (Greek Diavgeia live, GEMI
+  link), person (Greek transliteration variants), hash, and image/file
+  evidence (EXIF/GPS, reverse-image links).
+- Greek phone portability (foritotita.gr) as an honest manual flow: the
+  official site is CAPTCHA-protected, so the tool provides the recommendation,
+  copy button, official link and structured manual-result capture with audit —
+  it never automates or bypasses the CAPTCHA.
+- Web evidence capture: screenshot, HTML, text, headers, redirect chain, UTC
+  timestamp and SHA-256. Automatic pivoting, bulk import, deep pivot,
+  cross-case search and "seen before" notices.
+- Scan profiles (Fast / Full / Passive-only) and 36 toggleable source modules;
+  what ran and what was skipped (and why) is stored with the result.
+- Optional API-key sources (Shodan, VirusTotal, HIBP breach names/dates only,
+  urlscan, AbuseIPDB, SecurityTrails). Without a key the tool says so
+  honestly; rate limits and failures are reported as *unknown*.
+- Quick search without creating a case or history (audit records only the
+  target type, never the value).
 
-- **Αυτόματο monitoring:** οι έρευνες σε watch επανελέγχονται αυτόματα
-  στο πρόγραμμα του διαχειριστή (ενεργό/ανενεργό, διάστημα 1/3/6/12/24
-  ώρες, μέγιστο ανά κύκλο) από scheduler εντός εφαρμογής — στον server
-  πάντα, τοπικά όσο η εφαρμογή είναι ανοικτή. Ο χειροκίνητος
-  «Επανέλεγχος τώρα» παραμένει και χρησιμοποιεί την ίδια μηχανή.
-  Σεβασμός προφίλ σάρωσης και ρυθμίσεων modules.
-- **Κέντρο ειδοποιήσεων:** κουδούνι 🔔 με badge αδιάβαστων στο header,
-  λίστα, σήμανση διαβασμένου/όλων, κλικ ανοίγει έρευνα/υπόθεση.
-  Ειδοποίηση μόνο σε πραγματική αλλαγή πεδίων — αποτυχία πηγής
-  («άγνωστο»), timestamps και εξαφάνιση πεδίου δεν ειδοποιούν· ίδιες
-  αλλαγές αποδιπλασιάζονται. Παραλήπτες: admin + investigator.
-- **Dashboard «Τι άλλαξε»:** τελευταίες αλλαγές watched, εκκρεμείς
-  συσχετίσεις πρόσφατων υποθέσεων, πρόσφατες υποθέσεις/έρευνες.
-- **Προαιρετικό SMTP email** (μόνο admin): host/θύρα/TLS/από/προς,
-  κωδικός κρυπτογραφημένος όπως τα API keys (μόνο masked), δοκιμαστικό
-  email. Το email περιέχει μόνο τίτλο υπόθεσης, τύπο αλλαγής και
-  σύνδεσμο — ποτέ στόχους ή ευρήματα.
-- **Πλήρης οδηγός χρήσης εντός εφαρμογής:** κουμπί «📖 Οδηγίες» στην
-  πάνω μπάρα, καλωσόρισμα στην πρώτη σύνδεση κάθε χρήστη και μετά από
-  μεγάλη αναβάθμιση («Ξεκίνα» / «Αργότερα» / «Να μην εμφανίζεται
-  ξανά»), 24 ενότητες EL/EN με πίνακα περιεχομένων, αναζήτηση,
-  αναδιπλούμενες ενότητες, deep-link `#guide/<ενότητα>` και
-  εκτύπωση/PDF. Καλύπτει τα πάντα: όρια/νομιμότητα, βεβαιότητα, όλοι
-  οι τύποι στόχων, προφίλ/modules, pivots, γράφημα/transforms,
-  συσχετίσεις, monitoring, αποδεικτικά/φάκελος, foritotita/OpenCar,
-  social/email→social, εξωτερικά API βήμα-βήμα (Shodan/VirusTotal/
-  HIBP/urlscan/AbuseIPDB/SecurityTrails), Maltego/SpiderFoot, ρόλοι,
-  mobile/PWA/τοπική λειτουργία, troubleshooting και FAQ. Δουλεύει
-  offline, χωρίς εξωτερικά CDN.
+### Cases and workspace
+- Cases with summary, investigations, evidence, pivots, graph, timeline, map,
+  correlations, notes, dossier, bulk and audit tabs; command palette
+  (Ctrl/Cmd+K), tags, priorities, saved searches, investigator notes.
+- **Case templates** (fraud, missing person, cyberattack, vehicle theft,
+  extortion/sextortion, trafficking/illegal trade guidance, general) with
+  checklists, progress tracking, suggested investigations and warnings;
+  custom templates from existing cases (admin).
+- **Collaboration**: case assignment with history and notifications, case
+  members (viewer/editor per case), team comments with @mentions. A case with
+  members becomes restricted to admin/creator/assignee/members and is hidden
+  from everyone else; a case without members stays visible to all signed-in
+  users (legacy behaviour, documented in the in-app guide).
+- Print-ready case dossier, integrity verification, ZIP export with manifest,
+  redacted export with watermark, starred findings, completeness checklist.
+- Built-in DEMO training case with fictitious data and no external calls.
 
-## Τι νέο στη v2.8.0 (Sprint 8: modules + προφίλ σάρωσης + API keys)
+### Graph, correlations, map and timeline
+- Interactive entity graph with Maltego-style transforms, manual relationships
+  with audit, centrality/bridge analysis, filters and PNG/SVG export.
+- Correlation engine within and across cases: "confirmed" only on exact
+  normalised value/hash match, "probable" otherwise, always with the evidence
+  investigations attached — never an identity conclusion.
+- Case map: EXIF GPS points, IP geolocation (always marked approximate),
+  declared locations (no guessed coordinates), manual points of interest;
+  offline canvas map, optional OpenStreetMap tiles (off by default, with a
+  privacy warning), GeoJSON/CSV export, coordinate rounding in redaction.
+- Visual timeline with zoom/filters, manual events, PNG export; evidence
+  gallery with thumbnails, lightbox, hash verification and A/B comparison.
 
-- **Module registry (SpiderFoot-style):** κάθε πηγή/οικογένεια είναι module
-  με τύπους στόχων, κατηγορία, passive/active, απαιτούμενο/προαιρετικό API
-  key, timeout και συμμετοχή στο γρήγορο προφίλ. Κάρτα «Ρυθμίσεις πηγών»:
-  ο investigator βλέπει την κατάσταση, μόνο ο admin ενεργοποιεί/
-  απενεργοποιεί modules (αποθηκεύεται στη βάση, με audit). Απενεργοποιημένη
-  πηγή παραλείπεται με ειλικρινές badge «απενεργοποιημένη από διαχειριστή»,
-  όχι σφάλμα.
-- **Προφίλ σάρωσης:** Γρήγορο (βασικά modules, μισά timeouts), Πλήρες
-  (προεπιλογή, όλα) και Παθητικό μόνο (καμία απευθείας επαφή με τον στόχο:
-  όχι URL fetch/capture/username probes σε πλατφόρμες· μόνο registries,
-  DNS, αρχεία, third-party δεδομένα). Επιλογή σε νέα/γρήγορη έρευνα,
-  bulk και deep pivot· προφίλ + modules που χρησιμοποιήθηκαν/παραλείφθηκαν
-  με λόγους αποθηκεύονται στο αποτέλεσμα και στον φάκελο.
-- **API keys (μόνο admin):** Shodan, VirusTotal, Have I Been Pwned,
-  urlscan.io, AbuseIPDB, SecurityTrails. Αποθήκευση κρυπτογραφημένη
-  (Fernet/`cryptography`, με stdlib fallback HMAC-SHA256 encrypt-then-MAC),
-  μυστικό από `SETTINGS_SECRET` ή παραγόμενο `.settings_secret` στο
-  DATA_DIR (0600). Το κλειδί δεν επιστρέφεται ποτέ στο frontend (μόνο
-  masked `…last4`), ούτε σε logs/reports/audit (μόνο «ορίστηκε/
-  διαγράφηκε»). Κουμπιά αποθήκευσης/δοκιμής/διαγραφής ανά πάροχο.
-  **Backup:** κράτα μαζί βάση + `.settings_secret` (ή ίδιο
-  `SETTINGS_SECRET`), αλλιώς τα αποθηκευμένα κλειδιά δεν
-  αποκρυπτογραφούνται.
-- **Πηγές με κλειδί:** Shodan host/domain (θύρες/υπηρεσίες/CVE/hostnames),
-  VirusTotal domain/IP/URL/hash reputation, HIBP email (μόνο ονόματα/
-  ημερομηνίες διαρροών, ποτέ κωδικοί), urlscan βαθύτερα (verdicts/servers),
-  AbuseIPDB confidence/αναφορές, SecurityTrails υποτομείς. Χωρίς κλειδί:
-  ένδειξη «απαιτείται API key (ρυθμίσεις)» — ποτέ «δεν βρέθηκε».
-  429 = άγνωστο + backoff.
-- **Νέες πηγές χωρίς κλειδί:** crt.sh βαθύτερα (υποτομείς, wildcards,
-  εκδότες CA, παράθυρο λήξεων, πλήθος CT), passive-DNS ενδείξεις
-  link-only (Robtex/HackerTarget/SecurityTrails — δεν επαληθεύτηκε δωρεάν
-  API χωρίς κλειδί), ASN/BGP μέσω RIPEstat, dork packs ανά τύπο
-  (Google/Bing/Yandex, EL/EN) και dark-web αναφορές μόνο μέσω δημόσιου
-  ευρετηρίου Ahmia με προειδοποίηση — ποτέ πρόσβαση σε `.onion`.
-- **Εκτέλεση:** πρόοδος bulk/deep με module status, ακύρωση bulk από UI
-  (σταματά τα επόμενα) και ακύρωση αιτήματος deep pivot (ο server μπορεί
-  να ολοκληρώσει το τρέχον pivot).
+### Monitoring, exchange and administration
+- Watched targets with automatic re-check (default every 6 h), notifications
+  only on meaningful change, "What changed" dashboard, optional SMTP e-mail
+  (contains no findings — only case title, change type and link).
+- **STIX 2.1** bundle export/import and **CSV** entity export/import, with
+  preview, de-duplication, per-line error reporting and optional redaction.
+  Imported entities become pending pivots; nothing is investigated
+  automatically.
+- Roles (admin / investigator / viewer), admin user management (create,
+  reset, disable, revoke sessions, unlock, role, delete with data transfer),
+  login rate limiting and lockout, retention policy with advance warnings,
+  legal hold, soft-delete trash and audited cleanup.
+- Full **in-app user guide** (Greek/English, searchable, printable) covering
+  every target type, profiles, modules, external APIs and troubleshooting.
+- Mobile-first responsive UI / PWA (no service-worker caching of case or auth
+  data), Greek by default with a persisted EL/EN switch. Stored evidence keeps
+  the language it was produced in.
 
-## Τι νέο στη v2.7.0 (Sprint 7: γράφημα + transforms + συσχετίσεις)
+## Installation
 
-- **Interactive transforms (Maltego-style):** κλικ/παρατεταμένο πάτημα σε
-  κόμβο ή οντότητα λίστας ανοίγει panel (bottom-sheet σε κινητό) με
-  transforms ανά τύπο: έρευνα οντότητας μέσα στην υπόθεση, pivots/επόμενα
-  βήματα, αναζήτηση σε άλλες υποθέσεις, watch, αντιγραφή, άνοιγμα ερευνών,
-  χειροκίνητη σχέση. Το γράφημα ανανεώνεται ζωντανά και οι νέοι κόμβοι
-  επισημαίνονται.
-- **Correlation engine:** αυτόματες συσχετίσεις εντός και μεταξύ υποθέσεων
-  (ίδια οντότητα, κοινό email/τηλέφωνο/username/domain/IP/wallet/πινακίδα/
-  ΑΦΜ, ίδιο avatar/profile URL, ίδιο hash, οντότητες-γέφυρες). Κάθε
-  συσχέτιση φέρει τύπο, οντότητες, αποδεικτικές έρευνες, εξήγηση EL/EN και
-  βεβαιότητα: «επιβεβαιωμένο» μόνο για ακριβή ταύτιση κανονικοποιημένης
-  τιμής/hash, «πιθανό» για username/avatar/όνομα. Ποτέ συμπέρασμα
-  ταυτότητας. Panel «Συσχετίσεις» με badge και φίλτρο βεβαιότητας· το
-  άνοιγμα καταγράφεται στο audit.
-- **Χειροκίνητες σχέσεις:** δημιουργία/επεξεργασία/διαγραφή με τύπο
-  (συνεργάζεται με/ιδιοκτήτης/συγγενής/συνδεδεμένος λογαριασμός/ίδιο
-  πρόσωπο-πιθανό/άλλο), σημείωση, βεβαιότητα, δημιουργό/χρόνο και audit.
-  Στο γράφημα εμφανίζονται με διακριτή διακεκομμένη γραμμή και ετικέτα.
-- **Ανάλυση γραφήματος:** degree centrality, betweenness (Brandes),
-  κόμβοι-γέφυρες (articulation), λίστα κεντρικών οντοτήτων, φίλτρα
-  τύπου/βεβαιότητας/μόνο συνδεδεμένοι, αναζήτηση κόμβου, zoom/pan/fit και
-  εξαγωγή PNG/SVG client-side, χωρίς εξωτερικά CDN.
-- **Φάκελος:** νέες ενότητες συσχετίσεων, χειροκίνητων σχέσεων και
-  κεντρικών οντοτήτων, με εφαρμογή redaction. Additive DB migration·
-  αποθηκευμένες έρευνες αμετάβλητες.
+### Option A — ready-made executable (recommended for investigators)
 
-## Τι νέο στη v2.6.1 (email → social + επαναφορά κωδικού)
+Download the archive for your operating system from the project's Releases
+(or build artifacts), verify it against `SHA256SUMS`, unzip and run:
 
-- **Email → συνδεδεμένα social:** νέα ενότητα στο αποτέλεσμα email. Από το
-  δημόσιο Gravatar profile JSON εξάγονται τα συνδεδεμένα accounts που ο
-  κάτοχος δημοσίευσε (verified/μη επαληθευμένα με σήμανση βεβαιότητας),
-  όνομα, βιογραφικό, τοποθεσία, θέση/εταιρεία και δημόσιοι σύνδεσμοι ως
-  pivots. GitHub: δημόσια αναζήτηση με email, με επιβεβαίωση μόνο όταν το
-  δημόσιο email του προφίλ ταυτίζεται (η αναζήτηση μόνη της δίνει false
-  positives). Keybase: δεν υπάρχει email lookup· για ιδιωτικά domain
-  γίνεται έλεγχος απόδειξης domain. Παραλλαγές Gmail (τελείες/+tag) και
-  ενισχυμένα dorks αγγελιών/δημόσιων αναρτήσεων. Έλεγχοι εγγραφής
-  Holehe-style **δεν** εκτελούνται, επίτηδες.
-- **Επαναφορά κωδικού διαχειριστή:** `reset_admin.py` από shell/container
-  (δες DEPLOY.md). Νέος κωδικός με getpass, ακύρωση συνεδριών, audit log.
+| OS | Archive | Run |
+|---|---|---|
+| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.13.0-windows.zip` | `OSINT-Investigator.exe` |
+| macOS | `OSINT-Investigator-v2.13.0-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
+| Linux (64-bit) | `OSINT-Investigator-v2.13.0-linux.tar.gz` | `./OSINT-Investigator` |
 
-## Τι νέο στη v2.6.0 (social sprint)
+The macOS build is produced on the GitHub Actions `macos-latest` runner;
+check the release notes for the exact architecture of a given build.
 
-- **Username βαθύτερα:** 28 πλατφόρμες αυτόματου ελέγχου ομαδοποιημένες σε
-  «επιβεβαιωμένα δημόσια προφίλ» / «πιθανά — χειροκίνητη επιβεβαίωση» /
-  «άγνωστο / δεν βρέθηκε», + 18 χειροκίνητοι σύνδεσμοι (Facebook, LinkedIn,
-  Snapchat, Threads, VK, OK.ru, Discord, Roblox, Strava, Untappd, Linktree,
-  Beacons, OnlyFans/Fansly με ουδέτερη ετικέτα κ.λπ.). Αυτόματος έλεγχος
-  μόνο όπου δημόσιο API ή επαληθευμένη απάντηση κατάστασης διακρίνει
-  αξιόπιστα ύπαρξη χωρίς σύνδεση/CAPTCHA· timeout = άγνωστο.
-- **Δημόσια metadata** από δημόσια API: GitHub, GitLab, Keybase, Hacker
-  News, Reddit, **Bluesky, Mastodon, Chess.com, Roblox** και προεπισκόπηση
-  Telegram (display name, bio, ακόλουθοι, ημερομηνία, σύνδεσμοι bio → pivots).
-- **Παραλλαγές username** ως επόμενα βήματα με ένα κλικ.
-- **Νέος τύπος: πρόσωπο (social)** — ονοματεπώνυμο με προαιρετικά
-  «| Πόλη | Επάγγελμα | ηλικία», transliteration ελληνικά↔λατινικά με
-  εκδοχές (Παπαδόπουλος → Papadopoulos/Papadopulos…), υποψήφια usernames
-  ως pivots, έτοιμες αναζητήσεις ανά πλατφόρμα EL+EN, dorks, Διαύγεια
-  ζωντανά, προειδοποίηση ομωνύμων. Εταιρικές επωνυμίες (ΑΕ/ΙΚΕ/LTD…)
-  ανιχνεύονται ως εταιρεία.
-- **Email/τηλέφωνο social ενδείξεις:** local-part ως username pivot,
-  link-in-bio/social dorks, Signal σύνδεσμος, αγγελίες/δημόσιες αναρτήσεις.
-- Μόνο δημόσια δεδομένα· καμία παράκαμψη προστασίας, κανένα breach data,
-  καμία αναγνώριση προσώπου. Ίδιο username/όνομα ≠ ίδιο πρόσωπο.
+The executable binds only to `127.0.0.1`, picks the first free port from 3000,
+opens your browser and prints the address in the console (Ctrl+C stops it).
+No Python installation is needed.
 
-## Τι νέο στη v2.5.0 (γρήγορη αναζήτηση + πινακίδα οχήματος)
+**Unsigned binaries.** The executables are not code-signed yet. Windows
+SmartScreen will warn ("More info" → "Run anyway") and macOS Gatekeeper will
+block the first launch (right-click → Open, or System Settings → Privacy &
+Security → "Open Anyway"). Always verify the SHA-256 checksum from
+`SHA256SUMS` before running.
 
-- **⚡ Γρήγορη αναζήτηση** δίπλα στη «Νέα έρευνα» (segmented toggle +
-  κουμπί στην κάτω μπάρα κινητού): επικόλλησε οτιδήποτε, δες αποτέλεσμα
-  αμέσως, **χωρίς άνοιγμα υπόθεσης και χωρίς αποθήκευση στο ιστορικό**
-  (εφήμερο). Pivots μένουν εφήμερα· στο audit καταγράφεται μόνο ο τύπος
-  στόχου, ποτέ η τιμή/αποτέλεσμα. Με «Αποθήκευση σε υπόθεση» (υπάρχουσα
-  ή γρήγορη δημιουργία) η έρευνα ξανατρέχει server-side και αποθηκεύεται
-  κανονικά με SHA-256· υπάρχει και αντιγραφή σύνοψης.
-- **Νέος τύπος: πινακίδα οχήματος** με επιλογέα χώρας και αυτόματη
-  ανίχνευση (ελληνική XXX-0000 με ελληνικά/λατινικά γράμματα, GB, ES, NL).
-  Ελλάδα: μορφή + ένδειξη περιοχής έκδοσης από πρόθεμα (με επιφύλαξη) και
-  **ροή OpenCar gov.gr όπως foritotita** — δεν καλείται αυτόματα (δεν
-  επαληθεύτηκε δημόσιο API χωρίς ταυτοποίηση· το API είναι για
-  επιχειρήσεις): αντιγραφή πινακίδας, άνοιγμα OpenCar, δομημένη χειροκίνητη
-  καταγραφή (κατάσταση, ασφάλιση+ημερομηνίες, κατασκευαστής/τύπος/χρώμα,
-  VIN, πρώτη ταξινόμηση, ΚΤΕΟ+χιλιόμετρα) με audit.
-- **Ολλανδία ζωντανά** μέσω RDW open data (δημόσιο API χωρίς κλειδί).
-  Άλλες χώρες (GB DVLA/MOT, IT, PL, FR HistoVec, ES DGT, SE/DK/FI/NO,
-  CY/BG/RO/AL/TR κ.λπ.): επίσημοι σύνδεσμοι/ροές με ειλικρινή σημείωση
-  όπου απαιτείται κλειδί/ταυτοποίηση ή δεν υπάρχει δημόσια πηγή (DE, MK).
-- **VIN** ως pivot/τύπος (έλεγχος ψηφίου ISO 3779 + NHTSA vPIC δημόσιο API).
-  Ποτέ ιδιοκτήτης/ΑΦΜ κατόχου. Ένταξη σε υποθέσεις/γράφημα/χρονολόγιο/
-  φάκελο/ανωνυμοποίηση (μάσκα πινακίδας+VIN)/bulk/duplicate/watch/checklist.
+### Option B — run from source (Windows / macOS / Linux)
 
-## Τι νέο στη v2.4.2 (mobile-first)
-
-- **Σχεδιασμένο για κινητό** (οι περισσότεροι ερευνητές δουλεύουν από
-  τηλέφωνο): μία στήλη με τη «Νέα έρευνα» πρώτη, καμία οριζόντια κύλιση
-  σελίδας σε 360/390/430px, **κάτω μπάρα πλοήγησης** (Νέα · Υποθέσεις ·
-  Πρόσφατα · Αναζήτηση · Εξαγωγή) με ενεργή ένδειξη και safe-area.
-- Touch targets ≥44px παντού, πεδία 16px (χωρίς auto-zoom iOS), στοιβαγμένα
-  selects και κουμπιά πλήρους πλάτους σε στενές οθόνες, συμπαγές header.
-- Η αναφορά έρευνας σε κινητό γίνεται **κάρτες ετικέτα/τιμή** αντί για
-  πίνακες με οριζόντιο scroll· το ίδιο το audit log. Μεγάλα tap targets σε
-  pivots/επόμενα βήματα/αστέρια, sticky tabs, γράφημα οντοτήτων ως
-  **λίστα οντοτήτων** προεπιλογή σε κινητό (το γράφημα παραμένει με ένα tap).
-- **PWA ελαφρύ:** manifest + εικονίδια + theme-color, ώστε «Προσθήκη στην
-  αρχική οθόνη» να δουλεύει σε Android/iOS. **Χωρίς service worker** επίτηδες:
-  τίποτα από API/αυθεντικοποίηση/δεδομένα υποθέσεων δεν cache-άρεται.
-- Desktop εμπειρία v2.4.1 ανέπαφη· καμία αλλαγή λειτουργιών ή δεδομένων.
-
-## Τι νέο στη v2.4.1 (UI polish)
-
-- Καθαρή οπτική ιεραρχία: η «Νέα έρευνα» είναι η πρωταγωνίστρια κάρτα με
-  μεγάλη κεντρική μπάρα, τα παραδείγματα έγιναν διακριτικά chips, τα
-  «Πρόσφατα & αγαπημένα» συμπαγή (χωρίς τεράστιο άδειο πάνελ), η αναζήτηση
-  σε όλες τις υποθέσεις δεν κόβεται πλέον και τα κουμπιά εξαγωγής μπήκαν σε
-  τακτοποιημένο πλέγμα. Sticky header, pill tabs, καθαρότερη αναφορά
-  έρευνας, συνεπείς οθόνες σύνδεσης/ρύθμισης και mobile διάταξη με τη νέα
-  έρευνα πρώτη. Καμία αλλαγή λειτουργιών ή δεδομένων.
-
-## Τι νέο στη v2.4.0 (ισοτιμία με το Space, Sprint 4+5+6 + ΑΦΜ/VAT)
-
-- **Εμπειρία ερευνητή:** μία κεντρική μπάρα «επικόλλησε οτιδήποτε» με ζωντανή
-  ανίχνευση τύπου, επιλογή/γρήγορη δημιουργία υπόθεσης, πρόσφατα + αγαπημένα
-  (pin), καθοδηγούμενα «επόμενα βήματα» με σήμανση ήδη-ερευνημένο, ανίχνευση
-  διπλοεγγραφής (άνοιγμα υπάρχουσας ή ξανά), ανάθεση/μετακίνηση έρευνας σε
-  υπόθεση, φίλτρα ιστορικού (κείμενο/τύπος/βεβαιότητα/pin/watch/χωρίς
-  υπόθεση), συντομεύσεις `/` `?` `Esc`, sticky κεφαλίδα αναφοράς, loading
-  skeletons, mobile polish, αντιγραφή σύνοψης ερευνητή.
-- **Βάθος πηγών:** νέοι τύποι **ΑΦΜ/VAT** (ψηφίο ελέγχου ΑΦΜ, ζωντανός έλεγχος
-  VIES Ευρωπαϊκής Επιτροπής με ειλικρινές «άγνωστο» σε timeout/μη διαθεσιμότητα,
-  Διαύγεια ζωντανά, links ΑΑΔΕ/ΓΕΜΗ· εκτός ΕΕ GB/CH UID/NO/EIN μόνο
-  μορφή+links), **εταιρεία/όνομα** (Διαύγεια ζωντανά, ΓΕΜΗ link-only),
-  **hash** (MD5/SHA-1/SHA-256/SHA-512 + ταύτιση σε αποθηκευμένο υλικό),
-  **αρχείο** αποδεικτικού (hashes, reverse-image links). Βαθύτερες πηγές:
-  TLS/security headers/robots/takeover hints (domain), Tor/VPN/hosting flags
-  (IP), SSRF-guarded ζωντανή λήψη URL με redirect chain/τίτλο, συναλλαγές +
-  αντισυμβαλλόμενοι wallet, MX provider + ηλικία domain (email), δημόσια API
-  προφίλ username (GitLab/Keybase/Hacker News/Reddit). Bulk με πρόοδο +
-  dedupe, **deep pivot** με επιβεβαίωση πλήθους, **watch** με χειροκίνητο
-  re-check/diff, source badges ανά πηγή.
-- **Τηλέφωνο/foritotita.gr:** το πρόθεμα δηλώνεται «αρχική εκχώρηση (ένδειξη)»·
-  για ελληνικούς αριθμούς σύσταση ερευνητή, αντιγραφή 10ψήφιου και link στην
-  επίσημη εφαρμογή ΕΕΤΤ/ΕΒΔΑΦ. **Δεν καλείται αυτόματα** (CAPTCHA) — το
-  αποτέλεσμα καταγράφεται χειροκίνητα με audit.
-- **Φάκελος υπόθεσης:** print-ready HTML dossier (εξώφυλλο με στοιχεία
-  ερευνητή, περιεχόμενα, εκτελεστική σύνοψη, βασικά ευρήματα με αστέρια +
-  βεβαιότητα, οντότητες, χρονολόγιο, παραρτήματα, απογραφή αποδεικτικού,
-  χειροκίνητοι έλεγχοι, παρακολούθηση, ακεραιότητα, checklist πληρότητας,
-  audit, μεθοδολογία, δήλωση/υπογραφή), έλεγχος ακεραιότητας SHA-256, ZIP με
-  manifest, **ανωνυμοποιημένη εξαγωγή** με υδατογράφημα (μάσκα
-  τηλέφωνο/email/IBAN/wallet/ΑΦΜ-VAT· το ανωνυμοποιημένο ZIP δεν περιέχει
-  μη-ανωνυμοποιημένες αναφορές/αποδεικτικά).
-- **Deployment για δοκιμή από τρίτους:** `render.yaml` Blueprint (Docker,
-  health check, persistent disk), διορθωμένο `docker-compose.yml` (volume,
-  restart, localhost binding πίσω από HTTPS reverse proxy), Dockerfile
-  healthcheck που σέβεται `$PORT`, καμία προεπιλεγμένη κωδικοποίηση
-  credentials, οδηγός **[DEPLOY.md](DEPLOY.md)**.
-
-Όλα δίγλωσσα EL/EN· αποθηκευμένες έρευνες μένουν στη γλώσσα παραγωγής τους.
-Η αναβάθμιση DB είναι additive (νέες στήλες/πίνακες, χωρίς απώλεια δεδομένων).
-
-## Λειτουργίες
-
-**Έρευνες (αυτόματη ανίχνευση τύπου ή χειροκίνητη επιλογή):**
-- **Username** — έλεγχος σε 27 πλατφόρμες με ειλικρινείς καταστάσεις
-  βρέθηκε / πιθανό / άγνωστο / δεν βρέθηκε (περιλαμβάνει Codeberg, Tumblr,
-  WordPress.com, επαληθευμένες ζωντανά). Όταν βρεθεί GitHub, δημόσια στοιχεία
-  προφίλ από το GitHub API. Facebook/LinkedIn/Snapchat και
-  Bitbucket/npm/PyPI/Behance μόνο ως χειροκίνητοι σύνδεσμοι, δηλωμένοι ως τέτοιοι
-  (απαιτούν σύνδεση ή μπλοκάρουν τον αυτόματο έλεγχο).
-- **Email** — MX/SPF/DMARC, ένδειξη disposable/δωρεάν παρόχου, Gravatar
-  (avatar + εμφανιζόμενο όνομα/URL προφίλ), επιπλέον dork links, pivot στο domain.
-- **Domain** — DNS (A/AAAA/MX/NS/TXT/CNAME/CAA και DS/DNSKEY για DNSSEC),
-  RDAP/WHOIS, υποτομείς από certificate transparency (crt.sh), σύνοψη
-  Wayback Machine (πρώτη/τελευταία καταγραφή, πλήθος) και urlscan.io.
-- **IP** — γεωεντοπισμός, ASN/ISP (ipwho.is), reverse DNS, αναγνώριση ιδιωτικών IP,
-  **Shodan InternetDB** (δωρεάν, χωρίς key: ανοικτές θύρες/tags/hostnames/CVEs)
-  και **RIPEstat** (πρόθεμα δικτύου, ASN, επαφή abuse, αρμόδιο RIR).
-- **URL** — ανάλυση δομής (host/domain ή IP ως οντότητες, path, query keys),
-  Wayback Machine και urlscan.io σύνοψη. Η έρευνα **δεν επισκέπτεται** τη σελίδα·
-  για διατήρηση περιεχομένου προτείνεται η καταγραφή web αποδεικτικού ως επόμενο βήμα.
-- **Wallet** — BTC (legacy/SegWit/Taproot με έλεγχο checksum) και ETH (0x):
-  δημόσια on-chain στοιχεία χωρίς key (mempool.space/Blockstream για BTC,
-  Blockscout για ETH: υπόλοιπο, πλήθος συναλλαγών), links σε explorers.
-  Διεύθυνση ≠ ταυτότητα προσώπου.
-- **IBAN** — τοπική επικύρωση mod-97 (ISO 13616), χώρα, μορφοποίηση και για
-  ελληνικά IBAN κωδικός τράπεζας (Εθνική/Alpha/Piraeus/Eurobank/CrediaBank/
-  Optima/ΤτΕ) + κατάστημα. Καμία δήλωση κατόχου, κανένας δικτυακός έλεγχος.
-- **Τηλέφωνο** — ανάλυση με τη βιβλιοθήκη `phonenumbers` (E.164/εθνική/διεθνής μορφή,
-  χώρα, κινητό/σταθερό), ελληνικό πρόθεμα παρόχου με επιφύλαξη φορητότητας, περιοχή
-  σταθερού, σύνδεσμοι δημόσιας αναζήτησης και WhatsApp/Telegram/Viber/11888.
-- **Εικόνα** — μεταδεδομένα EXIF/GPS, hash αρχείου, διαστάσεις.
-- **Μαζική εισαγωγή** — έως 50 στόχοι από λίστα/CSV, διαδοχική εκτέλεση με σύνοψη.
-- **Καταγραφή web αποδεικτικού υλικού** — δίνεις URL και η εφαρμογή διατηρεί
-  HTML, ορατό κείμενο και screenshot (Playwright/Chromium) της σελίδας όπως
-  εμφανίστηκε, με τελικό URL μετά από redirects, headers, χρόνο UTC και
-  SHA-256 για κάθε αρχείο + manifest hash. Επαλήθευση hashes με ένα κλικ,
-  λήψη αρχείων, και **εξαγωγή ολόκληρης της υπόθεσης σε ZIP** με manifest.
-  Αν το screenshot αποτύχει (π.χ. δεν υπάρχει browser), η καταγραφή ολοκληρώνεται
-  κανονικά και δηλώνεται ειλικρινά «screenshot μη διαθέσιμο» — ποτέ δεν
-  αποθηκεύεται σελίδα σφάλματος του browser ως αποδεικτικό.
-- **Αυτόματο pivoting** — από κάθε έρευνα και καταγραφή εξάγονται υποψήφιες
-  οντότητες (email, τηλέφωνα, domains, IP, URL, usernames από profile links).
-  Με ένα κλικ τρέχεις έρευνα πάνω τους στην ίδια υπόθεση και συνδέονται στο
-  γράφημα· ό,τι απορρίψεις δεν ξαναπροτείνεται.
-- **Αναζήτηση σε όλες τις υποθέσεις** — στόχοι, οντότητες/pivots, τίτλοι
-  υποθέσεων, σημειώσεις και καταγραφές web, ομαδοποιημένα ανά υπόθεση.
-  Όταν ένας στόχος έχει ξαναερευνηθεί, εμφανίζεται ειδοποίηση
-  «έχει ξαναεμφανιστεί» με υπόθεση και ημερομηνία.
-- Ελληνικές δημόσιες πηγές ως έτοιμοι σύνδεσμοι: ΓΕΜΗ, Διαύγεια, 11888, μητρώο .gr.
-- Προαιρετικές ενσωματώσεις με δικά σου API keys: Shodan API (IP — ξεχωριστό από
-  το δωρεάν InternetDB), VirusTotal (domain), Have I Been Pwned (email — μόνο
-  ονόματα/ημερομηνίες παραβιάσεων). Χωρίς keys απλώς δεν εμφανίζονται.
-- **Έλεγχος συνδεσιμότητας**: badge online/offline στην κορυφή με επανέλεγχο.
-  Οι έρευνες/πηγές απαιτούν διαδίκτυο· υποθέσεις, σημειώσεις, αναφορές και
-  αποθηκευμένο υλικό παραμένουν διαθέσιμα τοπικά. Όταν μια πηγή δεν απαντά,
-  το αποτέλεσμα δηλώνεται «άγνωστο — η πηγή δεν απάντησε», ποτέ «δεν βρέθηκε».
-
-**Διαχείριση υποθέσεων & τεκμηρίωση:**
-- Υποθέσεις με αριθμό αναφοράς, κατάσταση, νομική βάση/εξουσιοδότηση, σημειώσεις.
-- Κάθε έρευνα αποθηκεύεται ως **αποδεικτικό υλικό** με χρόνο UTC, πηγές, πλήρες
-  αποτέλεσμα και **SHA-256 hash**· κουμπί επαλήθευσης ξαναϋπολογίζει το hash
-  (chain of custody). Οι έρευνες δεν διαγράφονται/επεξεργάζονται από το API.
-- **Βαθμός βεβαιότητας** ανά εύρημα: επιβεβαιωμένο / πιθανό / ανεπιβεβαίωτο.
-- **Audit log** append-only (ποιος, τι, πότε) — χωρίς δυνατότητα επεξεργασίας/διαγραφής.
-- **Γράφημα οντοτήτων** ανά υπόθεση (τηλέφωνο/email/username/domain/IP/URL/wallet/IBAN) με
-  χειροκίνητες συνδέσεις, και **χρονολόγιο** γεγονότων.
-- **Αναφορά υπόθεσης** σε HTML (εκτυπώσιμη), **PDF** (ελληνικά με ενσωματωμένη
-  γραμματοσειρά DejaVu), JSON και TXT — με μεθοδολογία, ευρήματα, πηγές, hashes,
-  ενότητα αποδεικτικού υλικού web (με screenshot στο PDF/HTML) και σύνοψη audit.
-- **Εξαγωγή ZIP υπόθεσης** — αναφορές σε όλες τις μορφές, φάκελοι αποδεικτικών
-  web (`page.html`, `screenshot.png`, `text.txt`, `metadata.json`) και
-  `manifest.json` με SHA-256 για κάθε αρχείο, για παράδοση φακέλου.
-
-**Ασφάλεια:**
-- Λογαριασμοί χρηστών με ρόλους `admin` / `investigator` / `viewer` (μόνο ανάγνωση),
-  κωδικοί με PBKDF2-HMAC-SHA256, session cookie HttpOnly/SameSite.
-- Rate limiting, όρια εισόδου/upload, security headers.
-- **Προστασία SSRF στην καταγραφή web**: μόνο http/https, χωρίς διαπιστευτήρια
-  στο URL, μπλοκάρισμα localhost/.local/.internal και ιδιωτικών/δεσμευμένων IP
-  (συμπεριλαμβανομένων cloud metadata 169.254.169.254), έλεγχος DNS πριν από
-  κάθε αίτημα και σε κάθε redirect hop, όρια χρόνου/μεγέθους/redirects, και
-  αντίστοιχο φιλτράρισμα subresource αιτημάτων του browser screenshot.
-  Οι μεταβλητές proxy του περιβάλλοντος αγνοούνται σκόπιμα ώστε να μην
-  παρακάμπτουν τους ελέγχους· αν ο server σου βγαίνει μόνο μέσω egress proxy,
-  όρισε ρητά `CAPTURE_PROXY_URL` (τότε ο proxy επιλύει hostnames και πρέπει
-  ο ίδιος να μπλοκάρει ιδιωτικές διευθύνσεις). Παραμένει ένα μικρό παράθυρο
-  DNS-rebinding μεταξύ ελέγχου και σύνδεσης — για εχθρικούς στόχους τρέξε την
-  εφαρμογή σε δίκτυο με egress filtering.
-
-## Τοπική εγκατάσταση σε υπολογιστή ερευνητή
-
-Η εφαρμογή τρέχει τοπικά και ακούει **μόνο στο 127.0.0.1** — δεν εκτίθεται στο
-δίκτυο. **Προϋπόθεση για τις έρευνες είναι η σύνδεση στο διαδίκτυο** (οι πηγές
-είναι δημόσιες υπηρεσίες στο internet). Χωρίς σύνδεση, οι υποθέσεις, οι
-σημειώσεις, οι αναφορές και το αποθηκευμένο αποδεικτικό υλικό παραμένουν
-διαθέσιμα τοπικά· το badge στην κορυφή δείχνει online/offline.
-
-**Πού μένουν τα δεδομένα** (εκτός φακέλου εγκατάστασης, ώστε να επιβιώνουν
-αναβαθμίσεων):
-
-| Σύστημα | Φάκελος δεδομένων |
-|---|---|
-| Windows | `%LOCALAPPDATA%\OSINT Investigator` |
-| macOS | `~/Library/Application Support/OSINT Investigator` |
-| Linux | `~/.local/share/osint-investigator` (ή `$XDG_DATA_HOME/osint-investigator`) |
-
-**Backup = αντίγραφο του φακέλου δεδομένων** (βάση SQLite, uploads, evidence).
-Κράτα αντίγραφα σε ασφαλές/κρυπτογραφημένο μέσο, σύμφωνα με την πολιτική της
-υπηρεσίας σου. Με ρητό `DATA_DIR` μπορείς να ορίσεις άλλο φάκελο.
-
-**Σύνδεση χρήστη:** στην πρώτη εκκίνηση η εφαρμογή ζητά δημιουργία διαχειριστή
-και μετά απαιτεί login σε κάθε χρήση. Αυτό είναι σκόπιμο και τοπικά — σε
-κοινόχρηστο υπολογιστή υπηρεσίας, κάθε ερευνητής πρέπει να έχει δικό του
-λογαριασμό (ρόλοι admin/investigator/viewer) ώστε το audit log να δείχνει ποιος
-έκανε τι.
-
-### Τρόπος 1: εκτελέσιμο (χωρίς Python)
-
-Από τα GitHub Actions artifacts (`build-local.yml`) ή από release με tag `v*`:
-κατέβασε το `OSINT-Investigator.exe` (Windows) ή `OSINT-Investigator` (Linux)
-και τρέξ' το. Ανοίγει ο browser στη διεύθυνση που τυπώνει η κονσόλα
-(`http://127.0.0.1:3000` ή επόμενη ελεύθερη θύρα).
-
-> **SmartScreen:** το `.exe` **δεν είναι υπογεγραμμένο** (δεν υπάρχει ακόμη
-> πιστοποιητικό code signing), οπότε τα Windows εμφανίζουν προειδοποίηση
-> «Windows protected your PC». Μέχρι να υπάρξει υπογραφή, επαλήθευσε ότι το
-> αρχείο προέρχεται από το επίσημο repo/artifact πριν πατήσεις
-> «More info → Run anyway». Το ίδιο ισχύει για τυχόν Gatekeeper προειδοποίηση
-> σε macOS build.
-
-### Τρόπος 2: launcher scripts (με Python 3.11+)
-
-Διπλό κλικ / εκτέλεση, χωρίς Docker και χωρίς κατέβασμα Chromium:
-
-- **Windows:** `start-windows.bat`
-- **Linux:** `./start-linux.sh` (αν κατέβασες τον κώδικα από GitHub και δεν είναι εκτελέσιμο: `chmod +x start-linux.sh` μία φορά, ή τρέξ' το με `bash start-linux.sh`)
-- **macOS:** διπλό κλικ στο `start-macos.command` (αν δεν ανοίγει: `chmod +x start-macos.command` μία φορά από Terminal)
-
-Τα scripts δημιουργούν `venv` μία φορά, εγκαθιστούν μόνο τα core requirements
-(`requirements.txt`) και τρέχουν `run_local.py`. Ισοδύναμα χειροκίνητα:
+Requirements: **Python 3.11+** and internet access for research lookups.
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt   # Windows: .venv\Scripts\python
-.venv/bin/python run_local.py                          # ανοίγει browser στο 127.0.0.1
+git clone <repository-url>
+cd osint-investigator-python
+python -m venv .venv
+# Windows:  .venv\Scripts\activate
+# macOS/Linux:  source .venv/bin/activate
+pip install -r requirements-capture.txt   # or requirements.txt (no screenshots)
+python run_local.py                       # --lang en for English console
 ```
 
-**Screenshots καταγραφής τοπικά:** προαιρετικά εγκατάστησε το Playwright
-(`pip install -r requirements-capture.txt`). Τότε χρησιμοποιείται αυτόματα ο
-**εγκατεστημένος Chrome/Edge/Chromium** του υπολογιστή — δεν χρειάζεται
-κατέβασμα browser. Αν δεν υπάρχει ούτε αυτό, οι καταγραφές ολοκληρώνονται
-κανονικά με ειλικρινή ένδειξη «screenshot μη διαθέσιμο».
+Convenience launchers are included: `start-windows.bat`,
+`start-macos.command`, `start-linux.sh`.
 
-## Γρήγορη εκκίνηση (server)
-
-### Με Docker (για server/ομάδα)
+### Option C — Docker (team server)
 
 ```bash
-# 1. cp .env.example .env και συμπλήρωσε ADMIN_USER/ADMIN_PASS (ή setup screen)
+cp .env.example .env   # set a strong admin password and secret
 docker compose up -d --build
-# 2. Άνοιξε http://localhost:3000 και συνδέσου με τον admin
 ```
 
-Τα δεδομένα (βάση SQLite, ανεβασμένες εικόνες, αποδεικτικά web) μένουν στο
-named volume `osint-data`. Η εικόνα Docker περιλαμβάνει Chromium για τα
-screenshots καταγραφής, οπότε είναι μεγαλύτερη (~400 MB επιπλέον).
+See [DEPLOY.md](DEPLOY.md) for reverse-proxy (Apache/Caddy), HTTPS, firewall
+and update instructions. Put the server behind HTTPS and restrict network
+access to your organisation where possible.
 
-### Χωρίς Docker σε server (Python 3.11+)
+### Building the executables yourself
+
+One command on any of the three operating systems (see [BUILD.md](BUILD.md)):
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements-capture.txt   # core + Playwright για screenshots
-cp .env.example .env        # συμπλήρωσε ADMIN_USER / ADMIN_PASS
-export $(grep -v '^#' .env | xargs)
-python -m app.main          # http://localhost:3000 (HOST/PORT από env)
+python build.py
 ```
 
-Αν δεν ορίσεις `ADMIN_USER`/`ADMIN_PASS` και δεν υπάρχουν χρήστες, η πρώτη επίσκεψη
-σου ζητά να δημιουργήσεις τον αρχικό διαχειριστή.
+CI builds all three platforms via `.github/workflows/build-local.yml`
+(manual *Run workflow*, or automatically on a `v*` tag, which also publishes
+a GitHub Release with the archives and `SHA256SUMS`).
 
-Για screenshots σε server χωρίς εγκατεστημένο Chrome/Chromium:
+## First run
+
+1. Start the application; your browser opens at `http://127.0.0.1:3000`
+   (or the next free port shown in the console).
+2. Create the first administrator account when prompted. Keep the password
+   safe; `reset_admin.py` can reset it locally if it is lost.
+3. Open the **Guide / Οδηγίες** in the top bar — it explains the whole
+   application. Create the DEMO training case to explore safely.
+4. Optionally, an admin can add API keys under Settings → Modules & API keys.
+   Keys are stored encrypted and shown only as `…last4`.
+
+### Where your data lives (local edition)
+
+- Windows: `%LOCALAPPDATA%\OSINT Investigator`
+- macOS: `~/Library/Application Support/OSINT Investigator`
+- Linux: `~/.local/share/osint-investigator`
+
+Case data survives upgrades/reinstalls. Local cases, notes and reports remain
+available offline; only source lookups need the internet.
+
+## Security, privacy and data handling
+
+- Public sources only; no owner identification, no breach/password data, no
+  CAPTCHA or login-wall bypass, no facial recognition (see the notice above).
+- Passwords are hashed; sessions can be revoked by an admin; login attempts
+  are rate-limited with lockout. Security headers and SSRF guards are built
+  in; uploads are size-limited.
+- Optional API keys and the SMTP password are encrypted at rest
+  (Fernet/`cryptography`, with a stdlib fallback) and never appear in logs,
+  reports, audit entries or the frontend beyond the last 4 characters.
+- **Backup warning:** back up the database **together with**
+  `.settings_secret` in the data directory. Without that file, stored API
+  keys/SMTP password cannot be decrypted.
+- Map tiles are off by default because the viewed area would be revealed to
+  the tile provider; enabling them shows an explicit warning.
+- Quick search stores no target value or result. Notification e-mails contain
+  no findings. Redacted exports mask identifiers and round coordinates.
+- Retention: investigations outside a case expire after 180 days and closed
+  cases after 730 days by default (admin-configurable), always with 30- and
+  7-day warnings, a 30-day trash, and exemptions for pinned items, starred
+  findings and legal hold. Open cases are never auto-deleted.
+
+## Optional API keys
+
+All core features work without any key. An admin may add keys for Shodan,
+VirusTotal, Have I Been Pwned (breach names/dates only), urlscan, AbuseIPDB
+and SecurityTrails to deepen results. Each provider's terms and rate limits
+apply; failures are reported as *unknown*, never as "not found".
+
+## Development and tests
 
 ```bash
-playwright install --with-deps chromium   # μία φορά (θέλει sudo για deps)
+pip install -r requirements-capture.txt
+MONITORING_SCHEDULER=false python -m unittest discover -s tests
+node --check static/app.js
 ```
 
-Εναλλακτικά όρισε `CHROMIUM_EXECUTABLE_PATH` σε υπάρχον Chromium/Chrome/Edge —
-αυτό δοκιμάζεται πρώτο, πριν το bundled Chromium του Playwright.
+The v2.13.0 suite passes **175/175 tests** (with the monitoring scheduler
+disabled during the run, as above). The frontend is dependency-free
+(no CDN), so the UI works offline apart from the lookups themselves.
 
-## Ρυθμίσεις (μεταβλητές περιβάλλοντος)
+## Changelog
 
-| Μεταβλητή | Προεπιλογή | Περιγραφή |
-|---|---|---|
-| `PORT` / `HOST` | `3000` / `0.0.0.0` | Θύρα/διεύθυνση για server mode (`python -m app.main`). Το `run_local.py` δένει πάντα μόνο `127.0.0.1` και βρίσκει ελεύθερη θύρα από την `--port` |
-| `DATA_DIR` | `data` (server) / φάκελος χρήστη (τοπικά) | Φάκελος βάσης SQLite, uploads και evidence. Τοπικά προεπιλέγεται ο φάκελος χρήστη του πίνακα παραπάνω |
-| `AUTH_ENABLED` | `true` | `false` = ανοικτή λειτουργία χωρίς σύνδεση (μόνο τοπικά!) |
-| `ADMIN_USER` / `ADMIN_PASS` | — | Αρχικός διαχειριστής (μόνο αν δεν υπάρχουν χρήστες) |
-| `COOKIE_SECURE` | `false` | `true` πίσω από HTTPS reverse proxy |
-| `RATE_LIMIT_PER_MINUTE` | `30` | Όριο ερευνών ανά λεπτό ανά χρήστη/IP |
-| `SHODAN_API_KEY` | — | Προαιρετική ενσωμάτωση Shodan |
-| `VIRUSTOTAL_API_KEY` | — | Προαιρετική ενσωμάτωση VirusTotal |
-| `HIBP_API_KEY` | — | Προαιρετική ενσωμάτωση Have I Been Pwned |
-| `CAPTURE_MAX_BYTES` | `5242880` | Όριο μεγέθους HTML καταγραφής |
-| `CAPTURE_MAX_SCREENSHOT_BYTES` | `10485760` | Όριο μεγέθους screenshot |
-| `CAPTURE_TIMEOUT_SECONDS` | `30` | Timeout καταγραφής web |
-| `OSINT_PROXY_URL` | — | Egress proxy για πηγές έρευνας/συνδεσιμότητα (αλλιώς τιμώνται τα `HTTPS_PROXY`/`HTTP_PROXY` του συστήματος· χρήσιμο σε δίκτυο υπηρεσίας) |
-| `CAPTURE_PROXY_URL` | — | Egress proxy μόνο για καταγραφές (βλ. SSRF σημείωση) |
-| `CHROMIUM_EXECUTABLE_PATH` | — | Δικό σου Chrome/Edge/Chromium για screenshots (προηγείται του αυτόματου εντοπισμού και του bundled Chromium) |
-| `CAPTURE_NO_SANDBOX` | `false` | `true` μόνο αν το Chromium δεν ξεκινά με sandbox |
+See [CHANGELOG.md](CHANGELOG.md).
 
-## Δημοσίευση πίσω από reverse proxy (HTTPS)
+## Ελληνικά (σύνοψη)
 
-Μην εκθέτεις την εφαρμογή απευθείας στο internet χωρίς HTTPS και αυθεντικοποίηση.
-Παράδειγμα με Caddy (αυτόματο Let's Encrypt):
+Το OSINT Investigator είναι εργαλείο ερευνών ανοικτών πηγών για
+επαγγελματίες ερευνητές. Τρέχει τοπικά στον υπολογιστή του κάθε ερευνητή
+(Windows/macOS/Linux, χωρίς Docker) ή σε server ομάδας με Docker, με
+προϋπόθεση σύνδεση στο διαδίκτυο για τις πηγές έρευνας. Δίγλωσσο
+περιβάλλον ελληνικά/αγγλικά (προεπιλογή ελληνικά), υποθέσεις με πρότυπα
+και checklist, συνεργασία ομάδας, γράφημα οντοτήτων με transforms και
+συσχετίσεις, χάρτης και οπτικό χρονολόγιο, αποδεικτικό υλικό με hash
+ακεραιότητας SHA-256, audit log, monitoring, ανταλλαγή STIX 2.1/CSV,
+πλήρης οδηγός χρήσης εντός εφαρμογής και αναφορές έτοιμες για φάκελο.
+Χρησιμοποιεί αποκλειστικά δημόσιες πηγές: δεν ταυτοποιεί κατόχους
+τηλεφώνων/email/IBAN/πορτοφολιών/πινακίδων, δεν εμφανίζει κωδικούς ή
+δεδομένα διαρροών, δεν παρακάμπτει CAPTCHA και δεν κάνει αναγνώριση
+προσώπου. Κάθε εύρημα έχει ειλικρινή κατάσταση
+(βρέθηκε/πιθανό/άγνωστο/δεν βρέθηκε) και βαθμό βεβαιότητας· πηγή που δεν
+απαντά αναφέρεται ως «άγνωστο», ποτέ ως «δεν βρέθηκε». Η χρήση γίνεται
+μόνο με νόμιμη εξουσιοδότηση και τεκμηριωμένη νομική βάση.
 
-```
-osint.example.gr {
-    reverse_proxy 127.0.0.1:3000
-}
-```
+Εγκατάσταση: κατέβασε το εκτελέσιμο για το λειτουργικό σου από τα
+Releases (έλεγξε το SHA-256 στο `SHA256SUMS`), ή τρέξε από πηγαίο κώδικα
+με Python 3.11+ (`pip install -r requirements-capture.txt`, μετά
+`python run_local.py`), ή με Docker για server ομάδας (βλ. DEPLOY.md).
+Τα δεδομένα μένουν στον φάκελο χρήστη· στο backup κράτα μαζί τη βάση και
+το `.settings_secret`, αλλιώς τα αποθηκευμένα API keys δεν αποκρυπτογραφούνται.
 
-Με nginx χρειάζεσαι αντίστοιχο `proxy_pass http://127.0.0.1:3000;` και πιστοποιητικό.
-Όρισε `COOKIE_SECURE=true` όταν τρέχεις πίσω από HTTPS.
+## License
 
-## Ανέβασμα σε GitHub
-
-Το GitHub φιλοξενεί τον κώδικα· η εκτέλεση γίνεται στον server σου (το GitHub Pages
-είναι μόνο για static σελίδες και δεν μπορεί να τρέξει αυτή την εφαρμογή).
-
-```bash
-git init
-git add .
-git commit -m "OSINT Investigator v2 (Python)"
-git branch -M main
-git remote add origin https://github.com/<username>/osint-investigator.git
-git push -u origin main
-```
-
-Το `.gitignore` εξαιρεί ήδη `data/`, `.env` και `venv/` — **μην ανεβάσεις ποτέ**
-πραγματικά δεδομένα υποθέσεων ή API keys σε δημόσιο repo. Για εργαλείο ερευνών
-προτίμησε **private** repository.
-
-## API (σύνοψη)
-
-Όλα τα endpoints δέχονται γλώσσα `lang=el|en` (body/query) ή header
-`X-Lang`· προεπιλογή `el`. Οι έρευνες επιστρέφουν `result.lang`.
-
-| Μέθοδος | Διαδρομή | Περιγραφή |
-|---|---|---|
-| GET | `/api/health`, `/api/me` | Κατάσταση, τρέχων χρήστης |
-| GET | `/api/connectivity` | Online/offline πηγών (σταθερά δημόσια endpoints, cache ~15s· `?force=true` με login) |
-| POST | `/api/auth/setup`, `/api/auth/login`, `/api/auth/logout` | Αυθεντικοποίηση |
-| GET/POST | `/api/users` | Χρήστες (μόνο admin) |
-| GET/POST | `/api/cases`, GET/PUT `/api/cases/{id}` | Υποθέσεις |
-| POST | `/api/cases/{id}/notes` | Σημείωση |
-| POST | `/api/investigate` | Νέα έρευνα `{target, type?, case_id?, confidence?}` — τύποι: username/email/domain/ip/phone/url/wallet/iban |
-| GET | `/api/investigations`, `/api/investigations/{id}` | Έρευνες |
-| PUT | `/api/investigations/{id}/confidence` | Βαθμός βεβαιότητας |
-| POST | `/api/investigations/{id}/verify` | Επαλήθευση SHA-256 |
-| GET | `/api/cases/{id}/graph`, POST `/api/cases/{id}/links` | Γράφημα οντοτήτων |
-| GET | `/api/cases/{id}/timeline` | Χρονολόγιο |
-| GET | `/api/audit` | Audit log (προαιρετικά `?case_id=`) |
-| GET | `/api/cases/{id}/report?format=html\|pdf\|json\|txt` | Αναφορά |
-| POST | `/api/image` | Ανάλυση εικόνας EXIF (multipart) |
-| POST | `/api/bulk` | Μαζική εισαγωγή στόχων |
-| POST | `/api/capture`, `/api/cases/{id}/capture` | Καταγραφή web αποδεικτικού `{url, case_id?, note?}` |
-| GET | `/api/evidence`, `/api/evidence/{id}` | Καταγραφές web |
-| GET | `/api/evidence/{id}/files/{page.html\|screenshot.png\|text.txt\|metadata.json}` | Λήψη αρχείου αποδεικτικού |
-| POST | `/api/evidence/{id}/verify` | Επαλήθευση hashes αποδεικτικού |
-| GET | `/api/pivots` | Προτάσεις pivot (`?case_id=&status=`) |
-| POST | `/api/pivots/{id}/investigate`, `/api/pivots/{id}/dismiss` | Εκτέλεση / απόρριψη pivot |
-| GET | `/api/search?q=` | Αναζήτηση σε όλες τις υποθέσεις |
-| GET | `/api/cases/{id}/export.zip` | Εξαγωγή ZIP υπόθεσης με manifest |
-
-## Δομή project
-
-```
-run_local.py    Τοπική εκκίνηση (127.0.0.1, ελεύθερη θύρα, φάκελος χρήστη, browser)
-start-windows.bat / start-linux.sh / start-macos.command   Launchers για ερευνητή
-osint-investigator.spec   PyInstaller build τοπικού εκτελέσιμου
-.github/workflows/build-local.yml   CI: Windows .exe + Linux binary artifacts
-app/
-  main.py       FastAPI εφαρμογή, routes, auth enforcement, rate limiting
-  paths.py      Τοπικοί φάκελοι δεδομένων, resources (και frozen/PyInstaller), θύρες
-  connectivity.py Έλεγχος σύνδεσης στο διαδίκτυο (σταθερά δημόσια endpoints)
-  db.py         SQLite σχήμα, audit, canonical SHA-256
-  auth.py       Χρήστες, PBKDF2, sessions, bootstrap admin
-  lookups.py    Έρευνες username/email/domain/IP/τηλέφωνο/URL/wallet/IBAN
-  capture.py    Καταγραφή web αποδεικτικού (SSRF προστασία, system Chrome/Edge ή Playwright screenshot)
-  entities.py   Εξαγωγή/κανονικοποίηση οντοτήτων για pivoting & αναζήτηση
-  reports.py    Αναφορές HTML/PDF/JSON/TXT
-static/         Ελληνικό UI (HTML/CSS/JS, χωρίς build step, χωρίς CDN)
-assets/fonts/   DejaVu Sans για ελληνικά στα PDF (+ LICENSE.txt)
-tests/          Unit tests (unittest): νέοι τύποι, parsers, τοπική λειτουργία, API
-data/           Βάση SQLite, uploads και evidence/<id>/ καταγραφές web (εκτός git, server mode)
-Dockerfile, docker-compose.yml, requirements.txt (core),
-requirements-capture.txt (core + Playwright), .env.example
-```
-
-Εκτέλεση tests: `python -m unittest discover -s tests -v`
-
-## Περιορισμοί & roadmap
-
-- Πλατφόρμες όπως Instagram/X/TikTok μπλοκάρουν bots ή απαντούν 200 παντού —
-  γι' αυτό «πιθανό/άγνωστο» αντί για βεβαιότητα. Bitbucket/npm/PyPI/Behance
-  επαληθεύτηκαν ότι δεν ξεχωρίζουν αξιόπιστα υπάρχον/ανύπαρκτο προφίλ σε
-  αυτόματο έλεγχο, γι' αυτό δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.
-- Το τοπικό εκτελέσιμο δεν είναι υπογεγραμμένο (SmartScreen/Gatekeeper
-  προειδοποίηση) μέχρι να υπάρξει πιστοποιητικό code signing. Το screenshot
-  με system Chrome/Edge χρειάζεται επαλήθευση σε πραγματικό Windows/macOS
-  υπολογιστή ερευνητή· χωρίς browser η καταγραφή δηλώνει «screenshot μη διαθέσιμο».
-- Το crt.sh και το RDAP ορισμένων TLD (π.χ. .org) είναι ασταθή· η εφαρμογή το
-  δηλώνει και δίνει συνδέσμους χειροκίνητης επαλήθευσης.
-- Γεωεντοπισμός IP κατά προσέγγιση· πάροχος τηλεφώνου μόνο αρχική εκχώρηση
-  λόγω φορητότητας.
-- Οι καταγραφές web αφορούν HTML/κείμενο· URL που επιστρέφουν PDF/εικόνα/άλλο
-  binary περιεχόμενο απορρίπτονται με σαφές μήνυμα. Σελίδες που μπλοκάρουν bots
-  καταγράφονται όπως απάντησαν (π.χ. σελίδα 403) με το πραγματικό status.
-- Η εξαγωγή ZIP χτίζεται στη μνήμη· σε υποθέσεις με πολύ μεγάλα αποδεικτικά
-  προτίμησε λήψη ανά αρχείο.
-- Roadmap: TOTP 2FA, PostgreSQL για πολλές ταυτόχρονες ομάδες, προγραμματισμένη
-  παρακολούθηση αλλαγών (alerts), εξαγωγή γραφήματος, περισσότερες ελληνικές πηγές.
-
-## Νόμιμη χρήση
-
-Χρησιμοποίησέ το μόνο με εξουσιοδότηση και για νόμιμους σκοπούς, τηρώντας GDPR και
-την ισχύουσα νομοθεσία περί προστασίας δεδομένων (για αρχές επιβολής του νόμου,
-ν. 4624/2019). Κατέγραψε τη νομική βάση σε κάθε υπόθεση και περιόρισε την πρόσβαση
-με ρόλους. Τα ευρήματα OSINT είναι ενδείξεις που χρειάζονται διασταύρωση πριν από
-οποιαδήποτε επιχειρησιακή ή δικονομική χρήση.
+License: to be defined by the author.
