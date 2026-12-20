@@ -208,10 +208,12 @@ def build_backup_bytes(passphrase: str = "",
         try:
             src = sqlite3.connect(db.db_path())
             dst = sqlite3.connect(tmp)
-            with dst:
-                src.backup(dst)
-            dst.close()
-            src.close()
+            try:
+                with dst:
+                    src.backup(dst)
+            finally:
+                dst.close()
+                src.close()
             data = tmp.read_bytes()
         finally:
             tmp.unlink(missing_ok=True)

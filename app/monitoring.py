@@ -356,9 +356,17 @@ async def recheck_one(inv: dict, actor: str) -> dict:
 
 
 def due_investigations(interval_hours: int, limit: int) -> list[dict]:
-    cutoff = (datetime.now(timezone.utc)
-              - timedelta(hours=interval_hours)).strftime(
-                  "%Y-%m-%dT%H:%M:%SZ")
+    # interval 0 = forced run: everything watched is due, even if it was
+    # checked within the same second (timestamps have 1s precision, so a
+    # "< now" cutoff would flakily exclude a just-checked item).
+    if interval_hours and interval_hours > 0:
+        cutoff = (datetime.now(timezone.utc)
+                  - timedelta(hours=interval_hours)).strftime(
+                      "%Y-%m-%dT%H:%M:%SZ")
+        having, params = ("HAVING last_checked IS NULL OR last_checked < ? ",
+                          (cutoff, limit))
+    else:
+        having, params = "", (limit,)
     with db.connect() as conn:
         rows = conn.execute(
             "SELECT i.*, MAX(w.checked_at) AS last_checked "
@@ -366,9 +374,9 @@ def due_investigations(interval_hours: int, limit: int) -> list[dict]:
             "ON w.investigation_id = i.id "
             "WHERE i.watched=1 AND COALESCE(i.deleted_at,'')='' AND i.type NOT IN ('image','file') "
             "GROUP BY i.id "
-            "HAVING last_checked IS NULL OR last_checked < ? "
+            + having +
             "ORDER BY (last_checked IS NOT NULL), last_checked, i.id "
-            "LIMIT ?", (cutoff, limit)).fetchall()
+            "LIMIT ?", params).fetchall()
     return [db.investigation_to_dict(r) for r in rows]
 
 

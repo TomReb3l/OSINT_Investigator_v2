@@ -76,7 +76,7 @@ class CorrelationUnitTests(unittest.TestCase):
         self.assertIsNone(correlation.canonical_relation("cousin-ish"))
 
     def test_migration_adds_link_columns_preserving_rows(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             old = Path(tmp) / "osint.db"
             conn = sqlite3.connect(old)
             conn.execute("""CREATE TABLE entity_links (

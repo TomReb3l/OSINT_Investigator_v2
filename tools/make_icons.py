@@ -1,0 +1,55 @@
+"""Generate the PWA icons (static/*.png) with Pillow.
+
+The PNG icons are binary assets and are not kept in the GitHub repo
+(snapshot pushes carry UTF-8 text only), so CI generates them from
+this script before running tests / PyInstaller. Running it locally
+recreates the same icons; existing files are overwritten.
+"""
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+STATIC = Path(__file__).resolve().parent.parent / "static"
+BG = (11, 15, 20)        # #0b0f14
+PANEL = (17, 24, 33)
+BORDER = (42, 54, 71)
+RING = (77, 163, 255)
+CORE = (30, 107, 240)
+HANDLE = (226, 232, 240)
+
+
+def draw_icon(size: int, maskable: bool = False) -> Image.Image:
+    s = size * 4  # supersample, then downscale for smooth edges
+    img = Image.new("RGB", (s, s), BG)
+    d = ImageDraw.Draw(img)
+    pad = 0 if maskable else int(s * 0.045)
+    radius = 0 if maskable else int(s * 0.19)
+    d.rounded_rectangle([pad, pad, s - pad, s - pad], radius=radius,
+                        fill=PANEL, outline=BORDER, width=max(2, s // 128))
+    # Magnifier: ring + core, handle to lower right.
+    cx, cy = s * 0.44, s * 0.44
+    r_out, r_in, r_core = s * 0.255, s * 0.185, s * 0.145
+    d.ellipse([cx - r_out, cy - r_out, cx + r_out, cy + r_out], fill=RING)
+    d.ellipse([cx - r_in, cy - r_in, cx + r_in, cy + r_in], fill=PANEL)
+    d.ellipse([cx - r_core, cy - r_core, cx + r_core, cy + r_core], fill=CORE)
+    hw = s * 0.045
+    x0, y0 = cx + r_out * 0.72, cy + r_out * 0.72
+    x1, y1 = s * 0.80, s * 0.80
+    d.polygon([(x0 - hw, y0 + hw), (x0 + hw, y0 - hw),
+               (x1 + hw, y1 - hw), (x1 - hw, y1 + hw)], fill=HANDLE)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def main() -> None:
+    STATIC.mkdir(parents=True, exist_ok=True)
+    targets = [("icon-192.png", 192, False),
+               ("icon-512.png", 512, False),
+               ("icon-maskable-512.png", 512, True),
+               ("apple-touch-icon.png", 180, True)]
+    for name, size, maskable in targets:
+        draw_icon(size, maskable).save(STATIC / name)
+        print("wrote", STATIC / name)
+
+
+if __name__ == "__main__":
+    main()

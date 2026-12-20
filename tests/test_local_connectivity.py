@@ -82,7 +82,7 @@ class SystemBrowserTests(unittest.TestCase):
             "/opt/chrome")
 
     def test_windows_chrome_discovery(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             chrome = (Path(tmp) / "Google" / "Chrome" / "Application"
                       / "chrome.exe")
             chrome.parent.mkdir(parents=True)

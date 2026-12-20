@@ -125,16 +125,16 @@ class RedactionTests(unittest.TestCase):
 
 class DeploymentFileTests(unittest.TestCase):
     def test_dockerfile_healthcheck_uses_port(self):
-        text = (ROOT / "Dockerfile").read_text()
+        text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("os.environ.get('PORT'", text)
         self.assertNotIn("127.0.0.1:3000/api/health", text)
 
     def test_no_default_credentials(self):
         for name in ("docker-compose.yml", ".env.example", "render.yaml"):
-            self.assertNotIn("change-me", (ROOT / name).read_text(), name)
+            self.assertNotIn("change-me", (ROOT / name).read_text(encoding="utf-8"), name)
 
     def test_render_blueprint(self):
-        text = (ROOT / "render.yaml").read_text()
+        text = (ROOT / "render.yaml").read_text(encoding="utf-8")
         self.assertIn("healthCheckPath: /api/health", text)
         self.assertIn("mountPath: /data", text)
         self.assertIn("DATA_DIR", text)

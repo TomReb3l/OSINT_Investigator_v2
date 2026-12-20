@@ -132,7 +132,7 @@ class EmailSocialItemsTests(unittest.TestCase):
 class ResetAdminTests(unittest.TestCase):
     def test_reset_flow_sessions_and_audit(self):
         from app import auth, db
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             with mock.patch.dict(os.environ, {"DATA_DIR": tmp}):
                 db.init_db()
                 user = auth.create_user("reb3ladmin", "old-password-1",

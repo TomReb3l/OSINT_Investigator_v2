@@ -15,6 +15,7 @@ import json
 import os
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,12 +38,23 @@ def db_path() -> Path:
     return data_dir() / "osint.db"
 
 
-def connect() -> sqlite3.Connection:
+@contextmanager
+def connect():
+    """Yield a connection; commit on success, roll back on error, and
+    ALWAYS close. (sqlite3's own ``with conn`` commits but never closes,
+    which leaves osint.db locked on Windows — WinError 32.)"""
     conn = sqlite3.connect(db_path(), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 SCHEMA = """
