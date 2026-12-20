@@ -3,6 +3,42 @@
 All notable changes, newest first. Versions 2.x are the Python edition
 (local investigator app + Docker server), bilingual Greek/English.
 
+## 2.16.1 — Free as possible: plan labels, OTX + Pulsedive
+- Every API source is labelled **Free plan with limits** or **PAID
+  optional** in the wizard, Settings, guide and README, with documented
+  limits, official pricing link and check date 2026-12-20 (official
+  pages: VirusTotal Public API 500/day·4/min non-commercial; AbuseIPDB
+  Individual free/no card 1,000 IP checks/day; urlscan API Only $0 with
+  daily quotas; Shodan free API plan with limited credits; HIBP API by
+  subscription from ~$4.39/month; SecurityTrails from $500/month, no
+  free plan published).
+- HIBP/SecurityTrails removed from wizard steps, next-step prompts and
+  keyless investigation results; they remain only under “Optional
+  paid”, bonus outside the score, and run only if an admin voluntarily
+  configured a key.
+- New free alternatives: AlienVault OTX (pulses/reputation/passive DNS,
+  free key, up to 10,000/hour) and Pulsedive (indicator risk, Free
+  Account 50/day·500/month) for domain/IP/URL/hash. Source score
+  rebalanced across the six free keys (7/5/5/5/5/3 + keyed modules 5);
+  100% still needs no payment. 38 modules total.
+
+## 2.16.0 — Research-capability meter + setup wizard
+- Explainable capability score (0–100) per category: sources/API keys
+  35, modules 15, monitoring/alerts 10, security 15, users/roles 5,
+  evidence/capture 10, system 10. 100% is reachable without paying:
+  the four free-tier keys (VirusTotal 9, AbuseIPDB 7, urlscan 7,
+  Shodan 7) carry the source weight; paid HIBP/SecurityTrails are
+  bonus only and never count against the core score. Configured but
+  untested keys earn 80%, tested keys 100%; key values are never
+  shown, only configured/tested/missing state.
+- Admin setup wizard (Settings → 🎯 Research capability): step by
+  step with what you gain, official free-key links, on-the-spot
+  test-and-save (rejected keys are not stored), one-click fixes
+  (modules on, monitoring, 2FA-for-all, scheduled backup, retention),
+  skip/later remembered, restore/restart. Dashboard capability card
+  for admins; non-admins see a read-only percentage summary.
+- Guide: new EL/EN section on maximum capability.
+
 ## 2.15.0 — Investigation guidance + sidebar toggle fix
 - New rule-based investigation guide (offline, deterministic, no AI):
   “🧭 Next steps” panel in the case Summary tab and under each new

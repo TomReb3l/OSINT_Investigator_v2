@@ -1,5 +1,6 @@
-"""Keyed reputation sources (Sprint 8): Shodan, VirusTotal, HIBP,
-AbuseIPDB, urlscan (keyed), SecurityTrails.
+"""Keyed reputation sources: free-plan VirusTotal, AbuseIPDB, urlscan,
+Shodan, AlienVault OTX, Pulsedive; paid-optional HIBP, SecurityTrails
+(v2.16.1 — plan tiers verified on official pages 2026-12-20).
 
 Honesty rules, same as everywhere in this tool:
 - 429 / 401 / 403 / 5xx / network failure => «Άγνωστο», never "not found".
@@ -293,6 +294,128 @@ async def securitytrails_items(domain: str) -> list[dict]:
     return parse_securitytrails(data if isinstance(data, dict) else {})
 
 
+
+# ------------------------------------------------------- AlienVault OTX (free)
+OTX_TYPES = {"domain": "domain", "ip": "IPv4", "hash": "file"}
+
+
+def parse_otx_general(data: dict) -> list[dict]:
+    data = data or {}
+    pulse_info = data.get("pulse_info") or {}
+    pulses = pulse_info.get("pulses") or []
+    count = pulse_info.get("count", len(pulses))
+    items = [{"label": "OTX — pulses (αναφορές κοινότητας)",
+              "value": str(count)}]
+    names = [str(x.get("name"))[:100] for x in pulses[:8] if x.get("name")]
+    if names:
+        items.append({"label": "OTX — πρόσφατα pulses",
+                      "value": "; ".join(names)})
+    adversaries = sorted({str(x.get("adversary")) for x in pulses
+                          if x.get("adversary")})
+    if adversaries:
+        items.append({"label": "OTX — adversary (ένδειξη)",
+                      "value": ", ".join(adversaries[:8])})
+    tags = sorted({str(t) for x in pulses for t in (x.get("tags") or [])})
+    if tags:
+        items.append({"label": "OTX — tags", "value": ", ".join(tags[:15])})
+    for field, label in (("asn", "OTX — ASN"), ("country_name", "OTX — χώρα"),
+                         ("reputation", "OTX — reputation score")):
+        if data.get(field) not in (None, "", 0):
+            items.append({"label": label, "value": str(data[field])})
+    return items
+
+
+def parse_otx_passive_dns(data: dict) -> list[dict]:
+    rows = (data or {}).get("passive_dns") or []
+    if not rows:
+        return []
+    seen = []
+    for row in rows[:15]:
+        host = row.get("hostname") or ""
+        addr = row.get("address") or ""
+        when = str(row.get("last") or "")[:10]
+        seen.append(f"{host} → {addr}" + (f" (έως {when})" if when else ""))
+    return [{"label": f"OTX — passive DNS ({len(rows)})",
+             "value": "; ".join(seen)}]
+
+
+async def otx_items(kind: str, value: str) -> list[dict]:
+    key = modules.api_key("otx")
+    if not key:
+        return [requires_key_item("AlienVault OTX")]
+    otype = OTX_TYPES.get(kind)
+    if not otype:
+        return []
+    headers = {"X-OTX-API-KEY": key, "Accept": "application/json"}
+    base = f"https://otx.alienvault.com/api/v1/indicators/{otype}/{quote(value)}"
+    data, unknown = await _request("GET", base + "/general",
+                                   "AlienVault OTX", "otx", headers=headers)
+    if unknown:
+        return [unknown]
+    if isinstance(data, dict) and data.get("__status__") == 404:
+        return [{"label": "AlienVault OTX",
+                 "value": "Δεν βρέθηκε indicator στο OTX"}]
+    items = parse_otx_general(data if isinstance(data, dict) else {})
+    if kind in ("domain", "ip"):
+        pdns, pdns_unknown = await _request(
+            "GET", base + "/passive_dns", "AlienVault OTX", "otx",
+            headers=headers)
+        if pdns_unknown:
+            items.append(pdns_unknown)
+        elif isinstance(pdns, dict) and pdns.get("__status__") != 404:
+            items += parse_otx_passive_dns(pdns)
+    return items
+
+
+# ---------------------------------------------------------- Pulsedive (free)
+def parse_pulsedive(data: dict) -> list[dict]:
+    data = data or {}
+    if data.get("error"):
+        return [{"label": "Pulsedive",
+                 "value": "Δεν βρέθηκε indicator στο Pulsedive"}]
+    items = []
+    if data.get("risk"):
+        items.append({"label": "Pulsedive — risk",
+                      "value": str(data["risk"])})
+    factors = data.get("riskfactors") or []
+    if factors:
+        items.append({"label": "Pulsedive — παράγοντες risk",
+                      "value": "; ".join(str(f)[:120] for f in factors[:8])})
+    threats = [str(t.get("name")) for t in (data.get("threats") or [])
+               if isinstance(t, dict) and t.get("name")]
+    if threats:
+        items.append({"label": "Pulsedive — threats (ένδειξη)",
+                      "value": ", ".join(threats[:10])})
+    feeds = [str(f.get("name")) for f in (data.get("feeds") or [])
+             if isinstance(f, dict) and f.get("name")]
+    if feeds:
+        items.append({"label": "Pulsedive — feeds",
+                      "value": ", ".join(feeds[:10])})
+    if data.get("stamp_updated"):
+        items.append({"label": "Pulsedive — τελευταία ενημέρωση",
+                      "value": str(data["stamp_updated"])[:19]})
+    return items or [{"label": "Pulsedive",
+                      "value": "Δεν υπάρχουν στοιχεία φήμης"}]
+
+
+async def pulsedive_items(value: str) -> list[dict]:
+    key = modules.api_key("pulsedive")
+    if not key:
+        return [requires_key_item("Pulsedive")]
+    # Key travels as query param to Pulsedive only (documented auth);
+    # never echoed in items/logs.
+    data, unknown = await _request(
+        "GET", "https://pulsedive.com/api/indicator.php",
+        "Pulsedive", "pulsedive",
+        params={"indicator": value, "key": key})
+    if unknown:
+        return [unknown]
+    if isinstance(data, dict) and data.get("__status__") == 404:
+        return [{"label": "Pulsedive",
+                 "value": "Δεν βρέθηκε indicator στο Pulsedive"}]
+    return parse_pulsedive(data if isinstance(data, dict) else {})
+
+
 # ------------------------------------------------------------- key test calls
 async def test_provider_key(provider: str, key: str) -> dict:
     """Honest key validation against the provider. Never echoes the key."""
@@ -317,6 +440,13 @@ async def test_provider_key(provider: str, key: str) -> dict:
         "abuseipdb": ("GET", "https://api.abuseipdb.com/api/v2/check",
                       {"headers": {"Key": key, "Accept": "application/json"},
                        "params": {"ipAddress": "8.8.8.8", "maxAgeInDays": 30}}),
+        # OTX: current user (documented /user/me).
+        "otx": ("GET", "https://otx.alienvault.com/api/v1/user/me",
+                {"headers": {"X-OTX-API-KEY": key,
+                             "Accept": "application/json"}}),
+        # Pulsedive: indicator lookup of a well-known IP.
+        "pulsedive": ("GET", "https://pulsedive.com/api/indicator.php",
+                      {"params": {"indicator": "8.8.8.8", "key": key}}),
         # SecurityTrails: account usage.
         "securitytrails": ("GET", "https://api.securitytrails.com/v1/account/usage",
                            {"headers": {"APIKEY": key,
@@ -336,6 +466,14 @@ async def test_provider_key(provider: str, key: str) -> dict:
                 "message": "Άγνωστο — ο πάροχος δεν απάντησε "
                            "(δίκτυο/timeout)· το κλειδί δεν επαληθεύτηκε."}
     if r.status_code == 200:
+        if provider == "pulsedive":
+            try:
+                body = r.json()
+            except Exception:
+                body = {}
+            if isinstance(body, dict) and body.get("error"):
+                return {"ok": False, "status": "invalid",
+                        "message": "Το API key απορρίφθηκε από τον πάροχο."}
         return {"ok": True, "status": "valid",
                 "message": "Το API key έγινε δεκτό από τον πάροχο."}
     if r.status_code == 429:

@@ -534,6 +534,18 @@ async def lookup_hash(target: str) -> dict:
         vt_items = [keyed_sources.requires_key_item("VirusTotal")]
     else:
         vt_items = []
+    if modules.allowed("otx"):
+        otx_items = await keyed_sources.otx_items("hash", cleaned)
+    elif modules.current().skipped.get("otx") == "requires_key":
+        otx_items = [keyed_sources.requires_key_item("AlienVault OTX")]
+    else:
+        otx_items = []
+    if modules.allowed("pulsedive"):
+        pd_items = await keyed_sources.pulsedive_items(cleaned)
+    elif modules.current().skipped.get("pulsedive") == "requires_key":
+        pd_items = [keyed_sources.requires_key_item("Pulsedive")]
+    else:
+        pd_items = []
     links = [
         {"label": "VirusTotal — αναζήτηση hash (χειροκίνητα)",
          "url": f"https://www.virustotal.com/gui/file/{cleaned}"},
@@ -554,6 +566,8 @@ async def lookup_hash(target: str) -> dict:
                   "value": "Ελέγχεται αυτόματα στις έρευνες/αποδεικτικά της εφαρμογής"},
              ], "links": []},
             {"title": "Φήμη (VirusTotal)", "items": vt_items, "links": []},
+            {"title": "Φήμη (AlienVault OTX)", "items": otx_items, "links": []},
+            {"title": "Φήμη (Pulsedive)", "items": pd_items, "links": []},
             {"title": "Δημόσιες βάσεις (χειροκίνητα)", "items": [], "links": links},
         ],
         "caveats": [

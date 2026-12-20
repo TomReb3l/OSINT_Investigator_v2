@@ -702,3 +702,25 @@ textarea:focus-visible { outline: 3px solid var(--accent, #2f81f7);
 .guidance-have { border: 0; padding: .4rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .guidance-chip { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--border); border-radius: 999px; padding: .45rem .8rem; min-height: 48px; cursor: pointer; }
 .guidance-chip input { width: 20px; height: 20px; }
+
+/* v2.16.0: capability meter + setup wizard */
+.capcard, .capwizard { border: 1px solid var(--border, #ccc);
+  border-radius: 10px; padding: .8rem; margin: .6rem 0; }
+.capcard-head { display: flex; justify-content: space-between;
+  gap: .6rem; flex-wrap: wrap; align-items: baseline; }
+.capbar { height: 14px; border-radius: 999px; overflow: hidden;
+  background: rgba(127,127,127,.25); margin: .45rem 0; }
+.capbar-fill { height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #2f9e44, #51cf66);
+  transition: width .4s ease; }
+.capcat { margin: .9rem 0; }
+.capitem { padding: .35rem 0; border-bottom: 1px dashed rgba(127,127,127,.3); }
+.capitem .muted { font-size: .92em; }
+.capnext { margin: .3rem 0 .6rem 1.1rem; }
+.capwizard button, .capcard button { min-height: 48px; }
+.capwizard input[type="password"] { min-height: 48px; }
+.capwizard-nav { flex-wrap: wrap; }
+.capwizard-nav button { flex: 1 1 40%; }
+@media (max-width: 640px) {
+  .capwizard .row > button, .capcard > button { flex: 1 1 100%; width: 100%; }
+}

@@ -40,20 +40,65 @@ PROFILE_EL = {"fast": "Γρήγορο", "full": "Πλήρες", "passive": "Πα
 PROFILE_EN = {"fast": "Fast", "full": "Full", "passive": "Passive only"}
 
 # Provider -> env var fallback (back-compat with pre-v2.8 deployments).
+# Plan tiers verified on official pages 2026-12-20 (see pricing_url):
+# free = free key, free_limits = free plan with quotas/restrictions,
+# paid = API key needs a paid plan (optional only, never prompted).
+PLAN_CHECKED = "2026-12-20"
 PROVIDERS = {
-    "shodan": {"name": "Shodan", "env": "SHODAN_API_KEY",
-               "url": "https://account.shodan.io/"},
     "virustotal": {"name": "VirusTotal", "env": "VIRUSTOTAL_API_KEY",
-                   "url": "https://www.virustotal.com/gui/my-apikey"},
-    "hibp": {"name": "Have I Been Pwned", "env": "HIBP_API_KEY",
-             "url": "https://haveibeenpwned.com/API/Key"},
-    "urlscan": {"name": "urlscan.io", "env": "URLSCAN_API_KEY",
-                "url": "https://urlscan.io/user/profile/"},
+                   "url": "https://www.virustotal.com/gui/my-apikey",
+                   "tier": "free_limits",
+                   "pricing_url": "https://docs.virustotal.com/reference/public-vs-premium-api",
+                   "limits_el": "Public API δωρεάν: 500 αιτήματα/ημέρα, 4/λεπτό· μη εμπορική χρήση",
+                   "limits_en": "Public API free: 500 requests/day, 4/minute; non-commercial use"},
     "abuseipdb": {"name": "AbuseIPDB", "env": "ABUSEIPDB_API_KEY",
-                  "url": "https://www.abuseipdb.com/account/api"},
+                  "url": "https://www.abuseipdb.com/account/api",
+                  "tier": "free_limits",
+                  "pricing_url": "https://www.abuseipdb.com/pricing",
+                  "limits_el": "Individual δωρεάν (χωρίς κάρτα): 1.000 έλεγχοι IP/ημέρα· μη εμπορική χρήση",
+                  "limits_en": "Individual free (no card): 1,000 IP checks/day; non-commercial use"},
+    "urlscan": {"name": "urlscan.io", "env": "URLSCAN_API_KEY",
+                "url": "https://urlscan.io/user/profile/",
+                "tier": "free_limits",
+                "pricing_url": "https://urlscan.io/pricing/",
+                "limits_el": "API Only δωρεάν με ημερήσιες ποσοστώσεις (αναζητήσεις/σαρώσεις)",
+                "limits_en": "API Only free with daily quotas (searches/scans)"},
+    "shodan": {"name": "Shodan", "env": "SHODAN_API_KEY",
+               "url": "https://account.shodan.io/",
+               "tier": "free_limits",
+               "pricing_url": "https://account.shodan.io/billing",
+               "limits_el": "Δωρεάν API plan με περιορισμένα credits· Membership/επί πληρωμή επεκτείνουν",
+               "limits_en": "Free API plan with limited credits; Membership/paid plans expand them"},
+    "otx": {"name": "AlienVault OTX", "env": "OTX_API_KEY",
+            "url": "https://otx.alienvault.com/",
+            "tier": "free_limits",
+            "pricing_url": "https://otx.alienvault.com/api",
+            "limits_el": "Δωρεάν λογαριασμός+κλειδί: έως 10.000 αιτήματα/ώρα",
+            "limits_en": "Free account+key: up to 10,000 requests/hour"},
+    "pulsedive": {"name": "Pulsedive", "env": "PULSEDIVE_API_KEY",
+                  "url": "https://pulsedive.com/about/api",
+                  "tier": "free_limits",
+                  "pricing_url": "https://pulsedive.com/about/api",
+                  "limits_el": "Free Account: 50 αιτήματα/ημέρα, 500/μήνα· μη εμπορική χρήση",
+                  "limits_en": "Free Account: 50 requests/day, 500/month; non-commercial use"},
+    "hibp": {"name": "Have I Been Pwned", "env": "HIBP_API_KEY",
+             "url": "https://haveibeenpwned.com/API/Key",
+             "tier": "paid",
+             "pricing_url": "https://haveibeenpwned.com/Subscription",
+             "limits_el": "API μόνο με συνδρομή (από ~$4.39/μήνα)· η web αναζήτηση είναι δωρεάν",
+             "limits_en": "API by subscription only (from ~$4.39/month); web search is free"},
     "securitytrails": {"name": "SecurityTrails",
                        "env": "SECURITYTRAILS_API_KEY",
-                       "url": "https://securitytrails.com/app/account/credentials"},
+                       "url": "https://securitytrails.com/app/account/credentials",
+                       "tier": "paid",
+                       "pricing_url": "https://securitytrails.com/corp/pricing",
+                       "limits_el": "API μόνο επί πληρωμή (από $500/μήνα)· δεν δημοσιεύεται δωρεάν πλάνο",
+                       "limits_en": "Paid API only (from $500/month); no free plan published"},
+}
+TIER_LABELS = {
+    "free": ("ΔΩΡΕΑΝ", "FREE"),
+    "free_limits": ("Δωρεάν πλάνο με όρια", "Free plan with limits"),
+    "paid": ("ΕΠΙ ΠΛΗΡΩΜΗ προαιρετικό", "PAID optional"),
 }
 
 CATEGORIES = {
@@ -230,8 +275,8 @@ MODULES = [
        ("domain", "ip", "url", "hash"), "reputation",
        requires_key="virustotal", timeout=12),
     _m("hibp", "Have I Been Pwned (key)", "Have I Been Pwned (key)",
-       "Μόνο ονόματα/ημερομηνίες παραβιάσεων για email. Απαιτεί API key.",
-       "Breach names/dates only for email. Requires API key.",
+       "Μόνο ονόματα/ημερομηνίες παραβιάσεων για email. ΕΠΙ ΠΛΗΡΩΜΗ προαιρετικό: API μόνο με συνδρομή.",
+       "Breach names/dates only for email. PAID optional: API by subscription only.",
        ("email",), "reputation", requires_key="hibp", timeout=12),
     _m("abuseipdb", "AbuseIPDB (key)", "AbuseIPDB (key)",
        "Confidence score και πλήθος αναφορών IP. Απαιτεί API key.",
@@ -239,9 +284,21 @@ MODULES = [
        ("ip",), "reputation", requires_key="abuseipdb", timeout=12),
     _m("securitytrails", "SecurityTrails (key)",
        "SecurityTrails (key)",
-       "Υποτομείς/passive DNS domain. Απαιτεί API key.",
-       "Domain subdomains/passive DNS. Requires API key.",
+       "Υποτομείς/passive DNS domain. ΕΠΙ ΠΛΗΡΩΜΗ προαιρετικό: δεν δημοσιεύεται δωρεάν πλάνο.",
+       "Domain subdomains/passive DNS. PAID optional: no free plan published.",
        ("domain",), "network", requires_key="securitytrails", timeout=12),
+    _m("otx", "AlienVault OTX (δωρεάν key)",
+       "AlienVault OTX (free key)",
+       "Pulses/φήμη domain/IP/hash και passive DNS όπου υπάρχει. Δωρεάν πλάνο με όρια.",
+       "Pulses/reputation for domain/IP/hash and passive DNS where available. Free plan with limits.",
+       ("domain", "ip", "hash"), "reputation", requires_key="otx",
+       timeout=15),
+    _m("pulsedive", "Pulsedive (δωρεάν key)",
+       "Pulsedive (free key)",
+       "Risk/φήμη indicator για IP/domain/URL/hash. Δωρεάν πλάνο με όρια (50/ημέρα).",
+       "Indicator risk/reputation for IP/domain/URL/hash. Free plan with limits (50/day).",
+       ("domain", "ip", "url", "hash"), "reputation",
+       requires_key="pulsedive", timeout=15),
 ]
 
 MODULE_BY_ID = {m["id"]: m for m in MODULES}
@@ -513,8 +570,15 @@ def all_key_status() -> list[dict]:
     out = []
     for provider, meta in PROVIDERS.items():
         status = key_status(provider)
+        tier = meta.get("tier", "free_limits")
         status.update({"name": meta["name"], "url": meta["url"],
-                       "env": meta["env"]})
+                       "env": meta["env"], "tier": tier,
+                       "tier_label_el": TIER_LABELS[tier][0],
+                       "tier_label_en": TIER_LABELS[tier][1],
+                       "limits_el": meta.get("limits_el", ""),
+                       "limits_en": meta.get("limits_en", ""),
+                       "pricing_url": meta.get("pricing_url", ""),
+                       "plan_checked": PLAN_CHECKED})
         out.append(status)
     return out
 

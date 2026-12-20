@@ -297,7 +297,7 @@ class GuidanceRules(Base):
     def test_guide_section_parity_and_version(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "2.15.0")
+        self.assertEqual(el["version"], "2.16.1")
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
         for a, b in zip(el["sections"], en["sections"]):
@@ -305,7 +305,7 @@ class GuidanceRules(Base):
                              [x["type"] for x in b["blocks"]], a["id"])
         self.assertIn("guidance", [s["id"] for s in el["sections"]])
         c = self.login()
-        self.assertEqual(c.get("/api/health").json()["version"], "2.15.0")
+        self.assertEqual(c.get("/api/health").json()["version"], "2.16.1")
 
     def test_guide_first_steps_start_with_2fa_and_welcome(self):
         for lang, needle in (("el", "ΕΝΕΡΓΟΠΟΙΗΣΗ 2FA"),

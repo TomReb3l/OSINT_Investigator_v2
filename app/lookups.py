@@ -268,6 +268,16 @@ async def _run_keyed(module_id: str, provider_name: str, factory):
     return []
 
 
+async def _run_paid_optional(module_id: str, provider: str, factory):
+    """Paid-optional source (HIBP/SecurityTrails): runs ONLY if the admin
+    voluntarily configured a key; never prompts for one (v2.16.1)."""
+    if not modules.api_key(provider):
+        return []
+    if modules.allowed(module_id):
+        return await factory()
+    return []
+
+
 def _fmt_ts14(ts: str) -> str:
     """Wayback CDX timestamp YYYYMMDDHHMMSS -> readable UTC."""
     ts = re.sub(r"\D", "", ts or "")
@@ -891,9 +901,8 @@ async def lookup_email(target: str) -> dict:
                     caveats.append(_source_failed_caveat("Gravatar (προφίλ JSON)"))
     else:
         gravatar = "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)"
-    hibp_items = await _run_keyed(
-        "hibp", "Have I Been Pwned",
-        lambda: keyed_sources.hibp_items(email))
+    hibp_items = await _run_paid_optional(
+        "hibp", "hibp", lambda: keyed_sources.hibp_items(email))
     provider = ("Προσωρινός/disposable πάροχος (ένδειξη)" if domain in DISPOSABLE
                 else "Δωρεάν πάροχος" if domain in FREE_PROVIDERS else "Ιδιωτικό/εταιρικό domain (πιθανό)")
     items = [
@@ -1103,11 +1112,21 @@ async def lookup_domain(target: str) -> dict:
         lambda: keyed_sources.shodan_items("domain", domain))
     if shodan_items and modules.api_key("shodan"):
         sources.append("Shodan API")
-    st_items = await _run_keyed(
-        "securitytrails", "SecurityTrails",
+    st_items = await _run_paid_optional(
+        "securitytrails", "securitytrails",
         lambda: keyed_sources.securitytrails_items(domain))
     if st_items and modules.api_key("securitytrails"):
-        sources.append("SecurityTrails API")
+        sources.append("SecurityTrails API (επί πληρωμή, προαιρετικό)")
+    otx_items = await _run_keyed(
+        "otx", "AlienVault OTX",
+        lambda: keyed_sources.otx_items("domain", domain))
+    if otx_items and modules.api_key("otx"):
+        sources.append("AlienVault OTX API")
+    pd_items = await _run_keyed(
+        "pulsedive", "Pulsedive",
+        lambda: keyed_sources.pulsedive_items(domain))
+    if pd_items and modules.api_key("pulsedive"):
+        sources.append("Pulsedive API")
 
     deep_items = await deep.domain_deep_items(
         domain, results[5], results[0], caveats)
@@ -1139,14 +1158,22 @@ async def lookup_domain(target: str) -> dict:
     if shodan_items:
         sections.append({"title": "Shodan (DNS/host)", "items": shodan_items, "links": []})
     if st_items:
-        sections.append({"title": "SecurityTrails / passive DNS",
+        sections.append({"title": "SecurityTrails / passive DNS "
+                                  "(επί πληρωμή, προαιρετικό)",
                          "items": st_items, "links": []})
+    if otx_items:
+        sections.append({"title": "Φήμη & passive DNS (AlienVault OTX)",
+                         "items": otx_items, "links": []})
+    if pd_items:
+        sections.append({"title": "Φήμη (Pulsedive)",
+                         "items": pd_items, "links": []})
     if modules.allowed("passive_dns"):
         sections.append({
             "title": "Passive DNS (σύνδεσμοι, link-only)",
             "items": [{"label": "Passive DNS",
-                       "value": "Δεν επαληθεύτηκε δωρεάν δημόσιο API χωρίς key — "
-                                "έλεγξε χειροκίνητα από τους συνδέσμους "
+                       "value": "Με δωρεάν κλειδί AlienVault OTX βλέπεις "
+                                "passive DNS παραπάνω· αλλιώς έλεγξε "
+                                "χειροκίνητα από τους συνδέσμους "
                                 "(ιστορικό A/NS/MX εγγραφών)",
                        "status": "unknown"}],
             "links": [
@@ -1337,6 +1364,16 @@ async def lookup_ip(target: str) -> dict:
         lambda: keyed_sources.abuseipdb_items(str(ip)))
     if abuse_items and modules.api_key("abuseipdb"):
         sources.append("AbuseIPDB API")
+    otx_items = await _run_keyed(
+        "otx", "AlienVault OTX",
+        lambda: keyed_sources.otx_items("ip", str(ip)))
+    if otx_items and modules.api_key("otx"):
+        sources.append("AlienVault OTX API")
+    pd_items = await _run_keyed(
+        "pulsedive", "Pulsedive",
+        lambda: keyed_sources.pulsedive_items(str(ip)))
+    if pd_items and modules.api_key("pulsedive"):
+        sources.append("Pulsedive API")
     if hostname:
         items.append({"label": "Reverse DNS", "value": hostname})
     links = [
@@ -1366,6 +1403,12 @@ async def lookup_ip(target: str) -> dict:
     if abuse_items:
         sections.append({"title": "Αναφορές κατάχρησης (AbuseIPDB)",
                          "items": abuse_items, "links": []})
+    if otx_items:
+        sections.append({"title": "Φήμη & passive DNS (AlienVault OTX)",
+                         "items": otx_items, "links": []})
+    if pd_items:
+        sections.append({"title": "Φήμη (Pulsedive)",
+                         "items": pd_items, "links": []})
     sections.append({"title": "Σύνδεσμοι επαλήθευσης", "items": [], "links": links})
     entities = [{"type": "ip", "value": str(ip)}]
     if hostname and DOMAIN_RE.match(hostname):
@@ -1453,6 +1496,9 @@ async def lookup_url(target: str) -> dict:
     vt_items = await _run_keyed(
         "virustotal", "VirusTotal",
         lambda: keyed_sources.virustotal_items("url", clean_url))
+    pd_items = await _run_keyed(
+        "pulsedive", "Pulsedive",
+        lambda: keyed_sources.pulsedive_items(clean_url))
     links = [
         {"label": "Wayback Machine — καταγραφές",
          "url": f"https://web.archive.org/web/*/{quote(clean_url)}"},
@@ -1472,6 +1518,7 @@ async def lookup_url(target: str) -> dict:
             {"title": "Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io)",
              "items": history_items, "links": []},
             {"title": "Φήμη (VirusTotal)", "items": vt_items, "links": []},
+            {"title": "Φήμη (Pulsedive)", "items": pd_items, "links": []},
             {"title": "Επόμενο βήμα & σύνδεσμοι",
              "items": [{"label": "Καταγραφή ως αποδεικτικό",
                         "value": "Χρησιμοποίησε την κάρτα «Καταγραφή web αποδεικτικού "
@@ -1487,7 +1534,9 @@ async def lookup_url(target: str) -> dict:
                    + (["urlscan.io (δημόσια αναζήτηση)"]
                       if "urlscan" in modules.current().used else [])
                    + (["VirusTotal API"]
-                      if vt_items and modules.api_key("virustotal") else []),
+                      if vt_items and modules.api_key("virustotal") else [])
+                   + (["Pulsedive API"]
+                      if pd_items and modules.api_key("pulsedive") else []),
         "entities": [{"type": "url", "value": clean_url}, host_entity],
     }
 

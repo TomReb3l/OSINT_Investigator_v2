@@ -24,7 +24,8 @@ from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
 from pydantic import BaseModel, Field
 
-from . import (admin_users, auth, backup as backup_mod, capture, collab,
+from . import (admin_users, auth, backup as backup_mod, capability,
+               capture, collab,
                connectivity, correlation, db, entities, geo_timeline, guide,
                guidance, i18n, keyed_sources, lookups, modules,
                monitoring, reports,
@@ -727,6 +728,15 @@ class ApiKeyTestIn(BaseModel):
     key: str = Field(default="", max_length=512)
 
 
+class CapabilitySkipIn(BaseModel):
+    step_id: str = Field(min_length=1, max_length=80)
+    mode: str = Field(default="skip", max_length=20)
+
+
+class CapabilityActionIn(BaseModel):
+    action: str = Field(min_length=1, max_length=40)
+
+
 class PivotInvestigateIn(BaseModel):
     profile: str = Field(default="full", max_length=20)
     lang: str = Field(default="el", max_length=5)
@@ -1418,10 +1428,94 @@ async def settings_api_key_test(provider: str, body: ApiKeyTestIn,
         return {"ok": False, "status": "not_configured",
                 "message": "Δεν έχει οριστεί API key για αυτόν τον πάροχο."}
     result = await keyed_sources.test_provider_key(provider, candidate)
+    if modules.key_status(provider)["configured"]:
+        capability.record_key_test(provider, bool(result.get("ok")),
+                                   str(result.get("status", "")))
     lang = request_lang(request)
     if lang == "en":
         result["message"] = i18n.translate_text(result["message"], lang)
     return result
+
+
+# ------------------------------------------- capability meter + wizard
+@app.get("/api/capability")
+def capability_meter(request: Request):
+    """Admins get the full explainable breakdown; other roles only a
+    read-only percentage summary without sensitive detail."""
+    user = require_user(request)
+    if user.get("role") == "admin":
+        return {**capability.compute(user), "can_edit": True}
+    return {**capability.summary(user), "can_edit": False}
+
+
+@app.get("/api/settings/capability-wizard")
+def capability_wizard(request: Request):
+    admin = require_admin(request)
+    return capability.wizard_steps(admin)
+
+
+@app.post("/api/settings/capability-wizard/skip")
+def capability_wizard_skip(body: CapabilitySkipIn, request: Request):
+    admin = require_admin(request)
+    try:
+        capability.wizard_skip(body.step_id, body.mode,
+                               admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return capability.wizard_steps(admin)
+
+
+@app.post("/api/settings/capability-wizard/reset")
+def capability_wizard_reset(request: Request):
+    admin = require_admin(request)
+    capability.wizard_reset(admin["username"])
+    return capability.wizard_steps(admin)
+
+
+@app.post("/api/settings/capability-wizard/action")
+def capability_wizard_action(body: CapabilityActionIn, request: Request):
+    admin = require_admin(request)
+    try:
+        capability.wizard_action(body.action, admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return capability.wizard_steps(admin)
+
+
+@app.post("/api/settings/capability-wizard/api-key/{provider}")
+async def capability_wizard_api_key(provider: str, body: ApiKeyIn,
+                                    request: Request):
+    """Test-then-save an API key from inside the wizard. A rejected
+    key is not stored; an unreachable provider stores it untested
+    with an honest warning. The key is never echoed or audited."""
+    admin = require_admin(request)
+    if provider not in modules.PROVIDERS:
+        raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
+    rate_check(f"capkey:{admin['username']}")
+    candidate = body.key.strip()
+    result = await keyed_sources.test_provider_key(provider, candidate)
+    status = str(result.get("status", ""))
+    if status == "invalid":
+        capability.record_key_test(provider, False, status)
+        lang = request_lang(request)
+        message = result.get("message", "")
+        if lang == "en":
+            message = i18n.translate_text(message, lang)
+        return {"ok": False, "saved": False, "status": status,
+                "message": message,
+                "wizard": capability.wizard_steps(admin)}
+    try:
+        modules.set_api_key(provider, candidate, admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    capability.record_key_test(provider, bool(result.get("ok")), status)
+    lang = request_lang(request)
+    message = result.get("message", "")
+    if lang == "en":
+        message = i18n.translate_text(message, lang)
+    return {"ok": bool(result.get("ok")), "saved": True,
+            "status": status, "message": message,
+            "wizard": capability.wizard_steps(admin)}
 
 
 # ------------------------------------------- guide / notifications / dash

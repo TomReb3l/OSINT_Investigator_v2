@@ -247,6 +247,7 @@
 
     <section class="card" id="section-dashboard">
       <h2 data-i18n="dashboard_title">Τι άλλαξε</h2>
+      <div id="capabilitycard"></div>
       <div id="dashboardbox"><p class="muted" data-i18n="loading">Φόρτωση…</p></div>
     </section>
     <section class="card" id="section-capture">
@@ -544,6 +545,7 @@
     </div>
     <div class="settings-layout">
       <nav class="settings-tabs" role="tablist" data-i18n-title="settings_page_title" title="Ρυθμίσεις">
+        <button type="button" role="tab" data-settings-tab="capability" data-i18n="settings_tab_capability">🎯 Ερευνητική ικανότητα</button>
         <button type="button" role="tab" data-settings-tab="users" data-i18n="settings_tab_users">👥 Χρήστες</button>
         <button type="button" role="tab" data-settings-tab="modules" data-i18n="settings_tab_modules">🧩 Modules &amp; API keys</button>
         <button type="button" role="tab" data-settings-tab="monitoring" data-i18n="settings_tab_monitoring">🔔 Monitoring &amp; ειδοποιήσεις</button>
@@ -552,7 +554,12 @@
         <button type="button" role="tab" data-settings-tab="system" data-i18n="settings_tab_system">💾 Σύστημα / χώρος</button>
       </nav>
       <div class="settings-panes">
-        <section class="card settings-pane" data-settings-pane="users">
+        <section class="card settings-pane" data-settings-pane="capability">
+          <h2 data-i18n="cap_title">🎯 Μετρητής ερευνητικής ικανότητας</h2>
+          <div id="capabilitybox" class="muted"></div>
+          <div id="capabilitywizard"></div>
+        </section>
+        <section class="card settings-pane hidden" data-settings-pane="users">
           <h2 data-i18n="admin_users_title">Χρήστες (admin)</h2>
           <div class="user-filters">
             <input id="user_search" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="user_search_ph" placeholder="Αναζήτηση χρήστη…">

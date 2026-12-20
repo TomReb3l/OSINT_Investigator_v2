@@ -453,6 +453,35 @@ const I18N = {
     settings_tab_retention: "🗄️ Διατήρηση & καθαρισμός",
     settings_tab_security: "🔐 Ασφάλεια / κωδικοί",
     settings_tab_system: "💾 Σύστημα / χώρος",
+    settings_tab_capability: "🎯 Ερευνητική ικανότητα",
+    cap_title: "🎯 Μετρητής ερευνητικής ικανότητας",
+    cap_intro: "Πόσο πλήρως είναι ρυθμισμένη η εγκατάσταση για έρευνα. Το 100% επιτυγχάνεται χωρίς καμία πληρωμή· τα επί πληρωμή κλειδιά είναι μόνο bonus.",
+    cap_score: "Ερευνητική ικανότητα",
+    cap_bonus: "Bonus επί πληρωμή: {earned}/{max}",
+    cap_paid_optional: "Προαιρετικά επί πληρωμή (εκτός σκορ — δεν χρειάζονται για 100%)",
+    cap_free_keys: "Δωρεάν κλειδιά (μετρούν στο σκορ)",
+    cap_plan_checked: "Έλεγχος πλάνου",
+    cap_pricing: "Επίσημη τιμολόγηση",
+    cap_next: "Επόμενα βήματα",
+    cap_open_wizard: "🧭 Wizard ρύθμισης",
+    cap_wizard_title: "🧭 Wizard ρύθμισης — μέγιστη ικανότητα",
+    cap_wizard_intro: "Βήμα-βήμα: τι κερδίζεις, πού παίρνεις κλειδί, δοκιμή επί τόπου. Παράλειψε ό,τι δεν θέλεις· θυμάται την επιλογή σου.",
+    cap_step_of: "Βήμα {current} από {total}",
+    cap_gain: "Κερδίζεις +{points} μονάδες",
+    cap_get_key: "Απόκτησε δωρεάν κλειδί (επίσημη σελίδα)",
+    cap_key_ph: "Επικόλλησε το API key (δεν θα εμφανιστεί ξανά)",
+    cap_key_save_test: "Δοκιμή & αποθήκευση",
+    cap_skip: "Παράλειψη",
+    cap_later: "Αργότερα",
+    cap_restore: "Επαναφορά παραλειμμένων",
+    cap_restart: "Επανεκκίνηση wizard",
+    cap_prev: "← Προηγούμενο",
+    cap_next_btn: "Επόμενο →",
+    cap_apply: "Εφάρμοσε τώρα",
+    cap_goto: "Άνοιξε τη ρύθμιση",
+    cap_done_all: "🎉 Όλα ρυθμισμένα — μέγιστη ερευνητική ικανότητα!",
+    cap_readonly: "Μόνο ανάγνωση: ο διαχειριστής ρυθμίζει πηγές και κλειδιά.",
+    cap_points: "{earned}/{weight}",
     user_search_ph: "Αναζήτηση χρήστη…",
     user_filter_all_roles: "Όλοι οι ρόλοι",
     user_filter_all_status: "Όλες οι καταστάσεις",
@@ -1228,6 +1257,35 @@ const I18N = {
     settings_tab_retention: "🗄️ Retention & cleanup",
     settings_tab_security: "🔐 Security / passwords",
     settings_tab_system: "💾 System / storage",
+    settings_tab_capability: "🎯 Research capability",
+    cap_title: "🎯 Research capability meter",
+    cap_intro: "How fully this installation is configured for research. 100% is reachable without paying anything; paid keys are bonus only.",
+    cap_score: "Research capability",
+    cap_bonus: "Paid bonus: {earned}/{max}",
+    cap_paid_optional: "Optional paid (outside the score — not needed for 100%)",
+    cap_free_keys: "Free keys (count toward the score)",
+    cap_plan_checked: "Plan checked",
+    cap_pricing: "Official pricing",
+    cap_next: "Next steps",
+    cap_open_wizard: "🧭 Setup wizard",
+    cap_wizard_title: "🧭 Setup wizard — maximum capability",
+    cap_wizard_intro: "Step by step: what you gain, where to get a key, test on the spot. Skip anything you do not want; your choice is remembered.",
+    cap_step_of: "Step {current} of {total}",
+    cap_gain: "You gain +{points} points",
+    cap_get_key: "Get a free key (official page)",
+    cap_key_ph: "Paste the API key (never shown again)",
+    cap_key_save_test: "Test & save",
+    cap_skip: "Skip",
+    cap_later: "Later",
+    cap_restore: "Restore skipped",
+    cap_restart: "Restart wizard",
+    cap_prev: "← Previous",
+    cap_next_btn: "Next →",
+    cap_apply: "Apply now",
+    cap_goto: "Open the setting",
+    cap_done_all: "🎉 Everything is configured — maximum research capability!",
+    cap_readonly: "Read-only: the administrator configures sources and keys.",
+    cap_points: "{earned}/{weight}",
     user_search_ph: "Search users…",
     user_filter_all_roles: "All roles",
     user_filter_all_status: "All statuses",
@@ -2083,9 +2141,14 @@ async function loadApiKeys(backend) {
   $("apikeybox").innerHTML = `
     <h3>${esc(t("apikeys_title"))}</h3>
     <p class="muted">${esc(t("encryption_backend"))}: ${esc(backend || data.encryption_backend)}</p>
-    ${data.providers.map((pr) => `
+    ${[["free", data.providers.filter((pr) => pr.tier !== "paid")],
+       ["paid", data.providers.filter((pr) => pr.tier === "paid")]]
+      .filter(([, list]) => list.length)
+      .map(([group, list]) => `<h4>${esc(t(group === "paid" ? "cap_paid_optional" : "cap_free_keys"))}</h4>` +
+        list.map((pr) => `
       <div class="moduleitem">
-        <b>${esc(pr.name)}</b>
+        <b>${esc(pr.name)}</b> ${tierBadge(pr)}
+        ${tierLine(pr)}
         <span class="badge ${pr.configured ? "found" : "unknown"}">${esc(t(pr.configured ? "apikey_configured" : "apikey_not_configured"))}${pr.masked ? " · " + esc(pr.masked) : ""}${pr.source === "env" ? " · " + esc(t("apikey_env")) : ""}</span>
         <a href="${esc(safeHref(pr.signup_url))}" target="_blank" rel="noopener noreferrer">${esc(t("apikey_get"))}</a>
         <div class="row">
@@ -2096,7 +2159,7 @@ async function loadApiKeys(backend) {
           <button data-apikey-delete="${esc(pr.id)}">${esc(t("apikey_delete"))}</button>
         </div>
         <div class="muted" data-apikey-msg="${esc(pr.id)}"></div>
-      </div>`).join("")}`;
+      </div>`).join("")).join("")}`;
   const msg = (id, text) => {
     const el = $("apikeybox").querySelector(`[data-apikey-msg="${id}"]`);
     if (el) el.textContent = text;
@@ -3647,11 +3710,11 @@ $("loadaudit").onclick = loadAudit;
 
 
 /* ------------------------------------------- settings page + sidebar accordion */
-const SETTINGS_TABS = ["users", "modules", "monitoring", "retention", "security", "system"];
-let settingsTab = "users";
+const SETTINGS_TABS = ["capability", "users", "modules", "monitoring", "retention", "security", "system"];
+let settingsTab = "capability";
 function allowedSettingsTabs() {
   return isAdminUser() ? SETTINGS_TABS
-    : ["modules", "monitoring", "retention", "security"];
+    : ["capability", "modules", "monitoring", "retention", "security"];
 }
 function renderSettingsTabs() {
   const allowed = allowedSettingsTabs();
@@ -3674,7 +3737,8 @@ function renderSettingsTabs() {
 }
 async function loadSettingsTab(tab) {
   renderSettingsTabs();
-  if (tab === "users" && isAdminUser()) await loadUsers();
+  if (tab === "capability") await loadCapability();
+  else if (tab === "users" && isAdminUser()) await loadUsers();
   else if (tab === "security") {
     if (isAdminUser()) await loadPasswordPolicy();
     await loadSecurity();
@@ -3684,7 +3748,7 @@ async function loadSettingsTab(tab) {
 }
 function openSettings(tab) {
   if (tab && SETTINGS_TABS.includes(tab)) settingsTab = tab;
-  else if (!isAdminUser()) settingsTab = "modules";
+  else if (!isAdminUser()) settingsTab = "capability";
   $("app").classList.add("hidden");
   $("settingsview").classList.remove("hidden");
   history.replaceState(null, "", `#settings/${settingsTab}`);
@@ -4273,7 +4337,173 @@ $("notifreadall").onclick = async () => {
 };
 setInterval(() => { if (!$("app").classList.contains("hidden")) refreshNotifBadge(); }, 120000);
 
+/* ------------------------------------------- capability meter + wizard */
+let capWizard = null;
+let capStepIdx = 0;
+const capName = (o) => (lang === "en" ? o.name_en : o.name_el) || o.name_el || "";
+const capTitle = (o) => (lang === "en" ? o.title_en : o.title_el) || "";
+const capDetail = (o) => (lang === "en" ? o.detail_en : o.detail_el) || "";
+const tierBadge = (o) => o && o.tier ? `<span class="badge ${o.tier === "paid" ? "possible" : "found"}">${esc(lang === "en" ? o.tier_label_en : o.tier_label_el)}</span>` : "";
+const tierLine = (o) => o && o.tier ? `<div class="muted">${tierBadge(o)} ${esc(lang === "en" ? o.limits_en : o.limits_el)} · ${esc(t("cap_plan_checked"))}: ${esc(o.plan_checked || "")} · <a href="${esc(safeHref(o.pricing_url))}" target="_blank" rel="noopener noreferrer">${esc(t("cap_pricing"))}</a></div>` : "";
+function capBar(percent) {
+  const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+  return `<div class="capbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="capbar-fill" style="width:${pct}%"></div></div>`;
+}
+async function loadCapabilityCard() {
+  const box = $("capabilitycard");
+  if (!box) return;
+  try {
+    const c = await api("/api/capability");
+    const next = (c.next_steps || []).slice(0, 3).map((i) =>
+      `<li>${esc(capTitle(i))} <span class="badge">+${esc(String(Math.round((i.weight - i.earned) * 10) / 10))}</span></li>`).join("");
+    box.innerHTML = `<div class="capcard">
+      <div class="capcard-head"><b>🎯 ${esc(t("cap_score"))}: ${esc(String(c.score))}%</b>
+      <span class="muted">${esc(t("cap_bonus", { earned: c.bonus_earned, max: c.bonus_max }))}</span></div>
+      ${capBar(c.score)}
+      ${next ? `<div class="muted">${esc(t("cap_next"))}:</div><ul class="capnext">${next}</ul>` : ""}
+      ${c.can_edit ? `<button id="cap_open_wizard" class="primary" type="button">${esc(t("cap_open_wizard"))}</button>` : ""}
+    </div>`;
+    const btn = $("cap_open_wizard");
+    if (btn) btn.onclick = () => openSettings("capability");
+  } catch { box.innerHTML = ""; }
+}
+async function loadCapability() {
+  const box = $("capabilitybox");
+  if (!box) return;
+  try {
+    const c = await api("/api/capability");
+    box.innerHTML = `
+      <p class="muted">${esc(t("cap_intro"))}</p>
+      <div class="capcard-head"><b>🎯 ${esc(t("cap_score"))}: ${esc(String(c.score))}%</b>
+      <span class="muted">${esc(t("cap_bonus", { earned: c.bonus_earned, max: c.bonus_max }))}</span></div>
+      ${capBar(c.score)}
+      <p class="muted">${esc(lang === "en" ? c.note_en : c.note_el)}</p>
+      ${(c.categories || []).map((cat) => `
+        <div class="capcat">
+          <div class="capcard-head"><b>${esc(capName(cat))}</b>
+          <span>${esc(String(cat.percent))}% · ${esc(t("cap_points", { earned: cat.earned, weight: cat.weight }))}</span></div>
+          ${capBar(cat.percent)}
+          ${(cat.items || []).map((i) => `
+            <div class="capitem ${i.done ? "cap-done" : ""}">
+              <span>${i.done ? "✅" : (i.partial ? "🟡" : "⬜")} ${esc(capTitle(i))}</span>
+              <span class="muted">${esc(t("cap_points", { earned: i.earned, weight: i.weight }))}</span>
+              <div class="muted">${esc(capDetail(i))}</div>${tierLine(i)}
+            </div>`).join("")}
+        </div>`).join("")}
+      ${(c.bonus_items || []).length ? `<div class="capcat"><b>${esc(t("cap_paid_optional"))}</b>
+        ${c.bonus_items.map((i) => `<div class="capitem"><span>${i.done ? "✅" : "⬜"} ${esc(capTitle(i))}</span>
+        <div class="muted">${esc(capDetail(i))}</div>${tierLine(i)}</div>`).join("")}</div>` : ""}
+      ${c.can_edit ? "" : `<p class="muted">${esc(t("cap_readonly"))}</p>`}`;
+    if (c.can_edit) await loadCapabilityWizard();
+    else $("capabilitywizard").innerHTML = "";
+  } catch { /* not logged in */ }
+}
+async function loadCapabilityWizard() {
+  capWizard = await api("/api/settings/capability-wizard");
+  capStepIdx = 0;
+  renderCapabilityWizard();
+}
+function capActiveSteps() {
+  return (capWizard.steps || []).filter((s) => !s.skipped && !s.later);
+}
+function renderCapabilityWizard(msg) {
+  const box = $("capabilitywizard");
+  if (!box || !capWizard) return;
+  const active = capActiveSteps();
+  const skippedCount = (capWizard.skipped || []).length + (capWizard.later || []).length;
+  if (!active.length) {
+    box.innerHTML = `<div class="capwizard"><h3>${esc(t("cap_wizard_title"))}</h3>
+      <p>${esc(t("cap_done_all"))}</p>
+      ${msg ? `<p class="muted">${esc(msg)}</p>` : ""}
+      <div class="row">
+        ${skippedCount ? `<button id="cap_restore" type="button">${esc(t("cap_restore"))} (${skippedCount})</button>` : ""}
+        <button id="cap_restart" type="button">${esc(t("cap_restart"))}</button>
+      </div></div>`;
+  } else {
+    capStepIdx = Math.max(0, Math.min(capStepIdx, active.length - 1));
+    const step = active[capStepIdx];
+    const gain = Math.round((step.weight - step.earned) * 10) / 10;
+    const gotoTab = { goto_monitoring: "monitoring", goto_security: "security",
+      goto_users: "users", goto_system: "system" }[step.action];
+    const applyActions = ["enable_modules", "enable_monitoring",
+      "set_2fa_all", "schedule_backup", "enable_retention"];
+    box.innerHTML = `<div class="capwizard">
+      <h3>${esc(t("cap_wizard_title"))}</h3>
+      <p class="muted">${esc(t("cap_wizard_intro"))}</p>
+      <div class="capcard-head"><b>${esc(t("cap_step_of", { current: capStepIdx + 1, total: active.length }))}</b>
+      <span class="badge found">${esc(t("cap_gain", { points: gain }))}</span></div>
+      ${capBar(100 * (capStepIdx + 1) / active.length)}
+      <h4>${esc(capTitle(step))} ${tierBadge(step)}</h4>
+      <p>${esc(capDetail(step))}</p>${tierLine(step)}
+      ${msg ? `<p class="muted" id="cap_wizard_msg">${esc(msg)}</p>` : `<p class="muted" id="cap_wizard_msg"></p>`}
+      ${step.provider ? `
+        <p><a href="${esc(safeHref(step.signup_url))}" target="_blank" rel="noopener noreferrer">${esc(t("cap_get_key"))} — ${esc(step.provider_name || step.provider)}</a></p>
+        <div class="row">
+          <input type="password" id="cap_key_input" autocomplete="off" style="flex:2"
+                 placeholder="${esc(t("cap_key_ph"))}">
+          <button id="cap_key_save" class="primary" type="button">${esc(t("cap_key_save_test"))}</button>
+        </div>` : ""}
+      ${applyActions.includes(step.action) ? `<div class="row"><button id="cap_apply" class="primary" type="button">${esc(t("cap_apply"))}</button></div>` : ""}
+      ${gotoTab ? `<div class="row"><button id="cap_goto" type="button">${esc(t("cap_goto"))}</button></div>` : ""}
+      <div class="row capwizard-nav">
+        <button id="cap_prev" type="button" ${capStepIdx === 0 ? "disabled" : ""}>${esc(t("cap_prev"))}</button>
+        <button id="cap_skip" type="button">${esc(t("cap_skip"))}</button>
+        <button id="cap_later" type="button">${esc(t("cap_later"))}</button>
+        <button id="cap_next" type="button" ${capStepIdx >= active.length - 1 ? "disabled" : ""}>${esc(t("cap_next_btn"))}</button>
+      </div>
+      <div class="row">
+        ${skippedCount ? `<button id="cap_restore" type="button">${esc(t("cap_restore"))} (${skippedCount})</button>` : ""}
+        <button id="cap_restart" type="button">${esc(t("cap_restart"))}</button>
+      </div>
+    </div>`;
+    const prev = $("cap_prev"), next = $("cap_next");
+    if (prev) prev.onclick = () => { capStepIdx -= 1; renderCapabilityWizard(); };
+    if (next) next.onclick = () => { capStepIdx += 1; renderCapabilityWizard(); };
+    const skipBtn = $("cap_skip"), laterBtn = $("cap_later");
+    if (skipBtn) skipBtn.onclick = () => capWizardSkip(step.step_id, "skip");
+    if (laterBtn) laterBtn.onclick = () => capWizardSkip(step.step_id, "later");
+    const gotoBtn = $("cap_goto");
+    if (gotoBtn) gotoBtn.onclick = () => openSettings(gotoTab);
+    const applyBtn = $("cap_apply");
+    if (applyBtn) applyBtn.onclick = async () => {
+      try {
+        capWizard = await api("/api/settings/capability-wizard/action", {
+          method: "POST", body: JSON.stringify({ action: step.action }) });
+        capStepIdx = 0; renderCapabilityWizard(); loadCapability();
+      } catch (e) { renderCapabilityWizard(e.message); }
+    };
+    const keyBtn = $("cap_key_save");
+    if (keyBtn) keyBtn.onclick = async () => {
+      const value = $("cap_key_input").value;
+      try {
+        const r = await api(`/api/settings/capability-wizard/api-key/${step.provider}`, {
+          method: "POST", body: JSON.stringify({ key: value }) });
+        $("cap_key_input").value = "";
+        capWizard = r.wizard; capStepIdx = 0;
+        renderCapabilityWizard(r.message); loadCapability();
+      } catch (e) { renderCapabilityWizard(e.message); }
+    };
+  }
+  const restore = $("cap_restore"), restart = $("cap_restart");
+  if (restore) restore.onclick = async () => {
+    capWizard = await api("/api/settings/capability-wizard/reset", { method: "POST" });
+    capStepIdx = 0; renderCapabilityWizard();
+  };
+  if (restart) restart.onclick = async () => {
+    capWizard = await api("/api/settings/capability-wizard/reset", { method: "POST" });
+    capStepIdx = 0; renderCapabilityWizard();
+  };
+}
+async function capWizardSkip(stepId, mode) {
+  try {
+    capWizard = await api("/api/settings/capability-wizard/skip", {
+      method: "POST", body: JSON.stringify({ step_id: stepId, mode }) });
+    renderCapabilityWizard();
+  } catch (e) { renderCapabilityWizard(e.message); }
+}
+
 async function loadDashboard() {
+  loadCapabilityCard();
   const box = $("dashboardbox");
   if (!box || $("app").classList.contains("hidden")) return;
   try {

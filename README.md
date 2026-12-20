@@ -1,6 +1,6 @@
 # OSINT Investigator
 
-**Version 2.15.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 2.16.1** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -27,12 +27,31 @@ for a case file.
 
 ## Screenshots
 
-<!-- Maintainer: add real screenshots here before public/EPE submission.
-     Suggested: dashboard, case workspace with graph, map + timeline,
-     investigation result, in-app guide. Do not use real case data. -->
+DEMO screenshots (dashboard, case summary, guidance, graph, map, timeline,
+capability meter, in-app guide, mobile views) are distributed with the
+submission pack; all use the built-in DEMO training case — fictitious data
+only (example.com, +1 555 number, "Demo Person"). English interface shown;
+Greek is the default and fully equivalent.
 
-*Screenshots to be added by the maintainer (use the built-in DEMO training
-case, which contains only fictitious data).*
+- **Dashboard — one paste-anything bar, case list, research-capability meter.**
+
+- **Case summary — DEMO training case, progress and guidance.**
+
+- **Next steps — offline rule-based guidance, no AI.**
+
+- **Entity graph — transforms and bridge entities.**
+
+- **Case map — offline grid by default, OSM tiles optional.**
+
+- **Visual timeline — investigations and manual events.**
+
+- **Research capability — 100% reachable without paid keys.**
+
+- **In-app guide — bilingual, first steps start with 2FA.**
+
+- **Mobile-first — bottom navigation, large touch targets.**
+
+- **Mobile — case list and DEMO training case.**
 
 ## Features
 
@@ -52,11 +71,15 @@ case, which contains only fictitious data).*
 - Web evidence capture: screenshot, HTML, text, headers, redirect chain, UTC
   timestamp and SHA-256. Automatic pivoting, bulk import, deep pivot,
   cross-case search and "seen before" notices.
-- Scan profiles (Fast / Full / Passive-only) and 36 toggleable source modules;
+- Scan profiles (Fast / Full / Passive-only) and 38 toggleable source modules;
   what ran and what was skipped (and why) is stored with the result.
-- Optional API-key sources (Shodan, VirusTotal, HIBP breach names/dates only,
-  urlscan, AbuseIPDB, SecurityTrails). Without a key the tool says so
-  honestly; rate limits and failures are reported as *unknown*.
+- Optional API-key sources, free-first: six **free-plan-with-limits** keys
+  (VirusTotal, AbuseIPDB, urlscan, Shodan, AlienVault OTX, Pulsedive —
+  plans checked on official pages 2026-12-20). Have I Been Pwned and
+  SecurityTrails need paid plans, so they are **paid-optional only**:
+  never prompted, outside the capability score, active only if an admin
+  voluntarily adds a key. Without a key the tool says so honestly; rate
+  limits and failures are reported as *unknown*.
 - Quick search without creating a case or history (audit records only the
   target type, never the value).
 
@@ -118,6 +141,15 @@ case, which contains only fictitious data).*
   “I'm stuck” wizard (goal / leads in hand / urgency) builds a numbered
   plan, scenario playbooks adapt to already-done steps, progress % is
   explainable, and dismissed/snoozed suggestions are remembered per case.
+- **Research-capability meter + setup wizard** (v2.16): explainable
+  0–100% score per category (sources/API keys, modules, monitoring,
+  security, users, evidence capture, system) on the admin dashboard and
+  in Settings. 100% needs no paid service — the six free-plan keys
+  (VirusTotal, AbuseIPDB, urlscan, Shodan, AlienVault OTX, Pulsedive)
+  carry the source weight and paid HIBP/SecurityTrails are bonus only
+  under “Optional paid”. The wizard walks an admin
+  step by step with official free-key links, live test-and-save of keys
+  (rejected keys are not stored), one-click fixes and skip/later memory.
 - Full **in-app user guide** (Greek/English, searchable, printable) covering
   every target type, profiles, modules, external APIs and troubleshooting.
 - Mobile-first responsive UI / PWA (no service-worker caching of case or auth
@@ -133,9 +165,9 @@ Download the archive for your operating system from the project's Releases
 
 | OS | Archive | Run |
 |---|---|---|
-| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.15.0-windows.zip` | `OSINT-Investigator.exe` |
-| macOS | `OSINT-Investigator-v2.15.0-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
-| Linux (64-bit) | `OSINT-Investigator-v2.15.0-linux.tar.gz` | `./OSINT-Investigator` |
+| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.16.1-windows.zip` | `OSINT-Investigator.exe` |
+| macOS | `OSINT-Investigator-v2.16.1-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
+| Linux (64-bit) | `OSINT-Investigator-v2.16.1-linux.tar.gz` | `./OSINT-Investigator` |
 
 The macOS build is produced on the GitHub Actions `macos-latest` runner;
 check the release notes for the exact architecture of a given build.
@@ -211,8 +243,10 @@ a GitHub Release with the archives and `SHA256SUMS`).
 4. Open the **Guide / Οδηγίες** in the top bar and read “First steps” — it
    explains the whole application. Create the DEMO training case to
    explore safely, then your first real case (or pick a case template).
-5. Optionally, an admin can add API keys under Settings → Modules & API keys.
-   Keys are stored encrypted and shown only as `…last4`.
+5. Optionally, an admin can add API keys under Settings → Modules & API keys,
+   or follow Settings → 🎯 Research capability: the setup wizard shows the
+   capability score, links to each provider's free key page and tests/saves
+   keys on the spot. Keys are stored encrypted and shown only as `…last4`.
 
 ### Where your data lives (local edition)
 
@@ -254,10 +288,24 @@ available offline; only source lookups need the internet.
 
 ## Optional API keys
 
-All core features work without any key. An admin may add keys for Shodan,
-VirusTotal, Have I Been Pwned (breach names/dates only), urlscan, AbuseIPDB
-and SecurityTrails to deepen results. Each provider's terms and rate limits
-apply; failures are reported as *unknown*, never as "not found".
+All core features work without any key. Free-plan keys (checked on
+official pages 2026-12-20; limits shown in Settings/wizard/guide):
+
+| Provider | Plan | Documented free limits |
+|---|---|---|
+| VirusTotal | Free plan with limits | Public API 500 requests/day, 4/minute, non-commercial |
+| AbuseIPDB | Free plan with limits | Individual, no card, 1,000 IP checks/day, non-commercial |
+| urlscan.io | Free plan with limits | API Only $0, daily quotas |
+| Shodan | Free plan with limits | Free API plan, limited credits |
+| AlienVault OTX | Free plan with limits | Free account+key, up to 10,000 requests/hour |
+| Pulsedive | Free plan with limits | Free Account 50/day, 500/month, non-commercial |
+| Have I Been Pwned | **Paid optional** | API by subscription only (from ~$4.39/month); web search free |
+| SecurityTrails | **Paid optional** | From $500/month; no free plan published |
+
+Paid-optional providers are never prompted and do not count toward the
+capability score; they work only if an admin voluntarily adds a key.
+Each provider's terms and rate limits apply; failures are reported as
+*unknown*, never as "not found".
 
 ## Development and tests
 
@@ -267,7 +315,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v2.15.0 suite passes **214/214 tests** (with the monitoring scheduler
+The v2.16.1 suite passes **235/235 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 
@@ -303,7 +351,9 @@ Releases (έλεγξε το SHA-256 στο `SHA256SUMS`), ή τρέξε από �
 μήνυμα· εφαρμογή authenticator, QR, φύλαξη 10 εφεδρικών κωδικών), μετά
 διάβασε τον οδηγό εντός εφαρμογής και δημιούργησε την DEMO υπόθεση.
 Περιλαμβάνει επίσης καθοδηγητή έρευνας «🧭 Επόμενα βήματα» (offline
-κανόνες, όχι AI) και κρυπτογραφημένο backup/restore. Τα δεδομένα μένουν
+κανόνες, όχι AI), μετρητή ερευνητικής ικανότητας με wizard ρύθμισης
+(100% χωρίς πληρωμή, με τα 6 δωρεάν API keys· HIBP/SecurityTrails μόνο προαιρετικά επί πληρωμή) και κρυπτογραφημένο
+backup/restore. Τα δεδομένα μένουν
 στον φάκελο χρήστη· στο backup κράτα μαζί τη βάση και το
 `.settings_secret`, αλλιώς API keys και μυστικά 2FA δεν αποκρυπτογραφούνται.
 

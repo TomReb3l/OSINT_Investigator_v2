@@ -1,4 +1,4 @@
-# Deployment — OSINT Investigator v2.15.0 (δοκιμή από τρίτους)
+# Deployment — OSINT Investigator v2.16.1 (δοκιμή από τρίτους)
 
 > ⚠️ **Προειδοποίηση:** είναι εργαλείο έρευνας που αποθηκεύει προσωπικά
 > δεδομένα υποθέσεων (τηλέφωνα, email, ΑΦΜ, αποδεικτικό υλικό). Μην το
@@ -212,9 +212,11 @@ sleep 5 && curl https://osint-demo.duckdns.org:8443/api/health
 - Κάρτα «Ρυθμίσεις πηγών» στο UI: κατάσταση modules για όλους, αλλαγές
   μόνο admin. Προφίλ Γρήγορο/Πλήρες/Παθητικό σε νέα/γρήγορη έρευνα,
   bulk και deep pivot (προεπιλογή Πλήρες).
-- API keys ορίζονται από το UI (μόνο admin): Shodan, VirusTotal, HIBP,
-  urlscan.io, AbuseIPDB, SecurityTrails — σύνδεσμος απόκτησης δίπλα σε
-  κάθε πάροχο. Αποθηκεύονται κρυπτογραφημένα· εμφανίζεται μόνο masked
+- API keys ορίζονται από το UI (μόνο admin), δωρεάν πρώτα: VirusTotal,
+  AbuseIPDB, urlscan.io, Shodan, AlienVault OTX, Pulsedive (όλα «Δωρεάν
+  πλάνο με όρια», έλεγχος 2026-12-20). HIBP/SecurityTrails είναι «ΕΠΙ
+  ΠΛΗΡΩΜΗ προαιρετικό», εκτός σκορ και χωρίς προτροπή. Σύνδεσμος
+  απόκτησης/τιμολόγησης δίπλα σε κάθε πάροχο. Αποθηκεύονται κρυπτογραφημένα· εμφανίζεται μόνο masked
   `…last4`. Ποτέ μην στέλνεις πραγματικά κλειδιά σε chat/email.
 - Κρυπτογράφηση: Fernet (`cryptography`) με stdlib fallback. Μυστικό από
   `SETTINGS_SECRET` στο `.env` ή παραγόμενο αρχείο `.settings_secret`
@@ -226,8 +228,9 @@ sleep 5 && curl https://osint-demo.duckdns.org:8443/api/health
   `SETTINGS_SECRET`). Χωρίς αυτό, τα αποθηκευμένα API keys χάνονται
   (οι υποθέσεις/έρευνες δεν επηρεάζονται).
 - Εναλλακτικά τα κλειδιά μπορούν να δοθούν ως env στο `.env`
-  (`SHODAN_API_KEY`, `VIRUSTOTAL_API_KEY`, `HIBP_API_KEY`,
-  `URLSCAN_API_KEY`, `ABUSEIPDB_API_KEY`, `SECURITYTRAILS_API_KEY`) —
+  (`VIRUSTOTAL_API_KEY`, `ABUSEIPDB_API_KEY`, `URLSCAN_API_KEY`,
+  `SHODAN_API_KEY`, `OTX_API_KEY`, `PULSEDIVE_API_KEY`, και προαιρετικά
+  επί πληρωμή `HIBP_API_KEY`, `SECURITYTRAILS_API_KEY`) —
   το env υπερισχύει της βάσης.
 
 
@@ -376,3 +379,12 @@ Additive migration μόνο (πίνακας `guidance_dismissals`) — δεδο�
 υπόθεσης και κάτω από κάθε έρευνα, wizard «Κόλλησα», playbooks,
 απόρριψη/αναβολή προτάσεων ανά υπόθεση. Τα βελάκια αριστερής στήλης
 κλείνουν πλέον με δεύτερο πάτημα.
+
+## Αναβάθμιση σε v2.16.0 (μετρητής ικανότητας + wizard)
+Ίδια διαδικασία unzip + rebuild, health `2.16.0`, hard refresh.
+Χωρίς migration βάσης (ρυθμίσεις wizard/δοκιμών κλειδιών σε settings).
+
+## Αναβάθμιση σε v2.16.1 (δωρεάν πηγές + σήμανση πλάνων)
+Ίδια διαδικασία unzip + rebuild, health `2.16.1`, hard refresh.
+Χωρίς migration βάσης. Νέα δωρεάν κλειδιά OTX/Pulsedive προαιρετικά
+από το wizard· HIBP/SecurityTrails μόνο «Προαιρετικά επί πληρωμή».
