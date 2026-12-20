@@ -54,6 +54,18 @@ jobs:
           python -m pip install -r requirements-capture.txt
           python -m pip install pyinstaller==6.11.1
 
+      - name: Generate PWA icons (binary assets are not in the repo)
+        shell: bash
+        run: |
+          python tools/make_icons.py
+          # Bundle DejaVu for Greek PDFs when the runner provides it
+          # (Linux); Windows/macOS fall back to Arial in app/reports.py.
+          if [ -d /usr/share/fonts/truetype/dejavu ]; then
+            cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf assets/fonts/ || true
+            cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf assets/fonts/ || true
+          fi
+          ls -la static/*.png assets/fonts/
+
       - name: Run tests
         shell: bash
         env:
