@@ -1,4 +1,4 @@
-"""v2.31.9 demo accounts cannot change password."""
+"""v2.31.10 demo accounts cannot change password."""
 import os
 import tempfile
 import unittest
@@ -134,14 +134,14 @@ class DemoPasswordLocked(unittest.TestCase):
             inv.get("/api/me").json()["user"]["force_password_change"])
 
     def test_ui_hidden_guide_and_version(self):
-        self.assertEqual(VERSION, "2.31.9")
+        self.assertEqual(VERSION, "2.31.10")
         self.assertIn('u.is_demo ? "" : `<button id="changepwbtn"', JS)
         self.assertIn('securityPw.classList.toggle("hidden", !!u.is_demo)', JS)
         self.assertIn('demo_password_locked', JS)
         self.assertIn('if (u.force_password_change && !u.is_demo)', JS)
         for lang in ("el", "en"):
             text = str(guide.guide_view(lang))
-            self.assertIn("v2.31.9", text)
+            self.assertIn("v2.31.10", text)
         self.assertIn("δεν μπορεί να αλλάξει κωδικό",
                       str(guide.guide_view("el")))
         self.assertIn("cannot change its password",

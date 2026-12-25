@@ -1,5 +1,10 @@
 # Changelog — OSINT Investigator
 
+## 2.31.10 — 2026-12-25
+
+- macOS CI fix: build jobs get an explicit 35-minute timeout (macOS was cancelled after 15m while Windows/Linux passed, so the release was skipped); fail-fast stays off so one OS never cancels the others.
+- Faster CI tests, same coverage: tools/run_ci_tests.py lowers the PBKDF2 cost only inside the test process for disposable test users (locally ~201s -> ~87s); production password/backup defaults stay 600,000 iterations, pinned by regression tests. No pip self-upgrade in CI.
+
 ## 2.31.9 — 2026-12-25
 
 - Windows CI fix: every subprocess text capture decodes explicitly as UTF-8 (errors replaced), so Greek child output cannot crash the cp1252 reader thread or leave stdout as None; regression audit covers all subprocess.run(text=True) calls.

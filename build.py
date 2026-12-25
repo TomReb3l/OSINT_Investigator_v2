@@ -123,8 +123,10 @@ def main() -> int:
         env = dict(os.environ, MONITORING_SCHEDULER="false",
                    PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
         print("+ unit tests (MONITORING_SCHEDULER=false)", flush=True)
-        subprocess.run([sys.executable, "-m", "unittest", "discover",
-                        "-s", "tests"], cwd=ROOT, check=True, env=env)
+        # Full suite via CI runner: same coverage, cheaper PBKDF2 cost
+        # for disposable test users only (production default 600,000).
+        subprocess.run([sys.executable, "tools/run_ci_tests.py"],
+                       cwd=ROOT, check=True, env=env)
 
     for stale in (ROOT / "build",):
         shutil.rmtree(stale, ignore_errors=True)
