@@ -30,7 +30,7 @@ Smoke-test the result before distributing:
 # Windows:  dist\OSINT-Investigator.exe --port 3210 --no-browser
 # macOS/Linux:  ./dist/OSINT-Investigator --port 3210 --no-browser
 curl http://127.0.0.1:3210/api/health
-# expect: {"ok":true,"version":"2.31.8","auth_enabled":true}
+# expect: {"ok":true,"version":"2.31.9","auth_enabled":true}
 ```
 
 ## CI build (GitHub Actions)

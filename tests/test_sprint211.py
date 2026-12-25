@@ -245,7 +245,8 @@ class MenuAutoCloseDom(unittest.TestCase):
             self.skipTest("node not available")
         proc = subprocess.run(
             [node, "-e", NODE_SCRIPT, str(ROOT / "static/app.js")],
-            capture_output=True, text=True, timeout=60)
+            capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=60)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertNotIn("FAIL", proc.stdout)
         self.assertGreaterEqual(proc.stdout.count("PASS"), 20)
@@ -275,7 +276,7 @@ class MenuAutoCloseWiring(unittest.TestCase):
 
     def test_share_panel_not_reopened_after_choice(self):
         # only the sticky Share button opens the share panel; send/revoke
-        # do not (v2.31.8 export panel legitimately stays open too)
+        # do not (v2.31.9 export panel legitimately stays open too)
         self.assertEqual(APP_JS.count("panel.open = true"), 4)
         self.assertIn("details.export-panel", APP_JS)
         self.assertIn('showToast(t("share_revoked"))', APP_JS)
@@ -292,15 +293,15 @@ class MenuAutoCloseWiring(unittest.TestCase):
 
     def test_version_2211(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.8")
-        self.assertIn("Version 2.31.8",
+        self.assertEqual(VERSION, "2.31.9")
+        self.assertIn("Version 2.31.9",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.8",
+        self.assertIn("## 2.31.9",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.8-windows.zip", wf)
-        self.assertIn('"version":"2.31.8"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.9-windows.zip", wf)
+        self.assertIn('"version":"2.31.9"', wf)
 
 
 if __name__ == "__main__":

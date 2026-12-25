@@ -100,7 +100,7 @@ class TestGuideAndVersion(unittest.TestCase):
     def test_guide_section_parity(self):
         from app import guide
         el, en = guide.guide_view("el"), guide.guide_view("en")
-        self.assertEqual(len(el["sections"]), 35)  # +demo-ephemeral v2.31.8
+        self.assertEqual(len(el["sections"]), 35)  # +demo-ephemeral v2.31.9
         self.assertIn("search-cards", [s["id"] for s in el["sections"]])
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
@@ -110,15 +110,15 @@ class TestGuideAndVersion(unittest.TestCase):
 
     def test_version_docs(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.8")
-        self.assertIn("Version 2.31.8",
+        self.assertEqual(VERSION, "2.31.9")
+        self.assertIn("Version 2.31.9",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.8",
+        self.assertIn("## 2.31.9",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github" / "workflows" / "build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.8-windows.zip", wf)
-        self.assertIn('"version":"2.31.8"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.9-windows.zip", wf)
+        self.assertIn('"version":"2.31.9"', wf)
 
     def test_presentation_guide(self):
         guide_path = ROOT.parent / "osint-epe-pack" / "PRESENTATION_GUIDE_EL.md"

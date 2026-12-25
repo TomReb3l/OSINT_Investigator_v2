@@ -1,4 +1,4 @@
-"""v2.31.8: Zerion/Etherscan key acceptance fix. Mocks only."""
+"""v2.31.9: Zerion/Etherscan key acceptance fix. Mocks only."""
 import asyncio
 import base64
 import os
@@ -148,15 +148,15 @@ class KeyAcceptanceTests(Base):
     def test_normalize_and_version_docs(self):
         self.assertEqual(modules.normalize_api_key(' "ab cd\n1234" '),
                          "abcd1234")
-        self.assertEqual(VERSION, "2.31.8")
-        self.assertIn("v2.31.8", str(guide.guide_view("el")))
-        self.assertIn("v2.31.8", str(guide.guide_view("en")))
+        self.assertEqual(VERSION, "2.31.9")
+        self.assertIn("v2.31.9", str(guide.guide_view("el")))
+        self.assertIn("v2.31.9", str(guide.guide_view("en")))
         js = (ROOT / "static/app.js").read_text(encoding="utf-8")
         self.assertIn("Δοκιμή & αποθήκευση", js)
         self.assertIn("r.saved", js)
-        self.assertIn("Version 2.31.8",
+        self.assertIn("Version 2.31.9",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.8",
+        self.assertIn("## 2.31.9",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

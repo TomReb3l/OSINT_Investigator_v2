@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 2.31.9 — 2026-12-25
+
+- Windows CI fix: every subprocess text capture decodes explicitly as UTF-8 (errors replaced), so Greek child output cannot crash the cp1252 reader thread or leave stdout as None; regression audit covers all subprocess.run(text=True) calls.
+
 ## 2.31.8 — 2026-12-25
 
 - CI fix: make_icons preserves optimized Argos derivatives and quantizes regenerated photographic icons below 150 KB.

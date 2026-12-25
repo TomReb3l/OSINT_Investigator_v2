@@ -1,4 +1,4 @@
-"""v2.31.8: API-key cards redesign (no wide table, no clipped actions)."""
+"""v2.31.9: API-key cards redesign (no wide table, no clipped actions)."""
 import os
 import tempfile
 import unittest
@@ -51,15 +51,15 @@ class CardsUiTest(unittest.TestCase):
             self.assertIn(token, CSS)
 
     def test_version_and_docs(self):
-        self.assertEqual(VERSION, "2.31.8")
-        self.assertIn("v2.31.8", str(guide.guide_view("el")))
-        self.assertIn("v2.31.8", str(guide.guide_view("en")))
-        self.assertIn("Version 2.31.8",
+        self.assertEqual(VERSION, "2.31.9")
+        self.assertIn("v2.31.9", str(guide.guide_view("el")))
+        self.assertIn("v2.31.9", str(guide.guide_view("en")))
+        self.assertIn("Version 2.31.9",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.8",
+        self.assertIn("## 2.31.9",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=2.31.8", HTML)
-        self.assertIn("/static/app.js?v=2.31.8", HTML)
+        self.assertIn("/static/styles.css?v=2.31.9", HTML)
+        self.assertIn("/static/app.js?v=2.31.9", HTML)
 
 
 if __name__ == "__main__":

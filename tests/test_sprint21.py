@@ -324,7 +324,8 @@ class ClearAll(Base):
                "MONITORING_SCHEDULER": "false"}
         out = subprocess.run(
             [sys.executable, str(ROOT / "clear_investigations.py"),
-             "--dry-run"], capture_output=True, text=True, env=env,
+             "--dry-run"], capture_output=True, text=True, encoding="utf-8",
+            errors="replace", env=env,
             cwd=ROOT, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn('"investigations": 3', out.stdout)
@@ -338,18 +339,18 @@ class ClearAll(Base):
 
 class DocsVersion(Base):
     def test_version_guide_docs(self):
-        self.assertEqual(VERSION, "2.31.8")
+        self.assertEqual(VERSION, "2.31.9")
         for lang in ("el", "en"):
             text = json.dumps(guide.guide_view(lang), ensure_ascii=False)
-            self.assertIn("2.31.8", text)
+            self.assertIn("2.31.9", text)
             self.assertIn("ΚΑΘΑΡΙΣΜΟΣ", text)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.8", readme)
+        self.assertIn("Version 2.31.9", readme)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 2.31.8", changelog)
+        self.assertIn("## 2.31.9", changelog)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.8-windows.zip", wf)
+        self.assertIn("OSINT-Investigator-v2.31.9-windows.zip", wf)
         js = (ROOT / "static/app.js").read_text(encoding="utf-8")
         self.assertIn("data-share-send", js)
         self.assertIn("clear_run", js)

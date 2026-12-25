@@ -1,4 +1,4 @@
-"""v2.31.8 Argos emblem tests."""
+"""v2.31.9 Argos emblem tests."""
 import unittest
 from pathlib import Path
 
@@ -59,14 +59,14 @@ class ArgosEmblemTests(unittest.TestCase):
         self.assertIn("Argos Panoptes", readme)
 
     def test_version_and_whats_new(self):
-        self.assertEqual(VERSION, "2.31.8")
-        self.assertIn("/static/app.js?v=2.31.8", HTML)
-        self.assertIn("/static/styles.css?v=2.31.8", HTML)
-        self.assertIn("v2.31.8", str(guide.guide_view("el")))
-        self.assertIn("v2.31.8", str(guide.guide_view("en")))
-        self.assertIn("Version 2.31.8",
+        self.assertEqual(VERSION, "2.31.9")
+        self.assertIn("/static/app.js?v=2.31.9", HTML)
+        self.assertIn("/static/styles.css?v=2.31.9", HTML)
+        self.assertIn("v2.31.9", str(guide.guide_view("el")))
+        self.assertIn("v2.31.9", str(guide.guide_view("en")))
+        self.assertIn("Version 2.31.9",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.8",
+        self.assertIn("## 2.31.9",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

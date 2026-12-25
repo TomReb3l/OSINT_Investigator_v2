@@ -58,9 +58,10 @@ class ConsoleEncodingTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-c",
              "import run_local; print('τοπική λειτουργία — Διεύθυνση')"],
-            cwd=root, env=env, capture_output=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stderr.decode(
-            "utf-8", errors="replace"))
+            cwd=root, env=env, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("τοπική λειτουργία", result.stdout)
 
 
 class FreePortTests(unittest.TestCase):

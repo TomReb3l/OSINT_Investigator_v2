@@ -120,7 +120,8 @@ def main() -> int:
 
     if not args.skip_tests:
         import os
-        env = dict(os.environ, MONITORING_SCHEDULER="false")
+        env = dict(os.environ, MONITORING_SCHEDULER="false",
+                   PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
         print("+ unit tests (MONITORING_SCHEDULER=false)", flush=True)
         subprocess.run([sys.executable, "-m", "unittest", "discover",
                         "-s", "tests"], cwd=ROOT, check=True, env=env)
