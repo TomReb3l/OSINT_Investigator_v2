@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-argos-256.png" alt="Argos Panoptes — OSINT Investigator emblem" width="180"></p>
 
-**Version 2.31.7** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 2.31.8** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -207,9 +207,9 @@ Download the archive for your operating system from the project's Releases
 
 | OS | Archive | Run |
 |---|---|---|
-| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.31.7-windows.zip` | `OSINT-Investigator.exe` |
-| macOS | `OSINT-Investigator-v2.31.7-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
-| Linux (64-bit) | `OSINT-Investigator-v2.31.7-linux.tar.gz` | `./OSINT-Investigator` |
+| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.31.8-windows.zip` | `OSINT-Investigator.exe` |
+| macOS | `OSINT-Investigator-v2.31.8-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
+| Linux (64-bit) | `OSINT-Investigator-v2.31.8-linux.tar.gz` | `./OSINT-Investigator` |
 
 The macOS build is produced on the GitHub Actions `macos-latest` runner;
 check the release notes for the exact architecture of a given build.
@@ -367,7 +367,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v2.31.7 suite contains **508 tests** (with the monitoring scheduler
+The v2.31.8 suite contains **510 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 

@@ -57,7 +57,11 @@ def emblem_icon(size: int, maskable: bool = False):
                 canvas.alpha_composite(src.resize((inner, inner), Image.LANCZOS),
                                        ((size-inner)//2, (size-inner)//2))
                 return canvas.convert("RGB")
-            return src.resize((size, size), Image.LANCZOS)
+            icon = src.resize((size, size), Image.LANCZOS)
+            mask = Image.new("L", (size, size), 0)
+            ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
+            icon.putalpha(mask)
+            return icon
     return None
 
 
@@ -74,6 +78,15 @@ def main() -> None:
                ("favicon-32.png", 32, False),
                ("favicon-16.png", 16, False)]
     for name, size, maskable in targets:
+        existing = STATIC / name
+        if existing.exists() and existing.stat().st_size < 150_000:
+            try:
+                with Image.open(existing) as im:
+                    if im.size == (size, size):
+                        print("keep", existing)
+                        continue
+            except Exception:
+                pass
         icon = emblem_icon(size, maskable)
         if icon is None:
             icon = draw_icon(size, maskable).convert("RGBA")
@@ -83,8 +96,14 @@ def main() -> None:
                 mask = Image.new("L", (size, size), 0)
                 ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
                 icon.putalpha(mask)
-        icon.save(STATIC / name, optimize=True)
-        print("wrote", STATIC / name)
+        out = STATIC / name
+        icon.save(out, optimize=True)
+        if out.stat().st_size >= 150_000:
+            # Photographic emblem: palette quantization keeps the web
+            # derivative well under the size budget without visible loss.
+            icon.quantize(colors=256, method=Image.Quantize.FASTOCTREE).save(
+                out, optimize=True)
+        print("wrote", out)
 
 
 if __name__ == "__main__":

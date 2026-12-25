@@ -42,11 +42,11 @@ class AlignmentTokens(unittest.TestCase):
 
     def test_version_2192(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.7")
-        self.assertIn("Version 2.31.7", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.7", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "2.31.8")
+        self.assertIn("Version 2.31.8", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.8", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.7-windows.zip", wf)
+        self.assertIn("OSINT-Investigator-v2.31.8-windows.zip", wf)
 
 
 if __name__ == "__main__":

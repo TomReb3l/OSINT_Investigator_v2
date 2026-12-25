@@ -1,4 +1,4 @@
-"""v2.31.7 header: account always visible, Guide before Settings."""
+"""v2.31.8 header: account always visible, Guide before Settings."""
 import os, tempfile, unittest
 from pathlib import Path
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="osint-test271-"))
@@ -13,13 +13,13 @@ JS = (ROOT / "static/app.js").read_text(encoding="utf-8")
 
 class Header271Tests(unittest.TestCase):
     def test_version_guide_docs(self):
-        self.assertEqual(VERSION, "2.31.7")
-        self.assertIn("v2.31.7", str(guide.guide_view("el")))
-        self.assertIn("v2.31.7", str(guide.guide_view("en")))
-        self.assertIn("Version 2.31.7", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.7", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=2.31.7", HTML)
-        self.assertIn("/static/app.js?v=2.31.7", HTML)
+        self.assertEqual(VERSION, "2.31.8")
+        self.assertIn("v2.31.8", str(guide.guide_view("el")))
+        self.assertIn("v2.31.8", str(guide.guide_view("en")))
+        self.assertIn("Version 2.31.8", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.8", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("/static/styles.css?v=2.31.8", HTML)
+        self.assertIn("/static/app.js?v=2.31.8", HTML)
 
     def test_account_outside_more(self):
         header = HTML.split("</header>")[0]

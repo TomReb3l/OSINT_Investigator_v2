@@ -1520,7 +1520,7 @@ body.demo-user main[data-view="tools"] #tab-bulk{display:block}
 body.demo-user #section-tabs{display:none!important}
 body.demo-user .mainnav,body.demo-user .bottomnav{justify-content:center}
 
-/* v2.31.7 minor UI: nav pill hugs its buttons and stays centred —
+/* v2.31.8 minor UI: nav pill hugs its buttons and stays centred —
    no full-width bar with an empty half on each side. */
 main[data-view] .mainnav{width:fit-content;max-width:100%;margin-inline:auto;
   justify-content:center;align-content:center}

@@ -105,7 +105,7 @@ class OtxPulsediveTests(Base):
                 {"name": "P1", "adversary": "APT-X", "tags": ["apt"]}]},
              "asn": "AS123", "country_name": "Greece"})
         blob = str(items)
-        # v2.31.7: pulse with no visible target link is not named
+        # v2.31.8: pulse with no visible target link is not named
         self.assertNotIn("P1", blob)
         self.assertNotIn("APT-X", blob)
         self.assertIn("χωρίς ορατή σύνδεση", blob)
@@ -199,7 +199,7 @@ class DocsTests(Base):
                                  ("en", "PAID optional",
                                   "Free plan with limits")):
             g = guide.guide_view(lang)
-            self.assertEqual(g["version"], "2.31.7")
+            self.assertEqual(g["version"], "2.31.8")
             blob = str(g)
             self.assertIn(paid, blob)
             self.assertIn(free, blob)
@@ -210,13 +210,13 @@ class DocsTests(Base):
 
     def test_readme_and_workflow(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.7", readme)
+        self.assertIn("Version 2.31.8", readme)
         self.assertIn("Paid optional", readme)
         self.assertIn("AlienVault OTX", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.7-windows.zip", wf)
-        self.assertIn('"version":"2.31.7"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.8-windows.zip", wf)
+        self.assertIn('"version":"2.31.8"', wf)
 
 
 if __name__ == "__main__":

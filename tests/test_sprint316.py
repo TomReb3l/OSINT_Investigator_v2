@@ -48,16 +48,16 @@ class Sprint316MinorUiTests(unittest.TestCase):
         self.assertIn('sb.textContent = t("social_run")', JS)
 
     def test_version_guide_changelog(self):
-        self.assertEqual(VERSION, "2.31.7")
-        self.assertIn("v2.31.7", HTML)
-        self.assertIn("styles.css?v=2.31.7", HTML)
-        self.assertIn("app.js?v=2.31.7", HTML)
-        self.assertIn("Version 2.31.7", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.7", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "2.31.8")
+        self.assertIn("v2.31.8", HTML)
+        self.assertIn("styles.css?v=2.31.8", HTML)
+        self.assertIn("app.js?v=2.31.8", HTML)
+        self.assertIn("Version 2.31.8", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.8", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.7-windows.zip", wf)
+        self.assertIn("OSINT-Investigator-v2.31.8-windows.zip", wf)
         for lang in ("el", "en"):
-            self.assertIn("v2.31.7", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.8", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

@@ -21,6 +21,12 @@ import os
 import sys
 from pathlib import Path
 
+for _stream in (sys.stdout, sys.stderr, sys.stdin):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app import backup as backup_mod, db, privacy  # noqa: E402

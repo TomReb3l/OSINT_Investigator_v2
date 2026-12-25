@@ -1,5 +1,10 @@
 # Changelog — OSINT Investigator
 
+## 2.31.8 — 2026-12-25
+
+- CI fix: make_icons preserves optimized Argos derivatives and quantizes regenerated photographic icons below 150 KB.
+- Windows fix: clear_investigations reconfigures stdout/stderr/stdin to UTF-8 so Greek output cannot crash on cp1252 consoles.
+
 ## 2.31.7 — 2026-12-25
 
 - Reverse-photo sample/upload preview uses a local data: URL (production CSP img-src allows data:, not blob:) and waits for decode, so the image is actually visible in the browser.
