@@ -1,5 +1,26 @@
 # Changelog — OSINT Investigator
 
+## 2.31.13 — 2026-12-25
+
+- Neutral public-repository edition: generic magnifier/shield icon, no deployment-specific branding, domains or personal examples in UI, guide, exports, README or assets. Copyright remains TomReb3l under EUPL-1.2.
+
+## 2.31.13 — 2026-12-25
+
+- Remaining DEMO fixes: image-analysis button re-enables as soon as the result/error renders (follow-up reloads cannot leave it disabled after the DEMO sample), and selecting/cropping an image enables it.
+- Redacted export checkbox is exactly 18px (width/height/min/max/flex pinned, cannot stretch).
+- Settings Modules & API keys show a loading spinner with aria-busy instead of an empty panel while loading.
+- Synthetic placeholders/examples only: username demo.user.example (not torvalds), plate ΑΒΓ-1234 (not ΙΥΑ-1234), narrowing "Πόλη | επάγγελμα" (not Πόλη αστυνομία), phone/IP/email/company examples synthetic.
+- Phone DEMO is +1 202-555-0123: valid NANP fictional 555-01xx range, country shown as ΗΠΑ (USA) with a synthetic/no-subscriber note (the old +1 555 area code had no country).
+- IPQualityScore insufficient-credits is labelled an admin issue (check/renew credits or plan in Settings), never a negative finding and not fixable by the investigator/DEMO.
+
+## 2.31.11 — 2026-12-25
+
+- Full DEMO retest fixes: demo notifications return the normal object shape; Recent/Activity show explicit DEMO empty states; one DEMO banner stays visible and wraps without clipping through connectivity/settings/language changes.
+- IP special ranges are classified precisely (192.0.2.1 is TEST-NET-1 documentation, not RFC1918; CGNAT/benchmarking/ULA/multicast/reserved audited).
+- Stale file/image/other results and toasts clear before Dark Web/Social/new investigations; reverse-photo DEMO sample explicitly enables image analysis.
+- Synthetic placeholders only: name example is not a real person, BTC DEMO is the burn/inert address with no external call (not genesis), phone DEMO is +1 555; AbstractAPI invalid on a synthetic number is explained as expected.
+- Capability card/settings show a loading indicator; redacted export checkbox is fixed at 22px and cannot stretch.
+
 ## 2.31.10 — 2026-12-25
 
 - macOS CI fix: build jobs get an explicit 35-minute timeout (macOS was cancelled after 15m while Windows/Linux passed, so the release was skipped); fail-fast stays off so one OS never cancels the others.
@@ -11,7 +32,7 @@
 
 ## 2.31.8 — 2026-12-25
 
-- CI fix: make_icons preserves optimized Argos derivatives and quantizes regenerated photographic icons below 150 KB.
+- CI fix: make_icons preserves optimized neutral icon derivatives and quantizes regenerated photographic icons below 150 KB.
 - Windows fix: clear_investigations reconfigures stdout/stderr/stdin to UTF-8 so Greek output cannot crash on cp1252 consoles.
 
 ## 2.31.7 — 2026-12-25
@@ -81,13 +102,13 @@
 - Duplicate wording without case assumption; guide search HackerNews; safe DEMO tax-id/file/wallet examples.
 - Static cache-busting bumped to v2.31.0.
 
-## 2.30.0 — Argos Panoptes emblem
+## 2.30.0 — Application icon
 
-- New Argos emblem (OSINT · argosops.eu) in header, sign-in, welcome,
+- New application icon in header, sign-in, welcome,
   guide, favicon/PWA/apple-touch icons, README and HTML/dossier/PDF
   reports (small embedded copy, alt text everywhere).
 - Original 1254×1254 emblem preserved at
-  `assets/argos-emblem-original.png`; web derivatives are circularly
+  `assets/neutral-icon-original.png`; web derivatives are circularly
   masked with transparent corners and optimised
   (512/256/128/64 logo, 32/16 favicon, 192/512/maskable PWA icons).
 - `tools/make_icons.py` regenerates PWA icons from the emblem.
@@ -113,7 +134,7 @@
 - Search-type cards now lock the type: the investigator's choice is
   enforced and shown as “🔒 Your choice”. In “All — paste anything”
   autodetect is only a suggestion badge and never blocks.
-- Greek name/surname (ΜΑΡΙΝΙΔΗΣ) is always a person suggestion in
+- Greek name/surname (ΠΑΠΑΔΟΠΟΥΛΟΣ) is always a person suggestion in
   frontend and backend, never a username error. An ambiguous bare
   lowercase Latin word shows Name/Username chips instead of an error;
   a stale Username choice with a Greek name offers a one-tap switch
@@ -227,8 +248,8 @@
 
 ## 2.25.1 — Bare name/surname search fix
 
-- A bare name or surname (ΜΑΡΙΝΙΔΗΣ, Θωμάς Μαρινίδης, Marinidis,
-  Thomas Marinidis; Greek any case/tonos, hyphen/apostrophe, Latin
+- A bare name or surname (ΠΑΠΑΔΟΠΟΥΛΟΣ, Γιώργος Παπαδόπουλος, Papadopoulos,
+  Giorgos Papadopoulos; Greek any case/tonos, hyphen/apostrophe, Latin
   Titlecase/ALL-CAPS) is now detected as a person search in "All —
   paste anything", never a username error. Lowercase Latin without
   spaces (torvalds, demo-investigator) stays a username; the

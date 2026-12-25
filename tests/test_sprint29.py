@@ -1,4 +1,4 @@
-"""v2.31.10: investigator chooses search type; autodetect only suggests."""
+"""v2.31.13: investigator chooses search type; autodetect only suggests."""
 import asyncio
 import os
 import tempfile
@@ -18,21 +18,21 @@ HTML = (ROOT / "static/index.html").read_text(encoding="utf-8")
 
 class TypeChoiceTests(unittest.TestCase):
     def test_greek_name_is_person_backend(self):
-        for t in ("ΜΑΡΙΝΙΔΗΣ", "μαρινίδης", "Μαρινίδης",
-                  "Θωμάς Μαρινίδης", "Marinidis", "MARINIDIS"):
+        for t in ("ΠΑΠΑΔΟΠΟΥΛΟΣ", "παπαδόπουλος", "Παπαδόπουλος",
+                  "Γιώργος Παπαδόπουλος", "Papadopoulos", "PAPADOPOULOS"):
             self.assertEqual(lookups.detect_type(t), "person", t)
 
     def test_explicit_person_not_overridden(self):
-        r = asyncio.run(lookups.investigate("ΜΑΡΙΝΙΔΗΣ", "person"))
+        r = asyncio.run(lookups.investigate("ΠΑΠΑΔΟΠΟΥΛΟΣ", "person"))
         self.assertEqual(r["type"], "person")
 
     def test_autodetect_greek_name_no_username_error(self):
-        r = asyncio.run(lookups.investigate("ΜΑΡΙΝΙΔΗΣ", None))
+        r = asyncio.run(lookups.investigate("ΠΑΠΑΔΟΠΟΥΛΟΣ", None))
         self.assertEqual(r["type"], "person")
 
     def test_explicit_username_respected_with_hint(self):
         with self.assertRaises(lookups.LookupError_) as cm:
-            asyncio.run(lookups.investigate("ΜΑΡΙΝΙΔΗΣ", "username"))
+            asyncio.run(lookups.investigate("ΠΑΠΑΔΟΠΟΥΛΟΣ", "username"))
         self.assertIn("Όνομα / Εταιρεία", str(cm.exception))
 
     def test_frontend_choice_locks_and_suggestion(self):
@@ -47,14 +47,14 @@ class TypeChoiceTests(unittest.TestCase):
         self.assertIn(r"\p{L}\p{M}", JS)
 
     def test_version_and_cache_busting(self):
-        self.assertEqual(VERSION, "2.31.10")
-        self.assertIn("/static/app.js?v=2.31.10", HTML)
-        self.assertIn("/static/styles.css?v=2.31.10", HTML)
-        self.assertIn("v2.31.10", guide.guide_view("el")["sections"][-1]["body"]
+        self.assertEqual(VERSION, "2.31.13")
+        self.assertIn("/static/app.js?v=2.31.13", HTML)
+        self.assertIn("/static/styles.css?v=2.31.13", HTML)
+        self.assertIn("v2.31.13", guide.guide_view("el")["sections"][-1]["body"]
                       if False else str(guide.guide_view("el")))
-        self.assertIn("Version 2.31.10",
+        self.assertIn("Version 2.31.13",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.10",
+        self.assertIn("## 2.31.13",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 
@@ -63,7 +63,7 @@ if __name__ == "__main__":
 
 
 class UnicodeNameTests(unittest.TestCase):
-    EXAMPLES = ["ΜΑΡΙΝΙΔΗΣ", "Иванов", "иванов", "محمد", "כהן",
+    EXAMPLES = ["ΠΑΠΑΔΟΠΟΥΛΟΣ", "Иванов", "иванов", "محمد", "כהן",
                 "王小明", "田中", "김민준", "Հակոբյան", "გიორგი",
                 "José", "Łukasz", "Müller", "Νίκος-Μαρία"]
 

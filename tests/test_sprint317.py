@@ -29,10 +29,10 @@ class Sprint317Tests(unittest.TestCase):
   self.assertIn('$("settingsback").onclick = () => closeSettings(true, true);',JS)
   self.assertIn("closeSettings(false, true);",JS)
  def test_sample_preview_before_analysis(self):
-  self.assertLess(JS.index('await rphotoPreview(file, canvas.toDataURL'),JS.index('if (runAnalysis && $("runimage"))'))
+  self.assertLess(JS.index('await rphotoPreview(file, canvas.toDataURL'),JS.index("if (runAnalysis && runBtn)"))
  def test_version(self):
-  self.assertEqual(VERSION,"2.31.10"); self.assertIn("app.js?v=2.31.10",HTML)
-  self.assertIn("## 2.31.10",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+  self.assertEqual(VERSION,"2.31.13"); self.assertIn("app.js?v=2.31.13",HTML)
+  self.assertIn("## 2.31.13",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
   self.assertIn("## 2.31.6",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-  for lang in ("el","en"): self.assertIn("v2.31.10",str(guide.guide_view(lang)))
+  for lang in ("el","en"): self.assertIn("v2.31.13",str(guide.guide_view(lang)))
 if __name__=="__main__": unittest.main()

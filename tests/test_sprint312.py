@@ -1,4 +1,4 @@
-"""v2.31.10 ephemeral demo accounts + chips/export/redacted/pivot noise."""
+"""v2.31.13 ephemeral demo accounts + chips/export/redacted/pivot noise."""
 import json
 import os
 import tempfile
@@ -100,7 +100,7 @@ class DemoEphemeral(unittest.TestCase):
         for c in (a, self.client("demo-b")):
             self.assertEqual(c.get("/api/investigations").json(), [])
             self.assertEqual(c.get("/api/cases").json(), [])
-            self.assertEqual(c.get("/api/notifications").json(), [])
+            self.assertEqual(c.get("/api/notifications").json(), {"notifications": [], "unread": 0, "demo_ephemeral": True})
             self.assertEqual(c.get("/api/audit").json(), [])
             self.assertEqual(c.get("/api/search?q=demo").json()["total"], 0)
             dash = c.get("/api/dashboard").json()
@@ -363,14 +363,14 @@ class ChipsPanelRedactedNoise(unittest.TestCase):
         self.assertIn("δηλωμένος ιστότοπος", joined)
 
     def test_version_guide(self):
-        self.assertEqual(VERSION, "2.31.10")
+        self.assertEqual(VERSION, "2.31.13")
         for lang in ("el", "en"):
             text = str(guide.guide_view(lang))
-            self.assertIn("v2.31.10", text)
+            self.assertIn("v2.31.13", text)
             self.assertIn("ΚΑΘΑΡΙΣΜΟΣ DEMO", text)
-        self.assertIn("Version 2.31.10",
+        self.assertIn("Version 2.31.13",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.10",
+        self.assertIn("## 2.31.13",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

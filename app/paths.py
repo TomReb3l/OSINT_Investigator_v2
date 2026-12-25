@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-VERSION = "2.31.10"
+VERSION = "2.31.13"
 APP_NAME = "OSINT Investigator"
 
 

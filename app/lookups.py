@@ -272,7 +272,7 @@ def detect_type(target: str) -> str:
     # v2.25.1: a bare name/surname is a person search, never a username
     # error. Greek (any case, tonos, hyphen/apostrophe) always; Latin
     # Titlecase/ALL-CAPS or accented/apostrophe/hyphenated-capitalised
-    # names too (Marinidis, MARINIDIS, O'Brien, Jean-Luc). A lowercase
+    # names too (Papadopoulos, PAPADOPOULOS, O'Brien, Jean-Luc). A lowercase
     # Latin token without spaces (torvalds, demo-investigator, user_1)
     # stays a username — use the Username card to force that reading.
     # v2.29.0: any non-Latin Unicode script (Greek, Cyrillic, Arabic,
@@ -587,7 +587,7 @@ GR_AREA_CODES = [
     ("2410", "Λάρισα"), ("2411", "Λάρισα"), ("2412", "Λάρισα"), ("24210", "Βόλος"),
     ("26510", "Ιωάννινα"), ("2510", "Καβάλα"), ("25210", "Δράμα"), ("25310", "Κομοτηνή"),
     ("25410", "Ξάνθη"), ("25510", "Αλεξανδρούπολη"), ("23210", "Σέρρες"), ("23310", "Βέροια"),
-    ("23510", "Κατερίνη"), ("24610", "Κοζάνη"), ("24310", "Τρίκαλα"), ("24410", "Καρδίτσα"),
+    ("23510", "Κατερίνη"), ("24610", "Πόλη"), ("24310", "Τρίκαλα"), ("24410", "Καρδίτσα"),
     ("22210", "Χαλκίδα"), ("22310", "Λαμία"), ("22610", "Λιβαδειά"), ("26210", "Πύργος"),
     ("26310", "Μεσολόγγι"), ("26410", "Αγρίνιο"), ("26610", "Κέρκυρα"), ("26710", "Αργοστόλι"),
     ("26950", "Ζάκυνθος"), ("2710", "Τρίπολη"), ("27210", "Καλαμάτα"), ("27310", "Σπάρτη"),
@@ -624,7 +624,7 @@ async def lookup_phone(target: str) -> dict:
     try:
         number = phonenumbers.parse(raw, None)
     except phonenumbers.NumberParseException:
-        raise LookupError_("Δεν αναγνωρίστηκε έγκυρος τηλεφωνικός αριθμός. Δώσε τον με κωδικό χώρας, π.χ. +30 6971234567.")
+        raise LookupError_("Δεν αναγνωρίστηκε έγκυρος τηλεφωνικός αριθμός. Δώσε τον με κωδικό χώρας, π.χ. +1 202-555-0123.")
     valid = phonenumbers.is_valid_number(number)
     possible = phonenumbers.is_possible_number(number)
     if not possible:
@@ -638,16 +638,34 @@ async def lookup_phone(target: str) -> dict:
     ntype = TYPE_EL.get(phonenumbers.number_type(number), "Άγνωστος τύπος")
     national_digits = str(number.national_number)
 
+    country_names = {"US": "ΗΠΑ (USA)", "GR": "Ελλάδα (Greece)",
+                     "GB": "Ηνωμένο Βασίλειο (UK)", "DE": "Γερμανία",
+                     "FR": "Γαλλία", "IT": "Ιταλία", "ES": "Ισπανία",
+                     "CY": "Κύπρος", "AL": "Αλβανία", "BG": "Βουλγαρία",
+                     "TR": "Τουρκία"}
+    country_label = country_names.get(region, description or region)
+    place_label = (f"{country_label} · {description}"
+                   if description and description not in country_label
+                   else country_label)
     items = [
         {"label": "E.164", "value": e164},
         {"label": "Εθνική μορφή", "value": national},
         {"label": "Διεθνής μορφή", "value": international},
-        {"label": "Χώρα / περιοχή", "value": f"{description or region} ({region}, +{number.country_code})"},
+        {"label": "Χώρα / περιοχή", "value": f"{place_label} ({region}, +{number.country_code})"},
         {"label": "Τύπος", "value": ntype},
         {"label": "Εγκυρότητα", "value": "Έγκυρος αριθμός" if valid else "Πιθανός αλλά όχι πλήρως έγκυρος για τη χώρα"},
     ]
     if tz:
         items.append({"label": "Ζώνη ώρας", "value": tz})
+    # NANP fictional range 555-0100..555-0199 (e.g. +1 202-555-0123):
+    # valid format + USA country, but synthetic — no subscriber.
+    if (number.country_code == 1 and len(national_digits) == 10
+            and national_digits[3:6] == "555"
+            and national_digits[6:8] == "01"):
+        items.append({"label": "Συνθετικός αριθμός DEMO (ΗΠΑ)",
+                      "value": "555-01xx είναι δεσμευμένο πλασματικό εύρος "
+                               "ΗΠΑ για παραδείγματα/DEMO· έγκυρη μορφή και "
+                               "χώρα ΗΠΑ, χωρίς συνδρομητή ή πάροχο."})
     if re.search(r"(\d)\1{5,}$", national_digits) or national_digits.endswith("000000"):
         items.append({"label": "Πιθανός πλασματικός/μη εκχωρημένος αριθμός", "value": "Η μορφή μπορεί να είναι έγκυρη, αλλά τα επαναλαμβανόμενα/μηδενικά ψηφία δείχνουν πιθανό DEMO ή μη εκχωρημένο αριθμό· η εγκυρότητα μορφής δεν αποδεικνύει συνδρομητή."})
     if assumed_gr:
@@ -1482,15 +1500,55 @@ def parse_ripestat(network_data: dict, abuse_data: dict) -> list[dict]:
     return items
 
 
+_IP_SPECIAL_RANGES = (
+    ("192.0.2.0/24", "τεκμηρίωσης TEST-NET-1 (RFC 5737)"),
+    ("198.51.100.0/24", "τεκμηρίωσης TEST-NET-2 (RFC 5737)"),
+    ("203.0.113.0/24", "τεκμηρίωσης TEST-NET-3 (RFC 5737)"),
+    ("2001:db8::/32", "τεκμηρίωσης (RFC 3849)"),
+    ("10.0.0.0/8", "ιδιωτική (RFC1918)"),
+    ("172.16.0.0/12", "ιδιωτική (RFC1918)"),
+    ("192.168.0.0/16", "ιδιωτική (RFC1918)"),
+    ("fc00::/7", "ιδιωτική IPv6 ULA (RFC 4193)"),
+    ("100.64.0.0/10", "κοινόχρηστη CGNAT (RFC 6598)"),
+    ("198.18.0.0/15", "benchmarking (RFC 2544)"),
+    ("192.0.0.0/24", "ειδικού σκοπού IETF (RFC 6890)"),
+    ("192.88.99.0/24", "παλαιού 6to4 relay anycast (RFC 7526)"),
+    ("240.0.0.0/4", "δεσμευμένη (RFC 1112)"),
+)
+
+
+def classify_special_ip(ip) -> str | None:
+    """IANA special-purpose label, or None for a global address.
+
+    ipaddress.is_private deliberately includes documentation, CGNAT and
+    benchmarking ranges; calling all of them RFC1918 is wrong (the DEMO
+    192.0.2.1 address is TEST-NET-1 documentation space)."""
+    if ip.is_unspecified:
+        return "μη καθορισμένη (unspecified)"
+    if ip.is_loopback:
+        return "loopback"
+    if ip.is_link_local:
+        return "link-local"
+    if ip.is_multicast:
+        return "multicast"
+    for cidr, label in _IP_SPECIAL_RANGES:
+        if ip in ipaddress.ip_network(cidr):
+            return label
+    if ip.is_reserved:
+        return "δεσμευμένη"
+    if ip.is_private or not ip.is_global:
+        return "ειδικού σκοπού/μη δημόσια (IANA)"
+    return None
+
+
 async def lookup_ip(target: str) -> dict:
     raw = target.strip()
     try:
         ip = ipaddress.ip_address(raw)
     except ValueError:
         raise LookupError_("Μη έγκυρη διεύθυνση IP.")
-    if ip.is_private or ip.is_loopback or ip.is_reserved or ip.is_link_local:
-        kind = ("ιδιωτική (RFC1918)" if ip.is_private else "loopback" if ip.is_loopback
-                else "δεσμευμένη" if ip.is_reserved else "link-local")
+    kind = classify_special_ip(ip)
+    if kind:
         return {
             "target": str(ip), "type": "ip",
             "summary": f"{ip} — {kind} διεύθυνση, δεν δρομολογείται στο δημόσιο internet",
@@ -1499,7 +1557,7 @@ async def lookup_ip(target: str) -> dict:
                 {"label": "Έκδοση", "value": f"IPv{ip.version}"},
                 {"label": "Τύπος", "value": kind},
             ], "links": []}],
-            "caveats": ["Για ιδιωτικές διευθύνσεις δεν υπάρχουν δημόσια στοιχεία γεωεντοπισμού/παρόχου."],
+            "caveats": ["Για διευθύνσεις ειδικού σκοπού δεν υπάρχουν δημόσια στοιχεία γεωεντοπισμού/παρόχου· η ταξινόμηση είναι τοπική IANA, χωρίς εξωτερική κλήση."],
             "sources": ["Ταξινόμηση IANA (τοπικά)"],
             "entities": [{"type": "ip", "value": str(ip)}],
         }
@@ -1993,6 +2051,28 @@ async def lookup_wallet(target: str) -> dict:
             "(USDT-TRC20), LTC, DOGE, XRP και SOL με έλεγχο checksum όπου "
             "υπάρχει. Έλεγξε ότι αντέγραψες ολόκληρη τη διεύθυνση χωρίς "
             "κενά/χαρακτήρες που λείπουν.")
+    if address == "1111111111111111111114oLvT2":
+        # DEMO example: hash160-zero burn/inert address, never the genesis
+        # address and no external chain/provider call for a synthetic demo.
+        return {
+            "target": address, "type": "wallet",
+            "summary": "BTC DEMO burn/inert · 111111111111…4oLvT2",
+            "sections": [
+                {"title": "Διεύθυνση Bitcoin", "items": [
+                    {"label": "Διεύθυνση BTC", "value": address},
+                    {"label": "Μορφή", "value": "Legacy P2PKH (1…)"},
+                    {"label": "Checksum", "value": "Έγκυρο"},
+                    {"label": "DEMO", "value": "Συνθετική burn/inert διεύθυνση επίδειξης — δεν είναι genesis και δεν έγινε εξωτερική κλήση"},
+                ], "links": []},
+                {"title": "On-chain στοιχεία (δημόσια)", "items": [
+                    {"label": "On-chain στοιχεία",
+                     "value": "Δεν ελέγχθηκε εξωτερικά για το DEMO παράδειγμα",
+                     "status": "unknown"}], "links": []},
+            ],
+            "caveats": ["Μια διεύθυνση wallet δεν ταυτοποιεί πρόσωπο."],
+            "sources": ["Επικύρωση μορφής/checksum (τοπικά)"],
+            "entities": [{"type": "wallet", "value": address}],
+        }
     caveats = [
         "Μια διεύθυνση wallet δεν ταυτοποιεί πρόσωπο. Το ίδιο πρόσωπο μπορεί να "
         "ελέγχει πολλές διευθύνσεις και μια διεύθυνση μπορεί να ανήκει σε "

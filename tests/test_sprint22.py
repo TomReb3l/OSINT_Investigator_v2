@@ -100,7 +100,7 @@ class TestGuideAndVersion(unittest.TestCase):
     def test_guide_section_parity(self):
         from app import guide
         el, en = guide.guide_view("el"), guide.guide_view("en")
-        self.assertEqual(len(el["sections"]), 35)  # +demo-ephemeral v2.31.10
+        self.assertEqual(len(el["sections"]), 35)  # +demo-ephemeral v2.31.13
         self.assertIn("search-cards", [s["id"] for s in el["sections"]])
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
@@ -110,22 +110,22 @@ class TestGuideAndVersion(unittest.TestCase):
 
     def test_version_docs(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.10")
-        self.assertIn("Version 2.31.10",
+        self.assertEqual(VERSION, "2.31.13")
+        self.assertIn("Version 2.31.13",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.10",
+        self.assertIn("## 2.31.13",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github" / "workflows" / "build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.10-windows.zip", wf)
-        self.assertIn('"version":"2.31.10"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.13-windows.zip", wf)
+        self.assertIn('"version":"2.31.13"', wf)
 
     def test_presentation_guide(self):
         guide_path = ROOT.parent / "osint-epe-pack" / "PRESENTATION_GUIDE_EL.md"
         if not guide_path.exists():
             self.skipTest("presentation guide is a separate deliverable")
         text = guide_path.read_text(encoding="utf-8")
-        for needle in ("+1 555 010 1234", "demo@example.com",
+        for needle in ("+1 202-555-0123", "demo@example.com",
                        "example.com", "foritotita", "carrier",
                        "wallet", "username", "DEMO"):
             self.assertIn(needle, text)

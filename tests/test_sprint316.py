@@ -34,7 +34,7 @@ class Sprint316MinorUiTests(unittest.TestCase):
 
     def test_no_duplicate_demo_banners(self):
         # One global banner; local notes are short and section-specific.
-        self.assertEqual(JS.count('t("demo_ephemeral_banner")'), 2)  # set + restore after Settings
+        self.assertEqual(JS.count('t("demo_ephemeral_banner")'), 1)  # one renderDemoBanner() source
         for key in ("demo_social_note", "demo_darkweb_note", "demo_quick_note", "demo_result_banner"):
             self.assertIn(key, JS)
         self.assertNotIn("demo-api-banner", JS)
@@ -48,16 +48,16 @@ class Sprint316MinorUiTests(unittest.TestCase):
         self.assertIn('sb.textContent = t("social_run")', JS)
 
     def test_version_guide_changelog(self):
-        self.assertEqual(VERSION, "2.31.10")
-        self.assertIn("v2.31.10", HTML)
-        self.assertIn("styles.css?v=2.31.10", HTML)
-        self.assertIn("app.js?v=2.31.10", HTML)
-        self.assertIn("Version 2.31.10", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.10", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "2.31.13")
+        self.assertIn("v2.31.13", HTML)
+        self.assertIn("styles.css?v=2.31.13", HTML)
+        self.assertIn("app.js?v=2.31.13", HTML)
+        self.assertIn("Version 2.31.13", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.13", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.10-windows.zip", wf)
+        self.assertIn("OSINT-Investigator-v2.31.13-windows.zip", wf)
         for lang in ("el", "en"):
-            self.assertIn("v2.31.10", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.13", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

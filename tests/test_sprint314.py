@@ -1,4 +1,4 @@
-"""v2.31.10 full DEMO fixes."""
+"""v2.31.13 full DEMO fixes."""
 import asyncio
 import os
 import tempfile
@@ -40,15 +40,15 @@ class Sprint314(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text); return c
 
     def test_version_visible_header_footer_guide(self):
-        self.assertEqual(VERSION, "2.31.10")
+        self.assertEqual(VERSION, "2.31.13")
         self.assertIn('id="appversion"', HTML)
         self.assertIn('id="footerversion"', HTML)
-        self.assertIn("v2.31.10", HTML)
+        self.assertIn("v2.31.13", HTML)
         self.assertIn('$("appversion").textContent = "v" + me.version', JS)
         for lang in ("el", "en"):
             view = guide.guide_view(lang)
-            self.assertEqual(view["version"], "2.31.10")
-            self.assertIn("v2.31.10", str(view))
+            self.assertEqual(view["version"], "2.31.13")
+            self.assertIn("v2.31.13", str(view))
 
     def test_demo_api_locked_actions_403_normal_ok(self):
         demo = self.client("demo314", "demo-password-123")
@@ -76,9 +76,9 @@ class Sprint314(unittest.TestCase):
 
     def test_demo_ui_restrictions_and_copy(self):
         self.assertIn("applyDemoRestrictions", JS)
-        for token in ['"quickcasebtn"', '"exportzip"', 'data-view-btn="recent"',
+        for token in ['"quickcasebtn"', '"exportzip"', "demo_recent_empty", "demo_activity_empty",
                       "demo_no_case", "loadRecent() {\n  const box",
-                      "if (isDemoUser()) { if (box)"]:
+                      "if (isDemoUser()) {"]:
             self.assertIn(token, JS)
         # demo banner is the copy shown instead of saved/Recent promises
         self.assertIn('sn.textContent = t("demo_social_note")', JS)

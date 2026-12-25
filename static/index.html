@@ -14,15 +14,15 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <title>OSINT Investigator — Εργαλείο Ερευνών</title>
-<link rel="stylesheet" href="/static/styles.css?v=2.31.10">
+<link rel="stylesheet" href="/static/styles.css?v=2.31.13">
 </head>
 <body>
 <header>
   <div class="brand">
-    <img class="brand-logo" src="/static/logo-argos-128.png" srcset="/static/logo-argos-64.png 64w, /static/logo-argos-128.png 128w, /static/logo-argos-256.png 256w" sizes="44px" width="44" height="44" alt="Σήμα Argos Panoptes — OSINT Investigator">
+    <img class="brand-logo" src="/static/logo-osint-128.png" srcset="/static/logo-osint-64.png 64w, /static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="44px" width="44" height="44" alt="Σήμα OSINT Investigator">
     <div class="brand-text">
     <h1>OSINT Investigator</h1>
-    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" title="Έκδοση εφαρμογής">v2.31.10</span></p>
+    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" title="Έκδοση εφαρμογής">v2.31.13</span></p>
     </div>
   </div>
   <div class="header-controls">
@@ -46,7 +46,7 @@
 <div id="banner" class="banner hidden"></div>
 
 <div id="authview" class="card hidden">
-  <img class="auth-logo" src="/static/logo-argos-256.png" srcset="/static/logo-argos-128.png 128w, /static/logo-argos-256.png 256w" sizes="112px" width="112" height="112" alt="Σήμα Argos Panoptes — OSINT Investigator">
+  <img class="auth-logo" src="/static/logo-osint-256.png" srcset="/static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="112px" width="112" height="112" alt="Σήμα OSINT Investigator">
   <h2 id="authtitle" data-i18n="auth_login">Σύνδεση</h2>
   <p id="authnote" class="muted"></p>
   <label><span data-i18n="auth_username">Όνομα χρήστη</span> <input id="authuser" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next"></label>
@@ -256,15 +256,15 @@
       </div>
       <div class="row examples">
         <span class="muted" data-i18n="examples_label">Παραδείγματα:</span>
-        <button data-example="6900000000">6900000000 (DEMO)</button>
-        <button data-example="support@github.com">support@github.com</button>
-        <button data-example="wikipedia.org">wikipedia.org</button>
-        <button data-example="8.8.8.8">8.8.8.8</button>
-        <button data-example="torvalds">torvalds</button>
+        <button data-example="+1 202-555-0123">+1 202-555-0123 (DEMO)</button>
+        <button data-example="demo@example.com">demo@example.com</button>
+        <button data-example="example.com">example.com</button>
+        <button data-example="192.0.2.1">192.0.2.1 (TEST-NET)</button>
+        <button data-example="demo.user.example">demo.user.example</button>
         <button data-example="https://example.com/">https://example.com/</button>
         <button data-example="GR1601101250000000012300695">GR16 0110… (IBAN)</button>
-        <button data-example="ΕΘΝΙΚΗ ΤΡΑΠΕΖΑ">ΕΘΝΙΚΗ ΤΡΑΠΕΖΑ (εταιρεία)</button>
-        <button data-example="ΙΥΑ-1234">ΙΥΑ-1234 (πινακίδα)</button>
+        <button data-example="ΕΤΑΙΡΕΙΑ ΔΕΙΓΜΑ">ΕΤΑΙΡΕΙΑ ΔΕΙΓΜΑ</button>
+        <button data-example="ΑΒΓ-1234">ΑΒΓ-1234 (πινακίδα)</button>
         <button data-example="EL000000000">EL000000000 (DEMO ΑΦΜ/VAT)</button>
       </div></details>
       <div class="row case-row">
@@ -583,7 +583,7 @@
     <section class="card tabpane hidden" id="tab-bulk">
       <h3 class="demo-hide" data-i18n="bulk_title">Μαζική εισαγωγή στόχων</h3>
       <p class="muted demo-hide"><span data-i18n="bulk_intro_before">Ένας στόχος ανά γραμμή (έως 50), προαιρετικά</span> <code data-i18n="bulk_code">στόχος,τύπος</code><span data-i18n="bulk_intro_after">. Οι έρευνες τρέχουν διαδοχικά και συνδέονται με την επιλεγμένη υπόθεση.</span></p>
-      <textarea class="demo-hide" id="bulktext" rows="6" style="width:100%" placeholder="6900000000&#10;example.com,domain&#10;8.8.8.8,ip&#10;https://example.com/,url"></textarea>
+      <textarea class="demo-hide" id="bulktext" rows="6" style="width:100%" placeholder="+1 202-555-0123&#10;example.com,domain&#10;192.0.2.1,ip&#10;https://example.com/,url"></textarea>
       <div class="row demo-hide">
         <label><span data-i18n="profile_label">Προφίλ σάρωσης</span>
           <select id="bulk_profile">
@@ -848,7 +848,7 @@
 
 <div id="welcomepanel" class="overlay hidden" role="dialog" aria-modal="true">
   <div class="overlay-card welcome-card">
-    <img class="welcome-logo" src="/static/logo-argos-256.png" srcset="/static/logo-argos-128.png 128w, /static/logo-argos-256.png 256w" sizes="96px" width="96" height="96" alt="Σήμα Argos Panoptes — OSINT Investigator">
+    <img class="welcome-logo" src="/static/logo-osint-256.png" srcset="/static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="96px" width="96" height="96" alt="Σήμα OSINT Investigator">
     <h2 data-i18n="welcome_title">Καλώς ήρθες στο OSINT Investigator</h2>
     <p data-i18n="welcome_body">Πριν ξεκινήσεις, διάβασε τον οδηγό χρήσης: τι κάνει το εργαλείο, βαθμοί βεβαιότητας, προφίλ σάρωσης, γράφημα/συσχετίσεις, monitoring, εξωτερικά API και όρια νομιμότητας. Ο οδηγός είναι πάντα διαθέσιμος από το κουμπί «Οδηγίες» πάνω.</p>
     <div class="row welcome-actions">
@@ -862,7 +862,7 @@
 <div id="guidepanel" class="overlay hidden" role="dialog" aria-modal="true">
   <div class="overlay-card guide-card">
     <div class="overlay-head guide-head">
-      <img class="guide-logo" src="/static/logo-argos-128.png" width="40" height="40" alt="Σήμα Argos Panoptes — OSINT Investigator">
+      <img class="guide-logo" src="/static/logo-osint-128.png" width="40" height="40" alt="Σήμα OSINT Investigator">
       <h2 id="guidetitle" data-i18n="guide_title">Οδηγός χρήσης</h2>
       <span id="guideversion" class="badge"></span>
       <input id="guidesearch" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="guide_search_ph" placeholder="Αναζήτηση στον οδηγό…">
@@ -902,7 +902,7 @@
   </div>
 </div>
 
-<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v2.31.10</span></footer>
-<script src="/static/app.js?v=2.31.10"></script>
+<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v2.31.13</span></footer>
+<script src="/static/app.js?v=2.31.13"></script>
 </body>
 </html>

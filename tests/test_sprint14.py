@@ -263,7 +263,7 @@ class BackupFlow(Base):
         r = c.get("/api/admin/integrity")
         self.assertEqual(r.status_code, 200)
         body = r.json()
-        self.assertEqual(body["version"], "2.31.10")
+        self.assertEqual(body["version"], "2.31.13")
         names = [x["name_en"] for x in body["checks"]]
         self.assertIn("Database integrity (SQLite)", names)
         self.assertIn("Investigation hashes (SHA-256)", names)
@@ -313,7 +313,7 @@ class Hardening(Base):
     def test_guide_parity_and_version(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "2.31.10")
+        self.assertEqual(el["version"], "2.31.13")
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
         self.assertIn("security-2fa-backup",

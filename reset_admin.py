@@ -5,10 +5,10 @@ Usage:
     python reset_admin.py <username> [--lang el|en]
 
 In Docker:
-    docker compose exec osint-investigator python reset_admin.py reb3ladmin
+    docker compose exec osint-investigator python reset_admin.py adminuser
 
 Locally, point DATA_DIR at the app's data directory first:
-    DATA_DIR=/path/to/data python reset_admin.py reb3ladmin
+    DATA_DIR=/path/to/data python reset_admin.py adminuser
 
 The new password is read with getpass (never echoed, never logged, never
 stored in plain text): it is hashed with the app's PBKDF2 routine, all
@@ -90,7 +90,7 @@ def reset_password(username: str, password: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Reset an OSINT Investigator user password (server shell).")
-    parser.add_argument("username", help="username to reset, e.g. reb3ladmin")
+    parser.add_argument("username", help="username to reset, e.g. adminuser")
     parser.add_argument("--lang", choices=("el", "en"), default="el")
     args = parser.parse_args(argv)
     msg = MESSAGES[args.lang]

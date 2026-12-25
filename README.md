@@ -1,8 +1,8 @@
 # OSINT Investigator
 
-<p align="center"><img src="static/logo-argos-256.png" alt="Argos Panoptes — OSINT Investigator emblem" width="180"></p>
+<p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator emblem" width="180"></p>
 
-**Version 2.31.10** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 2.31.13** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -29,31 +29,7 @@ for a case file.
 
 ## Screenshots
 
-DEMO screenshots (dashboard, case summary, guidance, graph, map, timeline,
-capability meter, in-app guide, mobile views) are distributed with the
-submission pack; all use the built-in DEMO training case — fictitious data
-only (example.com, +1 555 number, "Demo Person"). English interface shown;
-Greek is the default and fully equivalent.
-
-- **Dashboard — one paste-anything bar, case list, research-capability meter.**
-
-- **Case summary — DEMO training case, progress and guidance.**
-
-- **Next steps — offline rule-based guidance, no AI.**
-
-- **Entity graph — transforms and bridge entities.**
-
-- **Case map — offline grid by default, OSM tiles optional.**
-
-- **Visual timeline — investigations and manual events.**
-
-- **Research capability — 100% reachable without paid keys.**
-
-- **In-app guide — bilingual, first steps start with 2FA.**
-
-- **Mobile-first — bottom navigation, large touch targets.**
-
-- **Mobile — case list and DEMO training case.**
+Screenshots use the built-in DEMO training case with fictitious data only.
 
 ## Features
 
@@ -207,9 +183,9 @@ Download the archive for your operating system from the project's Releases
 
 | OS | Archive | Run |
 |---|---|---|
-| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.31.10-windows.zip` | `OSINT-Investigator.exe` |
-| macOS | `OSINT-Investigator-v2.31.10-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
-| Linux (64-bit) | `OSINT-Investigator-v2.31.10-linux.tar.gz` | `./OSINT-Investigator` |
+| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.31.13-windows.zip` | `OSINT-Investigator.exe` |
+| macOS | `OSINT-Investigator-v2.31.13-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
+| Linux (64-bit) | `OSINT-Investigator-v2.31.13-linux.tar.gz` | `./OSINT-Investigator` |
 
 The macOS build is produced on the GitHub Actions `macos-latest` runner;
 check the release notes for the exact architecture of a given build.
@@ -367,7 +343,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v2.31.10 suite contains **514 tests** (with the monitoring scheduler
+The v2.31.13 suite contains **530 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 

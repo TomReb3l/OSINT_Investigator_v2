@@ -1,4 +1,4 @@
-"""v2.31.10 Argos emblem tests."""
+"""v2.31.13 neutral icon tests."""
 import unittest
 from pathlib import Path
 
@@ -12,19 +12,19 @@ HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 CSS = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
 
 
-class ArgosEmblemTests(unittest.TestCase):
+class NeutralIconTests(unittest.TestCase):
     def test_original_preserved(self):
-        p = ROOT / "assets" / "argos-emblem-original.png"
+        p = ROOT / "assets" / "neutral-icon-original.png"
         if not p.exists():
             self.skipTest("binary emblem original omitted from text-only repo; "
                           "manual binary package provides it")
         with Image.open(p) as im:
-            self.assertEqual(im.size, (1254, 1254))
+            self.assertEqual(im.size, (512, 512))
 
     def test_web_derivatives_sizes_and_transparency(self):
         expected = {
-            "logo-argos-512.png": 512, "logo-argos-256.png": 256,
-            "logo-argos-128.png": 128, "logo-argos-64.png": 64,
+            "logo-osint-512.png": 512, "logo-osint-256.png": 256,
+            "logo-osint-128.png": 128, "logo-osint-64.png": 64,
             "favicon-32.png": 32, "favicon-16.png": 16,
             "icon-192.png": 192, "icon-512.png": 512,
             "icon-maskable-512.png": 512, "apple-touch-icon.png": 180,
@@ -35,14 +35,14 @@ class ArgosEmblemTests(unittest.TestCase):
             self.assertLess(p.stat().st_size, 150_000, name)
             with Image.open(p) as im:
                 self.assertEqual(im.size, (size, size), name)
-        with Image.open(ROOT / "static" / "logo-argos-256.png") as im:
+        with Image.open(ROOT / "static" / "logo-osint-256.png") as im:
             self.assertEqual(im.convert("RGBA").getpixel((0, 0))[3], 0)
 
     def test_logo_in_header_login_welcome_guide_favicon(self):
         for cls in ("brand-logo", "auth-logo", "welcome-logo", "guide-logo"):
             self.assertIn(cls, HTML)
             self.assertIn("." + cls, CSS)
-        self.assertGreaterEqual(HTML.count("Argos Panoptes"), 4)
+        self.assertGreaterEqual(HTML.count("OSINT Investigator"), 4)
         self.assertIn("/static/favicon-32.png", HTML)
         self.assertIn("/static/favicon-16.png", HTML)
         self.assertIn("srcset=", HTML)
@@ -53,20 +53,20 @@ class ArgosEmblemTests(unittest.TestCase):
                 "legal_basis": "", "description": ""}
         html = reports.report_html(case, [], [], [], [], lang="el")
         self.assertIn("data:image/png;base64,", html)
-        self.assertIn("Argos Panoptes", html)
+        self.assertIn("OSINT Investigator", html)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("static/logo-argos-256.png", readme)
-        self.assertIn("Argos Panoptes", readme)
+        self.assertIn("static/logo-osint-256.png", readme)
+        self.assertIn("OSINT Investigator", readme)
 
     def test_version_and_whats_new(self):
-        self.assertEqual(VERSION, "2.31.10")
-        self.assertIn("/static/app.js?v=2.31.10", HTML)
-        self.assertIn("/static/styles.css?v=2.31.10", HTML)
-        self.assertIn("v2.31.10", str(guide.guide_view("el")))
-        self.assertIn("v2.31.10", str(guide.guide_view("en")))
-        self.assertIn("Version 2.31.10",
+        self.assertEqual(VERSION, "2.31.13")
+        self.assertIn("/static/app.js?v=2.31.13", HTML)
+        self.assertIn("/static/styles.css?v=2.31.13", HTML)
+        self.assertIn("v2.31.13", str(guide.guide_view("el")))
+        self.assertIn("v2.31.13", str(guide.guide_view("en")))
+        self.assertIn("Version 2.31.13",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.10",
+        self.assertIn("## 2.31.13",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

@@ -28,6 +28,9 @@ def draw_icon(size: int, maskable: bool = False) -> Image.Image:
     radius = 0 if maskable else int(s * 0.19)
     d.rounded_rectangle([pad, pad, s - pad, s - pad], radius=radius,
                         fill=PANEL, outline=BORDER, width=max(2, s // 128))
+    # Shield outline behind the magnifier.
+    shield=[(s*.50,s*.10),(s*.82,s*.22),(s*.82,s*.55),(s*.50,s*.90),(s*.18,s*.55),(s*.18,s*.22)]
+    d.polygon(shield, outline=RING, width=max(3,s//90))
     # Magnifier: ring + core, handle to lower right.
     cx, cy = s * 0.44, s * 0.44
     r_out, r_in, r_core = s * 0.255, s * 0.185, s * 0.145
@@ -42,60 +45,24 @@ def draw_icon(size: int, maskable: bool = False) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
 
 
-def emblem_icon(size: int, maskable: bool = False):
-    """Argos emblem icon from bundled original/512 logo, if present."""
-    for candidate in (ROOT / "assets" / "argos-emblem-original.png",
-                      STATIC / "logo-argos-512.png"):
-        if candidate.exists():
-            src = Image.open(candidate).convert("RGBA")
-            side = min(src.size)
-            src = src.crop(((src.width-side)//2, (src.height-side)//2,
-                            (src.width+side)//2, (src.height+side)//2))
-            if maskable:
-                canvas = Image.new("RGBA", (size, size), BG + (255,))
-                inner = int(size * 0.82)
-                canvas.alpha_composite(src.resize((inner, inner), Image.LANCZOS),
-                                       ((size-inner)//2, (size-inner)//2))
-                return canvas.convert("RGB")
-            icon = src.resize((size, size), Image.LANCZOS)
-            mask = Image.new("L", (size, size), 0)
-            ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
-            icon.putalpha(mask)
-            return icon
-    return None
-
-
 def main() -> None:
     STATIC.mkdir(parents=True, exist_ok=True)
     targets = [("icon-192.png", 192, False),
                ("icon-512.png", 512, False),
                ("icon-maskable-512.png", 512, True),
                ("apple-touch-icon.png", 180, True),
-               ("logo-argos-512.png", 512, False),
-               ("logo-argos-256.png", 256, False),
-               ("logo-argos-128.png", 128, False),
-               ("logo-argos-64.png", 64, False),
+               ("logo-osint-512.png", 512, False),
+               ("logo-osint-256.png", 256, False),
+               ("logo-osint-128.png", 128, False),
+               ("logo-osint-64.png", 64, False),
                ("favicon-32.png", 32, False),
                ("favicon-16.png", 16, False)]
     for name, size, maskable in targets:
-        existing = STATIC / name
-        if existing.exists() and existing.stat().st_size < 150_000:
-            try:
-                with Image.open(existing) as im:
-                    if im.size == (size, size):
-                        print("keep", existing)
-                        continue
-            except Exception:
-                pass
-        icon = emblem_icon(size, maskable)
-        if icon is None:
-            icon = draw_icon(size, maskable).convert("RGBA")
-            if not maskable:
-                # Transparent corners for logo/favicon derivatives when the
-                # binary Argos original is absent from a text-only checkout.
-                mask = Image.new("L", (size, size), 0)
-                ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
-                icon.putalpha(mask)
+        icon = draw_icon(size, maskable).convert("RGBA")
+        if not maskable:
+            mask = Image.new("L", (size, size), 0)
+            ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
+            icon.putalpha(mask)
         out = STATIC / name
         icon.save(out, optimize=True)
         if out.stat().st_size >= 150_000:

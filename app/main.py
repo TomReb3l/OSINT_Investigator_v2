@@ -1902,7 +1902,7 @@ def guide_seen(request: Request):
 def notifications_list(request: Request, limit: int = 100):
     user = require_user(request)
     if is_demo_user(user):
-        return []
+        return {"notifications": [], "unread": 0, "demo_ephemeral": True}
     return monitoring.list_notifications(user["username"], limit, user=user)
 
 

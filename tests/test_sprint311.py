@@ -1,4 +1,4 @@
-"""v2.31.10 remaining DEMO fixes + export audit (DEMO data only)."""
+"""v2.31.13 remaining DEMO fixes + export audit (DEMO data only)."""
 import asyncio
 import hashlib
 import io
@@ -50,7 +50,7 @@ class RemainingFixes(unittest.TestCase):
         self.assertIn('fetch("/api/file"', JS)
         self.assertIn('new File(', JS)
         self.assertIn("osint-demo.txt", JS)
-        self.assertIn("6900000000", HTML)
+        self.assertIn("+1 202-555-0123", HTML)
         self.assertNotIn('data-example="6971234567"', HTML)
 
     def test_counters_pivots_otx_noise(self):
@@ -167,9 +167,9 @@ class ExportAudit(unittest.TestCase):
         self.assertEqual(r.json()["type"], "file")
 
     def test_version_whats_new(self):
-        self.assertEqual(VERSION, "2.31.10")
+        self.assertEqual(VERSION, "2.31.13")
         for lang in ("el", "en"):
-            self.assertIn("v2.31.10", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.13", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

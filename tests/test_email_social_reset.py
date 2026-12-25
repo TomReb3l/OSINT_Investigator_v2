@@ -52,7 +52,7 @@ class GravatarSocialTests(unittest.TestCase):
         li_item = next(i for i in items if "LinkedIn" in i["label"])
         self.assertEqual(li_item["status"], "possible")
         self.assertIn({"type": "username", "value": "beaulebens"}, entities)
-        # v2.31.10: profile-link domain kept for display, never a pivot
+        # v2.31.13: profile-link domain kept for display, never a pivot
         blog = next(e for e in entities if e.get("value") == "beau.blog")
         self.assertEqual(blog["type"], "domain")
         self.assertIs(blog["pivot"], False)
@@ -138,20 +138,20 @@ class ResetAdminTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             with mock.patch.dict(os.environ, {"DATA_DIR": tmp}):
                 db.init_db()
-                user = auth.create_user("reb3ladmin", "old-password-1",
+                user = auth.create_user("adminuser", "old-password-1",
                                         "admin")
                 token = auth.create_session(user["id"])
                 self.assertIsNotNone(auth.user_for_token(token))
-                cut = reset_admin.reset_password("reb3ladmin",
+                cut = reset_admin.reset_password("adminuser",
                                                  "new-password-2")
                 self.assertEqual(cut, 1)
                 self.assertIsNone(auth.user_for_token(token))
-                self.assertIsNone(auth.authenticate("reb3ladmin",
+                self.assertIsNone(auth.authenticate("adminuser",
                                                     "old-password-1"))
-                self.assertIsNotNone(auth.authenticate("reb3ladmin",
+                self.assertIsNotNone(auth.authenticate("adminuser",
                                                        "new-password-2"))
                 users = reset_admin.list_users()
-                self.assertEqual(users[0]["username"], "reb3ladmin")
+                self.assertEqual(users[0]["username"], "adminuser")
                 self.assertEqual(users[0]["role"], "admin")
                 with db.connect() as conn:
                     rows = conn.execute(
@@ -163,7 +163,7 @@ class ResetAdminTests(unittest.TestCase):
                 with self.assertRaises(LookupError):
                     reset_admin.reset_password("nobody", "long-enough-1")
                 with self.assertRaises(ValueError):
-                    reset_admin.reset_password("reb3ladmin", "short")
+                    reset_admin.reset_password("adminuser", "short")
 
 
 if __name__ == "__main__":

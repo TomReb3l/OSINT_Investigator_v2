@@ -145,6 +145,11 @@ const I18N = {
     demo_darkweb_note: "🧪 DEMO: αναφορές μόνο σε αυτή την οθόνη· Ahmia/Intelligence X/ransomware.live μόνο χειροκίνητοι σύνδεσμοι.",
     demo_quick_note: "🧪 DEMO εφήμερο: τίποτα δεν αποθηκεύεται.",
     demo_result_banner: "🧪 DEMO εφήμερο αποτέλεσμα — εξήγαγέ το τώρα αν το χρειάζεσαι.",
+    demo_recent_empty: "🧪 DEMO εφήμερο: τα Πρόσφατα είναι κενά επίτηδες — καμία έρευνα δεν αποθηκεύεται ή φαίνεται σε άλλον δοκιμαστή.",
+    demo_activity_empty: "🧪 DEMO εφήμερο: η Δραστηριότητα είναι κενή επίτηδες — καμία έρευνα δεν αποθηκεύεται ή φαίνεται σε άλλον δοκιμαστή.",
+    cap_loading: "⏳ Φόρτωση ερευνητικής ικανότητας…",
+    modules_loading: "⏳ Φόρτωση modules & API keys…",
+    rphoto_sample_ready: "DEMO δείγμα έτοιμο — ανάλυση εικόνας ενεργή.",
     demo_capture_locked: "🔒 DEMO εφήμερο: η καταγραφή web αποδεικτικού είναι κλειδωμένη — δεν δημιουργείται evidence/υπόθεση.",
     demo_api_banner: "🧪 DEMO εφήμερο: τα προσωπικά API keys είναι κλειδωμένα και δεν αποθηκεύονται. Οι έρευνες χρησιμοποιούν μόνο τυχόν κεντρικά keys του admin· καμία τιμή key δεν εμφανίζεται.",
     demo_settings_intro: "Κατάσταση πηγών μόνο για ανάγνωση σε DEMO. Modules/κεντρικά keys αλλάζει μόνο ο admin· προσωπικά keys δεν αποθηκεύονται σε κοινό test λογαριασμό.",
@@ -1034,7 +1039,7 @@ const I18N = {
     flow_bing_desc: "Άλλες δημόσιες αναφορές που ίσως δεν δείχνει η Google",
     flow_ddg_desc: "Αναζήτηση χωρίς προφίλ Google",
     flow_yandex_desc: "Επιπλέον διεθνείς/ανατολικοευρωπαϊκές αναφορές",
-    flow_narrow_ph: "Στένεμα: πόλη ή επάγγελμα (π.χ. Κοζάνη αστυνομία)",
+    flow_narrow_ph: "Στένεμα: πόλη ή επάγγελμα (π.χ. Πόλη | επάγγελμα)",
     flow_narrow_note: "Γράψε και οι σύνδεσμοι μηχανών στενεύουν αμέσως.",
     flow_namesake_warn: "Συνωνυμία: ίδιο όνομα ≠ ίδιο πρόσωπο. Επιβεβαίωσε με πόλη/επάγγελμα/φωτογραφία πριν συμπεράνεις.",
     tool_truecaller_desc: "Κοινότητα Truecaller: spam/αναφορές. Χειροκίνητα, συχνά με σύνδεση· κανένα εύρημα δεν έρχεται αυτόματα εδώ.",
@@ -1097,7 +1102,7 @@ const I18N = {
     card_phone_sources: "Τοπικός έλεγχος, AbstractAPI/IPQualityScore (bonus κλειδιά), Google/Bing/DuckDuckGo/Yandex, Truecaller/tellows/Sync.me/Hiya χειροκίνητα, foritotita.gr για Ελλάδα.",
     card_phone_limits: "Ο πάροχος της πηγής ΔΕΝ εγγυάται τρέχοντα πάροχο/φορητότητα. Για Ελλάδα επιβεβαίωση μόνο foritotita.gr. Δεν δίνει όνομα κατόχου.",
     card_phone_next: "1) Πάτα Έρευνα και διάβασε «1. Τι βρήκαμε». 2) Πάτα Google/Bing/DuckDuckGo στο «2. Ψάξε κι αλλού». 3) Έλεγξε Truecaller/foritotita στο «3. Εργαλεία», μετά ακολούθησε το «4. Τι να κάνεις τώρα».",
-    card_phone_ph: "π.χ. 6971234567 ή +30 6971234567",
+    card_phone_ph: "π.χ. +1 202-555-0123 (συνθετικό DEMO)",
     card_email_title: "✉️ Email",
     card_email_what: "Διεύθυνση email ολόκληρη.",
     card_email_find: "Εγκυρότητα/domain, MX, Gravatar/GitHub/Keybase δημόσια προφίλ, παραλλαγές Gmail, dorks, αναφορές διαρροών μόνο ονόματα/ημερομηνίες (με κλειδί).",
@@ -1111,28 +1116,28 @@ const I18N = {
     card_username_sources: "Δημόσια API/σελίδες πλατφορμών, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Ίδιο username ≠ ίδιο πρόσωπο. «Πιθανό» θέλει χειροκίνητη επιβεβαίωση (φωτό, bio, σύνδεσμοι) πριν συμπέρασμα.",
     card_username_next: "1) Άνοιξε τα πιθανά προφίλ. 2) Σύγκρινε φωτό/bio. 3) Ψάξε email/domain που αναφέρονται.",
-    card_username_ph: "π.χ. torvalds",
+    card_username_ph: "π.χ. demo.user.example",
     card_domain_title: "🌐 Domain / IP",
     card_domain_what: "Domain (example.com), IP ή URL.",
     card_domain_find: "DNS, RDAP/WHOIS δημόσια στοιχεία, πιστοποιητικά, υποdomains, IP/γεωγραφία κατά προσέγγιση, φήμη/ρίσκο με κλειδιά, Wayback.",
     card_domain_sources: "DNS/RDAP, crt.sh, RIPEstat, Wayback, urlscan/Shodan/VirusTotal/AbuseIPDB/OTX/Pulsedive με κλειδιά.",
     card_domain_limits: "IP γεωγραφία είναι κατά προσέγγιση, όχι διεύθυνση. WHOIS συχνά κρυμμένο. «Δεν απάντησε» = άγνωστο, όχι καθαρό.",
     card_domain_next: "1) Καταγραφή web αποδεικτικού. 2) Ψάξε IP και υποdomains. 3) Email/εταιρεία από RDAP/σελίδα.",
-    card_domain_ph: "π.χ. example.com ή 8.8.8.8",
+    card_domain_ph: "π.χ. example.com ή 192.0.2.1",
     card_person_title: "🪪 Όνομα / Εταιρεία",
     card_person_what: "Απλό όνομα ή επώνυμο μόνο, ονοματεπώνυμο ή επωνυμία εταιρείας· προαιρετικά «| Πόλη | Επάγγελμα» για στένεμα.",
     card_person_find: "Παραλλαγές ονόματος/transliteration, υποψήφια usernames, Διαύγεια, VIES για ΑΦΜ, GEMI χειροκίνητα, dorks.",
     card_person_sources: "Διαύγεια, EU VIES (ζωντανά), GEMI/επίσημα μητρώα χειροκίνητα, δημόσιες αναζητήσεις.",
     card_person_limits: "Συνωνυμία συχνή — όνομα μόνο του δεν ταυτοποιεί. VIES δείχνει μόνο ό,τι δημοσιοποιεί· «---» = δεν δημοσιοποιείται.",
     card_person_next: "1) Πρόσθεσε πόλη/εταιρεία για στένεμα. 2) Δοκίμασε υποψήφια usernames. 3) ΑΦΜ → VIES, μετά domain/email.",
-    card_person_ph: "π.χ. ΜΑΡΙΝΙΔΗΣ ή Θωμάς Μαρινίδης | Κοζάνη",
+    card_person_ph: "π.χ. ΔΕΙΓΜΑ ή Όνομα Δείγμα | Πόλη",
     card_vehicle_title: "🚗 Όχημα",
     card_vehicle_what: "Πινακίδα κυκλοφορίας ή VIN (αριθμό πλαισίου).",
     card_vehicle_find: "Μορφή/περιοχή έκδοσης πινακίδας, OpenCar/gov.gr χειροκίνητα (Ελλάδα), RDW ζωντανά (Ολλανδία), αποκωδικοποίηση VIN (NHTSA).",
     card_vehicle_sources: "OpenCar/gov.gr χειροκίνητα, RDW open data, NHTSA vPIC για VIN.",
     card_vehicle_limits: "Δεν δίνει ιδιοκτήτη. Χειροκίνητα αποτελέσματα καταχωρούνται από εσένα με ημερομηνία· CAPTCHA δεν παρακάμπτεται.",
     card_vehicle_next: "1) OpenCar έλεγχος + καταχώρηση. 2) VIN αν βρεθεί. 3) Φωτογραφία οχήματος → αρχείο/εικόνα.",
-    card_vehicle_ph: "π.χ. ΙΥΑ-1234",
+    card_vehicle_ph: "π.χ. ΑΒΓ-1234 (συνθετικό DEMO)",
     card_crypto_title: "🪙 Crypto / IBAN",
     card_crypto_what: "Διεύθυνση crypto wallet (BTC/ETH/TRON-USDT/LTC/DOGE/XRP/SOL) ή IBAN.",
     card_crypto_find: "Εγκυρότητα μορφής/checksum, δημόσιο υπόλοιπο/συναλλαγές wallet από explorer, χώρα/τράπεζα IBAN από δομή.",
@@ -1271,6 +1276,11 @@ const I18N = {
     demo_darkweb_note: "🧪 DEMO: mentions on this screen only; Ahmia/Intelligence X/ransomware.live are manual links only.",
     demo_quick_note: "🧪 DEMO ephemeral: nothing is stored.",
     demo_result_banner: "🧪 DEMO ephemeral result — export it now if you need it.",
+    demo_recent_empty: "🧪 DEMO ephemeral: Recent is intentionally empty — no investigation is stored or visible to another tester.",
+    demo_activity_empty: "🧪 DEMO ephemeral: Activity is intentionally empty — no investigation is stored or visible to another tester.",
+    cap_loading: "⏳ Loading research capability…",
+    modules_loading: "⏳ Loading modules & API keys…",
+    rphoto_sample_ready: "DEMO sample ready — image analysis enabled.",
     demo_capture_locked: "🔒 DEMO ephemeral: web evidence capture is locked — no evidence/case is created.",
     demo_api_banner: "🧪 DEMO ephemeral: personal API keys are locked and never stored. Investigations use only any admin central keys; no key value is shown.",
     demo_settings_intro: "Read-only source status in DEMO. Only admin changes modules/central keys; personal keys are not stored on a shared test account.",
@@ -2160,7 +2170,7 @@ const I18N = {
     flow_bing_desc: "Other public mentions Google may not show",
     flow_ddg_desc: "Search without a Google profile",
     flow_yandex_desc: "Extra international/Eastern-European mentions",
-    flow_narrow_ph: "Narrow down: city or profession (e.g. Kozani police)",
+    flow_narrow_ph: "Narrow down: city or profession (e.g. City | profession)",
     flow_narrow_note: "Type and the engine links narrow down immediately.",
     flow_namesake_warn: "Namesakes: same name ≠ same person. Confirm with city/profession/photo before concluding.",
     tool_truecaller_desc: "Truecaller community: spam/reports. Manual, often sign-in; no finding comes back here automatically.",
@@ -2223,7 +2233,7 @@ const I18N = {
     card_phone_sources: "Local check, AbstractAPI/IPQualityScore (bonus keys), Google/Bing/DuckDuckGo/Yandex, Truecaller/tellows/Sync.me/Hiya manually, foritotita.gr for Greece.",
     card_phone_limits: "The source carrier does NOT guarantee the current carrier/porting. For Greece confirm only via foritotita.gr. No owner name.",
     card_phone_next: "1) Press Investigate and read “1. What we found”. 2) Tap Google/Bing/DuckDuckGo in “2. Search elsewhere”. 3) Check Truecaller/foritotita in “3. Tools”, then follow “4. What to do now”.",
-    card_phone_ph: "e.g. 6971234567 or +30 6971234567",
+    card_phone_ph: "e.g. +1 202-555-0123 (synthetic DEMO)",
     card_email_title: "✉️ E-mail",
     card_email_what: "A full e-mail address.",
     card_email_find: "Validity/domain, MX, Gravatar/GitHub/Keybase public profiles, Gmail variants, dorks, breach names/dates only (with a key).",
@@ -2237,28 +2247,28 @@ const I18N = {
     card_username_sources: "Public platform APIs/pages, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Same username ≠ same person. “Probable” needs manual verification (photo, bio, links) before any conclusion.",
     card_username_next: "1) Open the possible profiles. 2) Compare photo/bio. 3) Search any e-mail/domain mentioned.",
-    card_username_ph: "e.g. torvalds",
+    card_username_ph: "e.g. demo.user.example",
     card_domain_title: "🌐 Domain / IP",
     card_domain_what: "A domain (example.com), IP or URL.",
     card_domain_find: "DNS, RDAP/WHOIS public data, certificates, subdomains, approximate IP geography, reputation/risk with keys, Wayback.",
     card_domain_sources: "DNS/RDAP, crt.sh, RIPEstat, Wayback, urlscan/Shodan/VirusTotal/AbuseIPDB/OTX/Pulsedive with keys.",
     card_domain_limits: "IP geography is approximate, not an address. WHOIS is often hidden. “No answer” = unknown, not clean.",
     card_domain_next: "1) Capture web evidence. 2) Search the IP and subdomains. 3) E-mail/company from RDAP/page.",
-    card_domain_ph: "e.g. example.com or 8.8.8.8",
+    card_domain_ph: "e.g. example.com or 192.0.2.1",
     card_person_title: "🪪 Name / Company",
     card_person_what: "A bare first name or surname, a full name or a company name; optionally “| City | Profession” to narrow down.",
     card_person_find: "Name variants/transliteration, candidate usernames, Diavgeia, VIES for VAT, GEMI manually, dorks.",
     card_person_sources: "Diavgeia, EU VIES (live), GEMI/official registries manually, public searches.",
     card_person_limits: "Namesakes are common — a name alone does not identify. VIES shows only what it discloses; “---” = not disclosed.",
     card_person_next: "1) Add city/company to narrow down. 2) Try candidate usernames. 3) VAT → VIES, then domain/e-mail.",
-    card_person_ph: "e.g. Marinidis or Thomas Marinidis | Kozani",
+    card_person_ph: "e.g. Sample or Demo Person | City",
     card_vehicle_title: "🚗 Vehicle",
     card_vehicle_what: "A licence plate or VIN.",
     card_vehicle_find: "Plate format/issuing area, OpenCar/gov.gr manually (Greece), RDW live (Netherlands), VIN decoding (NHTSA).",
     card_vehicle_sources: "OpenCar/gov.gr manually, RDW open data, NHTSA vPIC for VIN.",
     card_vehicle_limits: "No owner identity. Manual results are recorded by you with a date; CAPTCHAs are not bypassed.",
     card_vehicle_next: "1) OpenCar check + record it. 2) VIN if found. 3) Vehicle photo → file/image.",
-    card_vehicle_ph: "e.g. ΙΥΑ-1234",
+    card_vehicle_ph: "e.g. ΑΒΓ-1234 (synthetic DEMO)",
     card_crypto_title: "🪙 Crypto / IBAN",
     card_crypto_what: "A crypto wallet address (BTC/ETH/TRON-USDT/LTC/DOGE/XRP/SOL) or an IBAN.",
     card_crypto_find: "Format/checksum validity, public wallet balance/transactions from an explorer, IBAN country/bank from structure.",
@@ -2408,6 +2418,13 @@ function showToast(message, actionLabel, actionFn) {
   el.appendChild(close);
   box.appendChild(el);
   setTimeout(() => el.remove(), actionFn ? 12000 : 6000);
+}
+function clearToasts() {
+  const box = $("toastbox"); if (box) box.innerHTML = "";
+}
+function clearStaleResults(exceptId = "") {
+  ["result", "social_result", "darkweb_result", "fileresult", "imageresult"]
+    .forEach((id) => { if (id !== exceptId && $(id)) $(id).innerHTML = ""; });
 }
 let confirmResolve = null;
 function askConfirm(title, body, yesLabel) {
@@ -2560,6 +2577,7 @@ function renderDarkwebQueries() {
     <p class="muted">${esc(t("darkweb_mention_not_confirmed"))} · ${esc(typeLabel(type))}</p>`;
 }
 function runDarkwebSearch() {
+  clearToasts(); clearStaleResults("darkweb_result");
   const value = ($("darkweb_target").value || "").trim();
   if (!value) { showToast(t("darkweb_need_target")); $("darkweb_target").focus(); return; }
   resultBoxId = "darkweb_result"; duplicateBoxId = "darkweb_duplicatebox"; runErrorId = "darkweb_error";
@@ -2705,6 +2723,14 @@ function draftKey(name) {
 function isDemoUser() {
   return !!(me && me.user && me.user.is_demo);
 }
+function renderDemoBanner(extra = "") {
+  if (!isDemoUser()) return false;
+  const banner = $("banner"); if (!banner) return false;
+  banner.textContent = t("demo_ephemeral_banner") + (extra ? " " + extra : "");
+  banner.classList.remove("hidden");
+  banner.classList.add("demo-banner");
+  return true;
+}
 function applyDemoRestrictions() {
   if (!isDemoUser()) return;
   // Shared demo: no stored history anywhere in copy or controls.
@@ -2714,10 +2740,17 @@ function applyDemoRestrictions() {
    "integritybtn", "deeppivotbtn"].forEach(hide);
   document.querySelectorAll("[data-report]").forEach((b) => {
     b.classList.add("hidden"); b.disabled = true; });
-  document.querySelectorAll('[data-view-btn="recent"], [data-view-btn="cases"], [data-view-btn="activity"]')
+  document.querySelectorAll('[data-view-btn="cases"]')
     .forEach((b) => b.classList.add("hidden"));
-  ["section-recent", "section-cases", "section-export", "section-dashboard"]
+  ["section-cases", "section-export"]
     .forEach((id) => { const el = $(id); if (el) el.classList.add("hidden"); });
+  // Recent/Activity stay reachable with an explicit DEMO empty state,
+  // never a blank screen or another tester's history.
+  if ($("recentbox")) $("recentbox").innerHTML =
+    `<div class="empty-state demo-empty-state"><p>${esc(t("demo_recent_empty"))}</p></div>`;
+  if ($("recent-count")) $("recent-count").textContent = "0";
+  if ($("dashboardbox")) $("dashboardbox").innerHTML =
+    `<div class="empty-state demo-empty-state"><p>${esc(t("demo_activity_empty"))}</p></div>`;
   const sel = $("case_select");
   if (sel) { sel.innerHTML = `<option value="">${esc(t("demo_no_case"))}</option>`; sel.disabled = true; }
   if ($("activecase")) $("activecase").textContent = t("demo_no_case");
@@ -2774,9 +2807,11 @@ async function checkConnectivity(force = false) {
     badge.className = `badge ${r.online ? "found" : "unknown"}`;
     badge.title = r.message;
     if (!r.online) {
-      $("banner").textContent = "⚠️ " + r.message;
-      $("banner").classList.remove("hidden");
-    } else if (me && me.auth_enabled) {
+      if (!renderDemoBanner("⚠️ " + r.message)) {
+        $("banner").textContent = "⚠️ " + r.message;
+        $("banner").classList.remove("hidden");
+      }
+    } else if (!renderDemoBanner() && me && me.auth_enabled) {
       $("banner").classList.add("hidden");
     }
     return r;
@@ -2838,8 +2873,7 @@ function renderUserbox() {
   }
   if (u.is_demo) {
     clearDrafts();
-    $("banner").textContent = t("demo_ephemeral_banner");
-    $("banner").classList.remove("hidden");
+    renderDemoBanner();
     applyDemoRestrictions();
   }
   $("accountactions").innerHTML = me.auth_enabled
@@ -3230,6 +3264,18 @@ function scanProfile(id) {
 }
 let settingsCanEdit = false;
 async function loadSettings() {
+  const moduleList = $("modulelist");
+  if (moduleList) {
+    moduleList.setAttribute("aria-busy", "true");
+    moduleList.innerHTML = `<div class="cap-loading modules-loading" role="status"><span class="spinner" aria-hidden="true"></span>${esc(t("modules_loading"))}</div>`;
+  }
+  for (const id of ["myapikeybox", "apikeybox"]) {
+    const box = $(id);
+    if (box && !box.innerHTML.trim()) {
+      box.setAttribute("aria-busy", "true");
+      box.innerHTML = `<div class="cap-loading modules-loading" role="status"><span class="spinner" aria-hidden="true"></span>${esc(t("modules_loading"))}</div>`;
+    }
+  }
   try {
     const data = await api("/api/settings/modules");
     settingsCanEdit = !!data.can_edit;
@@ -3274,7 +3320,19 @@ async function loadSettings() {
     else $("apikeybox").innerHTML = "";
     await loadMonitoring(settingsCanEdit);
     await loadRetention(settingsCanEdit);
-  } catch { /* not logged in yet */ }
+  } catch { /* not logged in yet */
+    if (moduleList && moduleList.querySelector(".modules-loading"))
+      moduleList.innerHTML = "";
+    for (const id of ["myapikeybox", "apikeybox"]) {
+      const box = $(id);
+      if (box && box.querySelector(".modules-loading")) box.innerHTML = "";
+    }
+  } finally {
+    if (moduleList) moduleList.removeAttribute("aria-busy");
+    for (const id of ["myapikeybox", "apikeybox"]) {
+      const box = $(id); if (box) box.removeAttribute("aria-busy");
+    }
+  }
 }
 
 function usageHtml(u, editable) {
@@ -3844,6 +3902,7 @@ function renderSocialPlatforms() {
   box.innerHTML = ["confirmed", "probable", "manual"].map(group).join("");
 }
 async function runSocialSearch() {
+  clearToasts(); clearStaleResults("social_result");
   const username = ($("social_username").value || "").trim().replace(/^@/, "");
   if (!username) { showToast(t("social_need_username")); $("social_username").focus(); return; }
   const btn = $("social_run");
@@ -3873,13 +3932,13 @@ renderSocialPlatforms();
 /* ---- v2.22.0 search-type cards: guidance per kind, paste-anything stays ---- */
 const SEARCH_CARDS = [
   { id: "all", type: "", example: "" },
-  { id: "phone", type: "phone", example: "+1 555 010 1234" },
+  { id: "phone", type: "phone", example: "+1 202-555-0123" },
   { id: "email", type: "email", example: "demo@example.com" },
   { id: "username", type: "username", example: "demo-investigator" },
   { id: "domain", type: "domain", example: "example.com" },
   { id: "person", type: "person", example: "Demo Person", example2: "EL000000000", example2Label: "DEMO ΑΦΜ/VAT" },
-  { id: "vehicle", type: "plate", example: "ΙΥΑ-1234" },
-  { id: "crypto", type: "wallet", example: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", example2: "GR1601101250000000012300695", example2Label: "DEMO IBAN" },
+  { id: "vehicle", type: "plate", example: "ΑΒΓ-1234" },
+  { id: "crypto", type: "wallet", example: "1111111111111111111114oLvT2", exampleLabel: "DEMO BTC burn/inert", example2: "GR1601101250000000012300695", example2Label: "DEMO IBAN" },
   { id: "file", type: "", example: "" },
   { id: "darkweb", type: "darkweb", example: "demo@example.com" },
 ];
@@ -3905,7 +3964,7 @@ function renderSearchCards() {
     ${row("card_sources", `card_${c.id}_sources`)}${row("card_limits", `card_${c.id}_limits`)}
     ${row("card_next", `card_${c.id}_next`)}
     <div class="row search-card-actions">
-      ${c.example ? `<button type="button" data-card-example="${esc(c.example)}">${esc(t("card_example"))}</button>` : ""}
+      ${c.example ? `<button type="button" data-card-example="${esc(c.example)}">${esc(c.exampleLabel || t("card_example"))}</button>` : ""}
       ${c.example2 ? `<button type="button" data-card-example="${esc(c.example2)}">${esc(c.example2Label || t("card_example"))}</button>` : ""}
       ${c.id === "file" ? `<button type="button" class="primary" data-card-file>${esc(t("card_file_open"))}</button><button type="button" data-card-demo-file>DEMO osint-demo.txt</button><button type="button" data-card-demo-photo>${esc(t("rphoto_sample"))}</button>` : ""}
     </div></div>`;
@@ -3921,6 +3980,7 @@ function renderSearchCards() {
   const demoFile = detail.querySelector("[data-card-demo-file]");
   if (demoFile) demoFile.onclick = async () => {
     demoFile.disabled = true;
+    clearToasts(); clearStaleResults();
     try {
       const file = new File(["OSINT Investigator DEMO file\nSafe test content only.\n"],
         "osint-demo.txt", { type: "text/plain" });
@@ -4222,7 +4282,7 @@ function renderInvestigation(inv) {
         ${["html","pdf","json","txt"].map((f) => inv.id
           ? `<button type="button" data-invexport="${inv.id}" data-format="${f}">${f.toUpperCase()}</button>`
           : `<button type="button" data-ephemeral-export data-format="${f}">${f.toUpperCase()}</button>`).join("")}
-        <label><input type="checkbox" ${inv.id ? `data-invexport-redacted="${inv.id}"` : "data-ephemeral-redacted"}> ${esc(t("inv_export_redacted"))}</label>
+        <label class="checkrow export-redacted"><input type="checkbox" ${inv.id ? `data-invexport-redacted="${inv.id}"` : "data-ephemeral-redacted"}> ${esc(t("inv_export_redacted"))}</label>
         <span data-export-msg></span>
       </div></details>`;
   const resultActions = inv.id ? `<div class="result-actions">
@@ -4752,7 +4812,7 @@ function clearNewInvestigation() {
   Object.keys(cardInputs).forEach((k) => delete cardInputs[k]);
   $("target").value = ""; explicitType = ""; $("type").value = "";
   clearRunMessages();
-  ["result","social_result","darkweb_result"].forEach((id) => { if ($(id)) $(id).innerHTML = ""; });
+  clearToasts(); clearStaleResults();
   saveDraft("target", "");
   selectSearchCard("all", false);
   $("target").dispatchEvent(new Event("input"));
@@ -4762,6 +4822,7 @@ $("mode-quick").onclick = () => { heroMode = "quick"; applyHeroMode(); $("target
 
 async function runInvestigation(force = false) {
   if (heroMode === "quick") { await runQuick(); return; }
+  clearToasts(); clearStaleResults(resultBoxId);
   clearRunMessages();
   $("run").disabled = true; $("run").textContent = t("run_in_progress");
   const signal = showRunProgress();
@@ -4878,7 +4939,12 @@ $("f_apply").onclick = () => loadInvestigations();
 
 async function loadRecent() {
   const box = $("recentbox");
-  if (isDemoUser()) { if (box) box.innerHTML = ""; return; }
+  if (isDemoUser()) {
+    if (box) box.innerHTML =
+      `<div class="empty-state demo-empty-state"><p>${esc(t("demo_recent_empty"))}</p></div>`;
+    if ($("recent-count")) $("recent-count").textContent = "0";
+    return;
+  }
   if (!box) return;
   try {
     const all = await api("/api/investigations");
@@ -5416,9 +5482,16 @@ $("runimage").onclick = async () => {
     lastImageInvId = data.id || null;
     $("imageresult").innerHTML = renderInvestigation(data);
     bindInvestigationActions($("imageresult"));
+    // Re-enable immediately: follow-up reloads must not leave the
+    // button disabled after a DEMO sample analysis completes.
+    $("runimage").disabled = false;
+    $("runimage").removeAttribute("disabled");
     await loadInvestigations(); loadCases();
   } catch (e) { $("imageresult").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
-  $("runimage").disabled = false;
+  finally {
+    $("runimage").disabled = false;
+    $("runimage").removeAttribute("disabled");
+  }
 };
 
 
@@ -5462,8 +5535,13 @@ async function rphotoPreview(file, suppliedDataUrl = "") {
     return false;
   }
 }
-if ($("imagefile")) $("imagefile").addEventListener("change", () =>
-  rphotoPreview($("imagefile").files[0]));
+if ($("imagefile")) $("imagefile").addEventListener("change", () => {
+  const runBtn = $("runimage");
+  if (runBtn && $("imagefile").files[0]) {
+    runBtn.disabled = false; runBtn.removeAttribute("disabled");
+  }
+  rphotoPreview($("imagefile").files[0]);
+});
 async function rphotoCropBlob() {
   const file = $("imagefile").files[0]; if (!file) return null;
   const bmp = await createImageBitmap(file);
@@ -5489,6 +5567,8 @@ if ($("rphoto_crop_use")) $("rphoto_crop_use").onclick = async () => {
   const file = new File([blob], "reverse-photo-crop.png", { type: "image/png" });
   const dt = new DataTransfer(); dt.items.add(file);
   $("imagefile").files = dt.files; await rphotoPreview(file);
+  const runBtn = $("runimage");
+  if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); }
 };
 function renderRphotoCandidates() {
   const box = $("rphoto_candidates"); if (!box) return;
@@ -5512,6 +5592,7 @@ function renderRphotoCandidates() {
   });
 }
 async function loadDemoSamplePhoto(runAnalysis) {
+  clearToasts(); clearStaleResults();
   const canvas = document.createElement("canvas");
   canvas.width = 640; canvas.height = 400;
   const ctx = canvas.getContext("2d");
@@ -5532,7 +5613,10 @@ async function loadDemoSamplePhoto(runAnalysis) {
   else activateCaseTab("bulk", true);
   const panel = $("reverse-photo-panel");
   if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
-  if (runAnalysis && $("runimage")) $("runimage").click();
+  const runBtn = $("runimage");
+  if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); }
+  showToast(t("rphoto_sample_ready"));
+  if (runAnalysis && runBtn) runBtn.click();
 }
 if ($("rphoto_demo_sample")) $("rphoto_demo_sample").onclick = () => loadDemoSamplePhoto(true);
 if ($("rphoto_add")) $("rphoto_add").onclick = async () => {
@@ -5743,10 +5827,7 @@ function closeSettings(updateHash = true, restore = false) {
   if ($("settingsview").classList.contains("hidden")) return;
   $("settingsview").classList.add("hidden");
   $("app").classList.remove("hidden");
-  if (isDemoUser()) {
-    $("banner").textContent = t("demo_ephemeral_banner");
-    $("banner").classList.remove("hidden");
-  }
+  renderDemoBanner();
   if (updateHash && location.hash.startsWith("#settings"))
     history.replaceState(null, "", location.pathname);
   if (restore) {
@@ -5939,7 +6020,7 @@ async function loadSecurity() {
             backupCodesHtml(done.backup_codes || []);
           wireBackupCodeButtons(done.backup_codes || []);
           me = await api("/api/me");
-          if (me.user && me.user.scope !== "enroll_only")
+          if (!renderDemoBanner() && me.user && me.user.scope !== "enroll_only")
             $("banner").classList.add("hidden");
           $("totp_result").scrollIntoView({ behavior: "smooth", block: "center" });
         } catch (e) { showErr(e.message); }
@@ -6336,19 +6417,23 @@ $("welcomedont").onclick = async () => {
 async function refreshNotifBadge() {
   try {
     const data = await api("/api/notifications?limit=1");
+    const unread = Number((data && data.unread) || 0);
     const badge = $("notifbadge");
-    badge.textContent = data.unread > 99 ? "99+" : String(data.unread);
-    badge.classList.toggle("hidden", !data.unread);
+    badge.textContent = unread > 99 ? "99+" : String(unread);
+    badge.classList.toggle("hidden", !unread);
   } catch { /* not logged in */ }
 }
 
 async function loadNotifications() {
   const data = await api("/api/notifications?limit=100");
+  const notifications = Array.isArray(data && data.notifications)
+    ? data.notifications : [];
+  const unread = Number((data && data.unread) || 0);
   const badge = $("notifbadge");
-  badge.textContent = data.unread > 99 ? "99+" : String(data.unread);
-  badge.classList.toggle("hidden", !data.unread);
-  $("notiflist").innerHTML = data.notifications.length
-    ? data.notifications.map((n) => `
+  badge.textContent = unread > 99 ? "99+" : String(unread);
+  badge.classList.toggle("hidden", !unread);
+  $("notiflist").innerHTML = notifications.length
+    ? notifications.map((n) => `
       <div class="notifitem ${n.is_read ? "" : "unread"}" data-notif="${n.id}"
            data-inv="${n.investigation_id || ""}" data-case="${n.case_id || ""}">
         <div><b>${esc(lang === "en" ? n.title_en : n.title_el)}</b>
@@ -6405,6 +6490,8 @@ function capBar(percent) {
 async function loadCapabilityCard() {
   const box = $("capabilitycard");
   if (!box) return;
+  box.setAttribute("aria-busy", "true");
+  box.innerHTML = `<div class="cap-loading" role="status"><span class="spinner" aria-hidden="true"></span>${esc(t("cap_loading"))}</div>`;
   try {
     const c = await api("/api/capability");
     const next = (c.next_steps || []).slice(0, 3).map((i) =>
@@ -6419,10 +6506,14 @@ async function loadCapabilityCard() {
     const btn = $("cap_open_wizard");
     if (btn) btn.onclick = () => openSettings("capability");
   } catch { box.innerHTML = ""; }
+  finally { box.removeAttribute("aria-busy"); }
 }
 async function loadCapability() {
   const box = $("capabilitybox");
   if (!box) return;
+  box.setAttribute("aria-busy", "true");
+  box.innerHTML = `<div class="cap-loading" role="status"><span class="spinner" aria-hidden="true"></span>${esc(t("cap_loading"))}</div>`;
+  if ($("capabilitywizard")) $("capabilitywizard").innerHTML = "";
   try {
     const c = await api("/api/capability");
     box.innerHTML = `
@@ -6449,7 +6540,8 @@ async function loadCapability() {
       ${c.can_edit ? "" : `<p class="muted">${esc(t("cap_readonly"))}</p>`}`;
     if (c.can_edit) await loadCapabilityWizard();
     else $("capabilitywizard").innerHTML = "";
-  } catch { /* not logged in */ }
+  } catch { box.innerHTML = ""; }
+  finally { box.removeAttribute("aria-busy"); }
 }
 async function loadCapabilityWizard() {
   capWizard = await api("/api/settings/capability-wizard");
@@ -6561,6 +6653,11 @@ async function loadDashboard() {
   loadCapabilityCard();
   const box = $("dashboardbox");
   if (!box || $("app").classList.contains("hidden")) return;
+  if (isDemoUser()) {
+    box.innerHTML =
+      `<div class="empty-state demo-empty-state"><p>${esc(t("demo_activity_empty"))}</p></div>`;
+    return;
+  }
   try {
     const d = await api("/api/dashboard");
     const changes = d.changes.length ? d.changes.map((c) => `

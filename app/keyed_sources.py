@@ -35,6 +35,7 @@ Honesty rules, same as everywhere in this tool:
 from __future__ import annotations
 
 import base64
+import re
 from urllib.parse import quote
 
 import httpx
@@ -492,7 +493,7 @@ def _abstractapi_401_item(product: str) -> dict:
             "status": "unknown"}
 
 
-def parse_abstractapi_phone(data: dict, product: str = "") -> list[dict]:
+def parse_abstractapi_phone(data: dict, product: str = "", phone: str = "") -> list[dict]:
     """Whitelist parse for BOTH AbstractAPI phone products.
 
     Intelligence: phone_validation/phone_carrier/phone_location/
@@ -531,6 +532,22 @@ def parse_abstractapi_phone(data: dict, product: str = "") -> list[dict]:
               "value": (("Έγκυρος σύμφωνα με την πηγή" if valid
                          else "Μη έγκυρος σύμφωνα με την πηγή")
                         + f" ({pname})")}]
+    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+    synthetic = (
+        # NANP fictional range: any area code, 555-0100..555-0199
+        # (e.g. +1 202-555-0123); legacy +1 555-010-xxxx also synthetic.
+        (digits.startswith("1") and len(digits) == 11
+         and digits[4:7] == "555" and digits[7:9] == "01")
+        or (digits.startswith("1") and len(digits) == 11
+            and digits[1:4] == "555" and digits[4:7] == "010")
+        or digits in ("6900000000", "306900000000")
+        or bool(re.search(r"(\d)\1{5,}$", digits)))
+    if valid is False and synthetic:
+        items.append({
+            "label": "AbstractAPI — συνθετικός αριθμός DEMO",
+            "value": "Αναμενόμενο για πλασματικό/DEMO αριθμό: το «μη έγκυρος» "
+                     "της πηγής δεν αναιρεί την τοπική ανάλυση μορφής και "
+                     "δεν αποδεικνύει συνδρομητή ή πάροχο."})
     if carrier:
         items.append({"label": "AbstractAPI — πάροχος (όπως αναφέρεται)",
                       "value": carrier + " — πάροχος όπως αναφέρεται από "
@@ -607,7 +624,7 @@ async def abstractapi_phone_items(e164: str, region: str = "") -> list[dict]:
     if isinstance(data, dict) and data.get("error"):
         return [_abstractapi_401_item(product)]
     return parse_abstractapi_phone(
-        data if isinstance(data, dict) else {}, product)
+        data if isinstance(data, dict) else {}, product, e164)
 
 
 def parse_ipqs_phone(data: dict) -> list[dict]:
@@ -620,7 +637,10 @@ def parse_ipqs_phone(data: dict) -> list[dict]:
                                    "out of credits")):
         return [{"label": "IPQualityScore",
                  "value": "Άγνωστο — εξαντλήθηκαν τα δωρεάν credits "
-                          "(insufficient credits)· δεν είναι «δεν βρέθηκε»",
+                          "(insufficient credits)· δεν είναι «δεν βρέθηκε». "
+                          "Θέμα admin: έλεγχος/ανανέωση credits ή πλάνου "
+                          "IPQualityScore στις Ρυθμίσεις — ο ερευνητής/DEMO "
+                          "δεν μπορεί να το διορθώσει.",
                  "status": "unknown"}]
     if data.get("success") is False and data.get("valid") is False and any(
             k in message for k in ("invalid/nonexistent phone",
@@ -1091,7 +1111,7 @@ async def _test_abstractapi_key(key: str, owner: str = "") -> dict:
     last_status = None
     for product in ("intelligence", "validation"):
         endpoint, kw = _abstractapi_request_parts(
-            product, key, "15550101234", "US")
+            product, key, "12025550123", "US")
         try:
             async with httpx.AsyncClient(
                     timeout=timeout, headers=UA,
@@ -1202,7 +1222,7 @@ async def test_provider_key(provider: str, key: str,
                            "https://www.ipqualityscore.com/api/json/phone",
                            {"headers": {"IPQS-KEY": key,
                                         "Accept": "application/json"},
-                            "params": {"phone": "15550101234",
+                            "params": {"phone": "12025550123",
                                        "country[]": "US"}}),
         # Zerion: authenticated chain lookup. The zero/burn address is
         # now rejected with HTTP 400 as untrackable (official changelog

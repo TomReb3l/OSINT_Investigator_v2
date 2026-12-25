@@ -41,7 +41,7 @@ class DarkwebSectionTests(unittest.TestCase):
             ("+30 6971234567", "phone", '"697 123 4567"'),
             ("0x0000000000000000000000000000000000000000", "wallet",
              '"0x0000000000000000000000000000000000000000"'),
-            ("Θωμάς Μαρινίδης", "person", '"Μαρινιδης Θωμας"'),
+            ("Γιώργος Παπαδόπουλος", "person", '"Παπαδοπουλος Γιωργος"'),
         ]
         for target, type_, expected in cases:
             self.assertIn(expected, darkweb.ready_queries(target, type_))
@@ -122,7 +122,7 @@ class DarkwebSectionTests(unittest.TestCase):
     def test_guide_darkweb_tor_el_en(self):
         for lang in ("el", "en"):
             view = guide.guide_view(lang)
-            self.assertEqual(view["version"], "2.31.10")
+            self.assertEqual(view["version"], "2.31.13")
             blob = str(view)
             self.assertIn("https://www.torproject.org/download", blob)
             self.assertIn("Safest", blob)
@@ -131,13 +131,13 @@ class DarkwebSectionTests(unittest.TestCase):
         self.assertIn("v2.26.0", str(guide.guide_view("en")))
 
     def test_version_docs(self):
-        self.assertEqual(VERSION, "2.31.10")
-        self.assertIn("Version 2.31.10",
+        self.assertEqual(VERSION, "2.31.13")
+        self.assertIn("Version 2.31.13",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.10",
+        self.assertIn("## 2.31.13",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=2.31.10", HTML)
-        self.assertIn("/static/app.js?v=2.31.10", HTML)
+        self.assertIn("/static/styles.css?v=2.31.13", HTML)
+        self.assertIn("/static/app.js?v=2.31.13", HTML)
 
 
 if __name__ == "__main__":

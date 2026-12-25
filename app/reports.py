@@ -55,9 +55,9 @@ def _t(text, lang):
 
 
 def _logo_data_uri() -> str:
-    """Small embedded Argos emblem for standalone HTML reports/dossiers."""
+    """Small embedded neutral icon for standalone HTML reports/dossiers."""
     try:
-        data = (resource_base() / "static" / "logo-argos-128.png").read_bytes()
+        data = (resource_base() / "static" / "logo-osint-128.png").read_bytes()
     except Exception:
         return ""
     if len(data) > 64 * 1024:
@@ -69,7 +69,7 @@ def _logo_img(size: int = 72) -> str:
     uri = _logo_data_uri()
     if not uri:
         return ""
-    return (f'<img alt="Argos Panoptes — OSINT Investigator" width="{size}" '
+    return (f'<img alt="OSINT Investigator" width="{size}" '
             f'height="{size}" style="border-radius:50%;vertical-align:middle" '
             f'src="{uri}">')
 
@@ -467,7 +467,7 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
     e = lambda s: html.escape(str(s))
 
     story = []
-    _logo_path = resource_base() / "static" / "logo-argos-128.png"
+    _logo_path = resource_base() / "static" / "logo-osint-128.png"
     if _logo_path.exists():
         try:
             story.append(RLImage(str(_logo_path), width=64, height=64))

@@ -164,7 +164,7 @@ expose the tool without HTTPS + authentication: it holds personal case data.
 
 ```bash
 cd ~/osint-investigator-python
-sudo docker compose -f docker-compose.yml exec osint-investigator python reset_admin.py reb3ladmin
+sudo docker compose -f docker-compose.yml exec osint-investigator python reset_admin.py adminuser
 ```
 
 Θα ζητήσει νέο κωδικό δύο φορές (δεν εμφανίζεται στην οθόνη, ≥8 χαρακτήρες),
@@ -477,7 +477,7 @@ migration ή αλλαγή .env. Η v2.18.1 διορθώνει επιπλέον l
 ## Αναβάθμιση σε v2.25.1 (αναζήτηση απλού ονόματος/επωνύμου)
 
 Ίδια διαδικασία unzip + `docker compose up -d --build`, έλεγχος
-`/api/health` = 2.25.1. Απλό όνομα/επώνυμο (π.χ. ΜΑΡΙΝΙΔΗΣ) στο
+`/api/health` = 2.25.1. Απλό όνομα/επώνυμο (π.χ. ΠΑΠΑΔΟΠΟΥΛΟΣ) στο
 «Όλα — επικόλληση» αναγνωρίζεται πλέον ως Όνομα, όχι username με
 σφάλμα· η καρτέλα Όνομα/Εταιρεία επιβάλλει τύπο. Αποτέλεσμα στην
 απλή ροή 1-4 με έτοιμα queries/Greeklish/social και προαιρετικό

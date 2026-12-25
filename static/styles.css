@@ -1500,7 +1500,7 @@ main[data-view] aside>section,main[data-view] .content>section{width:100%;max-wi
 .type-chip { padding:.18rem .6rem; border-radius:999px; font-size:.78rem; }
 
 
-/* v2.30.0 Argos emblem */
+/* v2.30.0 neutral icon */
 .brand{display:flex;align-items:center;gap:.65rem;min-width:0}
 .brand-logo{width:44px;height:44px;flex:0 0 44px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px rgba(77,163,255,.45),0 0 18px rgba(0,140,255,.25)}
 .brand-text{min-width:0}
@@ -1530,3 +1530,16 @@ main[data-view] .mainnav button{flex:0 1 auto}
   .bottomnav button{flex:1 1 0;min-width:0}
 }
 #rphoto_preview{max-width:min(100%,520px);height:auto;object-fit:contain}
+
+/* v2.31.13 remaining DEMO fixes */
+label.export-redacted>input[type="checkbox"]{width:18px!important;height:18px!important;min-width:18px!important;max-width:18px!important;min-height:18px!important;flex:0 0 18px!important;padding:0!important;margin:0!important;box-sizing:border-box!important}
+.modules-loading{min-height:3rem}
+/* v2.31.11 full DEMO fixes */
+.banner{box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.45;min-height:0;max-height:none;overflow:visible}
+.banner.demo-banner{position:static;flex-wrap:wrap}
+.row label>input[type="checkbox"],.row label>input[type="radio"]{width:22px!important;height:22px!important;min-height:22px!important;flex:0 0 22px!important}
+label.export-redacted{display:inline-flex;align-items:center;gap:.45rem;width:auto}
+.cap-loading{display:flex;align-items:center;gap:.6rem;padding:.8rem 0;color:var(--muted)}
+.spinner{width:18px;height:18px;flex:0 0 18px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--accent);animation:cap-spin .8s linear infinite}
+@keyframes cap-spin{to{transform:rotate(360deg)}}
+.demo-empty-state{padding:1rem;border:1px dashed var(--border);border-radius:var(--radius-s)}
