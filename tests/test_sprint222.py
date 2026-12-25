@@ -44,8 +44,8 @@ class TestLayout222(unittest.TestCase):
             TAIL)
 
     def test_versioned_static_assets(self):
-        self.assertIn("/static/styles.css?v=2.31.14", HTML)
-        self.assertIn("/static/app.js?v=2.31.14", HTML)
+        self.assertIn("/static/styles.css?v=2.31.15", HTML)
+        self.assertIn("/static/app.js?v=2.31.15", HTML)
 
     def test_static_no_cache_header(self):
         os.environ.setdefault(
@@ -54,8 +54,8 @@ class TestLayout222(unittest.TestCase):
         from fastapi.testclient import TestClient
         from app import main
         client = TestClient(main.app)
-        for path in ("/", "/static/styles.css?v=2.31.14",
-                     "/static/app.js?v=2.31.14"):
+        for path in ("/", "/static/styles.css?v=2.31.15",
+                     "/static/app.js?v=2.31.15"):
             r = client.get(path)
             self.assertEqual(r.status_code, 200, path)
             self.assertEqual(r.headers.get("cache-control"), "no-cache",
@@ -63,15 +63,15 @@ class TestLayout222(unittest.TestCase):
 
     def test_version(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.14")
-        self.assertIn("Version 2.31.14",
+        self.assertEqual(VERSION, "2.31.15")
+        self.assertIn("Version 2.31.15",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.14",
+        self.assertIn("## 2.31.15",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.14-windows.zip", wf)
-        self.assertIn('"version":"2.31.14"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.15-windows.zip", wf)
+        self.assertIn('"version":"2.31.15"', wf)
 
 
 if __name__ == "__main__":

@@ -74,7 +74,7 @@ class PersonDetectTests(unittest.TestCase):
 
 class UsernameGroupingTests(unittest.TestCase):
     def test_platform_counts_and_manual(self):
-        self.assertGreaterEqual(len(lookups.PLATFORMS), 28)
+        self.assertEqual(len(lookups.PLATFORMS), 12)
         manual = " ".join(label for label, _ in lookups.MANUAL_PROFILE_LINKS)
         for name in ("Facebook", "Threads", "VK", "Linktree", "OnlyFans"):
             self.assertIn(name, manual)
@@ -82,7 +82,7 @@ class UsernameGroupingTests(unittest.TestCase):
     def test_grouping_and_variants(self):
         async def fake_check(client, name, url, reliable):
             status = "found" if name == "GitHub" else (
-                "possible" if name == "Instagram" else "not-found")
+                "not-found")
             return {"label": name, "value": status, "status": status, "url": url}
 
         with patch.object(lookups, "_check_profile", side_effect=fake_check), \
@@ -95,7 +95,7 @@ class UsernameGroupingTests(unittest.TestCase):
             result = asyncio.run(lookups.lookup_username("john.doe"))
         titles = [sec["title"] for sec in result["sections"]]
         self.assertTrue(any(t.startswith("Επιβεβαιωμένα") for t in titles))
-        self.assertTrue(any(t.startswith("Πιθανά") for t in titles))
+        self.assertFalse(any(t.startswith("Πιθανά") for t in titles))
         self.assertTrue(any("Παραλλαγές" in t for t in titles))
         self.assertTrue(any(e["value"] == "johndoe"
                             for e in result["entities"]))
@@ -119,7 +119,9 @@ class MetadataParseTests(unittest.TestCase):
                                   "followersCount": 10, "postsCount": 3,
                                   "createdAt": "2023-01-01T00:00:00Z"})
             if "mastodon" in url:
-                return Resp(404)
+                return Resp(200, {"display_name": "John", "note": "hi https://example.org/me",
+                                  "followers_count": 2, "created_at": "2023-01-01T00:00:00Z",
+                                  "url": "https://mastodon.social/@john", "fields": []})
             if "chess" in url:
                 return Resp(200, {"name": "John", "followers": 5,
                                   "joined": 1600000000,
@@ -138,7 +140,7 @@ class MetadataParseTests(unittest.TestCase):
             items, ents = asyncio.run(
                 social.social_metadata_items("john", caveats))
         labels = [i["label"] for i in items]
-        self.assertTrue(any("Bluesky" in l for l in labels))
+        self.assertFalse(any("Bluesky" in l or "Telegram" in l for l in labels))
         self.assertTrue(any("Chess" in l for l in labels))
         self.assertTrue(any("Roblox" in l for l in labels))
         self.assertTrue(any(e["type"] == "domain" for e in ents))

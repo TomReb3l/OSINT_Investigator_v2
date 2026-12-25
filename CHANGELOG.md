@@ -1,5 +1,13 @@
 # Changelog — OSINT Investigator
 
+## 2.31.15 — 2026-12-26
+
+- Username false positives fixed: soft-200 platforms (Bluesky, Reddit, X,
+  Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam,
+  Spotify, SoundCloud, Flickr, Gravatar, About.me) are manual-only links,
+  no automatic possible/found (kofas13 report). 12 auto + 34 manual = 46.
+  Bluesky/Telegram/Reddit metadata auto-checks removed; Roblox remains.
+
 ## 2.31.14 — 2026-12-25
 
 - New neutral OSINT Investigator badge artwork across the public repository edition: header, login, welcome, guide, favicon/PWA icons, README and report exports. All web derivatives are generated from `assets/osint-badge-original.png` by `tools/make_icons.py` and kept under the 150 KB web-asset budget.

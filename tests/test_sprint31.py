@@ -1,4 +1,4 @@
-"""v2.31.14 live DEMO findings fixes."""
+"""v2.31.15 live DEMO findings fixes."""
 import asyncio
 import unittest
 from pathlib import Path
@@ -13,14 +13,14 @@ HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 
 
 class LiveDemoFixesTests(unittest.TestCase):
-    def test_social_categories_exact_28_plus_18(self):
+    def test_social_categories_exact_12_plus_34(self):
         names = [p[0] for p in lookups.PLATFORMS]
-        self.assertEqual(len(names), 28)
-        self.assertEqual(len(lookups.MANUAL_PROFILE_LINKS), 18)
+        self.assertEqual(len(names), 12)
+        self.assertEqual(len(lookups.MANUAL_PROFILE_LINKS), 34)
         for name in ("Hacker News", "Keybase", "Mastodon (mastodon.social)", "Tumblr",
                      "WordPress.com", "Patreon"):
             self.assertIn(name, names)
-        self.assertIn("28 αυτόματοι έλεγχοι", HTML)
+        self.assertIn("12 αυτόματοι έλεγχοι", HTML)
         self.assertIn("slice(0, inv.type === \"username\" ? 40 : 18)", JS)
 
     def test_domain_card_ip_and_plate_without_hyphen(self):
@@ -67,10 +67,10 @@ class LiveDemoFixesTests(unittest.TestCase):
         self.assertIn('id="social_result"', HTML)
 
     def test_version_whats_new(self):
-        self.assertEqual(VERSION, "2.31.14")
+        self.assertEqual(VERSION, "2.31.15")
         for lang in ("el", "en"):
             text = str(guide.guide_view(lang))
-            self.assertIn("v2.31.14", text)
+            self.assertIn("v2.31.15", text)
             self.assertIn("Hacker News", text)
 
 

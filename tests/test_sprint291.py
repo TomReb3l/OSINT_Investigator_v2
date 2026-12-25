@@ -1,4 +1,4 @@
-"""v2.31.14: Hacker News false-positive fix + social soft-404 audit."""
+"""v2.31.15: Hacker News false-positive fix + social soft-404 audit."""
 import asyncio
 import os
 import tempfile
@@ -155,18 +155,18 @@ class SocialAuditTests(unittest.TestCase):
         confirmed = [n for n, _, r in lookups.PLATFORMS if r]
         possible = [n for n, _, r in lookups.PLATFORMS if not r]
         self.assertEqual(len(confirmed), 12)
-        self.assertEqual(len(possible), 16)
+        self.assertEqual(len(possible), 0)
         self.assertIn("Hacker News", confirmed)
 
     def test_version_and_whats_new(self):
-        self.assertEqual(VERSION, "2.31.14")
-        self.assertIn("/static/app.js?v=2.31.14", HTML)
-        self.assertIn("/static/styles.css?v=2.31.14", HTML)
-        self.assertIn("v2.31.14", str(guide.guide_view("el")))
-        self.assertIn("v2.31.14", str(guide.guide_view("en")))
-        self.assertIn("Version 2.31.14",
+        self.assertEqual(VERSION, "2.31.15")
+        self.assertIn("/static/app.js?v=2.31.15", HTML)
+        self.assertIn("/static/styles.css?v=2.31.15", HTML)
+        self.assertIn("v2.31.15", str(guide.guide_view("el")))
+        self.assertIn("v2.31.15", str(guide.guide_view("en")))
+        self.assertIn("Version 2.31.15",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.14",
+        self.assertIn("## 2.31.15",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

@@ -1,4 +1,4 @@
-"""v2.31.14 remaining DEMO fixes + export audit (DEMO data only)."""
+"""v2.31.15 remaining DEMO fixes + export audit (DEMO data only)."""
 import asyncio
 import hashlib
 import io
@@ -167,9 +167,9 @@ class ExportAudit(unittest.TestCase):
         self.assertEqual(r.json()["type"], "file")
 
     def test_version_whats_new(self):
-        self.assertEqual(VERSION, "2.31.14")
+        self.assertEqual(VERSION, "2.31.15")
         for lang in ("el", "en"):
-            self.assertIn("v2.31.14", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.15", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

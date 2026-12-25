@@ -305,7 +305,7 @@ async def domain_age_items(domain: str, caveats: list[str]) -> list[dict]:
 # ----------------------------------------------------------------- username
 async def username_metadata_items(username: str,
                                   caveats: list[str]) -> list[dict]:
-    """Public JSON metadata: GitLab, Keybase, Hacker News, Reddit."""
+    """Public JSON metadata: GitLab, Keybase, Hacker News. Reddit manual-only."""
     if not modules.allowed("profile_apis"):
         return []
     items: list[dict] = []
@@ -379,27 +379,6 @@ async def username_metadata_items(username: str,
                                   "status": "unknown"})
         except Exception:
             caveats.append(_failed("Hacker News API"))
-        # Reddit about.json (often blocked; honest unknown only if 403/429).
-        try:
-            r = await client.get(f"https://www.reddit.com/user/{u}/about.json")
-            if r.status_code == 200:
-                data = (r.json() or {}).get("data") or {}
-                if data:
-                    created = datetime.fromtimestamp(
-                        data.get("created_utc", 0),
-                        tz=timezone.utc).strftime("%Y-%m-%d") \
-                        if data.get("created_utc") else ""
-                    items.append({
-                        "label": "Reddit — δημόσια στοιχεία",
-                        "value": f"karma {data.get('total_karma', '—')}"
-                                 + (f" · από {created}" if created else ""),
-                        "url": f"https://www.reddit.com/user/{u}"})
-            elif r.status_code in (403, 429):
-                items.append({"label": "Reddit — δημόσια στοιχεία",
-                              "value": "Άγνωστο — η πλατφόρμα μπλόκαρε τον έλεγχο",
-                              "status": "unknown"})
-        except Exception:
-            pass  # profile check already reported unknown where relevant
     return items
 
 

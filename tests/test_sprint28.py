@@ -1,4 +1,4 @@
-"""v2.31.14: clear API-key status table (settings + wizard).
+"""v2.31.15: clear API-key status table (settings + wizard).
 
 Dummy keys only; no provider is contacted.
 """
@@ -132,15 +132,15 @@ class UiTest(unittest.TestCase):
         self.assertIn("grid-template-columns: minmax(0, 1fr);", CSS)
 
     def test_version_and_docs(self):
-        self.assertEqual(VERSION, "2.31.14")
-        self.assertIn("v2.31.14", str(guide.guide_view("el")))
-        self.assertIn("v2.31.14", str(guide.guide_view("en")))
-        self.assertIn("Version 2.31.14",
+        self.assertEqual(VERSION, "2.31.15")
+        self.assertIn("v2.31.15", str(guide.guide_view("el")))
+        self.assertIn("v2.31.15", str(guide.guide_view("en")))
+        self.assertIn("Version 2.31.15",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.14",
+        self.assertIn("## 2.31.15",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=2.31.14", HTML)
-        self.assertIn("/static/app.js?v=2.31.14", HTML)
+        self.assertIn("/static/styles.css?v=2.31.15", HTML)
+        self.assertIn("/static/app.js?v=2.31.15", HTML)
 
 
 if __name__ == "__main__":

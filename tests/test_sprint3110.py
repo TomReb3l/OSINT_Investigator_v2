@@ -1,4 +1,4 @@
-"""v2.31.14: macOS CI timeout headroom + faster CI tests, same coverage."""
+"""v2.31.15: macOS CI timeout headroom + faster CI tests, same coverage."""
 import unittest
 from pathlib import Path
 
@@ -16,8 +16,8 @@ class MacCiTimeoutTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 35", wf)
         # One OS failing/cancelling must not cancel the other builds.
         self.assertIn("fail-fast: false", wf)
-        self.assertIn("OSINT-Investigator-v2.31.14-macos.zip", wf)
-        self.assertIn('"version":"2.31.14"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.15-macos.zip", wf)
+        self.assertIn('"version":"2.31.15"', wf)
         # CI runs the full suite through the fast-hashing runner.
         self.assertIn("tools/run_ci_tests.py", wf)
 

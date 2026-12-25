@@ -357,8 +357,8 @@ def _bio_links(text: str) -> list[str]:
 async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list[dict], list[dict]]:
     if not modules.allowed("profile_apis"):
         return [], []
-    """Public-API profile metadata: Bluesky, Mastodon, Chess.com, Roblox,
-    Telegram preview. Returns (items, extra entities from bio links)."""
+    """Public-API profile metadata: Mastodon, Chess.com, Roblox.
+    Bluesky/Telegram are manual-only (v2.31.15). Returns (items, entities)."""
     items: list[dict] = []
     entities: list[dict] = []
     u = quote(username)
@@ -380,28 +380,6 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
 
     async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
                                  **http_client_kwargs()) as client:
-        async def bluesky():
-            try:
-                r = await client.get(
-                    "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile",
-                    params={"actor": f"{username}.bsky.social"})
-                if r.status_code == 200:
-                    d = r.json()
-                    bits = [d.get("displayName"), _clean_text(d.get("description"), 160),
-                            f"ακόλουθοι {d.get('followersCount')}" if d.get("followersCount") is not None else "",
-                            f"αναρτήσεις {d.get('postsCount')}" if d.get("postsCount") is not None else "",
-                            f"από {(d.get('createdAt') or '')[:10]}" if d.get("createdAt") else ""]
-                    items.append({"label": "Bluesky — δημόσια στοιχεία",
-                                  "value": " · ".join(b for b in bits if b) or "—",
-                                  "url": f"https://bsky.app/profile/{u}.bsky.social",
-                                  "status": "found"})
-                    add_entities_from(d.get("description") or "")
-                elif r.status_code in (400, 404):
-                    items.append({"label": "Bluesky — δημόσια στοιχεία",
-                                  "value": "Δεν βρέθηκε", "status": "not-found"})
-            except Exception:
-                caveats.append("Η πηγή «Bluesky API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
-
         async def mastodon():
             try:
                 r = await client.get(
@@ -466,28 +444,7 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
             except Exception:
                 caveats.append("Η πηγή «Roblox API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
 
-        async def telegram():
-            # t.me public preview: og:title/description only when a public
-            # username page exists; generic page means unknown/not public.
-            try:
-                from . import capture
-                r = await capture.safe_get(
-                    client, f"https://t.me/{u}", max_bytes=512 * 1024,
-                    proxy_resolves=bool(proxy_from_env()))
-                if r.status_code == 200:
-                    title = re.search(r'property="og:title" content="([^"]*)"', r.text)
-                    desc = re.search(r'property="og:description" content="([^"]*)"', r.text)
-                    title_v = _clean_text(title.group(1), 120) if title else ""
-                    if title_v and "telegram" not in title_v.lower():
-                        bits = [title_v, _clean_text(desc.group(1), 160) if desc else ""]
-                        items.append({"label": "Telegram — δημόσια προεπισκόπηση",
-                                      "value": " · ".join(b for b in bits if b),
-                                      "url": f"https://t.me/{u}", "status": "possible"})
-                        add_entities_from(desc.group(1) if desc else "")
-            except Exception:
-                pass  # profile-page check already reports unknown
-
-        await asyncio.gather(bluesky(), mastodon(), chess(), roblox(), telegram())
+        await asyncio.gather(mastodon(), chess(), roblox())
     # Dedupe entities, cap.
     seen, unique = set(), []
     for e in entities:

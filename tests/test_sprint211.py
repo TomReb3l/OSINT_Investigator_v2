@@ -276,7 +276,7 @@ class MenuAutoCloseWiring(unittest.TestCase):
 
     def test_share_panel_not_reopened_after_choice(self):
         # only the sticky Share button opens the share panel; send/revoke
-        # do not (v2.31.14 export panel legitimately stays open too)
+        # do not (v2.31.15 export panel legitimately stays open too)
         self.assertEqual(APP_JS.count("panel.open = true"), 4)
         self.assertIn("details.export-panel", APP_JS)
         self.assertIn('showToast(t("share_revoked"))', APP_JS)
@@ -293,15 +293,15 @@ class MenuAutoCloseWiring(unittest.TestCase):
 
     def test_version_2211(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.14")
-        self.assertIn("Version 2.31.14",
+        self.assertEqual(VERSION, "2.31.15")
+        self.assertIn("Version 2.31.15",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.14",
+        self.assertIn("## 2.31.15",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.14-windows.zip", wf)
-        self.assertIn('"version":"2.31.14"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.15-windows.zip", wf)
+        self.assertIn('"version":"2.31.15"', wf)
 
 
 if __name__ == "__main__":

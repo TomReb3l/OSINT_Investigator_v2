@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator badge" width="180"></p>
 
-**Version 2.31.14** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 2.31.15** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -41,7 +41,7 @@ Screenshots use the built-in DEMO training case with fictitious data only.
   shows **findings only** — "What we found" → numbered "What to do now" →
   closed details, with technical metadata/SHA/manual forms collapsed.
 - One "paste anything" bar with live type detection. Target types: username
-  (46 platforms, categorised confirmed/probable/manual), e-mail (incl.
+  (46 platforms: 12 automatically confirmed + 34 manual-only; soft-200 platforms such as Bluesky/TikTok/YouTube/Twitch/Steam/Telegram/X never report automatic possible/found), e-mail (incl.
   connected social accounts via public proofs), domain, IP, phone, URL,
   crypto wallet (BTC/ETH), IBAN, tax ID / VAT (Greek AFM check digit + live
   EU VIES), vehicle plate / VIN (incl. Netherlands RDW open data; Greek
@@ -183,9 +183,9 @@ Download the archive for your operating system from the project's Releases
 
 | OS | Archive | Run |
 |---|---|---|
-| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.31.14-windows.zip` | `OSINT-Investigator.exe` |
-| macOS | `OSINT-Investigator-v2.31.14-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
-| Linux (64-bit) | `OSINT-Investigator-v2.31.14-linux.tar.gz` | `./OSINT-Investigator` |
+| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.31.15-windows.zip` | `OSINT-Investigator.exe` |
+| macOS | `OSINT-Investigator-v2.31.15-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
+| Linux (64-bit) | `OSINT-Investigator-v2.31.15-linux.tar.gz` | `./OSINT-Investigator` |
 
 The macOS build is produced on the GitHub Actions `macos-latest` runner;
 check the release notes for the exact architecture of a given build.
@@ -343,7 +343,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v2.31.14 suite contains **530 tests** (with the monitoring scheduler
+The v2.31.15 suite contains **534 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 

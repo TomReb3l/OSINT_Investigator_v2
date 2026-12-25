@@ -1,4 +1,4 @@
-"""v2.31.14 ephemeral demo accounts + chips/export/redacted/pivot noise."""
+"""v2.31.15 ephemeral demo accounts + chips/export/redacted/pivot noise."""
 import json
 import os
 import tempfile
@@ -363,14 +363,14 @@ class ChipsPanelRedactedNoise(unittest.TestCase):
         self.assertIn("δηλωμένος ιστότοπος", joined)
 
     def test_version_guide(self):
-        self.assertEqual(VERSION, "2.31.14")
+        self.assertEqual(VERSION, "2.31.15")
         for lang in ("el", "en"):
             text = str(guide.guide_view(lang))
-            self.assertIn("v2.31.14", text)
+            self.assertIn("v2.31.15", text)
             self.assertIn("ΚΑΘΑΡΙΣΜΟΣ DEMO", text)
-        self.assertIn("Version 2.31.14",
+        self.assertIn("Version 2.31.15",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.14",
+        self.assertIn("## 2.31.15",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

@@ -382,21 +382,21 @@ const I18N = {
     nav_tools: "Εργαλεία",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "Συγκεντρωτική αναζήτηση username: 28 αυτόματοι έλεγχοι (12 επιβεβαιωμένης κατηγορίας + 16 πιθανής) + 18 χειροκίνητοι = 46 πλατφόρμες.",
+    social_intro: "Συγκεντρωτική αναζήτηση username: 12 αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + 34 χειροκίνητοι = 46 πλατφόρμες.",
     social_account_title: "Σύσταση: ξεχωριστός λογαριασμός έρευνας",
     social_account_body: "Για περισσότερα ευρήματα, σύνδεσε στον browser σου έναν δικό σου λογαριασμό που έφτιαξες ειδικά για έρευνες — όχι τον προσωπικό σου. Η σύνδεση γίνεται μόνο στον browser σου· μην δίνεις ποτέ κωδικούς social στην εφαρμογή, η οποία δεν αποθηκεύει social credentials.",
     social_warn_terms: "Μην παραβιάζεις τους όρους χρήσης καμίας πλατφόρμας.",
     social_warn_identity: "Μην δημιουργείς ψεύτικη ταυτότητα και μην κάνεις επαφή ή παρακολούθηση χωρίς νόμιμη βάση και εξουσιοδότηση.",
-    social_warn_same: "Ίδιο username σε πολλές πλατφόρμες δεν αποδεικνύει ίδιο πρόσωπο· «πιθανό» θέλει χειροκίνητη επιβεβαίωση.",
+    social_warn_same: "Ίδιο username σε πολλές πλατφόρμες δεν αποδεικνύει ίδιο πρόσωπο· πλατφόρμες με soft-200 ελέγχονται μόνο χειροκίνητα.",
     social_username_ph: "username χωρίς @, π.χ. demo-investigator",
-    social_run: "Αναζήτηση 28 αυτόματα + 18 χειροκίνητα",
+    social_run: "Αναζήτηση 12 αυτόματα + 34 χειροκίνητα",
     social_run_note: "Η αναζήτηση τρέχει ως κανονική έρευνα username και αποθηκεύεται με τα ίδια δικαιώματα ιδιωτικότητας. Οι χειροκίνητοι σύνδεσμοι ανοίγουν στον browser σου, όπου μπορεί να είσαι συνδεδεμένος με τον λογαριασμό έρευνας.",
     social_cat_confirmed: "Επιβεβαιωμένα αυτόματα",
     social_cat_probable: "Πιθανά — χειροκίνητη επιβεβαίωση",
     social_cat_manual: "Χειροκίνητα μόνο",
     social_cat_confirmed_note: "Η πλατφόρμα απαντά αξιόπιστα αν υπάρχει δημόσιο προφίλ. Άνοιξε το προφίλ και σύγκρινε φωτογραφία, bio και συνδέσμους.",
     social_cat_probable_note: "Η σελίδα απάντησε, αλλά η πλατφόρμα μπορεί να απαντά έτσι και για ανύπαρκτα ονόματα ή να μπλοκάρει bots. Επιβεβαίωσε ανοίγοντας τον σύνδεσμο, ιδανικά συνδεδεμένος με λογαριασμό έρευνας.",
-    social_cat_manual_note: "Δεν ελέγχεται αυτόματα λόγω σύνδεσης/CAPTCHA/αριθμητικού ID. Άνοιξε τον σύνδεσμο στον browser σου· η σύνδεση με λογαριασμό έρευνας μπορεί να δείξει περισσότερα δημόσια στοιχεία.",
+    social_cat_manual_note: "Δεν ελέγχεται αυτόματα: η πλατφόρμα απαντά 200 και για ανύπαρκτα προφίλ ή απαιτεί σύνδεση/CAPTCHA/αριθμητικό ID. Άνοιξε τον σύνδεσμο στον browser σου· η σύνδεση με λογαριασμό έρευνας μπορεί να δείξει περισσότερα δημόσια στοιχεία.",
     social_platform_guide: "Οδηγία",
     social_need_username: "Γράψε πρώτα ένα username.",
     nav_darkweb: "Dark Web",
@@ -771,7 +771,7 @@ const I18N = {
     demo_no_case: "DEMO εφήμερο — χωρίς υπόθεση, τίποτα δεν αποθηκεύεται",
     demo_locked_action: "Λογαριασμός DEMO: η ενέργεια είναι κλειδωμένη για κοινό test λογαριασμό.",
     type_darkweb: "🧅 Dark Web (αναφορές μόνο)",
-    social_progress: "Έλεγχος 28 αυτόματων πλατφορμών…",
+    social_progress: "Έλεγχος 12 αυτόματων πλατφορμών…",
     demo_cleanup_confirm: "Πληκτρολόγησε ΚΑΘΑΡΙΣΜΟΣ DEMO για διαγραφή του παλιού ιστορικού του demo λογαριασμού:",
     bulk_demo_title: "🧪 Υπάρχοντες test/demo λογαριασμοί (bulk)",
     bulk_demo_note: "Διάλεξε τους υπάρχοντες test λογαριασμούς, σήμανσέ τους DEMO εφήμερους, δες dry-run counts και καθάρισε το παλιό ιστορικό τους. Κανονικοί λογαριασμοί δεν πειράζονται.",
@@ -1112,7 +1112,7 @@ const I18N = {
     card_email_ph: "π.χ. demo@example.com",
     card_username_title: "👤 Username / Social",
     card_username_what: "Όνομα χρήστη (username) όπως εμφανίζεται σε πλατφόρμα, χωρίς @.",
-    card_username_find: "Πιθανά προφίλ σε 46 πλατφόρμες (επιβεβαιωμένα/πιθανά/χειροκίνητα), δημόσια μεταδεδομένα όπου επιτρέπεται.",
+    card_username_find: "Προφίλ σε 46 πλατφόρμες (12 επιβεβαιωμένα αυτόματα + 34 χειροκίνητα), δημόσια μεταδεδομένα όπου επιτρέπεται.",
     card_username_sources: "Δημόσια API/σελίδες πλατφορμών, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Ίδιο username ≠ ίδιο πρόσωπο. «Πιθανό» θέλει χειροκίνητη επιβεβαίωση (φωτό, bio, σύνδεσμοι) πριν συμπέρασμα.",
     card_username_next: "1) Άνοιξε τα πιθανά προφίλ. 2) Σύγκρινε φωτό/bio. 3) Ψάξε email/domain που αναφέρονται.",
@@ -1513,21 +1513,21 @@ const I18N = {
     nav_tools: "Tools",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "One username search across 46 platforms: confirmed, probable and manual.",
+    social_intro: "One username search across 46 platforms: 12 automatically confirmed + 34 manual.",
     social_account_title: "Recommendation: a separate research account",
     social_account_body: "For more findings, sign in in your browser with an account you created specifically for investigations — not your personal account. Sign-in happens only in your browser; never give social passwords to this app, which stores no social credentials.",
     social_warn_terms: "Do not violate any platform's terms of use.",
     social_warn_identity: "Do not create a false identity and do not contact or monitor anyone without a legal basis and authorisation.",
-    social_warn_same: "The same username on many platforms does not prove the same person; “probable” needs manual confirmation.",
+    social_warn_same: "The same username on many platforms does not prove the same person; soft-200 platforms are manual-only.",
     social_username_ph: "username without @, e.g. demo-investigator",
-    social_run: "Search 28 auto + 18 manual",
+    social_run: "Search 12 auto + 34 manual",
     social_run_note: "The search runs as a normal username investigation with the same privacy rights. Manual links open in your browser, where you may be signed in with your research account.",
     social_cat_confirmed: "Automatically confirmed",
     social_cat_probable: "Probable — confirm manually",
     social_cat_manual: "Manual only",
     social_cat_confirmed_note: "The platform reliably answers whether a public profile exists. Open the profile and compare photo, bio and links.",
     social_cat_probable_note: "The page answered, but the platform may answer the same for nonexistent names or block bots. Confirm by opening the link, ideally signed in with a research account.",
-    social_cat_manual_note: "Not checked automatically because of sign-in/CAPTCHA/numeric ID. Open the link in your browser; a research account may reveal more public details.",
+    social_cat_manual_note: "Not checked automatically: the platform returns 200 for nonexistent profiles too, or needs sign-in/CAPTCHA/numeric ID. Open the link in your browser; a research account may reveal more public details.",
     social_platform_guide: "Guide",
     social_need_username: "Enter a username first.",
     nav_darkweb: "Dark Web",
@@ -1902,7 +1902,7 @@ const I18N = {
     demo_no_case: "DEMO ephemeral — no case, nothing is saved",
     demo_locked_action: "DEMO account: this action is locked for a shared test account.",
     type_darkweb: "🧅 Dark Web (mentions only)",
-    social_progress: "Checking 28 automatic platforms…",
+    social_progress: "Checking 12 automatic platforms…",
     demo_cleanup_confirm: "Type ΚΑΘΑΡΙΣΜΟΣ DEMO to delete the demo account's old history:",
     bulk_demo_title: "🧪 Existing test/demo accounts (bulk)",
     bulk_demo_note: "Select the existing test accounts, mark them DEMO ephemeral, view dry-run counts and clean their old history. Normal accounts are untouched.",
@@ -2243,7 +2243,7 @@ const I18N = {
     card_email_ph: "e.g. demo@example.com",
     card_username_title: "👤 Username / Social",
     card_username_what: "A username as shown on a platform, without @.",
-    card_username_find: "Possible profiles on 46 platforms (confirmed/probable/manual), public metadata where allowed.",
+    card_username_find: "Profiles on 46 platforms (12 automatically confirmed + 34 manual), public metadata where allowed.",
     card_username_sources: "Public platform APIs/pages, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Same username ≠ same person. “Probable” needs manual verification (photo, bio, links) before any conclusion.",
     card_username_next: "1) Open the possible profiles. 2) Compare photo/bio. 3) Search any e-mail/domain mentioned.",
@@ -3889,8 +3889,7 @@ $("type").addEventListener("change", () => {
 /* ---- v2.23.0 dedicated Social Media section (46 platforms) ---- */
 const SOCIAL_PLATFORMS = {
   confirmed: ["GitHub","GitLab","Codeberg","Dev.to","Hacker News","Keybase","Mastodon (mastodon.social)","Tumblr","WordPress.com","Docker Hub","Patreon","Chess.com"],
-  probable: ["Bluesky","Reddit","X (Twitter)","Instagram","TikTok","YouTube","Telegram","Twitch","Pinterest","Medium","Steam","Spotify","SoundCloud","Flickr","Gravatar","About.me"],
-  manual: ["Facebook","LinkedIn","Snapchat","Threads","VK","OK.ru","Discord","Roblox","Strava","Untappd","Linktree","Beacons","OnlyFans","Fansly","Bitbucket","npm","PyPI","Behance"],
+  manual: ["Bluesky","Reddit","X (Twitter)","Instagram","TikTok","YouTube","Telegram","Twitch","Pinterest","Medium","Steam","Spotify","SoundCloud","Flickr","Gravatar","About.me","Facebook","LinkedIn","Snapchat","Threads","VK","OK.ru","Discord","Roblox","Strava","Untappd","Linktree","Beacons","OnlyFans","Fansly","Bitbucket","npm","PyPI","Behance"],
 };
 function renderSocialPlatforms() {
   const box = $("social_platforms"); if (!box) return;
@@ -3899,7 +3898,7 @@ function renderSocialPlatforms() {
     <p class="muted"><b>${esc(t("social_platform_guide"))}:</b> ${esc(t(`social_cat_${cat}_note`))}</p>
     <div class="social-platform-grid">${SOCIAL_PLATFORMS[cat].map((name) =>
       `<span class="social-platform">${esc(name)}</span>`).join("")}</div></section>`;
-  box.innerHTML = ["confirmed", "probable", "manual"].map(group).join("");
+  box.innerHTML = ["confirmed", "manual"].map(group).join("");
 }
 async function runSocialSearch() {
   clearToasts(); clearStaleResults("social_result");

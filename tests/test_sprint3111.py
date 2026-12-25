@@ -1,4 +1,4 @@
-"""v2.31.14 full DEMO retest fixes."""
+"""v2.31.15 full DEMO retest fixes."""
 import asyncio
 import ipaddress
 import os
@@ -23,9 +23,9 @@ CSS = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
 
 class FullDemo3111(unittest.TestCase):
     def test_version_and_guide(self):
-        self.assertEqual(VERSION, "2.31.14")
+        self.assertEqual(VERSION, "2.31.15")
         for lang in ("el", "en"):
-            self.assertIn("v2.31.14", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.15", str(guide.guide_view(lang)))
 
     def test_demo_notifications_shape(self):
         old = os.environ.get("DATA_DIR")

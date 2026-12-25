@@ -35,7 +35,7 @@ class TestV2230(unittest.TestCase):
         names = re.findall(r'"([^"]+)"', block.split(":",1)[1])
         # keys are unquoted; quoted strings are platform names
         self.assertEqual(len(names), 46, names)
-        for cat in ("confirmed", "probable", "manual"):
+        for cat in ("confirmed", "manual"):
             self.assertIn(f"social_cat_{cat}", JS)
         self.assertIn('main[data-view="social"] .content>:not(#section-social){display:none}', TAIL)
 
@@ -55,11 +55,11 @@ class TestV2230(unittest.TestCase):
 
     def test_version(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.14")
-        self.assertIn("Version 2.31.14", (ROOT/"README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.14", (ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=2.31.14", HTML)
-        self.assertIn("/static/app.js?v=2.31.14", HTML)
+        self.assertEqual(VERSION, "2.31.15")
+        self.assertIn("Version 2.31.15", (ROOT/"README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.15", (ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("/static/styles.css?v=2.31.15", HTML)
+        self.assertIn("/static/app.js?v=2.31.15", HTML)
 
 
 if __name__ == "__main__":

@@ -801,12 +801,16 @@ async def lookup_phone(target: str) -> dict:
 # ---------------------------------------------------------------- username
 # Automatic checks: reliable=True only where a public API or verified
 # status/body response distinguishes existing/nonexistent without sign-in
-# or CAPTCHA. Hacker News profile HTML is NOT reliable (HTTP 200 with
+# or CAPTCHA. Platforms that answer 200/block bots for both existing and
+# nonexistent profiles (Bluesky, Reddit, X, Instagram, TikTok, YouTube,
+# Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud,
+# Flickr, Gravatar, About.me) are MANUAL-ONLY since v2.31.15: a soft-200
+# "possible" misled investigators (e.g. kofas13), so no automatic
+# found/possible is ever reported for them. Hacker News profile HTML is NOT reliable (HTTP 200 with
 # "No such user."), so HN is checked through the official Firebase API:
 # a user object with the exact case-sensitive id means found, JSON null
 # means not found, anything else is unknown. Other reliable platforms
-# also get soft-404 body/redirect checks below. reliable=False platforms
-# answer 200/block bots for both cases, so a 200 is only "possible".
+# also get soft-404 body/redirect checks below.
 PLATFORMS = [
     ("GitHub", "https://github.com/{u}", True),
     ("GitLab", "https://gitlab.com/{u}", True),
@@ -820,27 +824,28 @@ PLATFORMS = [
     ("Docker Hub", "https://hub.docker.com/u/{u}", True),
     ("Patreon", "https://www.patreon.com/{u}", True),
     ("Chess.com", "https://www.chess.com/member/{u}", True),
-    ("Bluesky", "https://bsky.app/profile/{u}.bsky.social", False),
-    ("Reddit", "https://www.reddit.com/user/{u}", False),
-    ("X (Twitter)", "https://x.com/{u}", False),
-    ("Instagram", "https://www.instagram.com/{u}/", False),
-    ("TikTok", "https://www.tiktok.com/@{u}", False),
-    ("YouTube", "https://www.youtube.com/@{u}", False),
-    ("Telegram", "https://t.me/{u}", False),
-    ("Twitch", "https://www.twitch.tv/{u}", False),
-    ("Pinterest", "https://www.pinterest.com/{u}/", False),
-    ("Medium", "https://medium.com/@{u}", False),
-    ("Steam", "https://steamcommunity.com/id/{u}", False),
-    ("Spotify", "https://open.spotify.com/user/{u}", False),
-    ("SoundCloud", "https://soundcloud.com/{u}", False),
-    ("Flickr", "https://www.flickr.com/people/{u}/", False),
-    ("Gravatar", "https://gravatar.com/{u}", False),
-    ("About.me", "https://about.me/{u}", False),
 ]
-# Manual-only: sign-in walls, CAPTCHA/bot distortion, numeric-ID-only
+# Manual-only: soft-200/unreliable auto answers, sign-in walls,
+# CAPTCHA/bot distortion, numeric-ID-only
 # profiles, or adult platforms where only existence of the link is shown
 # with a neutral label. Verified/unreliable behaviour noted in README.
 MANUAL_PROFILE_LINKS = [
+    ("Bluesky (χειροκίνητος έλεγχος)", "https://bsky.app/profile/{u}.bsky.social"),
+    ("Reddit (χειροκίνητος έλεγχος)", "https://www.reddit.com/user/{u}"),
+    ("X (Twitter) (χειροκίνητος έλεγχος)", "https://x.com/{u}"),
+    ("Instagram (χειροκίνητος έλεγχος)", "https://www.instagram.com/{u}/"),
+    ("TikTok (χειροκίνητος έλεγχος)", "https://www.tiktok.com/@{u}"),
+    ("YouTube (χειροκίνητος έλεγχος)", "https://www.youtube.com/@{u}"),
+    ("Telegram (χειροκίνητος έλεγχος)", "https://t.me/{u}"),
+    ("Twitch (χειροκίνητος έλεγχος)", "https://www.twitch.tv/{u}"),
+    ("Pinterest (χειροκίνητος έλεγχος)", "https://www.pinterest.com/{u}/"),
+    ("Medium (χειροκίνητος έλεγχος)", "https://medium.com/@{u}"),
+    ("Steam (χειροκίνητος έλεγχος)", "https://steamcommunity.com/id/{u}"),
+    ("Spotify (χειροκίνητος έλεγχος)", "https://open.spotify.com/user/{u}"),
+    ("SoundCloud (χειροκίνητος έλεγχος)", "https://soundcloud.com/{u}"),
+    ("Flickr (χειροκίνητος έλεγχος)", "https://www.flickr.com/people/{u}/"),
+    ("Gravatar (χειροκίνητος έλεγχος)", "https://gravatar.com/{u}"),
+    ("About.me (χειροκίνητος έλεγχος)", "https://about.me/{u}"),
     ("Facebook (χειροκίνητος έλεγχος)", "https://www.facebook.com/{u}"),
     ("LinkedIn (χειροκίνητος έλεγχος)", "https://www.linkedin.com/in/{u}/"),
     ("Snapchat (χειροκίνητος έλεγχος)", "https://www.snapchat.com/add/{u}"),
@@ -949,8 +954,7 @@ async def _check_profile(client, name, url, reliable):
         elif r.status_code == 200 and reliable and _soft_not_found(r.text):
             status, note = "not-found", "Δεν βρέθηκε"
         elif r.status_code == 200:
-            status = "found" if reliable else "possible"
-            note = "Βρέθηκε" if reliable else "Πιθανό (η πλατφόρμα απαντά 200 ακόμη και για ανύπαρκτα προφίλ ή μπλοκάρει bots)"
+            status, note = "found", "Βρέθηκε"
         elif r.status_code == 404:
             status, note = "not-found", "Δεν βρέθηκε"
         elif r.status_code in (401, 403, 429):
@@ -985,8 +989,10 @@ async def lookup_username(target: str) -> dict:
     if not USERNAME_RE.match(username):
         raise LookupError_("Μη έγκυρο username (γράμματα, αριθμοί, τελεία, παύλα, κάτω παύλα· 2–64 χαρακτήρες). Αν είναι όνομα/επώνυμο, διάλεξε καρτέλα «Όνομα / Εταιρεία».")
     caveats = [
-        "«Πιθανό» σημαίνει ότι η σελίδα απάντησε, αλλά η πλατφόρμα μπορεί να επιστρέφει το ίδιο και για ανύπαρκτα ονόματα — απαιτείται χειροκίνητη επαλήθευση.",
+        "Πλατφόρμες που απαντούν 200 ακόμη και για ανύπαρκτα προφίλ (Bluesky, Reddit, X, Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) ελέγχονται μόνο χειροκίνητα — κανένα αυτόματο «πιθανό» εύρημα.",
         "Ίδιο username σε πολλές πλατφόρμες δεν σημαίνει απαραίτητα ίδιο πρόσωπο.",
+        "Bluesky/Reddit/X/Instagram/TikTok/YouTube/Telegram/Twitch/Pinterest/"
+        "Medium/Steam/Spotify/SoundCloud/Flickr/Gravatar/About.me και "
         "Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/"
         "Linktree/Beacons/OnlyFans/Fansly και Bitbucket/npm/PyPI/Behance δεν "
         "ελέγχονται αυτόματα (απαιτούν σύνδεση, μπλοκάρουν/αλλοιώνουν τον "
@@ -1027,7 +1033,7 @@ async def lookup_username(target: str) -> dict:
         caveats.append(_source_failed_caveat("πλατφόρμες προφίλ (όλες)"))
     if items:
         sources.append(f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} αυτόματων πλατφορμών")
-    hits = sum(1 for i in items if i["status"] in ("found", "possible"))
+    hits = sum(1 for i in items if i["status"] == "found")
     links = _links_search(f'"{username}"') + [
         {"label": "Google — προφίλ (site:)", "url": f"https://www.google.com/search?q={quote(chr(34)+username+chr(34)+' (site:github.com OR site:reddit.com OR site:instagram.com OR site:x.com OR site:tiktok.com)')}"},
     ] + _greek_links(username)
@@ -1040,18 +1046,15 @@ async def lookup_username(target: str) -> dict:
         if ent not in entities:
             entities.append(ent)
     if meta_items:
-        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Reddit/Bluesky/Mastodon/Chess.com/Roblox)")
-    # Grouping: confirmed public profiles vs possible vs unknown/not-found.
+        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Chess.com/Roblox)")
+    # Grouping: confirmed public profiles vs unknown/not-found. No
+    # "possible" group: unreliable platforms are manual-only.
     confirmed = [i for i in items if i["status"] == "found"]
-    possible = [i for i in items if i["status"] == "possible"]
     rest = [i for i in items if i["status"] in ("unknown", "not-found")]
     sections = []
     if confirmed:
         sections.append({"title": f"Επιβεβαιωμένα δημόσια προφίλ ({len(confirmed)})",
                          "items": confirmed, "links": []})
-    if possible:
-        sections.append({"title": f"Πιθανά προφίλ — χειροκίνητη επιβεβαίωση ({len(possible)})",
-                         "items": possible, "links": []})
     sections.append({"title": f"Άγνωστο / δεν βρέθηκε ({len(rest)})",
                      "items": rest, "links": []})
     if meta_items:
@@ -1076,7 +1079,7 @@ async def lookup_username(target: str) -> dict:
     sections.append({"title": "Αναζητήσεις στο web & ελληνικές πηγές", "items": [], "links": links})
     return {
         "target": username, "type": "username",
-        "summary": (f"{hits} πιθανά/βρέθηκαν προφίλ · {len(items)} αυτόματοι έλεγχοι (12 επιβεβαιωμένης κατηγορίας + 16 πιθανής) + {len(MANUAL_PROFILE_LINKS)} χειροκίνητοι = {len(items)+len(MANUAL_PROFILE_LINKS)} πλατφόρμες"
+        "summary": (f"{hits} βρέθηκαν προφίλ · {len(items)} αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + {len(MANUAL_PROFILE_LINKS)} χειροκίνητοι = {len(items)+len(MANUAL_PROFILE_LINKS)} πλατφόρμες"
                     if items else
                     "Έλεγχος πλατφορμών παραλείφθηκε (προφίλ/module) — χειροκίνητοι σύνδεσμοι"),
         "sections": sections,
