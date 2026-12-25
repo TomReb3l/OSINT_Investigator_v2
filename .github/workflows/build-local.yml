@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    # v2.31.10: macOS job was cancelled after 15m (Windows/Linux passed,
+    # v2.31.13: macOS job was cancelled after 15m (Windows/Linux passed,
     # release skipped). Explicit 35m headroom per OS; fail-fast stays off
     # so one OS never cancels the other builds.
     timeout-minutes: 35
@@ -27,15 +27,15 @@ jobs:
         include:
           - os: windows-latest
             key: windows
-            archive: OSINT-Investigator-v2.31.10-windows.zip
+            archive: OSINT-Investigator-v2.31.13-windows.zip
             binary: dist/OSINT-Investigator.exe
           - os: macos-latest
             key: macos
-            archive: OSINT-Investigator-v2.31.10-macos.zip
+            archive: OSINT-Investigator-v2.31.13-macos.zip
             binary: dist/OSINT-Investigator
           - os: ubuntu-latest
             key: linux
-            archive: OSINT-Investigator-v2.31.10-linux.tar.gz
+            archive: OSINT-Investigator-v2.31.13-linux.tar.gz
             binary: dist/OSINT-Investigator
     runs-on: ${{ matrix.os }}
     steps:
@@ -95,7 +95,7 @@ jobs:
           for i in $(seq 1 30); do
             if curl -fs http://127.0.0.1:3210/api/health | tee health.json; then
               echo
-              grep -q '"version":"2.31.10"' health.json || grep -q '"version": "2.27.0"' health.json
+              grep -q '"version":"2.31.13"' health.json || grep -q '"version": "2.27.0"' health.json
               echo "Smoke test OK"
               kill $APP_PID || true
               exit 0
