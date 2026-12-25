@@ -4,7 +4,7 @@
 
 - Neutral public-repository edition: generic magnifier/shield icon, no deployment-specific branding, domains or personal examples in UI, guide, exports, README or assets. Copyright remains TomReb3l under EUPL-1.2.
 
-## 2.31.13 — 2026-12-25
+## 2.31.12 — 2026-12-25
 
 - Remaining DEMO fixes: image-analysis button re-enables as soon as the result/error renders (follow-up reloads cannot leave it disabled after the DEMO sample), and selecting/cropping an image enables it.
 - Redacted export checkbox is exactly 18px (width/height/min/max/flex pinned, cannot stretch).
