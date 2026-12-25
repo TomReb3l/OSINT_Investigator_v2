@@ -55,11 +55,11 @@ class TestV2230(unittest.TestCase):
 
     def test_version(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.13")
-        self.assertIn("Version 2.31.13", (ROOT/"README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.13", (ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=2.31.13", HTML)
-        self.assertIn("/static/app.js?v=2.31.13", HTML)
+        self.assertEqual(VERSION, "2.31.14")
+        self.assertIn("Version 2.31.14", (ROOT/"README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.14", (ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("/static/styles.css?v=2.31.14", HTML)
+        self.assertIn("/static/app.js?v=2.31.14", HTML)
 
 
 if __name__ == "__main__":

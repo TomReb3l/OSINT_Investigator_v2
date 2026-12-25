@@ -52,7 +52,7 @@ class GravatarSocialTests(unittest.TestCase):
         li_item = next(i for i in items if "LinkedIn" in i["label"])
         self.assertEqual(li_item["status"], "possible")
         self.assertIn({"type": "username", "value": "beaulebens"}, entities)
-        # v2.31.13: profile-link domain kept for display, never a pivot
+        # v2.31.14: profile-link domain kept for display, never a pivot
         blog = next(e for e in entities if e.get("value") == "beau.blog")
         self.assertEqual(blog["type"], "domain")
         self.assertIs(blog["pivot"], False)

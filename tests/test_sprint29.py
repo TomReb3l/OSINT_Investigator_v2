@@ -1,4 +1,4 @@
-"""v2.31.13: investigator chooses search type; autodetect only suggests."""
+"""v2.31.14: investigator chooses search type; autodetect only suggests."""
 import asyncio
 import os
 import tempfile
@@ -47,14 +47,14 @@ class TypeChoiceTests(unittest.TestCase):
         self.assertIn(r"\p{L}\p{M}", JS)
 
     def test_version_and_cache_busting(self):
-        self.assertEqual(VERSION, "2.31.13")
-        self.assertIn("/static/app.js?v=2.31.13", HTML)
-        self.assertIn("/static/styles.css?v=2.31.13", HTML)
-        self.assertIn("v2.31.13", guide.guide_view("el")["sections"][-1]["body"]
+        self.assertEqual(VERSION, "2.31.14")
+        self.assertIn("/static/app.js?v=2.31.14", HTML)
+        self.assertIn("/static/styles.css?v=2.31.14", HTML)
+        self.assertIn("v2.31.14", guide.guide_view("el")["sections"][-1]["body"]
                       if False else str(guide.guide_view("el")))
-        self.assertIn("Version 2.31.13",
+        self.assertIn("Version 2.31.14",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.13",
+        self.assertIn("## 2.31.14",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

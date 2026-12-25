@@ -1,9 +1,11 @@
 """Generate the PWA icons (static/*.png) with Pillow.
 
-The PNG icons are binary assets and are not kept in the GitHub repo
-(snapshot pushes carry UTF-8 text only), so CI generates them from
-this script before running tests / PyInstaller. Running it locally
-recreates the same icons; existing files are overwritten.
+Derivatives are generated from assets/osint-badge-original.png when it
+is present (manual binary package / local checkout). In a text-only
+checkout without the original, existing valid derivatives are kept;
+if none exist, a simple drawn fallback icon is generated so CI and
+tests can still run. Snapshot pushes carry UTF-8 text only, so the
+manual package supplies the badge original and PNG derivatives.
 """
 from pathlib import Path
 
@@ -12,6 +14,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
+ORIGINAL = ROOT / "assets" / "osint-badge-original.png"
 BG = (11, 15, 20)        # #0b0f14
 PANEL = (17, 24, 33)
 BORDER = (42, 54, 71)
@@ -45,31 +48,63 @@ def draw_icon(size: int, maskable: bool = False) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
 
 
+TARGETS = [("icon-192.png", 192, False),
+           ("icon-512.png", 512, False),
+           ("icon-maskable-512.png", 512, True),
+           ("apple-touch-icon.png", 180, True),
+           ("logo-osint-512.png", 512, False),
+           ("logo-osint-256.png", 256, False),
+           ("logo-osint-128.png", 128, False),
+           ("logo-osint-64.png", 64, False),
+           ("favicon-32.png", 32, False),
+           ("favicon-16.png", 16, False)]
+
+
+def badge_icon(original: Image.Image, size: int, maskable: bool) -> Image.Image:
+    """Resize the square badge; maskable/apple get an opaque backdrop."""
+    icon = original.resize((size, size), Image.LANCZOS).convert("RGBA")
+    if maskable:
+        backdrop = Image.new("RGBA", (size, size), BG + (255,))
+        backdrop.alpha_composite(icon)
+        return backdrop
+    # Circular badge: force fully transparent corners.
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
+    alpha = icon.getchannel("A")
+    icon.putalpha(Image.composite(alpha, Image.new("L", (size, size), 0), mask))
+    return icon
+
+
+def save_icon(icon: Image.Image, out: Path) -> None:
+    icon.save(out, optimize=True)
+    if out.stat().st_size >= 150_000:
+        # Detailed badge: palette quantization keeps the web derivative
+        # well under the size budget without visible loss at UI sizes.
+        icon.quantize(colors=256, method=Image.Quantize.FASTOCTREE).save(
+            out, optimize=True)
+
+
 def main() -> None:
     STATIC.mkdir(parents=True, exist_ok=True)
-    targets = [("icon-192.png", 192, False),
-               ("icon-512.png", 512, False),
-               ("icon-maskable-512.png", 512, True),
-               ("apple-touch-icon.png", 180, True),
-               ("logo-osint-512.png", 512, False),
-               ("logo-osint-256.png", 256, False),
-               ("logo-osint-128.png", 128, False),
-               ("logo-osint-64.png", 64, False),
-               ("favicon-32.png", 32, False),
-               ("favicon-16.png", 16, False)]
-    for name, size, maskable in targets:
-        icon = draw_icon(size, maskable).convert("RGBA")
-        if not maskable:
-            mask = Image.new("L", (size, size), 0)
-            ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
-            icon.putalpha(mask)
+    original = None
+    if ORIGINAL.exists():
+        with Image.open(ORIGINAL) as im:
+            original = im.convert("RGBA").copy()
+    for name, size, maskable in TARGETS:
         out = STATIC / name
-        icon.save(out, optimize=True)
-        if out.stat().st_size >= 150_000:
-            # Photographic emblem: palette quantization keeps the web
-            # derivative well under the size budget without visible loss.
-            icon.quantize(colors=256, method=Image.Quantize.FASTOCTREE).save(
-                out, optimize=True)
+        if original is not None:
+            icon = badge_icon(original, size, maskable)
+        elif out.exists() and 0 < out.stat().st_size < 150_000:
+            print("kept", out)
+            continue
+        else:
+            icon = draw_icon(size, maskable).convert("RGBA")
+            if not maskable:
+                mask = Image.new("L", (size, size), 0)
+                ImageDraw.Draw(mask).ellipse(
+                    [0, 0, size - 1, size - 1], fill=255)
+                icon.putalpha(mask)
+        save_icon(icon, out)
         print("wrote", out)
 
 

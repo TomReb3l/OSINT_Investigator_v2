@@ -85,7 +85,7 @@ class ScoreTests(Base):
         modules.set_api_key("shodan", "secret-shodan-key-9999", "admin16")
         blob = str(capability.compute()) + str(capability.wizard_steps())
         self.assertNotIn("secret-shodan-key-9999", blob)
-        # v2.31.13 wizard table shows only the masked …last4, never more
+        # v2.31.14 wizard table shows only the masked …last4, never more
         self.assertIn("…9999", blob)
         self.assertNotIn("key-9999", blob)
 
@@ -236,7 +236,7 @@ class WizardApiTests(Base):
 
     def test_health_version(self):
         c = self.login()
-        self.assertEqual(c.get("/api/health").json()["version"], "2.31.13")
+        self.assertEqual(c.get("/api/health").json()["version"], "2.31.14")
 
 
 class FrontendGuideTests(Base):
@@ -259,7 +259,7 @@ class FrontendGuideTests(Base):
     def test_guide_section_parity(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "2.31.13")
+        self.assertEqual(el["version"], "2.31.14")
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
         self.assertIn("capability", [s["id"] for s in el["sections"]])

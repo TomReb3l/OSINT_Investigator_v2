@@ -1,4 +1,4 @@
-"""v2.31.13 neutral icon tests."""
+"""v2.31.14 neutral badge tests."""
 import unittest
 from pathlib import Path
 
@@ -12,14 +12,14 @@ HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 CSS = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
 
 
-class NeutralIconTests(unittest.TestCase):
+class NeutralBadgeTests(unittest.TestCase):
     def test_original_preserved(self):
-        p = ROOT / "assets" / "neutral-icon-original.png"
+        p = ROOT / "assets" / "osint-badge-original.png"
         if not p.exists():
             self.skipTest("binary emblem original omitted from text-only repo; "
                           "manual binary package provides it")
         with Image.open(p) as im:
-            self.assertEqual(im.size, (512, 512))
+            self.assertEqual(im.size, (1254, 1254))
 
     def test_web_derivatives_sizes_and_transparency(self):
         expected = {
@@ -59,14 +59,14 @@ class NeutralIconTests(unittest.TestCase):
         self.assertIn("OSINT Investigator", readme)
 
     def test_version_and_whats_new(self):
-        self.assertEqual(VERSION, "2.31.13")
-        self.assertIn("/static/app.js?v=2.31.13", HTML)
-        self.assertIn("/static/styles.css?v=2.31.13", HTML)
-        self.assertIn("v2.31.13", str(guide.guide_view("el")))
-        self.assertIn("v2.31.13", str(guide.guide_view("en")))
-        self.assertIn("Version 2.31.13",
+        self.assertEqual(VERSION, "2.31.14")
+        self.assertIn("/static/app.js?v=2.31.14", HTML)
+        self.assertIn("/static/styles.css?v=2.31.14", HTML)
+        self.assertIn("v2.31.14", str(guide.guide_view("el")))
+        self.assertIn("v2.31.14", str(guide.guide_view("en")))
+        self.assertIn("Version 2.31.14",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.13",
+        self.assertIn("## 2.31.14",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

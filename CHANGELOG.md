@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 2.31.14 — 2026-12-25
+
+- New neutral OSINT Investigator badge artwork across the public repository edition: header, login, welcome, guide, favicon/PWA icons, README and report exports. All web derivatives are generated from `assets/osint-badge-original.png` by `tools/make_icons.py` and kept under the 150 KB web-asset budget.
+
 ## 2.31.13 — 2026-12-25
 
 - Neutral public-repository edition: generic magnifier/shield icon, no deployment-specific branding, domains or personal examples in UI, guide, exports, README or assets. Copyright remains TomReb3l under EUPL-1.2.
