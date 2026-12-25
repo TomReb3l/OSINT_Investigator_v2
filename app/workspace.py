@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import db, entities
+from . import db, entities, privacy
 
 TAG_COLORS = ("blue", "green", "amber", "red", "purple", "teal", "pink", "gray")
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -87,20 +87,34 @@ def set_tags(kind: str, ref_id: int, tags: list[dict], actor: str) -> list[dict]
     return tags
 
 
-def all_tags() -> list[dict]:
+def all_tags(user: dict | None = None) -> list[dict]:
+    """Tag counts only from cases/investigations the user may see."""
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT name, color, COUNT(*) AS uses FROM entity_tags "
-            "GROUP BY name, color ORDER BY uses DESC, name").fetchall()
-    return [dict(r) for r in rows]
+            "SELECT kind, ref_id, name, color FROM entity_tags").fetchall()
+    if user is None or privacy.is_admin(user):
+        visible = rows
+    else:
+        cases = privacy.accessible_case_ids(user) or set()
+        invs = privacy.accessible_investigation_ids(user) or set()
+        visible = [r for r in rows
+                   if (r["kind"] == "case" and r["ref_id"] in cases)
+                   or (r["kind"] == "investigation"
+                       and r["ref_id"] in invs)]
+    counts: dict[tuple, int] = {}
+    for r in visible:
+        counts[(r["name"], r["color"])] = \
+            counts.get((r["name"], r["color"]), 0) + 1
+    return [{"name": k[0], "color": k[1], "uses": v}
+            for k, v in sorted(counts.items(),
+                               key=lambda kv: (-kv[1], kv[0][0]))]
 
 
 def palette_search(query: str, limit: int = 30,
-                   accessible: set[int] | None = None) -> list[dict]:
-    """Fast cross-case palette results. Read model matches the existing
-    global search: every signed-in user may read cases/investigations;
-    viewers get the same read-only results, no write actions are
-    implied. Trashed investigations are excluded."""
+                   accessible: set[int] | None = None,
+                   user: dict | None = None) -> list[dict]:
+    """Strict privacy: only own/shared/accessible-case results.
+    Trashed investigations are excluded."""
     q = (query or "").strip()
     qfold = q.casefold()
     like = f"%{q}%"
@@ -114,40 +128,40 @@ def palette_search(query: str, limit: int = 30,
     with db.connect() as conn:
         if q:
             cases = conn.execute(
-                "SELECT id, title, reference, status, is_demo FROM cases "
+                "SELECT id, title, reference, status, is_demo, created_by, assignee FROM cases "
                 "WHERE title LIKE ? OR reference LIKE ? OR description LIKE ? "
-                "ORDER BY updated_at DESC LIMIT 12",
+                "ORDER BY updated_at DESC LIMIT 100",
                 (like, like, like)).fetchall()
             invs = conn.execute(
-                "SELECT i.id, i.case_id, i.type, i.target, c.title AS case_title "
+                "SELECT i.id, i.case_id, i.type, i.target, i.created_by, c.title AS case_title "
                 "FROM investigations i LEFT JOIN cases c ON c.id=i.case_id "
                 "WHERE COALESCE(i.deleted_at,'')='' AND "
                 "(i.target LIKE ? OR i.normalized_target LIKE ?) "
-                "ORDER BY i.id DESC LIMIT 12", (like, like)).fetchall()
+                "ORDER BY i.id DESC LIMIT 100", (like, like)).fetchall()
             pivots = conn.execute(
-                "SELECT p.case_id, p.type, p.value, c.title AS case_title "
+                "SELECT p.id, p.case_id, p.type, p.value, p.created_by, p.source_investigation_id, p.source_evidence_id, p.source_entity, p.status, p.normalized, c.title AS case_title "
                 "FROM pivots p LEFT JOIN cases c ON c.id=p.case_id "
                 "WHERE p.value LIKE ? OR p.normalized LIKE ? "
-                "ORDER BY p.id DESC LIMIT 40", (like, like)).fetchall()
+                "ORDER BY p.id DESC LIMIT 200", (like, like)).fetchall()
             notes = conn.execute(
                 "SELECT n.id, n.case_id, n.title, n.body, n.author, "
                 "c.title AS case_title FROM notes n "
                 "LEFT JOIN cases c ON c.id=n.case_id "
                 "WHERE n.title LIKE ? OR n.body LIKE ? OR n.tags_json LIKE ? "
-                "ORDER BY n.pinned DESC, n.id DESC LIMIT 8",
+                "ORDER BY n.pinned DESC, n.id DESC LIMIT 100",
                 (like, like, like)).fetchall()
             tag_rows = conn.execute(
                 "SELECT DISTINCT name, color FROM entity_tags "
                 "WHERE name LIKE ? LIMIT 8", (like,)).fetchall()
         else:
             cases = conn.execute(
-                "SELECT id, title, reference, status, is_demo FROM cases "
-                "ORDER BY updated_at DESC LIMIT 6").fetchall()
+                "SELECT id, title, reference, status, is_demo, created_by, assignee FROM cases "
+                "ORDER BY updated_at DESC LIMIT 100").fetchall()
             invs = conn.execute(
-                "SELECT i.id, i.case_id, i.type, i.target, c.title AS case_title "
+                "SELECT i.id, i.case_id, i.type, i.target, i.created_by, c.title AS case_title "
                 "FROM investigations i LEFT JOIN cases c ON c.id=i.case_id "
                 "WHERE COALESCE(i.deleted_at,'')='' "
-                "ORDER BY i.id DESC LIMIT 6").fetchall()
+                "ORDER BY i.id DESC LIMIT 100").fetchall()
             pivots, notes, tag_rows = [], [], []
 
     for c in cases:
@@ -165,7 +179,7 @@ def palette_search(query: str, limit: int = 30,
             continue
         seen_entities.add(key)
         add("entity", f"{p['type']}: {p['value']}", p["case_title"] or "",
-            case_id=p["case_id"],
+            case_id=p["case_id"], ref_id=p["id"],
             entity=f"{p['type']}:{entities.normalize_target(p['type'], p['value'])}")
         if len(seen_entities) >= 10:
             break
@@ -175,7 +189,21 @@ def palette_search(query: str, limit: int = 30,
             case_id=n["case_id"], ref_id=n["id"])
     for t in tag_rows:
         add("tag", f"#{t['name']}", t["color"])
-    if accessible is not None:
+    if user is not None and not privacy.is_admin(user):
+        # Re-check every candidate against strict ACL by kind/ref.
+        checked = []
+        for r in results:
+            if r["kind"] == "tag":
+                continue  # tag names can leak other investigators' work
+            probe = {"kind": r["kind"], "ref_id": r.get("ref_id"),
+                     "case_id": r.get("case_id")}
+            if r["kind"] == "entity":
+                probe = {"kind": "pivot", "ref_id": r.get("ref_id"),
+                         "case_id": r.get("case_id")}
+            if privacy.row_accessible(user, probe):
+                checked.append(r)
+        results = checked
+    elif accessible is not None:
         results = [r for r in results
                    if r.get("case_id") is None or r["case_id"] in accessible]
     if qfold:
@@ -323,6 +351,9 @@ def delete_demo_case(case_id: int, actor: str) -> bool:
         inv_ids = [r[0] for r in conn.execute(
             "SELECT id FROM investigations WHERE case_id=?",
             (case_id,)).fetchall()]
+        for inv_id in inv_ids:
+            conn.execute("DELETE FROM investigation_shares "
+                         "WHERE investigation_id=?", (inv_id,))
         for table, col in (("notes", "case_id"), ("pivots", "case_id"),
                            ("map_points", "case_id"),
                            ("timeline_events", "case_id"),
@@ -339,6 +370,14 @@ def delete_demo_case(case_id: int, actor: str) -> bool:
         conn.execute("DELETE FROM investigations WHERE case_id=?", (case_id,))
         conn.execute("DELETE FROM entity_tags WHERE kind='case' AND ref_id=?",
                      (case_id,))
+        for table in ("case_members", "case_comments", "case_checklist",
+                      "entity_links", "guidance_dismissals",
+                      "case_assignment_history"):
+            try:
+                conn.execute(f"DELETE FROM {table} WHERE case_id=?",
+                             (case_id,))
+            except Exception:
+                pass
         conn.execute("DELETE FROM cases WHERE id=?", (case_id,))
     db.audit(actor, "demo_case_deleted", case_id=case_id,
              details="DEMO υπόθεση διαγράφηκε")

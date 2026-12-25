@@ -147,9 +147,11 @@ class Collaboration(Base):
         case = self.make_case(c, title="Περιορισμένη υπόθεση")
         inv = self.client("inv13", "inv-password-123")
         other = self.client("inv13b", "inv-password-123")
-        # Legacy open access before any member exists.
+        # v2.21.0 strict privacy: no legacy open access, ever.
         self.assertEqual(other.get(f"/api/cases/{case['id']}").status_code,
-                         200)
+                         403)
+        self.assertEqual(inv.get(f"/api/cases/{case['id']}").status_code,
+                         403)
         r = c.post(f"/api/cases/{case['id']}/members",
                    json={"username": "inv13", "role": "viewer"})
         self.assertEqual(r.status_code, 200, r.text)
@@ -186,11 +188,14 @@ class Collaboration(Base):
         self.assertEqual(
             inv.post(f"/api/cases/{case['id']}/checklist",
                      json={"label": "βήμα"}).status_code, 200)
-        # Removing last member reopens (documented legacy behaviour).
+        # Removing the last member does NOT reopen the case (v2.21.0):
+        # it stays private to creator/assignee/admin.
         r = c.delete(f"/api/cases/{case['id']}/members/inv13")
-        self.assertFalse(r.json()["restricted"])
+        self.assertTrue(r.json()["restricted"])
         self.assertEqual(other.get(f"/api/cases/{case['id']}").status_code,
-                         200)
+                         403)
+        self.assertEqual(inv.get(f"/api/cases/{case['id']}").status_code,
+                         403)
 
     def test_global_viewer_stays_readonly(self):
         c = self.admin()
@@ -208,6 +213,10 @@ class Collaboration(Base):
     def test_comment_mention_notification(self):
         c = self.admin()
         case = self.make_case(c)
+        # strict privacy: share explicitly before the investigator comments
+        r = c.post(f"/api/cases/{case['id']}/members",
+                   json={"username": "inv13", "role": "editor"})
+        self.assertEqual(r.status_code, 200, r.text)
         inv = self.client("inv13", "inv-password-123")
         r = inv.post(f"/api/cases/{case['id']}/comments",
                      json={"body": "δες το @admin13 και @ghost"})
@@ -314,7 +323,7 @@ class GuideAndFrontend(Base):
     def test_guide_section_parity_and_version(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "2.16.1")
+        self.assertEqual(el["version"], "2.31.7")
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
         self.assertIn("templates-collab-stix",
@@ -340,7 +349,7 @@ class GuideAndFrontend(Base):
 
     def test_health_version(self):
         c = self.admin()
-        self.assertEqual(c.get("/api/health").json()["version"], "2.16.1")
+        self.assertEqual(c.get("/api/health").json()["version"], "2.31.7")
         self.assertTrue(collab._T)
 
 

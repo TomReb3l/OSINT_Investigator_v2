@@ -20,7 +20,7 @@ import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import db, modules
+from . import db, modules, privacy
 
 DEFAULTS = {
     "enabled": True,
@@ -168,9 +168,10 @@ def preview(now: datetime | None = None) -> dict:
 def summary_for(username: str, is_admin: bool) -> dict:
     data = preview()
     if not is_admin:
+        user = {"username": username, "role": "investigator"}
+        accessible = privacy.accessible_investigation_ids(user) or set()
         for key in ("warning", "due", "awaiting_grace"):
-            data[key] = [i for i in data[key]
-                         if i["created_by"] == username]
+            data[key] = [i for i in data[key] if i["id"] in accessible]
         data["trash"] = []
         data["purge_due"] = []
         data["counts"] = {k: len(data[k]) for k in
@@ -187,10 +188,9 @@ def _notify(item: dict, level: int, now: datetime) -> int:
     """Warn owner + admins. Dedupe per investigation+level+user."""
     from . import monitoring
     monitoring.ensure_tables()
-    with db.connect() as conn:
-        people = [dict(r) for r in conn.execute(
-            "SELECT username, role FROM users WHERE active=1 AND "
-            "(username=? OR role='admin')", (item["created_by"],)).fetchall()]
+    people = privacy.recipients_for_investigation(
+        {"id": item["id"], "case_id": item.get("case_id"),
+         "created_by": item["created_by"]})
     if not people:
         people = [{"username": item["created_by"], "role": "investigator"}]
     days = max(0, item["days_remaining"])
@@ -240,6 +240,52 @@ def _soft_delete(item: dict, settings: dict, now: datetime,
              details=f"sha256={item['sha256']} age_days={age} "
                      f"policy={item['basis']}:{item['keep_days']}d "
                      f"purge_after={purge_after}")
+
+
+def delete_investigation(actor: str, inv_id: int) -> dict:
+    """User-requested soft delete (v2.19.0): trash, never immediate purge.
+
+    Protected items (pinned, starred findings, legal hold on the
+    investigation or its case, DEMO) are refused with a plain-language
+    reason; the investigator must remove the protection first. Audit
+    carries only id/hash/purge date — never target or content.
+    """
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT i.id, i.case_id, i.sha256, i.pinned, i.legal_hold, "
+            "i.starred_findings_json, COALESCE(c.legal_hold,0) AS case_legal_hold, "
+            "COALESCE(c.is_demo,0) AS case_is_demo "
+            "FROM investigations i LEFT JOIN cases c ON c.id=i.case_id "
+            "WHERE i.id=? AND COALESCE(i.deleted_at,'')=''", (inv_id,)).fetchone()
+    if row is None:
+        raise LookupError("Η έρευνα δεν βρέθηκε.")
+    reasons = []
+    if row["pinned"]:
+        reasons.append("είναι καρφιτσωμένη (📌) — ξεκαρφίτσωσέ την πρώτα")
+    try:
+        if json.loads(row["starred_findings_json"] or "[]"):
+            reasons.append("έχει ευρήματα με αστέρι (⭐) — αφαίρεσε τα αστέρια πρώτα")
+    except Exception:
+        pass
+    if row["legal_hold"] or row["case_legal_hold"]:
+        reasons.append("έχει νομική διατήρηση (legal hold ⚖️) — πρέπει πρώτα να αρθεί")
+    if row["case_is_demo"]:
+        reasons.append("ανήκει στην DEMO υπόθεση εκπαίδευσης")
+    if reasons:
+        raise ValueError("Δεν διαγράφεται: " + "; ".join(reasons) + ".")
+    purge_after = _fmt(now + timedelta(days=settings["trash_days"]))
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE investigations SET deleted_at=?, purge_after=?, "
+            "deleted_reason='user', watched=0 WHERE id=?",
+            (_fmt(now), purge_after, inv_id))
+    db.audit(actor, "investigation_deleted", case_id=row["case_id"],
+             investigation_id=inv_id,
+             details=f"sha256={row['sha256']} purge_after={purge_after}")
+    return {"deleted": inv_id, "trash_days": settings["trash_days"],
+            "purge_after": purge_after}
 
 
 def trash_list() -> list[dict]:
@@ -292,6 +338,10 @@ def purge_one(actor: str, inv_id: int, force: bool = False) -> dict:
                      "WHERE investigated_investigation_id=?", (inv_id,))
         conn.execute("DELETE FROM pivots WHERE source_investigation_id=?",
                      (inv_id,))
+        conn.execute("DELETE FROM investigation_shares "
+                     "WHERE investigation_id=?", (inv_id,))
+        conn.execute("DELETE FROM entity_tags WHERE kind='investigation' "
+                     "AND ref_id=?", (inv_id,))
         conn.execute("DELETE FROM investigations WHERE id=?", (inv_id,))
     db.audit(actor, "retention_purged", case_id=row["case_id"],
              investigation_id=inv_id,

@@ -69,7 +69,8 @@ async def _resolve(host: str) -> list[str]:
     return sorted({info[4][0] for info in infos})
 
 
-async def validate_url(url: str, *, check_dns: bool = True) -> str:
+async def validate_url(url: str, *, check_dns: bool = True,
+                       proxy_resolves: bool = False) -> str:
     """Validate a capture URL; returns the normalized URL or raises."""
     url = (url or "").strip()
     if not url or len(url) > 2048:
@@ -106,7 +107,11 @@ async def validate_url(url: str, *, check_dns: bool = True) -> str:
         ascii_host = host.encode("idna").decode()
     except Exception:
         raise CaptureError("Μη έγκυρο όνομα host.")
-    if check_dns and not proxy_url():
+    # Research clients may run through an operator egress proxy
+    # (proxy_resolves=True): the proxy resolves hostnames, so a local
+    # DNS answer (often a private proxy address) must not block the
+    # request. IP-literal and blocked-name checks above still apply.
+    if check_dns and not proxy_url() and not proxy_resolves:
         try:
             addresses = await asyncio.wait_for(_resolve(ascii_host), timeout=8)
         except Exception:
@@ -501,11 +506,12 @@ class SafeResponse:
 async def safe_get(client, url: str, *, headers: dict | None = None,
                    params: dict | None = None,
                    max_bytes: int = 2 * 1024 * 1024,
-                   max_redirects: int = 5) -> SafeResponse:
+                   max_redirects: int = 5,
+                   proxy_resolves: bool = False) -> SafeResponse:
     """GET with manual, SSRF-validated redirects and a streaming size
     cap. Use instead of follow_redirects=True anywhere a redirect could
     point at a private/internal address."""
-    current = await validate_url(url)
+    current = await validate_url(url, proxy_resolves=proxy_resolves)
     for hop in range(max_redirects + 1):
         async with client.stream("GET", current, headers=headers,
                                  params=params if hop == 0 else None,
@@ -518,7 +524,8 @@ async def safe_get(client, url: str, *, headers: dict | None = None,
                 if hop == max_redirects:
                     raise CaptureError("Υπερβολικές ανακατευθύνσεις.")
                 current = await validate_url(
-                    urljoin(current, resp_headers["location"]))
+                    urljoin(current, resp_headers["location"]),
+                    proxy_resolves=proxy_resolves)
                 continue
             body = bytearray()
             async for chunk in response.aiter_bytes(65536):

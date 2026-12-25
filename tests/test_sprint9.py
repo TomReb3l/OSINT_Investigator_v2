@@ -86,7 +86,7 @@ class GuideTests(Sprint9Base):
         # Greek remains only in examples/names (transliteration, plate).
         self.assertLess(len(GREEK.findall(en_blob)), 120)
         el = guide.guide_view("el")
-        self.assertEqual(el["version"], "2.16.1")
+        self.assertEqual(el["version"], "2.31.7")
         api_section = next(s for s in el["sections"]
                            if s["id"] == "api-keys")
         links = [b for b in api_section["blocks"] if b["type"] == "links"]
@@ -98,7 +98,7 @@ class GuideTests(Sprint9Base):
         c = self.client("inv9", "inv-password-123")
         me = c.get("/api/me").json()
         self.assertTrue(me["guide_should_show"])
-        self.assertEqual(me["version"], "2.16.1")
+        self.assertEqual(me["version"], "2.31.7")
         r = c.get("/api/guide?lang=en")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["lang"], "en")
@@ -107,8 +107,8 @@ class GuideTests(Sprint9Base):
         self.assertEqual(r.status_code, 200)
         self.assertFalse(c.get("/api/me").json()["guide_should_show"])
         # Major upgrade shows it again; patch does not.
-        self.assertTrue(monitoring.guide_should_show("inv9", "2.17.0"))
-        self.assertFalse(monitoring.guide_should_show("inv9", "2.16.1"))
+        self.assertTrue(monitoring.guide_should_show("inv9", "2.18.1"))
+        self.assertFalse(monitoring.guide_should_show("inv9", "2.31.7"))
         anon = TestClient(main.app)
         self.assertEqual(anon.get("/api/guide").status_code, 401)
 
@@ -174,10 +174,11 @@ class MonitoringTests(Sprint9Base):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["checked"], 1)
         self.assertEqual(r.json()["changed"], 1)
-        # admin + investigator notified, viewer not.
+        # v2.21.0 strict privacy: only entitled users notified. The case
+        # belongs to admin, so the unshared investigator gets nothing.
         self.assertEqual(admin.get("/api/notifications").json()["unread"], 1)
         inv_c = self.client("inv9", "inv-password-123")
-        self.assertEqual(inv_c.get("/api/notifications").json()["unread"], 1)
+        self.assertEqual(inv_c.get("/api/notifications").json()["unread"], 0)
         view_c = self.client("view9", "view-password-123")
         self.assertEqual(view_c.get("/api/notifications").json()["unread"], 0)
         notif = admin.get("/api/notifications").json()["notifications"][0]

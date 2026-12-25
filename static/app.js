@@ -11,6 +11,7 @@ let me = null;
 let activeCaseId = null;
 let editingCaseId = null;
 let investigationsCache = [];
+let currentEphemeralInvestigation = null;
 let casesCache = [];
 let graphCache = null;
 let selectedGraphNodeId = null;
@@ -19,6 +20,8 @@ let graphViewBox = null;
 let editingLinkId = null;
 let correlationsCache = [];
 let heroMode = "investigate";
+let resultBoxId = "result", duplicateBoxId = "duplicatebox", runErrorId = "runerror";
+const cardInputs = {};
 let lastQuick = null;
 
 /* ------------------------------------------------------------------ i18n */
@@ -74,10 +77,10 @@ const I18N = {
     role_viewer: "viewer (μόνο ανάγνωση)",
     role_admin: "admin (διαχειριστής)",
     create_user: "Δημιουργία χρήστη",
-    new_investigation: "Νέα έρευνα",
+    new_investigation: "Τι ψάχνεις;",
     no_case_active: "Χωρίς υπόθεση (οι έρευνες αποθηκεύονται χωρίς σύνδεση με υπόθεση)",
-    target_placeholder: "Επικόλλησε οτιδήποτε…",
-    type_auto: "Αυτόματη ανίχνευση",
+    target_placeholder: "Επικόλλησε τηλέφωνο, email, όνομα, πινακίδα…",
+    type_auto: "Χωρίς επιλογή — πρόταση συστήματος",
     type_phone: "Τηλέφωνο",
     conf_unverified: "ανεπιβεβαίωτο",
     conf_probable: "πιθανό",
@@ -90,12 +93,12 @@ const I18N = {
     capture_btn: "Καταγραφή",
     tab_investigations: "Έρευνες",
     tab_evidence: "Αποδεικτικά web",
-    tab_pivots: "Pivots",
+    tab_pivots: "Επόμενα στοιχεία",
     tab_graph: "Γράφημα οντοτήτων",
     tab_timeline: "Χρονολόγιο",
     tab_notes: "Σημειώσεις",
     tab_bulk: "Μαζική εισαγωγή & εικόνα",
-    tab_audit: "Audit log",
+    tab_audit: "Ιστορικό ενεργειών",
     evidence_intro: "Καταγραφές web της επιλεγμένης υπόθεσης (ή πρόσφατες, χωρίς υπόθεση).",
     pivots_intro: "Οντότητες που εντοπίστηκαν αυτόματα μέσα σε ευρήματα και καταγραφές. «Έρευνα» τις τρέχει στην ίδια υπόθεση και τις συνδέει στο γράφημα.",
     graph_intro: "Οντότητες της επιλεγμένης υπόθεσης. Κλικ σε κόμβο για τις σχετικές έρευνες.",
@@ -112,6 +115,43 @@ const I18N = {
     bulk_code: "στόχος,τύπος",
     bulk_intro_after: ". Οι έρευνες τρέχουν διαδοχικά και συνδέονται με την επιλεγμένη υπόθεση.",
     run_bulk: "Εκτέλεση μαζικής έρευνας",
+    rphoto_title: "🔎 Καθοδηγούμενο reverse photo search",
+    rphoto_intro: "Ανέβασε φωτό για EXIF/GPS/hash, κάνε τοπικό crop περιοχής αν χρειάζεται, έλεγξε χειροκίνητα Google Lens/Yandex/TinEye/Bing και καταχώρησε πιθανούς υποψηφίους. Καμία αναγνώριση προσώπου/ταυτοποίηση.",
+    rphoto_caveat: "⚠️ Κάθε υποψήφιος social URL/username είναι πιθανός μόνο και θέλει ανθρώπινη επιβεβαίωση με ανεξάρτητα στοιχεία. Η εφαρμογή δεν αναγνωρίζει πρόσωπα.",
+    rphoto_left: "Crop αριστερά %",
+    rphoto_top: "Crop πάνω %",
+    rphoto_width: "Πλάτος %",
+    rphoto_height: "Ύψος %",
+    rphoto_crop_download: "Κατέβασμα crop (τοπικά)",
+    rphoto_crop_use: "Χρήση crop για ανάλυση",
+    rphoto_step1: "Ανάλυση εικόνας για EXIF/GPS/hash (πάνω).",
+    rphoto_step2: "Άνοιξε κάθε μηχανή και ανέβασε την ίδια φωτό ή το crop χειροκίνητα.",
+    rphoto_step3: "Σύγκρινε πλαίσιο/φόντο/σήματα, όχι πρόσωπο· σημείωσε ακριβή ή παρόμοια εικόνα.",
+    rphoto_step4: "Καταχώρησε πιθανό URL/username παρακάτω και τρέξε pivot social έλεγχο.",
+    rphoto_url_ph: "Πιθανό social URL",
+    rphoto_username_ph: "Πιθανό username",
+    rphoto_note_ph: "Σημείωση σύγκρισης",
+    rphoto_add: "Καταχώρηση υποψηφίου (πιθανός)",
+    rphoto_possible: "Πιθανός υποψήφιος — θέλει ανθρώπινη επιβεβαίωση",
+    rphoto_pivot_user: "Pivot username/social", rphoto_pivot_url: "Pivot URL",
+    rphoto_demo_local: "DEMO εφήμερο: φωτό/υποψήφιοι μόνο σε αυτή τη συνεδρία, τίποτα δεν αποθηκεύτηκε.",
+    rphoto_saved: "Υποψήφιος καταχωρήθηκε στην έρευνα ως πιθανός.",
+    rphoto_need: "Δώσε URL ή username υποψηφίου.",
+    rphoto_sample: "🧪 DEMO ασφαλής εικόνα δείγματος (χωρίς πρόσωπο)",
+    rphoto_sample_note: "Τοπικά παραγόμενη εικόνα για δοκιμή reverse photo· σε DEMO δεν αποθηκεύεται.",
+    rphoto_preview_ready: "Προεπισκόπηση έτοιμη: {width}×{height}px.",
+    rphoto_preview_failed: "Η προεπισκόπηση δεν αποκωδικοποιήθηκε σε αυτόν τον browser· δοκίμασε JPG/PNG/WebP. Η ανάλυση EXIF/hash μπορεί ακόμη να τρέξει.",
+    demo_social_note: "🧪 DEMO: το αποτέλεσμα μένει μόνο σε αυτή την οθόνη. Οι χειροκίνητοι σύνδεσμοι ανοίγουν στον browser σου.",
+    demo_darkweb_note: "🧪 DEMO: αναφορές μόνο σε αυτή την οθόνη· Ahmia/Intelligence X/ransomware.live μόνο χειροκίνητοι σύνδεσμοι.",
+    demo_quick_note: "🧪 DEMO εφήμερο: τίποτα δεν αποθηκεύεται.",
+    demo_result_banner: "🧪 DEMO εφήμερο αποτέλεσμα — εξήγαγέ το τώρα αν το χρειάζεσαι.",
+    demo_capture_locked: "🔒 DEMO εφήμερο: η καταγραφή web αποδεικτικού είναι κλειδωμένη — δεν δημιουργείται evidence/υπόθεση.",
+    demo_api_banner: "🧪 DEMO εφήμερο: τα προσωπικά API keys είναι κλειδωμένα και δεν αποθηκεύονται. Οι έρευνες χρησιμοποιούν μόνο τυχόν κεντρικά keys του admin· καμία τιμή key δεν εμφανίζεται.",
+    demo_settings_intro: "Κατάσταση πηγών μόνο για ανάγνωση σε DEMO. Modules/κεντρικά keys αλλάζει μόνο ο admin· προσωπικά keys δεν αποθηκεύονται σε κοινό test λογαριασμό.",
+    demo_image_intro: "DEMO εφήμερο: ανέβασε εικόνα ή ασφαλές δείγμα για EXIF/GPS/hash και reverse photo. Η φωτογραφία δεν αποθηκεύεται ως evidence και δεν συνδέεται με υπόθεση.",
+    demo_file_title: "Ανάλυση αρχείου (DEMO εφήμερο)",
+    demo_file_intro: "DEMO εφήμερο: hashes και reverse-image links μόνο για την τρέχουσα συνεδρία· το αρχείο δεν αποθηκεύεται ως evidence/chain of custody.",
+    demo_run_file: "Ανάλυση αρχείου (χωρίς αποθήκευση)",
     image_title: "Ανάλυση εικόνας (EXIF)",
     image_intro: "Ανέβασε εικόνα για εξαγωγή μεταδεδομένων EXIF/GPS και hash αρχείου. Αποθηκεύεται ως αποδεικτικό υλικό.",
     run_image: "Ανάλυση εικόνας",
@@ -133,7 +173,7 @@ const I18N = {
     capture_as_evidence: "Καταγραφή ως αποδεικτικό →",
     verify_hash: "Επαλήθευση hash",
     sources_label: "Πηγές: {sources}",
-    suggested_pivots: "Προτεινόμενα pivots ({count})",
+    suggested_pivots: "Επόμενα στοιχεία για έρευνα ({count})",
     pivot_pending: "εκκρεμεί",
     pivot_investigated: "ερευνήθηκε",
     pivot_dismissed: "απορρίφθηκε",
@@ -181,10 +221,15 @@ const I18N = {
     audit_user: "Χρήστης",
     audit_action: "Ενέργεια",
         paste_anything: "Επικόλλησε οτιδήποτε: τηλέφωνο, email, ΑΦΜ/VAT, domain, IP, URL, wallet, IBAN, hash, εταιρεία, πρόσωπο ή username…",
-    detected_type: "Ανίχνευση: {type}",
+    detected_type: "Πρόταση: {type}",
+    chosen_type: "🔒 Επιλογή σου: {type}",
+    ambiguous_type: "Τι είναι αυτό;",
+    type_mismatch_name: "Μοιάζει με όνομα — ψάξε ως Όνομα",
     type_taxid: "ΑΦΜ / VAT",
     type_company: "Εταιρεία/όνομα",
-    type_person: "Πρόσωπο (social)",
+    type_person: "Όνομα (πρόσωπο)",
+    type_onion: "🧅 .onion (offline έλεγχος)",
+    darkweb_checked: "Έλεγχος αναφορών: {when}",
     type_hash: "Hash",
     case_select_label: "Υπόθεση",
     quick_case: "+ Γρήγορη υπόθεση",
@@ -192,23 +237,23 @@ const I18N = {
     recent_title: "Πρόσφατα & αγαπημένα",
     pinned_label: "📌 Αγαπημένα",
     recent_label: "Πρόσφατα",
-    duplicate_title: "Ήδη ερευνημένο στην υπόθεση",
+    duplicate_title: "Ήδη ερευνημένο (χωρίς υπόθεση ή στην ίδια υπόθεση)",
     duplicate_open: "Άνοιγμα υπάρχουσας",
     duplicate_rerun: "Εκτέλεση ξανά",
-    next_steps: "Επόμενα βήματα",
+    next_steps: "Τι να κάνεις τώρα",
     already_done: "ήδη ερευνημένο",
     source_badges: "Κατάσταση πηγών",
     src_answered: "απάντησε",
     src_failed: "δεν απάντησε",
     src_link_only: "σύνδεσμος",
     src_local: "τοπικός έλεγχος",
-    profile_label: "Προφίλ σάρωσης",
+    profile_label: "Βάθος ελέγχου",
     profile_full: "Πλήρες",
     profile_fast: "Γρήγορο",
-    profile_passive: "Παθητικό μόνο",
+    profile_passive: "Μόνο χωρίς επαφή με τον στόχο",
     cancel_btn: "Ακύρωση",
     settings_title: "Ρυθμίσεις πηγών (modules)",
-    settings_intro: "Κατάσταση πηγών έρευνας. Μόνο ο διαχειριστής αλλάζει modules και API keys· τα κλειδιά δεν εμφανίζονται ποτέ.",
+    settings_intro: "Κατάσταση πηγών. Ο admin αλλάζει modules/κεντρικά keys· κάθε ερευνητής μπορεί να βάλει προσωπικά keys (προτεραιότητα προσωπικό → κεντρικό). Τα κλειδιά δεν εμφανίζονται ποτέ.",
     module_enabled: "ενεργό",
     module_disabled: "απενεργοποιημένο",
     module_passive: "παθητικό",
@@ -216,17 +261,42 @@ const I18N = {
     module_requires_key: "απαιτεί API key",
     module_optional_key: "προαιρετικό API key",
     module_readonly: "Μόνο προβολή — αλλαγές μόνο από διαχειριστή.",
-    apikeys_title: "API keys (μόνο admin)",
+    apikeys_title: "Κεντρικά API keys (μόνο admin)",
+    my_apikeys_title: "Τα προσωπικά μου API keys",
+    my_apikeys_intro: "Προτεραιότητα: πρώτα το προσωπικό σου key, μετά το κεντρικό του admin. Αποθηκεύονται κρυπτογραφημένα, δεν εμφανίζονται ξανά (μόνο …τελευταία 4) και ο admin βλέπει μόνο κατάσταση/χρήση, όχι την τιμή. Quota μετριέται ξεχωριστά ανά χρήστη/πηγή. DEMO/viewer δεν αποθηκεύουν keys.",
+    apikey_scope_personal: "προσωπικό", apikey_scope_central: "κεντρικό",
+    apikey_effective: "χρησιμοποιείται: {scope}",
+    apikey_central_fallback: "κεντρικό fallback: {state}",
+    apikey_personal_users: "Προσωπικά keys ερευνητών (μόνο κατάσταση/χρήση):",
+    usage_title: "Υπόλοιπο ορίου API",
+    usage_used: "Χρησιμοποιήθηκαν {used}/{limit}",
+    usage_remaining: "απομένουν ~{remaining}",
+    usage_remaining_official: "απομένουν {remaining} (επίσημο υπόλοιπο παρόχου)",
+    usage_estimate: "εκτίμηση από τοπική χρήση σε αυτή την εγκατάσταση· χρήση ίδιου κλειδιού αλλού δεν φαίνεται",
+    usage_unknown: "Όριο άγνωστο/εξαρτάται από πλάνο — ο admin μπορεί να ορίσει όριο. Κλήσεις εδώ: σήμερα {today}, μήνας {month}.",
+    usage_reset: "ανανέωση {date} UTC",
+    usage_period_day: "ανά ημέρα", usage_period_month: "ανά μήνα",
+    usage_period_hour: "ανά ώρα", usage_period_total: "συνολικά (χωρίς υπόσχεση ανανέωσης)",
+    usage_low: "⚠️ Χαμηλό υπόλοιπο (<20%)",
+    usage_exhausted: "⛔ Το όριο φαίνεται εξαντλημένο — αποτέλεσμα πηγής = άγνωστο, όχι «δεν βρέθηκε»",
+    usage_429: "HTTP 429 σήμερα: {count} — όριο ρυθμού, αποτέλεσμα άγνωστο",
+    usage_set_limit: "Όριο", usage_period: "Περίοδος",
+    usage_save_limit: "Αποθήκευση ορίου", usage_clear_limit: "Επαναφορά προεπιλογής",
+    usage_reset_counter: "Μηδενισμός μετρητή",
+    usage_calls: "Κλήσεις εδώ: σήμερα {today} · μήνας {month} · σύνολο {total} (UTC)",
+
     apikey_configured: "ορισμένο",
     apikey_not_configured: "δεν έχει οριστεί",
     apikey_env: "από περιβάλλον (env)",
     apikey_placeholder: "Νέο API key (δεν θα εμφανιστεί ξανά)",
     apikey_save: "Αποθήκευση κλειδιού",
-    apikey_test: "Δοκιμή κλειδιού",
+    apikey_test: "Δοκιμή & αποθήκευση",
     apikey_delete: "Διαγραφή κλειδιού",
     apikey_get: "Απόκτησε κλειδί",
     apikey_saved: "Το API key αποθηκεύτηκε κρυπτογραφημένα.",
     apikey_deleted: "Το API key διαγράφηκε.",
+    apikey_product: "Προϊόν AbstractAPI (ξεχωριστό κλειδί ανά προϊόν)",
+    apikey_product_note: "Phone Intelligence = κύριο. Αν το κλειδί σου είναι Phone Validation, διάλεξέ το ή πάτα «Δοκιμή κλειδιού» για αυτόματη αναγνώριση — αλλιώς HTTP 401.",
     encryption_backend: "Κρυπτογράφηση αποθήκευσης",
     src_disabled: "απενεργοποιημένη από διαχειριστή",
     src_skipped_profile: "εκτός προφίλ σάρωσης",
@@ -302,6 +372,65 @@ const I18N = {
     audit_details: "Λεπτομέρειες",
     nav_main: "Κύρια πλοήγηση",
     nav_new: "Νέα",
+    nav_home: "Έρευνα",
+    nav_activity: "Δραστηριότητα",
+    nav_tools: "Εργαλεία",
+    nav_social: "Social Media",
+    social_title: "🌐 Social Media",
+    social_intro: "Συγκεντρωτική αναζήτηση username: 28 αυτόματοι έλεγχοι (12 επιβεβαιωμένης κατηγορίας + 16 πιθανής) + 18 χειροκίνητοι = 46 πλατφόρμες.",
+    social_account_title: "Σύσταση: ξεχωριστός λογαριασμός έρευνας",
+    social_account_body: "Για περισσότερα ευρήματα, σύνδεσε στον browser σου έναν δικό σου λογαριασμό που έφτιαξες ειδικά για έρευνες — όχι τον προσωπικό σου. Η σύνδεση γίνεται μόνο στον browser σου· μην δίνεις ποτέ κωδικούς social στην εφαρμογή, η οποία δεν αποθηκεύει social credentials.",
+    social_warn_terms: "Μην παραβιάζεις τους όρους χρήσης καμίας πλατφόρμας.",
+    social_warn_identity: "Μην δημιουργείς ψεύτικη ταυτότητα και μην κάνεις επαφή ή παρακολούθηση χωρίς νόμιμη βάση και εξουσιοδότηση.",
+    social_warn_same: "Ίδιο username σε πολλές πλατφόρμες δεν αποδεικνύει ίδιο πρόσωπο· «πιθανό» θέλει χειροκίνητη επιβεβαίωση.",
+    social_username_ph: "username χωρίς @, π.χ. demo-investigator",
+    social_run: "Αναζήτηση 28 αυτόματα + 18 χειροκίνητα",
+    social_run_note: "Η αναζήτηση τρέχει ως κανονική έρευνα username και αποθηκεύεται με τα ίδια δικαιώματα ιδιωτικότητας. Οι χειροκίνητοι σύνδεσμοι ανοίγουν στον browser σου, όπου μπορεί να είσαι συνδεδεμένος με τον λογαριασμό έρευνας.",
+    social_cat_confirmed: "Επιβεβαιωμένα αυτόματα",
+    social_cat_probable: "Πιθανά — χειροκίνητη επιβεβαίωση",
+    social_cat_manual: "Χειροκίνητα μόνο",
+    social_cat_confirmed_note: "Η πλατφόρμα απαντά αξιόπιστα αν υπάρχει δημόσιο προφίλ. Άνοιξε το προφίλ και σύγκρινε φωτογραφία, bio και συνδέσμους.",
+    social_cat_probable_note: "Η σελίδα απάντησε, αλλά η πλατφόρμα μπορεί να απαντά έτσι και για ανύπαρκτα ονόματα ή να μπλοκάρει bots. Επιβεβαίωσε ανοίγοντας τον σύνδεσμο, ιδανικά συνδεδεμένος με λογαριασμό έρευνας.",
+    social_cat_manual_note: "Δεν ελέγχεται αυτόματα λόγω σύνδεσης/CAPTCHA/αριθμητικού ID. Άνοιξε τον σύνδεσμο στον browser σου· η σύνδεση με λογαριασμό έρευνας μπορεί να δείξει περισσότερα δημόσια στοιχεία.",
+    social_platform_guide: "Οδηγία",
+    social_need_username: "Γράψε πρώτα ένα username.",
+    nav_darkweb: "Dark Web",
+    nav_activity_short: "Δραστηρ.",
+    nav_social_short: "Social",
+    darkweb_title: "🧅 Dark Web — αναφορές μόνο",
+    darkweb_intro: "Κεντρική αναζήτηση αναφορών για email, username, domain, τηλέφωνο, wallet, όνομα ή .onion. Δημόσια μεταδεδομένα μόνο.",
+    darkweb_warn_title: "Αναφορά, όχι επιβεβαιωμένο εύρημα",
+    darkweb_warn_body: "Η εφαρμογή δεν συνδέεται στο Tor, δεν ανοίγει .onion και δεν κατεβάζει αρχεία, credentials ή διαρροές. Δεν κάνει login, αγορά ή επαφή. Κάθε αναφορά θέλει διασταύρωση και νομική βάση.",
+    darkweb_step1: "Γράψε το στοιχείο που έχεις.",
+    darkweb_step2: "Πάτα αναζήτηση αναφορών.",
+    darkweb_step3: "Διάβασε πηγή, ημερομηνία και εμπιστοσύνη στο χρονολόγιο.",
+    darkweb_step4: "Καταχώρησε μόνο μεταδεδομένα· ποτέ περιεχόμενο διαρροής.",
+    darkweb_ph: "email / username / domain / τηλέφωνο / wallet / όνομα / .onion",
+    darkweb_run: "Αναζήτηση αναφορών",
+    darkweb_run_note: "Η αναζήτηση τρέχει ως κανονική έρευνα με τα ίδια δικαιώματα ιδιωτικότητας. Hudson Rock μεταδεδομένα αυτόματα όπου υποστηρίζεται· Ahmia/Intelligence X/ransomware.live μόνο χειροκίνητοι σύνδεσμοι, το ερώτημα φεύγει μόνο με κλικ.",
+    darkweb_src_hudson: "Μεταδεδομένα infostealer για email/username/domain. Credentials απορρίπτονται.",
+    darkweb_src_ahmia: "Χειροκίνητη αναζήτηση σε δημόσιο ευρετήριο αναφορών, χωρίς API/scraping.",
+    darkweb_src_intelx: "Χειροκίνητος selector μόνο όπου δέχεται η πηγή· όνομα/username μπορεί να απορριφθεί.",
+    darkweb_src_ransomware: "Χειροκίνητοι ισχυρισμοί θυμάτων. Ισχυρισμός δράστη ≠ απόδειξη.",
+    darkweb_tor_title: "Οδηγός Tor — μόνο εκτός εφαρμογής",
+    darkweb_tor_intro: "Αν η υπηρεσία εγκρίνει επίσκεψη, γίνεται μόνο από εσένα, εκτός OSINT Investigator και εκτός server.",
+    darkweb_tor_vm: "Ξεχωριστός υπολογιστής ή VM μόνο για έρευνα, χωρίς προσωπικούς/υπηρεσιακούς λογαριασμούς και χωρίς στοιχεία υπόθεσης.",
+    darkweb_tor_official: "Μόνο επίσημο Tor Browser από Tor Project, πλήρως ενημερωμένο πριν από κάθε χρήση.",
+    darkweb_tor_js: "Security Level Safest όπου γίνεται (JavaScript κλειστό παντού)· αλλιώς Safer και σημείωσε γιατί.",
+    darkweb_tor_addons: "Κανένα πρόσθετο add-on/plugin και καμία αλλαγή που κάνει τον browser μοναδικό.",
+    darkweb_tor_public: "Μόνο δημόσιες αναφορές. Χωρίς login, αγορά, μήνυμα, επαφή, κατέβασμα ή άνοιγμα αρχείων.",
+    darkweb_tor_record: "Καταχώρησε μόνο πηγή, ημερομηνία/ώρα, selector, μεταδεδομένα και SHA-256 τυχόν screenshot/σημείωσης.",
+    darkweb_tor_legal: "Νομική βάση, εξουσιοδότηση και διαδικασία υπηρεσίας πριν από οτιδήποτε. Αν δεις παράνομο περιεχόμενο, σταμάτα και ακολούθησε την υπηρεσιακή διαδικασία.",
+    darkweb_tor_download: "Επίσημη λήψη Tor Browser ↗",
+    darkweb_tor_manual: "Εγχειρίδιο Tor Browser ↗",
+    darkweb_tor_security: "Ασφάλεια Tor Browser ↗",
+    darkweb_need_target: "Γράψε πρώτα στοιχείο για αναζήτηση αναφορών.",
+    darkweb_queries: "Έτοιμα queries",
+    darkweb_timeline: "Χρονολόγιο αναφορών",
+    darkweb_source: "Πηγή",
+    darkweb_confidence: "Εμπιστοσύνη",
+    darkweb_mention_not_confirmed: "Αναφορά, όχι επιβεβαιωμένο εύρημα",
+    activity_intro: "Τι άλλαξε, ανατεθειμένες υποθέσεις και δραστηριότητα ομάδας — μόνο ό,τι δικαιούσαι να δεις.",
     nav_cases: "Υποθέσεις",
     nav_recent: "Πρόσφατα",
     nav_search: "Αναζήτηση",
@@ -393,7 +522,7 @@ const I18N = {
     close_btn: "Κλείσιμο",
     welcome_title: "Καλώς ήρθες στο OSINT Investigator",
     welcome_body: "Πριν ξεκινήσεις, διάβασε τον οδηγό χρήσης: τι κάνει το εργαλείο, βαθμοί βεβαιότητας, προφίλ σάρωσης, γράφημα/συσχετίσεις, monitoring, εξωτερικά API και όρια νομιμότητας. Ο οδηγός είναι πάντα διαθέσιμος από το κουμπί «Οδηγίες» πάνω.",
-    welcome_start: "Ξεκίνα με τον οδηγό",
+    welcome_start: "Ξεκίνα οδηγό",
     welcome_later: "Αργότερα",
     welcome_dont: "Να μην εμφανίζεται ξανά",
     welcome_2fa_body: "Πριν από οτιδήποτε άλλο, ενεργοποίησε το 2FA στον λογαριασμό σου: εφαρμογή authenticator στο κινητό, σκανάρισμα QR, φύλαξη εφεδρικών κωδικών. Παίρνει 2 λεπτά και προστατεύει όλες τις υποθέσεις αν κλαπεί ο κωδικός σου. Μετά διάβασε τον οδηγό χρήσης από το κουμπί «Οδηγίες» πάνω.",
@@ -455,11 +584,40 @@ const I18N = {
     settings_tab_system: "💾 Σύστημα / χώρος",
     settings_tab_capability: "🎯 Ερευνητική ικανότητα",
     cap_title: "🎯 Μετρητής ερευνητικής ικανότητας",
-    cap_intro: "Πόσο πλήρως είναι ρυθμισμένη η εγκατάσταση για έρευνα. Το 100% επιτυγχάνεται χωρίς καμία πληρωμή· τα επί πληρωμή κλειδιά είναι μόνο bonus.",
+    cap_intro: "Πόσο πλήρως είναι ρυθμισμένη η εγκατάσταση για έρευνα. Το 100% επιτυγχάνεται χωρίς καμία πληρωμή· επί πληρωμή και δωρεάν phone-validation κλειδιά είναι μόνο bonus.",
     cap_score: "Ερευνητική ικανότητα",
-    cap_bonus: "Bonus επί πληρωμή: {earned}/{max}",
-    cap_paid_optional: "Προαιρετικά επί πληρωμή (εκτός σκορ — δεν χρειάζονται για 100%)",
+    cap_bonus: "Bonus (εκτός σκορ): {earned}/{max}",
+    cap_paid_optional: "Προαιρετικά bonus (εκτός σκορ — δεν χρειάζονται για 100%)",
     cap_free_keys: "Δωρεάν κλειδιά (μετρούν στο σκορ)",
+    apikey_overview_title: "Ποια site έχουν API key;",
+    apikey_overview_intro: "Μία ματιά: ✅ έχουμε key και δούλεψε στη δοκιμή · ⚠️ έχουμε key χωρίς επιτυχή δοκιμή · ❌ δεν βάλαμε key. Το key φαίνεται μόνο ως …τελευταία 4.",
+    apikey_summary_free: "Δωρεάν βασικά: {configured}/{total} με key",
+    apikey_summary_bonus: "Δωρεάν bonus: {configured}/{total} με key",
+    apikey_summary_paid: "Επί πληρωμή προαιρετικά: {configured}/{total} με key",
+    apikey_filter_all: "Όλα",
+    apikey_filter_with: "Με key",
+    apikey_filter_without: "Χωρίς key",
+    apikey_search_ph: "Αναζήτηση site…",
+    apikey_state_tested: "✅ Έχει key · δοκιμάστηκε",
+    apikey_state_untested: "⚠️ Έχει key · χωρίς επιτυχή δοκιμή",
+    apikey_state_missing: "❌ Δεν έχει key",
+    apikey_cat_free: "Δωρεάν βασικό",
+    apikey_cat_bonus: "Δωρεάν bonus",
+    apikey_cat_paid: "Επί πληρωμή προαιρετικό",
+    apikey_last_test: "Τελευταία δοκιμή",
+    apikey_last_test_ok: "πέτυχε",
+    apikey_last_test_fail: "δεν πέτυχε",
+    apikey_never_tested: "δεν δοκιμάστηκε ποτέ",
+    apikey_no_match: "Κανένα site με αυτά τα φίλτρα.",
+    apikey_col_site: "Site",
+    apikey_col_state: "Κατάσταση key",
+    apikey_col_plan: "Πλάνο",
+    apikey_col_remaining: "Υπόλοιπο / χρήση",
+    apikey_col_test: "Τελευταία δοκιμή",
+    apikey_col_actions: "Ενέργειες",
+    apikey_details: "Λεπτομέρειες πλάνου & ορίου",
+    apikey_remaining_short: "Υπόλοιπο ~{remaining}/{limit} {period}",
+    apikey_remaining_official_short: "Υπόλοιπο {remaining}/{limit} {period} (επίσημο)",
     cap_plan_checked: "Έλεγχος πλάνου",
     cap_pricing: "Επίσημη τιμολόγηση",
     cap_next: "Επόμενα βήματα",
@@ -597,6 +755,29 @@ const I18N = {
     user_revoke: "Ανάκληση συνεδριών",
     user_unlock: "Ξεκλείδωμα",
     user_delete: "Διαγραφή προφίλ",
+    user_demo_mark: "Σήμανση test/demo (εφήμερο)",
+    user_demo_unmark: "Αφαίρεση σήμανσης demo",
+    user_demo_cleanup_preview: "DEMO καθαρισμός — προεπισκόπηση counts",
+    user_demo_cleanup: "DEMO καθαρισμός ιστορικού",
+    user_demo_create: "Test/demo λογαριασμός — εφήμερος, καμία έρευνα στο ιστορικό",
+    demo_ephemeral_badge: "DEMO εφήμερο",
+    demo_ephemeral_banner: "🧪 Λογαριασμός DEMO (εφήμερος): οι έρευνες δεν αποθηκεύονται, δεν μπαίνουν σε πρόσφατα/δραστηριότητα/υποθέσεις και δεν φαίνονται σε άλλον δοκιμαστή. Εξήγαγε το τρέχον αποτέλεσμα αν το χρειάζεσαι. Η αλλαγή κωδικού είναι κλειδωμένη — επικοινώνησε με τον διαχειριστή για επαναφορά.",
+    demo_password_locked: "Λογαριασμός DEMO: η αλλαγή κωδικού είναι κλειδωμένη. Επικοινώνησε με τον διαχειριστή για επαναφορά κωδικού.",
+    demo_no_case: "DEMO εφήμερο — χωρίς υπόθεση, τίποτα δεν αποθηκεύεται",
+    demo_locked_action: "Λογαριασμός DEMO: η ενέργεια είναι κλειδωμένη για κοινό test λογαριασμό.",
+    type_darkweb: "🧅 Dark Web (αναφορές μόνο)",
+    social_progress: "Έλεγχος 28 αυτόματων πλατφορμών…",
+    demo_cleanup_confirm: "Πληκτρολόγησε ΚΑΘΑΡΙΣΜΟΣ DEMO για διαγραφή του παλιού ιστορικού του demo λογαριασμού:",
+    bulk_demo_title: "🧪 Υπάρχοντες test/demo λογαριασμοί (bulk)",
+    bulk_demo_note: "Διάλεξε τους υπάρχοντες test λογαριασμούς, σήμανσέ τους DEMO εφήμερους, δες dry-run counts και καθάρισε το παλιό ιστορικό τους. Κανονικοί λογαριασμοί δεν πειράζονται.",
+    bulk_demo_mark: "Σήμανση επιλεγμένων DEMO",
+    bulk_demo_preview: "Προεπισκόπηση καθαρισμού (counts)",
+    bulk_demo_phrase: "Για καθαρισμό γράψε ΚΑΘΑΡΙΣΜΟΣ DEMO",
+    bulk_demo_count: "Πλήθος επιλεγμένων λογαριασμών",
+    bulk_demo_cleanup: "Καθαρισμός παλιού ιστορικού επιλεγμένων DEMO",
+    bulk_demo_selected: "Επιλεγμένοι",
+    export_panel_title: "Εξαγωγή έρευνας",
+    export_panel_note: "Το panel μένει ανοιχτό για επόμενη μορφή. Η ανωνυμοποιημένη εξαγωγή φέρει banner και πλήθος καλυμμένων πεδίων.",
     user_history: "Ιστορικό συνδέσεων",
     user_expiry_btn: "Λήξη λογαριασμού",
     user_temp_shown: "Προσωρινός κωδικός για {username} (εμφανίζεται μία φορά): {password}",
@@ -755,14 +936,14 @@ const I18N = {
     assignee_none: "— χωρίς ανάθεση —",
     assign_btn: "Ανάθεση",
     assignment_history: "Ιστορικό ανάθεσης",
-    collab_title: "Συνεργασία ομάδας",
-    members_title: "Μέλη υπόθεσης",
-    members_none: "Χωρίς μέλη — η υπόθεση είναι ανοικτή σε όλους τους συνδεδεμένους (legacy). Με το πρώτο μέλος γίνεται περιορισμένη.",
-    member_add: "Πρόσκληση μέλους",
-    member_role_viewer: "viewer (μόνο ανάγνωση)",
-    member_role_editor: "editor (επεξεργασία)",
-    member_remove: "Αφαίρεση",
-    restricted_badge: "περιορισμένη",
+    collab_title: "🔒 Ιδιωτικότητα & συνεργασία",
+    members_title: "🔒 Κοινοποίηση υπόθεσης",
+    members_none: "Δεν έχει κοινοποιηθεί σε κανέναν. Μόνο εσύ, ο ανατεθειμένος και ο διαχειριστής τη βλέπετε.",
+    member_add: "Κοινοποίηση",
+    member_role_viewer: "προβολή μόνο",
+    member_role_editor: "επεξεργασία",
+    member_remove: "Ανάκληση",
+    restricted_badge: "ιδιωτική",
     my_level: "Η πρόσβασή μου",
     comments_title: "Σχόλια ομάδας",
     comment_ph: "Σχόλιο… χρησιμοποίησε @username για αναφορά",
@@ -829,6 +1010,150 @@ const I18N = {
     guidance_have_nothing: "Τίποτα ακόμη",
     guidance_have_document: "Έγγραφο/φωτογραφία",
     guidance_step: "Βήμα",
+    more_btn: "⋯ Περισσότερα",
+    hero_options: "Επιλογές (προαιρετικά — συνήθως δεν χρειάζονται)",
+    type_label: "Τι είδους στοιχείο είναι;",
+    confidence_label: "Πόσο σίγουρος είσαι για το στοιχείο;",
+    delete_inv: "🗑️ Διαγραφή",
+    delete_inv_title: "Διαγραφή έρευνας;",
+    delete_inv_body: "Η έρευνα «{target}» θα πάει στον κάδο για {days} ημέρες και μετά θα διαγραφεί οριστικά. Μέχρι τότε μπορείς να την επαναφέρεις με «Αναίρεση». Δεν θα φαίνεται σε λίστες, υπόθεση και φάκελο.",
+    delete_inv_yes: "Ναι, στον κάδο",
+    deleted_toast: "Η έρευνα πήγε στον κάδο ({days} ημέρες).",
+    undo_btn: "Αναίρεση",
+    restored_toast: "Η έρευνα επαναφέρθηκε.",
+    what_found: "Τι βρήκαμε",
+    what_next: "Τι να κάνεις τώρα",
+    flow_search_elsewhere: "Ψάξε κι αλλού με ένα πάτημα",
+    flow_search_note: "Ανοίγει νέο tab με έτοιμη αναζήτηση. Το ερώτημα φεύγει στη μηχανή που πατάς.",
+    flow_tools: "Εργαλεία για αυτό το στοιχείο",
+    flow_tools_note: "Χειροκίνητοι έλεγχοι σε επίσημες σελίδες τρίτων. Η εφαρμογή δεν παίρνει αποτέλεσμα από εκεί και δεν ταυτοποιεί κάτοχο.",
+    flow_copy_number: "Αντιγραφή αριθμού",
+    flow_manual_paste: "άνοιξε και επικόλλησε τον αριθμό",
+    flow_login_warn: "Μπορεί να ζητήσει σύνδεση/συνδρομή. Χρησιμοποίησε λογαριασμό έρευνας, όχι προσωπικό, και τήρησε τους όρους του.",
+    flow_google_desc: "Γενικές δημόσιες αναφορές, αγγελίες, επιχειρήσεις",
+    flow_bing_desc: "Άλλες δημόσιες αναφορές που ίσως δεν δείχνει η Google",
+    flow_ddg_desc: "Αναζήτηση χωρίς προφίλ Google",
+    flow_yandex_desc: "Επιπλέον διεθνείς/ανατολικοευρωπαϊκές αναφορές",
+    flow_narrow_ph: "Στένεμα: πόλη ή επάγγελμα (π.χ. Κοζάνη αστυνομία)",
+    flow_narrow_note: "Γράψε και οι σύνδεσμοι μηχανών στενεύουν αμέσως.",
+    flow_namesake_warn: "Συνωνυμία: ίδιο όνομα ≠ ίδιο πρόσωπο. Επιβεβαίωσε με πόλη/επάγγελμα/φωτογραφία πριν συμπεράνεις.",
+    tool_truecaller_desc: "Κοινότητα Truecaller: spam/αναφορές. Χειροκίνητα, συχνά με σύνδεση· κανένα εύρημα δεν έρχεται αυτόματα εδώ.",
+    tool_tellows_desc: "Βαθμολογία/σχόλια κοινότητας για spam κλήσεις, παγκοσμίως όπου υπάρχουν αναφορές.",
+    tool_syncme_desc: "Αναφορές spam/caller ID. Συνήθως ζητά σύνδεση για λεπτομέρειες.",
+    tool_hiya_desc: "Εφαρμογή Hiya: φήμη spam/scam. Άνοιξε την επίσημη σελίδα/εφαρμογή και επικόλλησε αριθμό.",
+    tool_numlookup_desc: "Reverse lookup κυρίως ΗΠΑ· μπορεί να ζητήσει λογαριασμό/πληρωμή, έλεγξε όρους.",
+    tool_phonevalidator_desc: "Έλεγχος τύπου γραμμής/παρόχου όπως αναφέρεται, 250+ χώρες· δεν αποδεικνύει κάτοχο.",
+    tool_foritotita_desc: "Επίσημος έλεγχος τρέχοντος παρόχου Ελλάδας (CAPTCHA, χειροκίνητα).",
+    tool_generic_desc: "Επίσημος/δημόσιος χειροκίνητος έλεγχος από τα ευρήματα.",
+    details_title: "Λεπτομέρειες ανά πηγή",
+    sources_answered: "{answered} πηγές απάντησαν, {failed} δεν απάντησαν (άγνωστο, όχι «δεν βρέθηκε»)",
+    checking_sources: "Ελέγχονται οι πηγές… {done}/{total}",
+    checking_sources_simple: "Ελέγχονται οι πηγές, περίμενε λίγο…",
+    cancel_search: "Ακύρωση αναζήτησης",
+    search_cancelled: "Η αναζήτηση ακυρώθηκε. Δεν αποθηκεύτηκε τίποτα.",
+    draft_saved: "Πρόχειρο αποθηκεύτηκε {time}",
+    result_save_case: "Αποθήκευση σε υπόθεση",
+    result_dossier: "Φάκελος", inv_export: "Εξαγωγή έρευνας", inv_export_redacted: "Ανωνυμοποιημένη",
+    share_btn: "🔒 Κοινοποίηση",
+    share_title: "Κοινοποίηση έρευνας",
+    share_note: "Μόνο εσύ και ο διαχειριστής βλέπετε αυτή την έρευνα. Στείλε την σε συγκεκριμένο ερευνητή ή διαχειριστή αν θέλεις· βλέπει μόνο αυτή την έρευνα, όχι τις υπόλοιπές σου.",
+    share_none: "Δεν έχει κοινοποιηθεί σε κανέναν.",
+    share_level_viewer: "προβολή μόνο",
+    share_level_editor: "επεξεργασία",
+    share_send: "Αποστολή",
+    share_revoke: "Ανάκληση",
+    share_done: "Η έρευνα κοινοποιήθηκε.",
+    share_revoked: "Η κοινοποίηση ανακλήθηκε.",
+    clear_title: "🧹 Καθαρισμός όλων των ερευνών",
+    clear_note: "Σβήνει όλες τις έρευνες, αποδεικτικά, pivots, σημειώσεις και ειδοποιήσεις, σαν να ξεκινάμε από την αρχή. Χρήστες, ρυθμίσεις, API keys και 2FA μένουν. Πρώτα γίνεται κρυπτογραφημένο backup, εκτός αν επιλέξεις ρητά παράκαμψη.",
+    clear_keep_cases: "Κράτα τις υποθέσεις κενές",
+    clear_delete_cases: "Διάγραψε και τις υποθέσεις",
+    clear_pass: "Φράση κρυπτογράφησης backup (≥10)",
+    clear_skip_backup: "Παράκαμψη backup (επικίνδυνο — δεν αναιρείται)",
+    clear_confirm_label: "Γράψε ΚΑΘΑΡΙΣΜΟΣ για επιβεβαίωση",
+    clear_btn: "Καθαρισμός όλων",
+    clear_preview: "Τώρα υπάρχουν: {investigations} έρευνες, {cases} υποθέσεις, {evidence} αποδεικτικά, {pivots} pivots.",
+    clear_done: "Καθαρισμός ολοκληρώθηκε. Διαγράφηκαν {investigations} έρευνες.",
+    clear_confirm2: "Σίγουρα; Θα διαγραφούν ΟΛΕΣ οι έρευνες όλων των ερευνητών.",
+    help_confidence: "Βεβαιότητα: πόσο σίγουρος είσαι ότι το στοιχείο είναι σωστό. Δεν αλλάζει τα ευρήματα.",
+    help_profile: "Βάθος ελέγχου: Πλήρες = όλες οι πηγές, Γρήγορο = βασικές, Μόνο χωρίς επαφή = δεν αγγίζουμε τον στόχο.",
+    help_pivot: "Επόμενο στοιχείο: νέο στοιχείο που βρέθηκε μέσα στα ευρήματα και αξίζει δική του έρευνα.",
+    cards_title: "Τι είδους στοιχείο έχεις;",
+    cards_hint: "Διάλεξε καρτέλα και ο τύπος κλειδώνει. Στο «Όλα» η αναγνώριση είναι μόνο πρόταση και δεν μπλοκάρει ποτέ.",
+    card_all: "Όλα — επικόλληση",
+    card_what: "Τι ψάχνεις",
+    card_find: "Τι θα βρεις",
+    card_sources: "Πηγές",
+    card_limits: "Όρια — προσοχή",
+    card_next: "Επόμενα βήματα",
+    card_example: "Βάλε παράδειγμα DEMO",
+    card_file_open: "Άνοιξε μεταφόρτωση αρχείου/εικόνας",
+    tech_details: "Τεχνικά στοιχεία & ενέργειες",
+    manual_step: "Χειροκίνητος έλεγχος (προαιρετικά)",
+    step_label: "Βήμα {n}",
+    card_phone_title: "📞 Τηλέφωνο",
+    card_phone_what: "Αριθμό τηλεφώνου, ελληνικό ή διεθνές, με ή χωρίς +30.",
+    card_phone_find: "Εγκυρότητα, χώρα, κινητό/σταθερό, αρχική εκχώρηση προθέματος και — με κλειδί — πάροχο όπως τον αναφέρει η πηγή, VoIP/prepaid, ενδείξεις ρίσκου.",
+    card_phone_sources: "Τοπικός έλεγχος, AbstractAPI/IPQualityScore (bonus κλειδιά), Google/Bing/DuckDuckGo/Yandex, Truecaller/tellows/Sync.me/Hiya χειροκίνητα, foritotita.gr για Ελλάδα.",
+    card_phone_limits: "Ο πάροχος της πηγής ΔΕΝ εγγυάται τρέχοντα πάροχο/φορητότητα. Για Ελλάδα επιβεβαίωση μόνο foritotita.gr. Δεν δίνει όνομα κατόχου.",
+    card_phone_next: "1) Πάτα Έρευνα και διάβασε «1. Τι βρήκαμε». 2) Πάτα Google/Bing/DuckDuckGo στο «2. Ψάξε κι αλλού». 3) Έλεγξε Truecaller/foritotita στο «3. Εργαλεία», μετά ακολούθησε το «4. Τι να κάνεις τώρα».",
+    card_phone_ph: "π.χ. 6971234567 ή +30 6971234567",
+    card_email_title: "✉️ Email",
+    card_email_what: "Διεύθυνση email ολόκληρη.",
+    card_email_find: "Εγκυρότητα/domain, MX, Gravatar/GitHub/Keybase δημόσια προφίλ, παραλλαγές Gmail, dorks, αναφορές διαρροών μόνο ονόματα/ημερομηνίες (με κλειδί).",
+    card_email_sources: "DNS/MX, Gravatar, GitHub, Keybase, HIBP προαιρετικά επί πληρωμή, Hudson Rock μεταδεδομένα.",
+    card_email_limits: "Email ≠ ταυτότητα κατόχου. Δημόσιο προφίλ μπορεί να είναι άλλου ή παλιό. Ποτέ κωδικοί/περιεχόμενο διαρροής.",
+    card_email_next: "1) Άνοιξε domain του email. 2) Δοκίμασε username από το μέρος πριν το @. 3) Επιβεβαίωσε προφίλ χειροκίνητα.",
+    card_email_ph: "π.χ. demo@example.com",
+    card_username_title: "👤 Username / Social",
+    card_username_what: "Όνομα χρήστη (username) όπως εμφανίζεται σε πλατφόρμα, χωρίς @.",
+    card_username_find: "Πιθανά προφίλ σε 46 πλατφόρμες (επιβεβαιωμένα/πιθανά/χειροκίνητα), δημόσια μεταδεδομένα όπου επιτρέπεται.",
+    card_username_sources: "Δημόσια API/σελίδες πλατφορμών, Gravatar/GitHub/Keybase, dorks.",
+    card_username_limits: "Ίδιο username ≠ ίδιο πρόσωπο. «Πιθανό» θέλει χειροκίνητη επιβεβαίωση (φωτό, bio, σύνδεσμοι) πριν συμπέρασμα.",
+    card_username_next: "1) Άνοιξε τα πιθανά προφίλ. 2) Σύγκρινε φωτό/bio. 3) Ψάξε email/domain που αναφέρονται.",
+    card_username_ph: "π.χ. torvalds",
+    card_domain_title: "🌐 Domain / IP",
+    card_domain_what: "Domain (example.com), IP ή URL.",
+    card_domain_find: "DNS, RDAP/WHOIS δημόσια στοιχεία, πιστοποιητικά, υποdomains, IP/γεωγραφία κατά προσέγγιση, φήμη/ρίσκο με κλειδιά, Wayback.",
+    card_domain_sources: "DNS/RDAP, crt.sh, RIPEstat, Wayback, urlscan/Shodan/VirusTotal/AbuseIPDB/OTX/Pulsedive με κλειδιά.",
+    card_domain_limits: "IP γεωγραφία είναι κατά προσέγγιση, όχι διεύθυνση. WHOIS συχνά κρυμμένο. «Δεν απάντησε» = άγνωστο, όχι καθαρό.",
+    card_domain_next: "1) Καταγραφή web αποδεικτικού. 2) Ψάξε IP και υποdomains. 3) Email/εταιρεία από RDAP/σελίδα.",
+    card_domain_ph: "π.χ. example.com ή 8.8.8.8",
+    card_person_title: "🪪 Όνομα / Εταιρεία",
+    card_person_what: "Απλό όνομα ή επώνυμο μόνο, ονοματεπώνυμο ή επωνυμία εταιρείας· προαιρετικά «| Πόλη | Επάγγελμα» για στένεμα.",
+    card_person_find: "Παραλλαγές ονόματος/transliteration, υποψήφια usernames, Διαύγεια, VIES για ΑΦΜ, GEMI χειροκίνητα, dorks.",
+    card_person_sources: "Διαύγεια, EU VIES (ζωντανά), GEMI/επίσημα μητρώα χειροκίνητα, δημόσιες αναζητήσεις.",
+    card_person_limits: "Συνωνυμία συχνή — όνομα μόνο του δεν ταυτοποιεί. VIES δείχνει μόνο ό,τι δημοσιοποιεί· «---» = δεν δημοσιοποιείται.",
+    card_person_next: "1) Πρόσθεσε πόλη/εταιρεία για στένεμα. 2) Δοκίμασε υποψήφια usernames. 3) ΑΦΜ → VIES, μετά domain/email.",
+    card_person_ph: "π.χ. ΜΑΡΙΝΙΔΗΣ ή Θωμάς Μαρινίδης | Κοζάνη",
+    card_vehicle_title: "🚗 Όχημα",
+    card_vehicle_what: "Πινακίδα κυκλοφορίας ή VIN (αριθμό πλαισίου).",
+    card_vehicle_find: "Μορφή/περιοχή έκδοσης πινακίδας, OpenCar/gov.gr χειροκίνητα (Ελλάδα), RDW ζωντανά (Ολλανδία), αποκωδικοποίηση VIN (NHTSA).",
+    card_vehicle_sources: "OpenCar/gov.gr χειροκίνητα, RDW open data, NHTSA vPIC για VIN.",
+    card_vehicle_limits: "Δεν δίνει ιδιοκτήτη. Χειροκίνητα αποτελέσματα καταχωρούνται από εσένα με ημερομηνία· CAPTCHA δεν παρακάμπτεται.",
+    card_vehicle_next: "1) OpenCar έλεγχος + καταχώρηση. 2) VIN αν βρεθεί. 3) Φωτογραφία οχήματος → αρχείο/εικόνα.",
+    card_vehicle_ph: "π.χ. ΙΥΑ-1234",
+    card_crypto_title: "🪙 Crypto / IBAN",
+    card_crypto_what: "Διεύθυνση crypto wallet (BTC/ETH/TRON-USDT/LTC/DOGE/XRP/SOL) ή IBAN.",
+    card_crypto_find: "Εγκυρότητα μορφής/checksum, δημόσιο υπόλοιπο/συναλλαγές wallet από explorer, χώρα/τράπεζα IBAN από δομή.",
+    card_crypto_sources: "Δημόσιοι blockchain explorers, έλεγχος IBAN mod-97 τοπικά.",
+    card_crypto_limits: "Wallet ≠ ταυτότητα προσώπου. IBAN δεν δίνει όνομα δικαιούχου. Συναλλαγές δείχνουν διευθύνσεις, όχι ποιος τις έκανε.",
+    card_crypto_next: "1) Παρακολούθηση wallet για αλλαγές. 2) Αντίπαλες διευθύνσεις ως pivots. 3) Σύνδεση με email/username μόνο με αποδείξεις.",
+    card_crypto_ph: "π.χ. bc1… / 0x… / T… (TRON) ή GR16 0110…",
+    card_file_title: "🖼️ Αρχείο / Εικόνα",
+    card_file_what: "Φωτογραφία ή αρχείο που έχεις στα χέρια σου.",
+    card_file_find: "Hash SHA-256, EXIF (ημερομηνία/GPS αν υπάρχουν), αντίστροφη αναζήτηση εικόνας με συνδέσμους, ταύτιση hash με παλιές έρευνες.",
+    card_file_sources: "Τοπική ανάλυση αρχείου, EXIF, σύνδεσμοι reverse image search.",
+    card_file_limits: "EXIF μπορεί να λείπει ή να έχει αλλαχθεί. Καμία αναγνώριση προσώπου. GPS δείχνει συσκευή, όχι απαραίτητα πρόσωπο.",
+    card_file_next: "1) Ανέβασε στην καρτέλα Μαζική/εικόνα. 2) GPS → χάρτης υπόθεσης. 3) Reverse search χειροκίνητα.",
+    card_file_ph: "Ανέβασε αρχείο από την καρτέλα Μαζική εισαγωγή & εικόνα",
+    card_darkweb_title: "🧅 Dark Web",
+    card_darkweb_what: "Αναφορές σε email/username/domain ή διεύθυνση .onion για offline έλεγχο μορφής.",
+    card_darkweb_find: "Μόνο αναφορές/μεταδεδομένα από clearnet πηγές σε ξεχωριστή ενότητα: Hudson Rock, χειροκίνητοι σύνδεσμοι Ahmia/Intelligence X/ransomware.live.",
+    card_darkweb_sources: "Hudson Rock Cavalier μεταδεδομένα, Ahmia/IntelX/ransomware.live χειροκίνητα κατά τους όρους τους.",
+    card_darkweb_limits: "Δεν ανοίγουμε .onion, δεν κατεβάζουμε αρχεία/credentials/διαρροές. Αναφορά ≠ επιβεβαίωση. Επίσκεψη μόνο Tor Browser, απομονωμένο περιβάλλον, νόμιμη βάση.",
+    card_darkweb_next: "1) Διάβασε προειδοποίηση ενότητας. 2) Χειροκίνητος έλεγχος συνδέσμου. 3) Καταχώρησε μόνο μεταδεδομένα/ημερομηνία.",
+    card_darkweb_ph: "π.χ. … .onion ή email/domain για αναφορές",
   },
   en: {
     doc_title: "OSINT Investigator — Investigation Tool",
@@ -878,10 +1203,10 @@ const I18N = {
     role_viewer: "viewer (read-only)",
     role_admin: "admin (administrator)",
     create_user: "Create user",
-    new_investigation: "New investigation",
+    new_investigation: "What are you looking for?",
     no_case_active: "No case (investigations are saved without being linked to a case)",
     target_placeholder: "Paste anything…",
-    type_auto: "Auto-detect",
+    type_auto: "No choice — system suggestion",
     type_phone: "Phone",
     conf_unverified: "unverified",
     conf_probable: "probable",
@@ -894,12 +1219,12 @@ const I18N = {
     capture_btn: "Capture",
     tab_investigations: "Investigations",
     tab_evidence: "Web evidence",
-    tab_pivots: "Pivots",
+    tab_pivots: "Next items",
     tab_graph: "Entity graph",
     tab_timeline: "Timeline",
     tab_notes: "Notes",
     tab_bulk: "Bulk import & image",
-    tab_audit: "Audit log",
+    tab_audit: "Action history",
     evidence_intro: "Web captures for the selected case (or recent ones, without a case).",
     pivots_intro: "Entities detected automatically in findings and captures. “Investigate” runs them in the same case and links them in the graph.",
     graph_intro: "Entities in the selected case. Click a node for the related investigations.",
@@ -916,6 +1241,43 @@ const I18N = {
     bulk_code: "target,type",
     bulk_intro_after: ". Investigations run sequentially and are linked to the selected case.",
     run_bulk: "Run bulk investigation",
+    rphoto_title: "🔎 Guided reverse photo search",
+    rphoto_intro: "Upload a photo for EXIF/GPS/hash, crop a region locally if needed, check Google Lens/Yandex/TinEye/Bing manually and record possible candidates. No face recognition/identification.",
+    rphoto_caveat: "⚠️ Every candidate social URL/username is possible only and needs human confirmation with independent evidence. The app does not recognise faces.",
+    rphoto_left: "Crop left %",
+    rphoto_top: "Crop top %",
+    rphoto_width: "Width %",
+    rphoto_height: "Height %",
+    rphoto_crop_download: "Download crop (locally)",
+    rphoto_crop_use: "Use crop for analysis",
+    rphoto_step1: "Analyse the image for EXIF/GPS/hash (above).",
+    rphoto_step2: "Open each engine and upload the same photo or crop manually.",
+    rphoto_step3: "Compare context/background/signs, not the face; note exact or similar image.",
+    rphoto_step4: "Record a possible URL/username below and run a social pivot check.",
+    rphoto_url_ph: "Possible social URL",
+    rphoto_username_ph: "Possible username",
+    rphoto_note_ph: "Comparison note",
+    rphoto_add: "Record candidate (possible)",
+    rphoto_possible: "Possible candidate — needs human confirmation",
+    rphoto_pivot_user: "Pivot username/social", rphoto_pivot_url: "Pivot URL",
+    rphoto_demo_local: "DEMO ephemeral: photo/candidates only in this session, nothing was stored.",
+    rphoto_saved: "Candidate recorded on the investigation as possible.",
+    rphoto_need: "Enter a candidate URL or username.",
+    rphoto_sample: "🧪 DEMO safe sample image (no person)",
+    rphoto_sample_note: "Locally generated image to test reverse photo; in DEMO it is not stored.",
+    rphoto_preview_ready: "Preview ready: {width}×{height}px.",
+    rphoto_preview_failed: "The preview could not be decoded in this browser; try JPG/PNG/WebP. EXIF/hash analysis can still run.",
+    demo_social_note: "🧪 DEMO: the result stays on this screen only. Manual links open in your browser.",
+    demo_darkweb_note: "🧪 DEMO: mentions on this screen only; Ahmia/Intelligence X/ransomware.live are manual links only.",
+    demo_quick_note: "🧪 DEMO ephemeral: nothing is stored.",
+    demo_result_banner: "🧪 DEMO ephemeral result — export it now if you need it.",
+    demo_capture_locked: "🔒 DEMO ephemeral: web evidence capture is locked — no evidence/case is created.",
+    demo_api_banner: "🧪 DEMO ephemeral: personal API keys are locked and never stored. Investigations use only any admin central keys; no key value is shown.",
+    demo_settings_intro: "Read-only source status in DEMO. Only admin changes modules/central keys; personal keys are not stored on a shared test account.",
+    demo_image_intro: "DEMO ephemeral: upload an image or the safe sample for EXIF/GPS/hash and reverse photo. The photo is not stored as evidence and is not linked to a case.",
+    demo_file_title: "File analysis (DEMO ephemeral)",
+    demo_file_intro: "DEMO ephemeral: hashes and reverse-image links for the current session only; the file is not stored as evidence/chain of custody.",
+    demo_run_file: "Analyse file (no storage)",
     image_title: "Image analysis (EXIF)",
     image_intro: "Upload an image to extract EXIF/GPS metadata and the file hash. It is stored as evidence.",
     run_image: "Analyse image",
@@ -937,7 +1299,7 @@ const I18N = {
     capture_as_evidence: "Capture as evidence →",
     verify_hash: "Verify hash",
     sources_label: "Sources: {sources}",
-    suggested_pivots: "Suggested pivots ({count})",
+    suggested_pivots: "Next items to investigate ({count})",
     pivot_pending: "pending",
     pivot_investigated: "investigated",
     pivot_dismissed: "dismissed",
@@ -985,10 +1347,15 @@ const I18N = {
     audit_user: "User",
     audit_action: "Action",
         paste_anything: "Paste anything: phone, email, tax ID/VAT, domain, IP, URL, wallet, IBAN, hash, company, person or username…",
-    detected_type: "Detected: {type}",
+    detected_type: "Suggestion: {type}",
+    chosen_type: "🔒 Your choice: {type}",
+    ambiguous_type: "What is this?",
+    type_mismatch_name: "Looks like a name — search as Name",
     type_taxid: "Tax ID / VAT",
     type_company: "Company/name",
-    type_person: "Person (social)",
+    type_person: "Name (person)",
+    type_onion: "🧅 .onion (offline check)",
+    darkweb_checked: "Mentions checked: {when}",
     type_hash: "Hash",
     case_select_label: "Case",
     quick_case: "+ Quick case",
@@ -996,23 +1363,23 @@ const I18N = {
     recent_title: "Recent & favourites",
     pinned_label: "📌 Favourites",
     recent_label: "Recent",
-    duplicate_title: "Already investigated in this case",
+    duplicate_title: "Already investigated (without a case or in the same case)",
     duplicate_open: "Open existing",
     duplicate_rerun: "Run again",
-    next_steps: "Next steps",
+    next_steps: "What to do now",
     already_done: "already investigated",
     source_badges: "Source status",
     src_answered: "answered",
     src_failed: "no answer",
     src_link_only: "link only",
     src_local: "local check",
-    profile_label: "Scan profile",
+    profile_label: "Check depth",
     profile_full: "Full",
     profile_fast: "Fast",
-    profile_passive: "Passive only",
+    profile_passive: "No contact with the target",
     cancel_btn: "Cancel",
     settings_title: "Source settings (modules)",
-    settings_intro: "Research source status. Only the administrator changes modules and API keys; keys are never shown.",
+    settings_intro: "Source status. Admin changes modules/central keys; each investigator may add personal keys (priority personal → central). Keys are never shown.",
     module_enabled: "enabled",
     module_disabled: "disabled",
     module_passive: "passive",
@@ -1020,17 +1387,42 @@ const I18N = {
     module_requires_key: "requires API key",
     module_optional_key: "optional API key",
     module_readonly: "View only — changes by administrator only.",
-    apikeys_title: "API keys (admin only)",
+    apikeys_title: "Central API keys (admin only)",
+    my_apikeys_title: "My personal API keys",
+    my_apikeys_intro: "Priority: your personal key first, then the admin central key. Stored encrypted, never shown again (only …last 4); admin sees status/usage only, never the value. Quota is counted separately per user/source. DEMO/viewer cannot store keys.",
+    apikey_scope_personal: "personal", apikey_scope_central: "central",
+    apikey_effective: "in use: {scope}",
+    apikey_central_fallback: "central fallback: {state}",
+    apikey_personal_users: "Investigator personal keys (status/usage only):",
+    usage_title: "API quota remaining",
+    usage_used: "Used {used}/{limit}",
+    usage_remaining: "~{remaining} remaining",
+    usage_remaining_official: "{remaining} remaining (official provider balance)",
+    usage_estimate: "estimate from local use in this installation; use of the same key elsewhere is invisible",
+    usage_unknown: "Limit unknown/plan-dependent — admin can set a limit. Calls here: today {today}, month {month}.",
+    usage_reset: "resets {date} UTC",
+    usage_period_day: "per day", usage_period_month: "per month",
+    usage_period_hour: "per hour", usage_period_total: "total (no renewal promised)",
+    usage_low: "⚠️ Low remaining (<20%)",
+    usage_exhausted: "⛔ Quota appears exhausted — source result = unknown, not “not found”",
+    usage_429: "HTTP 429 today: {count} — rate limit, result unknown",
+    usage_set_limit: "Limit", usage_period: "Period",
+    usage_save_limit: "Save limit", usage_clear_limit: "Restore default",
+    usage_reset_counter: "Reset counter",
+    usage_calls: "Calls here: today {today} · month {month} · total {total} (UTC)",
+
     apikey_configured: "configured",
     apikey_not_configured: "not configured",
     apikey_env: "from environment (env)",
     apikey_placeholder: "New API key (never shown again)",
     apikey_save: "Save key",
-    apikey_test: "Test key",
+    apikey_test: "Test & save",
     apikey_delete: "Delete key",
     apikey_get: "Get a key",
     apikey_saved: "API key stored encrypted.",
     apikey_deleted: "API key deleted.",
+    apikey_product: "AbstractAPI product (separate key per product)",
+    apikey_product_note: "Phone Intelligence = main. If your key is Phone Validation, select it or press “Test key” for auto-detection — otherwise HTTP 401.",
     encryption_backend: "Storage encryption",
     src_disabled: "disabled by administrator",
     src_skipped_profile: "outside scan profile",
@@ -1106,6 +1498,65 @@ const I18N = {
     audit_details: "Details",
     nav_main: "Main navigation",
     nav_new: "New",
+    nav_home: "Investigate",
+    nav_activity: "Activity",
+    nav_tools: "Tools",
+    nav_social: "Social Media",
+    social_title: "🌐 Social Media",
+    social_intro: "One username search across 46 platforms: confirmed, probable and manual.",
+    social_account_title: "Recommendation: a separate research account",
+    social_account_body: "For more findings, sign in in your browser with an account you created specifically for investigations — not your personal account. Sign-in happens only in your browser; never give social passwords to this app, which stores no social credentials.",
+    social_warn_terms: "Do not violate any platform's terms of use.",
+    social_warn_identity: "Do not create a false identity and do not contact or monitor anyone without a legal basis and authorisation.",
+    social_warn_same: "The same username on many platforms does not prove the same person; “probable” needs manual confirmation.",
+    social_username_ph: "username without @, e.g. demo-investigator",
+    social_run: "Search 28 auto + 18 manual",
+    social_run_note: "The search runs as a normal username investigation with the same privacy rights. Manual links open in your browser, where you may be signed in with your research account.",
+    social_cat_confirmed: "Automatically confirmed",
+    social_cat_probable: "Probable — confirm manually",
+    social_cat_manual: "Manual only",
+    social_cat_confirmed_note: "The platform reliably answers whether a public profile exists. Open the profile and compare photo, bio and links.",
+    social_cat_probable_note: "The page answered, but the platform may answer the same for nonexistent names or block bots. Confirm by opening the link, ideally signed in with a research account.",
+    social_cat_manual_note: "Not checked automatically because of sign-in/CAPTCHA/numeric ID. Open the link in your browser; a research account may reveal more public details.",
+    social_platform_guide: "Guide",
+    social_need_username: "Enter a username first.",
+    nav_darkweb: "Dark Web",
+    nav_activity_short: "Activity",
+    nav_social_short: "Social",
+    darkweb_title: "🧅 Dark Web — mentions only",
+    darkweb_intro: "Central mention search for an email, username, domain, phone, wallet, name or .onion. Public metadata only.",
+    darkweb_warn_title: "A mention, not a confirmed finding",
+    darkweb_warn_body: "The app does not connect to Tor, open .onion services or download files, credentials or leaks. It does no login, purchase or contact. Every mention needs corroboration and a legal basis.",
+    darkweb_step1: "Enter the item you have.",
+    darkweb_step2: "Press mention search.",
+    darkweb_step3: "Read source, date and confidence in the timeline.",
+    darkweb_step4: "Record metadata only; never leak contents.",
+    darkweb_ph: "email / username / domain / phone / wallet / name / .onion",
+    darkweb_run: "Search mentions",
+    darkweb_run_note: "The search runs as a normal investigation with the same privacy rights. Hudson Rock metadata automatically where supported; Ahmia/Intelligence X/ransomware.live are manual links only, and the query leaves only on click.",
+    darkweb_src_hudson: "Infostealer metadata for email/username/domain. Credentials are discarded.",
+    darkweb_src_ahmia: "Manual search in a public mention index, no API/scraping.",
+    darkweb_src_intelx: "Manual selector only where the source accepts it; names/usernames may be rejected.",
+    darkweb_src_ransomware: "Manual victim claims. An attacker claim ≠ proof.",
+    darkweb_tor_title: "Tor guide — outside the app only",
+    darkweb_tor_intro: "If your agency approves a visit, you do it yourself, outside OSINT Investigator and outside the server.",
+    darkweb_tor_vm: "Separate computer or VM for research only, with no personal/agency accounts and no case details.",
+    darkweb_tor_official: "Official Tor Browser from the Tor Project only, fully updated before every use.",
+    darkweb_tor_js: "Security Level Safest where possible (JavaScript off everywhere); otherwise Safer, and record why.",
+    darkweb_tor_addons: "No extra add-ons/plugins and no change that makes the browser unique.",
+    darkweb_tor_public: "Public mentions only. No login, purchase, message, contact, download or opening files.",
+    darkweb_tor_record: "Record only source, date/time, selector, metadata and the SHA-256 of any screenshot/note.",
+    darkweb_tor_legal: "Legal basis, authorisation and agency procedure before anything. If you see illegal content, stop and follow agency procedure.",
+    darkweb_tor_download: "Official Tor Browser download ↗",
+    darkweb_tor_manual: "Tor Browser manual ↗",
+    darkweb_tor_security: "Tor Browser security ↗",
+    darkweb_need_target: "Enter an item for mention search first.",
+    darkweb_queries: "Ready queries",
+    darkweb_timeline: "Mention timeline",
+    darkweb_source: "Source",
+    darkweb_confidence: "Confidence",
+    darkweb_mention_not_confirmed: "A mention, not a confirmed finding",
+    activity_intro: "What changed, assigned cases and team activity — only what you are entitled to see.",
     nav_cases: "Cases",
     nav_recent: "Recent",
     nav_search: "Search",
@@ -1197,7 +1648,7 @@ const I18N = {
     close_btn: "Close",
     welcome_title: "Welcome to OSINT Investigator",
     welcome_body: "Before you start, read the user guide: what the tool does, confidence levels, scan profiles, graph/correlations, monitoring, external APIs and legal limits. The guide is always available from the “Guide” button at the top.",
-    welcome_start: "Start with the guide",
+    welcome_start: "Start guide",
     welcome_later: "Later",
     welcome_dont: "Do not show again",
     welcome_2fa_body: "Before anything else, enable 2FA on your account: authenticator app on your phone, scan the QR, keep the backup codes. It takes 2 minutes and protects every case if your password is stolen. Then read the user guide from the “Guide” button at the top.",
@@ -1259,11 +1710,40 @@ const I18N = {
     settings_tab_system: "💾 System / storage",
     settings_tab_capability: "🎯 Research capability",
     cap_title: "🎯 Research capability meter",
-    cap_intro: "How fully this installation is configured for research. 100% is reachable without paying anything; paid keys are bonus only.",
+    cap_intro: "How fully this installation is configured for research. 100% is reachable without paying anything; paid and free phone-validation keys are bonus only.",
     cap_score: "Research capability",
-    cap_bonus: "Paid bonus: {earned}/{max}",
-    cap_paid_optional: "Optional paid (outside the score — not needed for 100%)",
+    cap_bonus: "Bonus (outside score): {earned}/{max}",
+    cap_paid_optional: "Optional bonus (outside the score — not needed for 100%)",
     cap_free_keys: "Free keys (count toward the score)",
+    apikey_overview_title: "Which sites have an API key?",
+    apikey_overview_intro: "At a glance: ✅ we have a key and its test passed · ⚠️ we have a key with no successful test · ❌ no key entered. A key is only ever shown as …last 4.",
+    apikey_summary_free: "Free core: {configured}/{total} with key",
+    apikey_summary_bonus: "Free bonus: {configured}/{total} with key",
+    apikey_summary_paid: "Paid optional: {configured}/{total} with key",
+    apikey_filter_all: "All",
+    apikey_filter_with: "With key",
+    apikey_filter_without: "Without key",
+    apikey_search_ph: "Search site…",
+    apikey_state_tested: "✅ Has key · tested",
+    apikey_state_untested: "⚠️ Has key · no successful test",
+    apikey_state_missing: "❌ No key",
+    apikey_cat_free: "Free core",
+    apikey_cat_bonus: "Free bonus",
+    apikey_cat_paid: "Paid optional",
+    apikey_last_test: "Last test",
+    apikey_last_test_ok: "passed",
+    apikey_last_test_fail: "did not pass",
+    apikey_never_tested: "never tested",
+    apikey_no_match: "No site matches these filters.",
+    apikey_col_site: "Site",
+    apikey_col_state: "Key status",
+    apikey_col_plan: "Plan",
+    apikey_col_remaining: "Remaining / use",
+    apikey_col_test: "Last test",
+    apikey_col_actions: "Actions",
+    apikey_details: "Plan & quota details",
+    apikey_remaining_short: "~{remaining}/{limit} left {period}",
+    apikey_remaining_official_short: "{remaining}/{limit} left {period} (official)",
     cap_plan_checked: "Plan checked",
     cap_pricing: "Official pricing",
     cap_next: "Next steps",
@@ -1401,6 +1881,29 @@ const I18N = {
     user_revoke: "Revoke sessions",
     user_unlock: "Unlock",
     user_delete: "Delete profile",
+    user_demo_mark: "Mark test/demo (ephemeral)",
+    user_demo_unmark: "Remove demo mark",
+    user_demo_cleanup_preview: "DEMO cleanup — counts preview",
+    user_demo_cleanup: "DEMO history cleanup",
+    user_demo_create: "Test/demo account — ephemeral, no research history",
+    demo_ephemeral_badge: "DEMO ephemeral",
+    demo_ephemeral_banner: "🧪 DEMO account (ephemeral): investigations are not stored, never enter recents/activity/cases and are invisible to other testers. Export the current result if you need it. Password change is locked — contact the administrator for a reset.",
+    demo_password_locked: "DEMO account: password change is locked. Contact the administrator for a password reset.",
+    demo_no_case: "DEMO ephemeral — no case, nothing is saved",
+    demo_locked_action: "DEMO account: this action is locked for a shared test account.",
+    type_darkweb: "🧅 Dark Web (mentions only)",
+    social_progress: "Checking 28 automatic platforms…",
+    demo_cleanup_confirm: "Type ΚΑΘΑΡΙΣΜΟΣ DEMO to delete the demo account's old history:",
+    bulk_demo_title: "🧪 Existing test/demo accounts (bulk)",
+    bulk_demo_note: "Select the existing test accounts, mark them DEMO ephemeral, view dry-run counts and clean their old history. Normal accounts are untouched.",
+    bulk_demo_mark: "Mark selected DEMO",
+    bulk_demo_preview: "Cleanup preview (counts)",
+    bulk_demo_phrase: "To clean, type ΚΑΘΑΡΙΣΜΟΣ DEMO",
+    bulk_demo_count: "Number of selected accounts",
+    bulk_demo_cleanup: "Clean old history of selected DEMO",
+    bulk_demo_selected: "Selected",
+    export_panel_title: "Export investigation",
+    export_panel_note: "This panel stays open for the next format. Redacted exports carry a banner and masked-field count.",
     user_history: "Login history",
     user_expiry_btn: "Account expiry",
     user_temp_shown: "Temporary password for {username} (shown once): {password}",
@@ -1559,14 +2062,14 @@ const I18N = {
     assignee_none: "— unassigned —",
     assign_btn: "Assign",
     assignment_history: "Assignment history",
-    collab_title: "Team collaboration",
-    members_title: "Case members",
-    members_none: "No members — the case is open to all signed-in users (legacy). Adding the first member makes it restricted.",
-    member_add: "Invite member",
-    member_role_viewer: "viewer (read-only)",
-    member_role_editor: "editor",
-    member_remove: "Remove",
-    restricted_badge: "restricted",
+    collab_title: "🔒 Privacy & collaboration",
+    members_title: "🔒 Share case",
+    members_none: "Not shared with anyone. Only you, the assignee and the administrator can see it.",
+    member_add: "Share",
+    member_role_viewer: "view only",
+    member_role_editor: "can edit",
+    member_remove: "Revoke",
+    restricted_badge: "private",
     my_level: "My access",
     comments_title: "Team comments",
     comment_ph: "Comment… use @username to mention",
@@ -1633,6 +2136,150 @@ const I18N = {
     guidance_have_nothing: "Nothing yet",
     guidance_have_document: "Document/photo",
     guidance_step: "Step",
+    more_btn: "⋯ More",
+    hero_options: "Options (optional — usually not needed)",
+    type_label: "What kind of item is it?",
+    confidence_label: "How sure are you about this item?",
+    delete_inv: "🗑️ Delete",
+    delete_inv_title: "Delete investigation?",
+    delete_inv_body: "Investigation “{target}” will go to the trash for {days} days and then be permanently deleted. Until then you can restore it with Undo. It will not appear in lists, the case or the dossier.",
+    delete_inv_yes: "Yes, to trash",
+    deleted_toast: "Investigation moved to trash ({days} days).",
+    undo_btn: "Undo",
+    restored_toast: "Investigation restored.",
+    what_found: "What we found",
+    what_next: "What to do now",
+    flow_search_elsewhere: "Search elsewhere in one tap",
+    flow_search_note: "Opens a new tab with a ready-made search. The query goes to the engine you tap.",
+    flow_tools: "Tools for this item",
+    flow_tools_note: "Manual checks on official third-party pages. The app receives no result from there and identifies no owner.",
+    flow_copy_number: "Copy number",
+    flow_manual_paste: "open and paste the number",
+    flow_login_warn: "May ask for sign-in/subscription. Use a research account, not a personal one, and follow its terms.",
+    flow_google_desc: "General public mentions, listings, businesses",
+    flow_bing_desc: "Other public mentions Google may not show",
+    flow_ddg_desc: "Search without a Google profile",
+    flow_yandex_desc: "Extra international/Eastern-European mentions",
+    flow_narrow_ph: "Narrow down: city or profession (e.g. Kozani police)",
+    flow_narrow_note: "Type and the engine links narrow down immediately.",
+    flow_namesake_warn: "Namesakes: same name ≠ same person. Confirm with city/profession/photo before concluding.",
+    tool_truecaller_desc: "Truecaller community: spam/reports. Manual, often sign-in; no finding comes back here automatically.",
+    tool_tellows_desc: "Community score/comments for spam calls, worldwide where reports exist.",
+    tool_syncme_desc: "Spam/caller-ID reports. Usually asks for sign-in for details.",
+    tool_hiya_desc: "Hiya app: spam/scam reputation. Open the official page/app and paste the number.",
+    tool_numlookup_desc: "Reverse lookup mainly for the US; may ask for account/payment, check terms.",
+    tool_phonevalidator_desc: "Line-type/carrier-as-reported check, 250+ countries; does not prove an owner.",
+    tool_foritotita_desc: "Official current-provider check for Greece (CAPTCHA, manual).",
+    tool_generic_desc: "Official/public manual check from the findings.",
+    details_title: "Details by source",
+    sources_answered: "{answered} sources answered, {failed} did not answer (unknown, not “not found”)",
+    checking_sources: "Checking sources… {done}/{total}",
+    checking_sources_simple: "Checking sources, please wait…",
+    cancel_search: "Cancel search",
+    search_cancelled: "Search cancelled. Nothing was saved.",
+    draft_saved: "Draft saved {time}",
+    result_save_case: "Save to case",
+    result_dossier: "Dossier", inv_export: "Export investigation", inv_export_redacted: "Redacted",
+    share_btn: "🔒 Share",
+    share_title: "Share investigation",
+    share_note: "Only you and the administrator can see this investigation. Send it to a specific investigator or administrator if you want; they see only this investigation, not your others.",
+    share_none: "Not shared with anyone.",
+    share_level_viewer: "view only",
+    share_level_editor: "can edit",
+    share_send: "Send",
+    share_revoke: "Revoke",
+    share_done: "Investigation shared.",
+    share_revoked: "Sharing revoked.",
+    clear_title: "🧹 Clear all investigations",
+    clear_note: "Deletes all investigations, evidence, pivots, notes and notifications, like starting fresh. Users, settings, API keys and 2FA stay. An encrypted backup is taken first unless you explicitly skip it.",
+    clear_keep_cases: "Keep cases empty",
+    clear_delete_cases: "Delete cases too",
+    clear_pass: "Backup encryption passphrase (≥10)",
+    clear_skip_backup: "Skip backup (dangerous — cannot be undone)",
+    clear_confirm_label: "Type ΚΑΘΑΡΙΣΜΟΣ to confirm",
+    clear_btn: "Clear everything",
+    clear_preview: "Currently: {investigations} investigations, {cases} cases, {evidence} evidence items, {pivots} pivots.",
+    clear_done: "Clear complete. {investigations} investigations deleted.",
+    clear_confirm2: "Are you sure? ALL investigations of ALL investigators will be deleted.",
+    help_confidence: "Confidence: how sure you are the item is correct. It does not change the findings.",
+    help_profile: "Check depth: Full = all sources, Fast = basic ones, No-contact only = we do not touch the target.",
+    help_pivot: "Next item: a new item found inside the findings that deserves its own investigation.",
+    cards_title: "What kind of item do you have?",
+    cards_hint: "Pick a card and the type is locked. In “All”, detection is only a suggestion and never blocks you.",
+    card_all: "All — paste anything",
+    card_what: "What you search",
+    card_find: "What you will find",
+    card_sources: "Sources",
+    card_limits: "Limits — careful",
+    card_next: "Next steps",
+    card_example: "Insert DEMO example",
+    card_file_open: "Open file/image upload",
+    tech_details: "Technical details & actions",
+    manual_step: "Manual check (optional)",
+    step_label: "Step {n}",
+    card_phone_title: "📞 Phone",
+    card_phone_what: "A phone number, Greek or international, with or without +30.",
+    card_phone_find: "Validity, country, mobile/landline, original prefix allocation and — with a key — carrier as reported by the source, VoIP/prepaid, risk hints.",
+    card_phone_sources: "Local check, AbstractAPI/IPQualityScore (bonus keys), Google/Bing/DuckDuckGo/Yandex, Truecaller/tellows/Sync.me/Hiya manually, foritotita.gr for Greece.",
+    card_phone_limits: "The source carrier does NOT guarantee the current carrier/porting. For Greece confirm only via foritotita.gr. No owner name.",
+    card_phone_next: "1) Press Investigate and read “1. What we found”. 2) Tap Google/Bing/DuckDuckGo in “2. Search elsewhere”. 3) Check Truecaller/foritotita in “3. Tools”, then follow “4. What to do now”.",
+    card_phone_ph: "e.g. 6971234567 or +30 6971234567",
+    card_email_title: "✉️ E-mail",
+    card_email_what: "A full e-mail address.",
+    card_email_find: "Validity/domain, MX, Gravatar/GitHub/Keybase public profiles, Gmail variants, dorks, breach names/dates only (with a key).",
+    card_email_sources: "DNS/MX, Gravatar, GitHub, Keybase, HIBP optional paid, Hudson Rock metadata.",
+    card_email_limits: "E-mail ≠ owner identity. A public profile may belong to someone else or be old. Never passwords/leaked content.",
+    card_email_next: "1) Open the e-mail domain. 2) Try the username before @. 3) Verify profiles manually.",
+    card_email_ph: "e.g. demo@example.com",
+    card_username_title: "👤 Username / Social",
+    card_username_what: "A username as shown on a platform, without @.",
+    card_username_find: "Possible profiles on 46 platforms (confirmed/probable/manual), public metadata where allowed.",
+    card_username_sources: "Public platform APIs/pages, Gravatar/GitHub/Keybase, dorks.",
+    card_username_limits: "Same username ≠ same person. “Probable” needs manual verification (photo, bio, links) before any conclusion.",
+    card_username_next: "1) Open the possible profiles. 2) Compare photo/bio. 3) Search any e-mail/domain mentioned.",
+    card_username_ph: "e.g. torvalds",
+    card_domain_title: "🌐 Domain / IP",
+    card_domain_what: "A domain (example.com), IP or URL.",
+    card_domain_find: "DNS, RDAP/WHOIS public data, certificates, subdomains, approximate IP geography, reputation/risk with keys, Wayback.",
+    card_domain_sources: "DNS/RDAP, crt.sh, RIPEstat, Wayback, urlscan/Shodan/VirusTotal/AbuseIPDB/OTX/Pulsedive with keys.",
+    card_domain_limits: "IP geography is approximate, not an address. WHOIS is often hidden. “No answer” = unknown, not clean.",
+    card_domain_next: "1) Capture web evidence. 2) Search the IP and subdomains. 3) E-mail/company from RDAP/page.",
+    card_domain_ph: "e.g. example.com or 8.8.8.8",
+    card_person_title: "🪪 Name / Company",
+    card_person_what: "A bare first name or surname, a full name or a company name; optionally “| City | Profession” to narrow down.",
+    card_person_find: "Name variants/transliteration, candidate usernames, Diavgeia, VIES for VAT, GEMI manually, dorks.",
+    card_person_sources: "Diavgeia, EU VIES (live), GEMI/official registries manually, public searches.",
+    card_person_limits: "Namesakes are common — a name alone does not identify. VIES shows only what it discloses; “---” = not disclosed.",
+    card_person_next: "1) Add city/company to narrow down. 2) Try candidate usernames. 3) VAT → VIES, then domain/e-mail.",
+    card_person_ph: "e.g. Marinidis or Thomas Marinidis | Kozani",
+    card_vehicle_title: "🚗 Vehicle",
+    card_vehicle_what: "A licence plate or VIN.",
+    card_vehicle_find: "Plate format/issuing area, OpenCar/gov.gr manually (Greece), RDW live (Netherlands), VIN decoding (NHTSA).",
+    card_vehicle_sources: "OpenCar/gov.gr manually, RDW open data, NHTSA vPIC for VIN.",
+    card_vehicle_limits: "No owner identity. Manual results are recorded by you with a date; CAPTCHAs are not bypassed.",
+    card_vehicle_next: "1) OpenCar check + record it. 2) VIN if found. 3) Vehicle photo → file/image.",
+    card_vehicle_ph: "e.g. ΙΥΑ-1234",
+    card_crypto_title: "🪙 Crypto / IBAN",
+    card_crypto_what: "A crypto wallet address (BTC/ETH/TRON-USDT/LTC/DOGE/XRP/SOL) or an IBAN.",
+    card_crypto_find: "Format/checksum validity, public wallet balance/transactions from an explorer, IBAN country/bank from structure.",
+    card_crypto_sources: "Public blockchain explorers, local IBAN mod-97 check.",
+    card_crypto_limits: "Wallet ≠ person identity. An IBAN gives no beneficiary name. Transactions show addresses, not who made them.",
+    card_crypto_next: "1) Watch the wallet for changes. 2) Counterparty addresses as pivots. 3) Link to e-mail/username only with evidence.",
+    card_crypto_ph: "e.g. bc1… / 0x… or GR16 0110…",
+    card_file_title: "🖼️ File / Image",
+    card_file_what: "A photo or file you already have.",
+    card_file_find: "SHA-256 hash, EXIF (date/GPS if present), reverse image search links, hash match with past investigations.",
+    card_file_sources: "Local file analysis, EXIF, reverse image search links.",
+    card_file_limits: "EXIF may be missing or altered. No face recognition. GPS points to a device, not necessarily a person.",
+    card_file_next: "1) Upload in the Bulk/image tab. 2) GPS → case map. 3) Reverse search manually.",
+    card_file_ph: "Upload a file from the Bulk import & image tab",
+    card_darkweb_title: "🧅 Dark Web",
+    card_darkweb_what: "Mentions of an e-mail/username/domain, or a .onion address for offline format check.",
+    card_darkweb_find: "Mentions/metadata only from clearnet sources in a separate section: Hudson Rock, manual Ahmia/Intelligence X/ransomware.live links.",
+    card_darkweb_sources: "Hudson Rock Cavalier metadata, Ahmia/IntelX/ransomware.live manually per their terms.",
+    card_darkweb_limits: "We never open .onion, never download files/credentials/leaks. A mention ≠ confirmation. Any visit only with Tor Browser, isolated environment, legal basis.",
+    card_darkweb_next: "1) Read the section warning. 2) Check the link manually. 3) Record metadata/date only.",
+    card_darkweb_ph: "e.g. … .onion or e-mail/domain for mentions",
   },
 };
 
@@ -1691,6 +2338,7 @@ function applyStaticI18n() {
   if (rel.value === I18N.el.link_rel_default || rel.value === I18N.en.link_rel_default) {
     rel.value = t("link_rel_default");
   }
+  try { renderSearchCards(); renderSocialPlatforms(); } catch { /* cards not defined yet on first load */ }
 }
 
 async function setLang(next) {
@@ -1737,6 +2385,384 @@ async function api(path, options = {}) {
     throw err;
   }
   return data;
+}
+
+
+/* ------------------------------------------------ v2.19.0 simple UI helpers */
+function showToast(message, actionLabel, actionFn) {
+  const box = $("toastbox"); if (!box) return;
+  const el = document.createElement("div");
+  el.className = "toast"; el.setAttribute("role", "status");
+  const span = document.createElement("span"); span.textContent = message;
+  el.appendChild(span);
+  if (actionLabel && actionFn) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = actionLabel; b.className = "toast-action";
+    b.onclick = async () => { el.remove(); await actionFn(); };
+    el.appendChild(b);
+  }
+  const close = document.createElement("button");
+  close.type = "button"; close.textContent = "✕"; close.className = "toast-close";
+  close.setAttribute("aria-label", t("close_btn"));
+  close.onclick = () => el.remove();
+  el.appendChild(close);
+  box.appendChild(el);
+  setTimeout(() => el.remove(), actionFn ? 12000 : 6000);
+}
+let confirmResolve = null;
+function askConfirm(title, body, yesLabel) {
+  return new Promise((resolve) => {
+    confirmResolve = resolve;
+    $("confirmtitle").textContent = title;
+    $("confirmbody").textContent = body;
+    $("confirmyes").textContent = yesLabel;
+    $("confirmpanel").classList.remove("hidden");
+    $("confirmno").focus();
+  });
+}
+function closeConfirm(value) {
+  $("confirmpanel").classList.add("hidden");
+  if (confirmResolve) { confirmResolve(value); confirmResolve = null; }
+}
+$("confirmyes").onclick = () => closeConfirm(true);
+$("confirmno").onclick = () => closeConfirm(false);
+$("confirmpanel").addEventListener("click", (e) => {
+  if (e.target === $("confirmpanel")) closeConfirm(false);
+});
+function deleteInvBtn(inv) {
+  if (!inv || !inv.id || !canWrite()) return "";
+  return `<button type="button" class="delete-inv-btn" data-delete-inv="${inv.id}"
+    data-delete-target="${esc(inv.target || "")}">${esc(t("delete_inv"))}</button>`;
+}
+async function refreshAfterDelete() {
+  await Promise.allSettled([loadInvestigations(), loadRecent(), loadCases(),
+    loadPivots(), loadGraph(), loadTimeline(), loadDashboard()]);
+}
+function bindDeleteButtons(container) {
+  container.querySelectorAll("[data-delete-inv]").forEach((btn) => {
+    btn.onclick = async (e) => {
+      e.stopPropagation(); e.preventDefault();
+      const id = Number(btn.dataset.deleteInv);
+      const target = btn.dataset.deleteTarget || ("#" + id);
+      let days = 30;
+      try {
+        const st = await api("/api/retention/summary");
+        if (st && st.settings && st.settings.trash_days) days = st.settings.trash_days;
+      } catch { /* default 30 */ }
+      const ok = await askConfirm(t("delete_inv_title"),
+        t("delete_inv_body", { target, days }), t("delete_inv_yes"));
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        const r = await api(`/api/investigations/${id}`, { method: "DELETE" });
+        const row = btn.closest(".invitem");
+        if (row && row.closest("#result")) $("result").innerHTML = "";
+        else if (row) row.remove();
+        showToast(t("deleted_toast", { days: r.trash_days || days }),
+          t("undo_btn"), async () => {
+            try {
+              await api(`/api/investigations/${id}/restore`, { method: "POST" });
+              showToast(t("restored_toast"));
+              await refreshAfterDelete();
+            } catch (err) { showToast(err.message); }
+          });
+        await refreshAfterDelete();
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err.message);
+      }
+    };
+  });
+}
+/* ------------------------------------------------ v2.21.1 menu auto-close
+   Every menu/dropdown/popover closes as soon as a choice is made, on a
+   tap outside it, on Esc and on any screen/tab change; opening one menu
+   closes the others. Covers: header "⋯ Περισσότερα", case-tabs
+   "⋯ Περισσότερα", result "⋯ Περισσότερα" (details.more-actions),
+   share panel, sidebar accordion choices (phone) and the overlays
+   (guide / notifications / palette / welcome / change-password).
+   Form controls that are only a step towards a choice (selects inside
+   share/assign, filters, case form) do not close their container
+   before the choice is actually made. */
+function closeHeaderMenu() {
+  const menu = $("headermore");
+  if (menu) menu.classList.remove("open");
+  const btn = $("headermenu");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+function closeTabsMore() {
+  const nav = $("section-tabs");
+  if (nav) nav.classList.remove("show-advanced");
+  const btn = $("tabs-more");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+function closeDetailMenus(except) {
+  document.querySelectorAll("details.more-actions[open], details.share-panel[open]")
+    .forEach((det) => { if (det !== except) det.open = false; });
+}
+function closeAllMenus(except) {
+  if (except !== "header") closeHeaderMenu();
+  if (except !== "tabs") closeTabsMore();
+  closeDetailMenus(except && except.nodeType === 1 ? except : null);
+}
+/* v2.23.0 clean home: one top-level section at a time. Home shows only
+   the search cards + investigation box; cases/recent/activity/tools are
+   separate sections reached from the main nav (desktop) / bottom nav. */
+const APP_VIEWS = ["home", "cases", "recent", "activity", "social", "darkweb", "tools"];
+let currentView = "home";
+function showView(name, opts = {}) {
+  if (!APP_VIEWS.includes(name)) name = "home";
+  currentView = name;
+  closeAllMenus();
+  if (typeof closeSettings === "function") closeSettings(false);
+  const app = $("app");
+  if (app) app.dataset.view = name;
+  document.querySelectorAll("[data-view-btn]").forEach((b) => {
+    const on = b.dataset.viewBtn === name;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-current", on ? "page" : "false");
+  });
+  const acc = { cases: "cases", recent: "recent", tools: "export" }[name];
+  if (acc && typeof openAccordion === "function") openAccordion(acc);
+  if (name === "activity" && typeof loadDashboard === "function") loadDashboard();
+  if (name === "recent" && typeof loadRecent === "function") loadRecent();
+  if (name === "social" && typeof renderSocialPlatforms === "function") renderSocialPlatforms();
+
+/* ---- v2.26.0 dedicated Dark Web section: mentions only + Tor guide ---- */
+function darkwebReadyQueries(value, type) {
+  const v = String(value || "").trim();
+  if (!v) return [];
+  let values = [v];
+  if (type === "phone") {
+    const digits = v.replace(/\D/g, "").replace(/^0030/, "30");
+    const national = digits.startsWith("30") && digits.length === 12 ? digits.slice(2) : digits;
+    values.push("+" + digits, "00" + digits, national,
+      national.length === 10 ? `${national.slice(0,3)} ${national.slice(3,6)} ${national.slice(6)}` : "");
+  } else if (type === "email" && v.includes("@")) {
+    values.push(v.split("@")[0], v.split("@").slice(1).join("@"));
+  } else if (type === "person" || type === "company") {
+    const plain = v.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    values.push(plain);
+    const parts = plain.split(/\s+/);
+    if (parts.length >= 2) values.push(parts.reverse().join(" "));
+  } else if (type === "username") values.push(v.replace(/^@/, ""));
+  return [...new Set(values.map((x) => x.trim()).filter(Boolean))]
+    .slice(0, 6).map((x) => `"${x}"`);
+}
+function renderDarkwebQueries() {
+  const box = $("darkweb_queries"); if (!box) return;
+  const value = ($("darkweb_target")?.value || "").trim();
+  if (!value) { box.innerHTML = ""; return; }
+  const type = detectTypeJS(value);
+  const queries = darkwebReadyQueries(value, type);
+  box.innerHTML = `<h3>${esc(t("darkweb_queries"))}</h3>
+    <div class="darkweb-query-grid">${queries.map((q) => `<code>${esc(q)}</code>`).join("")}</div>
+    <p class="muted">${esc(t("darkweb_mention_not_confirmed"))} · ${esc(typeLabel(type))}</p>`;
+}
+function runDarkwebSearch() {
+  const value = ($("darkweb_target").value || "").trim();
+  if (!value) { showToast(t("darkweb_need_target")); $("darkweb_target").focus(); return; }
+  resultBoxId = "darkweb_result"; duplicateBoxId = "darkweb_duplicatebox"; runErrorId = "darkweb_error";
+  selectSearchCard("darkweb", false);
+  $("target").value = value;
+  explicitType = "darkweb"; $("type").value = "darkweb";
+  $("target").dispatchEvent(new Event("input"));
+  runInvestigation(false);
+}
+if ($("darkweb_demo")) $("darkweb_demo").onclick = () => {
+  $("darkweb_target").value = "demo@example.com";
+  renderDarkwebQueries(); runDarkwebSearch();
+};
+if ($("darkweb_run")) $("darkweb_run").onclick = runDarkwebSearch;
+if ($("darkweb_target")) {
+  $("darkweb_target").addEventListener("input", renderDarkwebQueries);
+  $("darkweb_target").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") runDarkwebSearch();
+  });
+}
+  if (name === "darkweb" && typeof renderDarkwebQueries === "function") renderDarkwebQueries();
+  if (opts.scroll !== false) window.scrollTo({ top: 0 });
+  if (opts.focus && $(opts.focus))
+    setTimeout(() => $(opts.focus).focus({ preventScroll: true }), 60);
+}
+document.querySelectorAll("[data-view-btn]").forEach((btn) => {
+  btn.onclick = () => showView(btn.dataset.viewBtn,
+    btn.dataset.viewBtn === "home" ? { focus: "target" } : {});
+});
+const OVERLAY_IDS = ["guidepanel", "notifpanel", "palettepanel",
+  "welcomepanel", "changepasspanel"];
+function closeOverlays(exceptId) {
+  OVERLAY_IDS.forEach((id) => {
+    if (id === exceptId) return;
+    const el = $(id);
+    if (!el || el.classList.contains("hidden")) return;
+    if (id === "changepasspanel" && $("cp_close")
+        && $("cp_close").style.display === "none") return; // forced change
+    el.classList.add("hidden");
+  });
+  if (!OVERLAY_IDS.some((id) => {
+    const el = $(id);
+    return el && !el.classList.contains("hidden")
+      && ["guidepanel", "notifpanel"].includes(id);
+  })) document.body.classList.remove("overlay-open");
+}
+$("headermenu").onclick = () => {
+  const willOpen = !$("headermore").classList.contains("open");
+  closeAllMenus("header");
+  $("headermore").classList.toggle("open", willOpen);
+  $("headermenu").setAttribute("aria-expanded", String(willOpen));
+};
+const tabsMoreBtn = $("tabs-more");
+if (tabsMoreBtn) tabsMoreBtn.onclick = () => {
+  const nav = $("section-tabs");
+  const willOpen = !nav.classList.contains("show-advanced");
+  closeAllMenus("tabs");
+  nav.classList.toggle("show-advanced", willOpen);
+  tabsMoreBtn.setAttribute("aria-expanded", String(willOpen));
+};
+/* Choice made / tap outside: capture phase so the menu is already gone
+   when the choice's own handler navigates; the handler still runs. */
+document.addEventListener("click", (e) => {
+  const target = e.target;
+  if (!target || !target.closest) return;
+  /* Backdrop tap closes an overlay (confirm has its own handler). */
+  if (target.classList && target.classList.contains("overlay")
+      && OVERLAY_IDS.includes(target.id)) {
+    if (target.id === "changepasspanel" && $("cp_close")
+        && $("cp_close").style.display === "none") return;
+    target.classList.add("hidden");
+    document.body.classList.remove("overlay-open");
+    return;
+  }
+  const summary = target.closest(
+    "details.more-actions > summary, details.share-panel > summary");
+  if (summary) { // opening this one closes every other menu
+    closeHeaderMenu(); closeTabsMore();
+    closeDetailMenus(summary.parentElement);
+    return;
+  }
+  if (target.closest("#headermenu") || target.closest("#tabs-more")) return;
+  if (target.closest("#headermore")) {
+    if (target.closest("button, a")) closeHeaderMenu();
+  } else closeHeaderMenu();
+  if (target.closest("#section-tabs")) {
+    if (target.closest("button[data-tab]")) closeTabsMore();
+  } else closeTabsMore();
+  const det = target.closest("details.more-actions, details.share-panel, details.export-panel");
+  if (det) {
+    // Export panel stays open: downloading one format must not hide
+    // the next format / redacted toggle.
+    if (target.closest("button, a") && !det.classList.contains("export-panel")
+        && !target.closest("[data-invexport], [data-ephemeral-export]"))
+      det.open = false;
+  } else closeDetailMenus();
+  /* Sidebar accordion choices on phone: picking a case/recent item or an
+     export format collapses the accordion so the result is visible.
+     Forms/filters/search inside it stay open while in use. */
+  if (window.innerWidth <= 900 && typeof openAccordion === "function") {
+    const caseItem = target.closest("#caselist [data-case]");
+    const recentItem = target.closest("#recentbox [data-recent]");
+    // Export choices keep the export panel/accordion open.
+    if ((caseItem && !target.closest("[data-edit]"))
+        || (recentItem && !target.closest("[data-delete-inv]")))
+      openAccordion("");
+  }
+}, true);
+/* Select choices close their menu once the value is actually chosen
+   (closing on the opening tap would make choosing impossible). */
+document.addEventListener("change", (e) => {
+  if (e.target.id === "langselect") closeHeaderMenu();
+  const det = e.target.closest && e.target.closest("details.more-actions");
+  if (det && e.target.matches("[data-conf]")) det.open = false;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  closeAllMenus();
+  const confirm = $("confirmpanel");
+  if (confirm && !confirm.classList.contains("hidden")) { closeConfirm(false); return; }
+  if (!$("palettepanel").classList.contains("hidden")) { closePalette(); return; }
+  if (!$("guidepanel").classList.contains("hidden")) { closeGuide(true); return; }
+  if (!$("notifpanel").classList.contains("hidden")) {
+    $("notifpanel").classList.add("hidden");
+    document.body.classList.remove("overlay-open");
+    return;
+  }
+  const cp = $("changepasspanel");
+  if (cp && !cp.classList.contains("hidden") && $("cp_close")
+      && $("cp_close").style.display !== "none") cp.classList.add("hidden");
+  const welcome = $("welcomepanel");
+  if (welcome && !welcome.classList.contains("hidden"))
+    welcome.classList.add("hidden");
+  const lightbox = $("lightbox");
+  if (lightbox && !lightbox.classList.contains("hidden"))
+    lightbox.classList.add("hidden");
+});
+/* Autosave drafts (target + note), per user, cleared on logout/success. */
+function draftKey(name) {
+  const u = (me && me.user && me.user.username) || "local";
+  return `osint-draft-${u}-${name}`;
+}
+function isDemoUser() {
+  return !!(me && me.user && me.user.is_demo);
+}
+function applyDemoRestrictions() {
+  if (!isDemoUser()) return;
+  // Shared demo: no stored history anywhere in copy or controls.
+  const hide = (id) => { const el = $(id); if (el) { el.classList.add("hidden"); el.disabled = true; } };
+  ["quickcasebtn", "newcasebtn", "democasebtn", "exportzip",
+   "exportzipredacted", "dossierredacted", "exportstix", "exportcsv",
+   "integritybtn", "deeppivotbtn"].forEach(hide);
+  document.querySelectorAll("[data-report]").forEach((b) => {
+    b.classList.add("hidden"); b.disabled = true; });
+  document.querySelectorAll('[data-view-btn="recent"], [data-view-btn="cases"], [data-view-btn="activity"]')
+    .forEach((b) => b.classList.add("hidden"));
+  ["section-recent", "section-cases", "section-export", "section-dashboard"]
+    .forEach((id) => { const el = $(id); if (el) el.classList.add("hidden"); });
+  const sel = $("case_select");
+  if (sel) { sel.innerHTML = `<option value="">${esc(t("demo_no_case"))}</option>`; sel.disabled = true; }
+  if ($("activecase")) $("activecase").textContent = t("demo_no_case");
+  const sn = document.querySelector('[data-i18n="social_run_note"]');
+  if (sn) sn.textContent = t("demo_social_note");
+  const dn = document.querySelector('[data-i18n="darkweb_run_note"]');
+  if (dn) dn.textContent = t("demo_darkweb_note");
+  const qn = $("quick-note"); if (qn) qn.classList.add("hidden"); // one global DEMO banner only
+  document.body.classList.add("demo-user");
+  const tabs = $("section-tabs"); if (tabs) tabs.classList.add("hidden");
+  document.querySelectorAll(".demo-hide").forEach((el) => el.classList.add("hidden"));
+  const capLock = $("demo-capture-locked");
+  if (capLock) capLock.classList.add("hidden"); // capture intro below is the only local note
+  ["captureurl", "capturenote", "runcapture"].forEach((id) => {
+    const el = $(id); if (el) el.disabled = true; });
+  const capIntro = document.querySelector('[data-i18n="capture_intro"]');
+  if (capIntro) capIntro.textContent = t("demo_capture_locked");
+  const imgIntro = document.querySelector('[data-i18n="image_intro"]');
+  if (imgIntro) imgIntro.textContent = t("demo_image_intro");
+  const fileTitle = document.querySelector('[data-i18n="file_title"]');
+  if (fileTitle) fileTitle.textContent = t("demo_file_title");
+  const fileIntro = document.querySelector('[data-i18n="file_intro"]');
+  if (fileIntro) fileIntro.textContent = t("demo_file_intro");
+  const runFile = $("runfile"); if (runFile) runFile.textContent = t("demo_run_file");
+  const bulkTab = $("tab-bulk"); if (bulkTab) bulkTab.classList.remove("hidden");
+}
+function saveDraft(name, value) {
+  if (isDemoUser()) { clearDrafts(); return; }
+  try {
+    if (value) localStorage.setItem(draftKey(name), value);
+    else localStorage.removeItem(draftKey(name));
+    const el = $("draftsaved");
+    if (el && value) el.textContent = t("draft_saved",
+      { time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+  } catch { /* storage unavailable */ }
+}
+function loadDraft(name) {
+  if (isDemoUser()) { clearDrafts(); return ""; }
+  try { return localStorage.getItem(draftKey(name)) || ""; } catch { return ""; }
+}
+function clearDrafts() {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith("osint-draft-"))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch { /* ignore */ }
 }
 
 /* ---------------------------------------------------------- connectivity */
@@ -1804,11 +2830,29 @@ async function gotoTotpEnrollment() {
 function renderUserbox() {
   if (!me || !me.user) return;
   const u = me.user;
-  $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(u.username)} · ${esc(u.role)}">${esc(u.username)} · ${esc(u.role)}</span>
-    ${me.auth_enabled ? `<button id="changepwbtn" class="logoutbtn">${esc(t("change_password_btn"))}</button><button id="logout" class="logoutbtn">${esc(t("logout"))}</button>` : ""}`;
+  $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(u.username)} · ${esc(u.role)}">👤 <span class="username">${esc(u.username)}</span><span class="userrole"> · ${esc(u.role)}</span></span>`
+    + (u.is_demo ? ` <span class="badge possible">🧪 ${esc(t("demo_ephemeral_badge"))}</span>` : "");
+  if (me.version) {
+    if ($("appversion")) $("appversion").textContent = "v" + me.version;
+    if ($("footerversion")) $("footerversion").textContent = "v" + me.version;
+  }
+  if (u.is_demo) {
+    clearDrafts();
+    $("banner").textContent = t("demo_ephemeral_banner");
+    $("banner").classList.remove("hidden");
+    applyDemoRestrictions();
+  }
+  $("accountactions").innerHTML = me.auth_enabled
+    ? `${u.is_demo ? "" : `<button id="changepwbtn" class="logoutbtn">${esc(t("change_password_btn"))}</button>`}<button id="logout" class="logoutbtn">${esc(t("logout"))}</button>` : "";
+  const securityPw = $("security_changepw");
+  if (securityPw) {
+    securityPw.classList.toggle("hidden", !!u.is_demo);
+    securityPw.disabled = !!u.is_demo;
+    securityPw.title = u.is_demo ? t("demo_password_locked") : "";
+  }
   if (me.auth_enabled) {
-    $("logout").onclick = async () => { await api("/api/auth/logout", { method: "POST" }); location.reload(); };
-    $("changepwbtn").onclick = () => openChangePassword(false);
+    $("logout").onclick = async () => { clearDrafts(); await api("/api/auth/logout", { method: "POST" }); location.reload(); };
+    if (!u.is_demo) $("changepwbtn").onclick = () => openChangePassword(false);
   }
 }
 
@@ -1824,6 +2868,8 @@ async function init() {
   }
   $("authview").classList.add("hidden");
   $("app").classList.remove("hidden");
+  showView("home", { scroll: false });
+  restoreDrafts();
   const u = me.user;
   renderUserbox();
   $("settingsbtn").classList.remove("hidden");
@@ -1831,19 +2877,19 @@ async function init() {
   $("guidebtn").classList.remove("hidden");
   $("notifbtn").classList.remove("hidden");
   refreshNotifBadge(); loadDashboard(); loadTemplates();
-  if (me.security && me.security.enrollment_required) {
+  if (me.security && me.security.enrollment_required && !isDemoUser()) {
     showTotpBanner((u.scope === "enroll_only" || !me.security.in_grace)
       ? t("totp_required_now")
       : t("totp_required_grace", { date: (me.security.grace_until || "").slice(0, 10) }));
   }
   if (u.scope === "enroll_only") openSettings("security");
-  if (u.force_password_change) openChangePassword(true);
+  if (u.force_password_change && !u.is_demo) openChangePassword(true);
   if (location.hash.startsWith("#settings")) {
     openSettings(location.hash.split("/")[1] || "");
   } else if (location.hash.startsWith("#guide")) {
     openGuide(location.hash.split("/")[1] || "");
   } else if (me.guide_should_show) {
-    if (me.security && me.security.enrollment_required) {
+    if (me.security && me.security.enrollment_required && !isDemoUser()) {
       welcomeNeeds2fa = true;
       const body = document.querySelector("#welcomepanel [data-i18n='welcome_body']");
       if (body) body.textContent = t("welcome_2fa_body");
@@ -1887,6 +2933,11 @@ $("authpass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("aut
 $("auth2fa").addEventListener("keydown", (e) => { if (e.key === "Enter") $("authbtn").click(); });
 
 function openChangePassword(forced) {
+  if (me && me.user && me.user.is_demo) {
+    showToast(t("demo_password_locked"));
+    return;
+  }
+  closeAllMenus(); closeOverlays("changepasspanel");
   $("changepassnote").textContent = forced ? t("force_change_note") : "";
   $("cp_error").textContent = "";
   $("changepasspanel").classList.remove("hidden");
@@ -1902,7 +2953,7 @@ $("cp_save").onclick = async () => {
       current_password: $("cp_current").value, new_password: $("cp_new").value }) });
     $("cp_current").value = $("cp_new").value = $("cp_new2").value = "";
     $("changepasspanel").classList.add("hidden");
-    alert(t("password_changed"));
+    showToast(t("password_changed"));
     await init();
   } catch (e) { $("cp_error").textContent = e.message; }
 };
@@ -1923,7 +2974,7 @@ function filteredUsers() {
   const status = $("user_filter_status").value;
   return usersCache.filter((u) =>
     (!q || u.username.toLowerCase().includes(q)) &&
-    (!role || u.role === role) &&
+    (!role || u.role === role || (role === "demo" && u.is_demo)) &&
     (!status || u.status === status));
 }
 function renderUsers() {
@@ -1937,7 +2988,8 @@ function renderUsers() {
         <span class="badge">${esc(u.role)}</span>
         <span class="badge ${u.status === "active" ? "found" : "not-found"}">${esc(t("user_status_" + u.status))}</span>
         ${u.force_password_change ? '<span class="badge possible">🔑</span>' : ""}
-        ${u.totp_enabled ? `<span class="badge found">${esc(t("user_2fa_on"))}</span>` : ""}</span>
+        ${u.totp_enabled ? `<span class="badge found">${esc(t("user_2fa_on"))}</span>` : ""}
+        ${u.is_demo ? `<span class="badge possible">🧪 ${esc(t("demo_ephemeral_badge"))}</span>` : ""}</span>
       <span class="meta">${esc(t("user_last_login"))}: ${esc(u.last_login_at || "—")}
         · ${u.active_sessions} ${esc(t("user_sessions"))}
         · ${esc(t("user_cases_invs", { cases: u.case_count, invs: u.investigation_count }))}
@@ -1953,6 +3005,58 @@ function renderUsers() {
   $("user_action_account").innerHTML = users.map((u) =>
     `<option value="${u.id}" ${u.id === selectedUserId ? "selected" : ""}>${esc(u.username)} · ${esc(u.role)} · ${esc(t("user_status_" + u.status))}</option>`).join("");
   updateUserActionPanel();
+  renderBulkDemo();
+}
+let bulkDemoSelected = new Set();
+function renderBulkDemo() {
+  const box = $("bulk_demo_list");
+  if (!box) return;
+  const candidates = usersCache.filter((u) => u.role !== "admin");
+  box.innerHTML = candidates.length ? candidates.map((u) => `
+    <label class="row"><input type="checkbox" data-bulk-demo="${u.id}"
+      ${bulkDemoSelected.has(u.id) ? "checked" : ""}>
+      <b>${esc(u.username)}</b> <span class="badge">${esc(u.role)}</span>
+      ${u.is_demo ? `<span class="badge possible">🧪 ${esc(t("demo_ephemeral_badge"))}</span>` : ""}
+      <span class="muted">${esc(t("user_cases_invs", { cases: u.case_count, invs: u.investigation_count }))}</span>
+    </label>`).join("")
+    : `<p class="muted">—</p>`;
+  box.querySelectorAll("[data-bulk-demo]").forEach((el) => {
+    el.onchange = () => {
+      const id = Number(el.dataset.bulkDemo);
+      if (el.checked) bulkDemoSelected.add(id); else bulkDemoSelected.delete(id);
+      const count = $("bulk_demo_count");
+      if (count) count.value = bulkDemoSelected.size || "";
+    };
+  });
+}
+function bulkDemoIds() { return [...bulkDemoSelected]; }
+async function bulkDemoAction(kind) {
+  const ids = bulkDemoIds();
+  const msg = $("bulk_demo_msg");
+  if (!ids.length) { msg.textContent = t("bulk_demo_selected") + ": 0"; return; }
+  try {
+    let r;
+    if (kind === "mark") {
+      r = await api("/api/admin/users/demo-bulk", { method: "PUT",
+        body: JSON.stringify({ user_ids: ids, is_demo: true }) });
+      msg.textContent = "🧪 DEMO: " + r.usernames.join(", ")
+        + " · cleanup counts: " + JSON.stringify(r.cleanup_preview_totals);
+    } else if (kind === "preview") {
+      r = await api("/api/admin/users/demo-cleanup/preview",
+        { method: "POST", body: JSON.stringify({ user_ids: ids }) });
+      msg.textContent = "Dry-run " + r.usernames.join(", ") + ": "
+        + JSON.stringify(r.counts) + " (total " + r.total + ")";
+      return;
+    } else {
+      r = await api("/api/admin/users/demo-cleanup", { method: "POST",
+        body: JSON.stringify({ user_ids: ids,
+          confirm_phrase: $("bulk_demo_phrase").value.trim(),
+          confirm_count: Number($("bulk_demo_count").value || 0) }) });
+      msg.textContent = "✓ " + r.usernames.join(", ") + ": "
+        + JSON.stringify(r.deleted_counts);
+    }
+    await loadUsers();
+  } catch (e) { msg.textContent = e.message; }
 }
 function selectedUser() {
   return usersCache.find((u) => u.id === selectedUserId) || null;
@@ -1977,6 +3081,12 @@ function updateUserActionPanel() {
     extra.innerHTML = `<label>${esc(t("admin_account_expiry"))}
       <input id="user_action_expiry" type="date"
              value="${esc((u.expires_at || "").slice(0, 10))}"></label>`;
+  } else if (act === "demo-cleanup") {
+    extra.innerHTML = `
+      <label>${esc(t("user_confirm_username"))} «${esc(u.username)}»
+        <input id="user_demo_cleanup_confirm_input" autocomplete="off" autocapitalize="none"></label>
+      <label>${esc(t("demo_cleanup_confirm"))}
+        <input id="user_demo_cleanup_phrase" autocomplete="off"></label>`;
   } else if (act === "delete") {
     extra.innerHTML = `
       <label>${esc(t("user_delete_mode_label"))}
@@ -2022,6 +3132,24 @@ async function runUserAction() {
       const value = $("user_action_expiry").value;
       await api(`/api/users/${u.id}/expiry`, { method: "PUT",
         body: JSON.stringify({ expires_at: value ? value + "T23:59:59Z" : "" }) });
+    } else if (act === "demo-mark" || act === "demo-unmark") {
+      const r = await api(`/api/users/${u.id}/demo`, { method: "PUT",
+        body: JSON.stringify({ is_demo: act === "demo-mark" }) });
+      if (r.cleanup_preview)
+        $("usermsg").textContent = "DEMO cleanup counts: " +
+          JSON.stringify(r.cleanup_preview.counts);
+    } else if (act === "demo-cleanup-preview") {
+      const r = await api(`/api/users/${u.id}/demo-cleanup/preview`);
+      $("usermsg").textContent = "DEMO cleanup counts: " +
+        JSON.stringify(r.counts);
+      return;
+    } else if (act === "demo-cleanup") {
+      const r = await api(`/api/users/${u.id}/demo-cleanup`, {
+        method: "POST", body: JSON.stringify({
+          confirm_username: $("user_demo_cleanup_confirm_input").value.trim(),
+          confirm_phrase: $("user_demo_cleanup_phrase").value.trim() }) });
+      $("usermsg").textContent = "DEMO cleanup: " +
+        JSON.stringify(r.deleted_counts);
     } else if (act === "history") {
       const rows = await api(`/api/users/${u.id}/login-history`);
       $("usermsg").textContent = rows.map((r) => `${r.ts} ${r.action}`).join(" · ") || "—";
@@ -2071,6 +3199,7 @@ $("createuser").onclick = async () => {
     body: JSON.stringify({
       username: $("new_username").value, password: $("new_password").value,
       role: $("new_role").value,
+      is_demo: !!($("new_is_demo") && $("new_is_demo").checked),
       expires_at: expiry ? expiry + "T23:59:59Z" : "" }) });
     if (r.temporary_password) {
       $("usermsg").textContent = t("user_temp_shown",
@@ -2080,6 +3209,9 @@ $("createuser").onclick = async () => {
     loadUsers();
   } catch (e) { alert(e.message); }
 };
+if ($("bulk_demo_mark")) $("bulk_demo_mark").onclick = () => bulkDemoAction("mark");
+if ($("bulk_demo_preview")) $("bulk_demo_preview").onclick = () => bulkDemoAction("preview");
+if ($("bulk_demo_cleanup")) $("bulk_demo_cleanup").onclick = () => bulkDemoAction("cleanup");
 $("userscsv").onclick = () => { window.location = "/api/admin/users.csv"; };
 $("pwpolicy_save").onclick = async () => {
   try {
@@ -2130,68 +3262,248 @@ async function loadSettings() {
         } catch (e) { alert(e.message); box.checked = !box.checked; }
       };
     });
-    if (settingsCanEdit) await loadApiKeys(data.encryption_backend);
+    const role = me && me.user ? me.user.role : "";
+    if (me && me.user && !me.user.is_demo && role !== "viewer")
+      await loadApiKeys(data.encryption_backend, "personal");
+    else $("myapikeybox").innerHTML = ""; // global DEMO banner + settings intro only
+    if (isDemoUser()) {
+      const si = document.querySelector('[data-i18n="settings_intro"]');
+      if (si) si.textContent = t("demo_settings_intro");
+    }
+    if (settingsCanEdit) await loadApiKeys(data.encryption_backend, "central");
     else $("apikeybox").innerHTML = "";
     await loadMonitoring(settingsCanEdit);
     await loadRetention(settingsCanEdit);
   } catch { /* not logged in yet */ }
 }
-async function loadApiKeys(backend) {
-  const data = await api("/api/settings/api-keys");
-  $("apikeybox").innerHTML = `
-    <h3>${esc(t("apikeys_title"))}</h3>
-    <p class="muted">${esc(t("encryption_backend"))}: ${esc(backend || data.encryption_backend)}</p>
-    ${[["free", data.providers.filter((pr) => pr.tier !== "paid")],
-       ["paid", data.providers.filter((pr) => pr.tier === "paid")]]
-      .filter(([, list]) => list.length)
-      .map(([group, list]) => `<h4>${esc(t(group === "paid" ? "cap_paid_optional" : "cap_free_keys"))}</h4>` +
-        list.map((pr) => `
-      <div class="moduleitem">
-        <b>${esc(pr.name)}</b> ${tierBadge(pr)}
-        ${tierLine(pr)}
-        <span class="badge ${pr.configured ? "found" : "unknown"}">${esc(t(pr.configured ? "apikey_configured" : "apikey_not_configured"))}${pr.masked ? " · " + esc(pr.masked) : ""}${pr.source === "env" ? " · " + esc(t("apikey_env")) : ""}</span>
-        <a href="${esc(safeHref(pr.signup_url))}" target="_blank" rel="noopener noreferrer">${esc(t("apikey_get"))}</a>
-        <div class="row">
-          <input type="password" autocomplete="off" data-apikey="${esc(pr.id)}"
-                 placeholder="${esc(t("apikey_placeholder"))}" style="flex:2">
-          <button data-apikey-save="${esc(pr.id)}">${esc(t("apikey_save"))}</button>
+
+function usageHtml(u, editable) {
+  if (!u) return "";
+  const h = u.headline;
+  let main;
+  if (!h) {
+    main = `<div class="muted">${esc(t("usage_unknown", { today: u.calls_today, month: u.calls_month }))}</div>`;
+  } else {
+    const pct = Math.max(0, Math.min(100, h.percent_remaining));
+    const rem = h.kind === "official"
+      ? t("usage_remaining_official", { remaining: h.remaining })
+      : t("usage_remaining", { remaining: h.remaining });
+    main = `<div class="capbar usagebar ${u.low ? "usage-low" : ""}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="capbar-fill" style="width:${pct}%"></div></div>
+      <div>${esc(t("usage_used", { used: h.used, limit: h.limit }))} ${esc(t("usage_period_" + h.period))} · <b>${esc(rem)}</b>${h.reset_at ? " · " + esc(t("usage_reset", { date: String(h.reset_at).slice(0, 16).replace("T", " ") })) : ""}</div>
+      ${h.kind === "estimate" ? `<div class="muted">${esc(t("usage_estimate"))}</div>` : ""}`;
+  }
+  const warn = u.exhausted ? `<div class="usage-warn">${esc(t("usage_exhausted"))}</div>`
+    : u.low ? `<div class="usage-warn">${esc(t("usage_low"))}</div>` : "";
+  const r429 = u.rate_limited_today ? `<div class="usage-warn">${esc(t("usage_429", { count: u.rate_limited_today }))}</div>` : "";
+  const admin = editable ? `<div class="row usage-admin">
+      <label>${esc(t("usage_set_limit"))} <input type="number" min="1" data-usage-limit="${esc(u.provider)}" value="${h ? h.limit : ""}" style="width:7rem"></label>
+      <label>${esc(t("usage_period"))} <select data-usage-period="${esc(u.provider)}">
+        ${["day", "month", "hour", "total"].map((x) => `<option value="${x}" ${h && h.period === x ? "selected" : ""}>${esc(t("usage_period_" + x))}</option>`).join("")}
+      </select></label>
+      <button data-usage-save="${esc(u.provider)}">${esc(t("usage_save_limit"))}</button>
+      <button data-usage-clear="${esc(u.provider)}">${esc(t("usage_clear_limit"))}</button>
+      <button data-usage-reset="${esc(u.provider)}">${esc(t("usage_reset_counter"))}</button>
+    </div>` : "";
+  return `<div class="apiusage"><b>${esc(t("usage_title"))}</b>${main}${warn}${r429}
+    <div class="muted">${esc(t("usage_calls", { today: u.calls_today, month: u.calls_month, total: u.calls_total }))}</div>${admin}</div>`;
+}
+function bindUsageAdmin(root) {
+  if (!root) return;
+  root.querySelectorAll("[data-usage-save]").forEach((btn) => btn.onclick = async () => {
+    const id = btn.dataset.usageSave;
+    const limit = Number(root.querySelector(`[data-usage-limit="${id}"]`).value);
+    const period = root.querySelector(`[data-usage-period="${id}"]`).value;
+    try { await api(`/api/settings/api-usage/${id}/limit`, { method: "PUT", body: JSON.stringify({ limit, period }) }); loadSettings(); }
+    catch (e) { alert(e.message); }
+  });
+  root.querySelectorAll("[data-usage-clear]").forEach((btn) => btn.onclick = async () => {
+    try { await api(`/api/settings/api-usage/${btn.dataset.usageClear}/limit`, { method: "PUT", body: JSON.stringify({ limit: null, period: "day" }) }); loadSettings(); }
+    catch (e) { alert(e.message); }
+  });
+  root.querySelectorAll("[data-usage-reset]").forEach((btn) => btn.onclick = async () => {
+    try { await api(`/api/settings/api-usage/${btn.dataset.usageReset}/reset`, { method: "POST" }); loadSettings(); }
+    catch (e) { alert(e.message); }
+  });
+}
+
+function apiKeyStateBadge(pr) {
+  const cls = pr.state === "tested" ? "found" : pr.state === "untested" ? "possible" : "unknown";
+  return `<span class="badge ${cls}">${esc(t("apikey_state_" + pr.state))}${pr.masked ? " · " + esc(pr.masked) : ""}${pr.source === "env" ? " · " + esc(t("apikey_env")) : ""}</span>`;
+}
+function apiKeyLastTest(pr) {
+  if (!pr.last_test) return esc(t("apikey_never_tested"));
+  const when = String(pr.last_test.at || "").slice(0, 16).replace("T", " ");
+  return `${esc(when)} · ${esc(t(pr.last_test.ok ? "apikey_last_test_ok" : "apikey_last_test_fail"))}`;
+}
+function apiKeySummaryHtml(summary) {
+  if (!summary) return "";
+  return `<div class="apikey-summary" role="status">
+    <span class="badge found">${esc(t("apikey_summary_free", summary.free))}</span>
+    <span class="badge">${esc(t("apikey_summary_bonus", summary.bonus))}</span>
+    <span class="badge possible">${esc(t("apikey_summary_paid", summary.paid))}</span>
+  </div>`;
+}
+function apiKeyPlanShort(pr) {
+  const full = String(lang === "en" ? (pr.limits_en || "") : (pr.limits_el || ""));
+  const first = full.split(/(?<=[.!])\s|·/)[0].trim();
+  return first.length > 110 ? first.slice(0, 107).trimEnd() + "…" : first;
+}
+function apiKeyUsageShort(pr) {
+  const u = pr.usage;
+  if (!u) return "";
+  const h = u.headline;
+  if (!h) return `<div class="apikey-usage-short muted">${esc(t("usage_unknown", { today: u.calls_today, month: u.calls_month }))}</div>`;
+  const pct = Math.max(0, Math.min(100, h.percent_remaining));
+  const label = t(h.kind === "official" ? "apikey_remaining_official_short" : "apikey_remaining_short",
+    { remaining: h.remaining, limit: h.limit, period: t("usage_period_" + h.period) });
+  const warn = u.exhausted ? t("usage_exhausted") : u.low ? t("usage_low")
+    : u.rate_limited_today ? t("usage_429", { count: u.rate_limited_today }) : "";
+  return `<div class="apikey-usage-short">
+    <div class="capbar usagebar ${u.low || u.exhausted ? "usage-low" : ""}" role="progressbar"
+         aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(label)}">
+      <div class="capbar-fill" style="width:${pct}%"></div></div>
+    <span>${esc(label)}</span>${warn ? `<span class="usage-warn">${esc(warn)}</span>` : ""}
+  </div>`;
+}
+function apiKeyOverviewHtml(overview, editable, scope) {
+  if (!overview || !overview.providers) return "";
+  const cards = overview.providers.map((pr) => `
+    <article class="apikey-card apikey-state-${esc(pr.state)}" data-apikey-row="${esc(pr.id)}"
+         data-apikey-configured="${pr.configured ? "1" : "0"}"
+         data-apikey-name="${esc((pr.name + " " + pr.id).toLowerCase())}">
+      <div class="apikey-card-head">
+        <div class="apikey-site"><b>${esc(pr.name)}</b>
+          <span class="badge">${esc(t("apikey_cat_" + pr.category))}</span></div>
+        ${apiKeyStateBadge(pr)}
+      </div>
+      <p class="apikey-plan-short muted">${esc(apiKeyPlanShort(pr))}</p>
+      <div class="apikey-meta"><span class="badge ${pr.effective_source ? "found" : "unknown"}">${esc(pr.effective_source ? t("apikey_effective", { scope: t("apikey_scope_" + pr.effective_source) }) : t("apikey_not_configured"))}</span>
+      ${scope === "personal" ? `<span class="muted">${esc(t("apikey_central_fallback", { state: pr.central_configured ? (pr.central_masked || t("apikey_configured")) : t("apikey_not_configured") }))}</span>` : ""}</div>
+      ${apiKeyUsageShort(pr)}
+      <div class="apikey-meta muted">${esc(t("apikey_last_test"))}: ${apiKeyLastTest(pr)}
+        · <a href="${esc(safeHref(pr.signup_url))}" target="_blank" rel="noopener noreferrer">${esc(t("apikey_get"))}</a></div>
+      ${editable ? `
+      <div class="apikey-actions">
+        ${pr.id === "abstractapi" && pr.products ? `<label class="apikey-product">${esc(t("apikey_product"))}
+          <select data-apikey-product="${esc(pr.id)}">${pr.products.map((x) => `<option value="${esc(x.id)}" ${x.id === pr.product ? "selected" : ""}>${esc(x.name)} — ${esc(x.endpoint)}</option>`).join("")}</select></label>
+          <div class="muted">${esc(t("apikey_product_note"))}</div>` : ""}
+        <input type="password" autocomplete="off" data-apikey="${esc(pr.id)}"
+               placeholder="${esc(t("apikey_placeholder"))}" aria-label="${esc(pr.name)} API key">
+        <div class="apikey-btns">
+          <button class="primary" data-apikey-save="${esc(pr.id)}">${esc(t("apikey_save"))}</button>
           <button data-apikey-test="${esc(pr.id)}">${esc(t("apikey_test"))}</button>
-          <button data-apikey-delete="${esc(pr.id)}">${esc(t("apikey_delete"))}</button>
+          <button data-apikey-delete="${esc(pr.id)}" ${(scope === "personal" ? !pr.personal_configured : !pr.central_configured) ? "disabled" : ""}>${esc(t("apikey_delete"))}</button>
         </div>
-        <div class="muted" data-apikey-msg="${esc(pr.id)}"></div>
-      </div>`).join("")).join("")}`;
+        <div class="muted apikey-msg" data-apikey-msg="${esc(pr.id)}"></div>
+      </div>` : ""}
+      <details class="apikey-details">
+        <summary>${esc(t("apikey_details"))}</summary>
+        ${tierLine(pr)}
+        ${usageHtml(pr.usage, editable && scope === "central")}
+        ${scope === "personal" && pr.personal_configured ? `<button data-myusage-reset="${esc(pr.id)}">${esc(t("usage_reset_counter"))}</button>` : ""}
+        ${pr.personal_users && pr.personal_users.length ? `<div class="muted"><b>${esc(t("apikey_personal_users"))}</b><ul>${pr.personal_users.map((u) => `<li>${esc(u.username)} · ${esc(t("apikey_configured"))} · ${esc(t("usage_calls", { today: u.usage.calls_today, month: u.usage.calls_month, total: u.usage.calls_total }))}${u.last_test ? " · " + esc(String(u.last_test.at || "").slice(0, 16).replace("T", " ")) : ""}</li>`).join("")}</ul></div>` : ""}
+      </details>
+    </article>`).join("");
+  return `<section class="apikey-overview">
+    <h3>${esc(t("apikey_overview_title"))}</h3>
+    <p class="muted">${esc(t("apikey_overview_intro"))}</p>
+    ${apiKeySummaryHtml(overview.summary)}
+    <div class="row apikey-filters" role="group" aria-label="${esc(t("apikey_overview_title"))}">
+      <button type="button" class="primary" data-apikey-filter="all">${esc(t("apikey_filter_all"))}</button>
+      <button type="button" data-apikey-filter="with">${esc(t("apikey_filter_with"))}</button>
+      <button type="button" data-apikey-filter="without">${esc(t("apikey_filter_without"))}</button>
+      <input type="search" data-apikey-search placeholder="${esc(t("apikey_search_ph"))}" aria-label="${esc(t("apikey_search_ph"))}">
+    </div>
+    <div class="apikey-grid">
+      ${cards}
+      <p class="muted hidden" data-apikey-nomatch>${esc(t("apikey_no_match"))}</p>
+    </div>
+  </section>`;
+}
+function bindApiKeyOverview(root) {
+  if (!root) return;
+  let filter = "all";
+  const apply = () => {
+    const q = (root.querySelector("[data-apikey-search]")?.value || "").trim().toLowerCase();
+    let visible = 0;
+    root.querySelectorAll("[data-apikey-row]").forEach((row) => {
+      const has = row.dataset.apikeyConfigured === "1";
+      const show = (filter === "all" || (filter === "with") === has) &&
+        (!q || row.dataset.apikeyName.includes(q));
+      row.classList.toggle("hidden", !show);
+      if (show) visible += 1;
+    });
+    root.querySelector("[data-apikey-nomatch]")?.classList.toggle("hidden", visible > 0);
+  };
+  root.querySelectorAll("[data-apikey-filter]").forEach((btn) => {
+    btn.onclick = () => {
+      filter = btn.dataset.apikeyFilter;
+      root.querySelectorAll("[data-apikey-filter]").forEach((b) =>
+        b.classList.toggle("primary", b === btn));
+      apply();
+    };
+  });
+  const search = root.querySelector("[data-apikey-search]");
+  if (search) search.oninput = apply;
+}
+
+async function loadApiKeys(backend, scope) {
+  scope = scope || "central";
+  const root = $(scope === "personal" ? "myapikeybox" : "apikeybox");
+  const base = scope === "personal" ? "/api/my-api-keys" : "/api/settings/api-keys";
+  const data = await api(base);
+  root.innerHTML = `
+    <h3>${esc(t(scope === "personal" ? "my_apikeys_title" : "apikeys_title"))}</h3>
+    ${scope === "personal" ? `<p class="muted">${esc(t("my_apikeys_intro"))}</p>` : ""}
+    <p class="muted">${esc(t("encryption_backend"))}: ${esc(backend || data.encryption_backend)}</p>
+    ${apiKeyOverviewHtml(data, true, scope)}`;
+  bindApiKeyOverview(root);
+  if (scope === "central") bindUsageAdmin(root);
+  root.querySelectorAll("[data-myusage-reset]").forEach((btn) => {
+    btn.onclick = async () => {
+      try { await api(`/api/my-api-usage/${btn.dataset.myusageReset}/reset`, { method: "POST" }); loadSettings(); }
+      catch (e) { alert(e.message); }
+    };
+  });
   const msg = (id, text) => {
-    const el = $("apikeybox").querySelector(`[data-apikey-msg="${id}"]`);
+    const el = root.querySelector(`[data-apikey-msg="${id}"]`);
     if (el) el.textContent = text;
   };
-  const input = (id) => $("apikeybox").querySelector(`[data-apikey="${id}"]`);
-  $("apikeybox").querySelectorAll("[data-apikey-save]").forEach((btn) => {
+  const input = (id) => root.querySelector(`[data-apikey="${id}"]`);
+  root.querySelectorAll("[data-apikey-save]").forEach((btn) => {
     btn.onclick = async () => {
       const id = btn.dataset.apikeySave;
       try {
-        await api(`/api/settings/api-keys/${id}`, { method: "PUT",
-          body: JSON.stringify({ key: input(id).value }) });
+        const productEl = root.querySelector(`[data-apikey-product="${id}"]`);
+        await api(`${base}/${id}`, { method: "PUT",
+          body: JSON.stringify({ key: input(id).value,
+            product: productEl ? productEl.value : "" }) });
         input(id).value = "";
         $("settingsmsg").textContent = t("apikey_saved");
         loadSettings();
       } catch (e) { msg(id, e.message); }
     };
   });
-  $("apikeybox").querySelectorAll("[data-apikey-test]").forEach((btn) => {
+  root.querySelectorAll("[data-apikey-test]").forEach((btn) => {
     btn.onclick = async () => {
       const id = btn.dataset.apikeyTest;
       try {
-        const r = await api(`/api/settings/api-keys/${id}/test`, {
+        const r = await api(`${base}/${id}/test`, {
           method: "POST", body: JSON.stringify({ key: input(id).value }) });
+        if (r.product) {
+          const productEl = root.querySelector(`[data-apikey-product="${id}"]`);
+          if (productEl) productEl.value = r.product;
+        }
         msg(id, r.message);
+        if (r.saved || !input(id).value) loadSettings();
       } catch (e) { msg(id, e.message); }
     };
   });
-  $("apikeybox").querySelectorAll("[data-apikey-delete]").forEach((btn) => {
+  root.querySelectorAll("[data-apikey-delete]").forEach((btn) => {
     btn.onclick = async () => {
       const id = btn.dataset.apikeyDelete;
       try {
-        await api(`/api/settings/api-keys/${id}`, { method: "DELETE" });
+        await api(`${base}/${id}`, { method: "DELETE" });
         $("settingsmsg").textContent = t("apikey_deleted");
         loadSettings();
       } catch (e) { msg(id, e.message); }
@@ -2266,6 +3578,7 @@ async function loadChecklist() {
 }
 
 function updateActiveCaseLabel() {
+  if (isDemoUser()) { $("activecase").textContent = t("demo_no_case"); return; }
   if (activeCaseId === null) {
     $("activecase").textContent = t("no_case_active");
   } else {
@@ -2314,23 +3627,28 @@ $("caseform").onsubmit = async (e) => {
 
 document.querySelectorAll("[data-report]").forEach((btn) => {
   btn.onclick = () => {
+    if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
     if (activeCaseId === null) { alert(t("select_case_first")); return; }
     window.open(`/api/cases/${activeCaseId}/report?format=${btn.dataset.report}&lang=${lang}`, "_blank");
   };
 });
 $("exportzip").onclick = () => {
+  if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}`, "_blank");
 };
 $("dossierredacted").onclick = () => {
+  if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   window.open(`/api/cases/${activeCaseId}/report?format=dossier&redacted=true&lang=${lang}`, "_blank");
 };
 $("exportzipredacted").onclick = () => {
+  if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   window.open(`/api/cases/${activeCaseId}/export.zip?redacted=true&lang=${lang}`, "_blank");
 };
 $("integritybtn").onclick = async () => {
+  if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   $("exportmsg").textContent = t("integrity_running");
   try {
@@ -2378,6 +3696,7 @@ $("case_select").onchange = () => {
   refreshCaseViews();
 };
 $("quickcasebtn").onclick = async () => {
+  if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   const title = prompt(t("quick_case_prompt"));
   if (!title || !title.trim()) return;
   try {
@@ -2390,7 +3709,7 @@ $("quickcasebtn").onclick = async () => {
 
 /* ------------------------------------------------------------ investigate */
 document.querySelectorAll("[data-example]").forEach((btn) => {
-  btn.onclick = () => { $("target").value = btn.dataset.example; $("type").value = "";
+  btn.onclick = () => { $("target").value = btn.dataset.example; explicitType = ""; $("type").value = "";
     $("target").dispatchEvent(new Event("input")); };
 });
 $("target").addEventListener("keydown", (e) => { if (e.key === "Enter") $("run").click(); });
@@ -2398,20 +3717,23 @@ $("target").addEventListener("keydown", (e) => { if (e.key === "Enter") $("run")
 function detectTypeJS(raw) {
   const v = (raw || "").trim();
   if (!v) return "";
+  if (/^(https?:\/\/)?([a-z0-9-]+\.)*([a-z2-7]{56}|[a-z2-7]{16})\.onion(\/|$|:)/i.test(v)) return "onion";
   if (/^https?:\/\//i.test(v)) return "url";
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "email";
   if (/^(\d{1,3}\.){3}\d{1,3}$/.test(v) || /^[0-9a-f]*:[0-9a-f:]+$/i.test(v)) return "ip";
-  if (/^(0x[0-9a-f]{40}|bc1[0-9a-z]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/i.test(v)) return "wallet";
+  const wv = v.replace(/\s+/g, "").replace(/^(bitcoin|ethereum|litecoin|dogecoin|tron|solana|ripple):/i, "").split("?")[0];
+  if (/^(0x[0-9a-f]{40}|bc1[0-9a-z]{11,71}|ltc1[0-9a-z]{11,71}|[13LMDT][a-km-zA-HJ-NP-Z1-9]{25,34}|r[1-9A-HJ-NP-Za-km-z]{24,34})$/i.test(wv)) return "wallet";
   const compact = v.replace(/[\s-]/g, "");
   if (/^[0-9a-f]{32}$|^[0-9a-f]{40}$|^[0-9a-f]{64}$|^[0-9a-f]{128}$/i.test(compact)) return "hash";
   if (/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/i.test(compact)) return "iban";
   if (/^(EL|GR)\d{9}$/i.test(compact)) return "taxid";
   if (/^[A-Z]{2}[0-9A-Z]{8,14}$/.test(compact) && /\d/.test(compact)) return "taxid";
   if (/^\d{9}$/.test(compact)) return "taxid";
-  const latin = v.replace(/[\s-.]/g, "").replace(/[ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαβεζηικμνορτυχ]/g,
-    (c) => "ABEHIKMNOPTXYZABEHIKMNOPTXYZ"["ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαβεζηικμνορτυχ".indexOf(c)]).toUpperCase();
+  const greekPlate = "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψω";
+  const latin = v.replace(/[\s-.]/g, "").replace(/[Α-Ωα-ω]/g,
+    (c) => "ABGDEZHQIKLMNJOPPPSTYFXCWABGDEZHQIKLMNJOPPPSTYFXCW"[greekPlate.indexOf(c)] || c).toUpperCase();
   if (/^[A-Z]{2}:[A-Z0-9]{4,10}$/.test(latin)) return "plate";
-  if (/^[ABEHIKMNOPTXYZ]{3}\d{4}$/.test(latin)) return "plate";
+  if (/^[A-Z]{3}\d{4}$/.test(latin)) return "plate";
   if (/^[A-HJ-NPR-Z0-9]{17}$/.test(latin) && /[A-Z]/.test(latin)) return "vin";
   if (/^[A-Z]{2}\d{2}[A-Z]{3}$/.test(latin)) return "plate";
   if (/^\d{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$/.test(latin)) return "plate";
@@ -2420,47 +3742,337 @@ function detectTypeJS(raw) {
   if (/^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/i.test(v)) return "domain";
   if (/\|/.test(v)) return "person";
   if (/\s/.test(v)) return /\b(ΑΕ|ΟΕ|ΕΕ|ΙΚΕ|LTD|LLC|GMBH|INC|GROUP|ΕΤΑΙΡΕΙΑ)\b/i.test(v) ? "company" : "person";
+  // v2.25.1: bare name/surname = person, never username error. Greek any
+  // case; Latin Titlecase/ALL-CAPS/accented/apostrophe/hyphen-capitalised.
+  // Lowercase Latin without spaces stays username (card forces it).
+  if (/^[\p{L}\p{M}]+(?:[-'\u2019][\p{L}\p{M}]+)*$/u.test(v) &&
+      [...v].some((c) => c.codePointAt(0) > 127 && /\p{L}/u.test(c))) return "person";
+  if (/^[\p{L}\p{M}]+(?:[-'\u2019][\p{L}\p{M}]+)*$/u.test(v)) {
+    const letters = v.replace(/[^\p{L}]/gu, "");
+    const accented = /[^\x00-\x7f]/.test(letters);
+    const capitalised = /^\p{Lu}/u.test(v) &&
+      (v.slice(1) === v.slice(1).toLowerCase() || v === v.toUpperCase() ||
+       /[-'\u2019]/.test(v));
+    if (letters.length >= 2 && (accented || capitalised)) return "person";
+  }
   return "username";
 }
 function typeLabel(type) {
   return { taxid: t("type_taxid"), company: t("type_company"), hash: t("type_hash"),
-           phone: t("type_phone"), plate: t("type_plate"), person: t("type_person") }[type] || type.toUpperCase();
+           phone: t("type_phone"), plate: t("type_plate"), person: t("type_person"), onion: t("type_onion"), darkweb: t("type_darkweb"),
+           ip: "IP", iban: "IBAN", wallet: "Wallet", domain: "Domain",
+           email: "Email", username: "Username" }[type] || type.toUpperCase();
 }
-$("target").addEventListener("input", () => {
+function lockedShownType(explicit, suggested) {
+  // Paired cards: Domain/IP, Crypto/IBAN, Name/Company/ΑΦΜ, Dark Web
+  // selector. The lock chip must name the real resolved type.
+  const pairs = {
+    domain: ["domain", "ip"], ip: ["domain", "ip"],
+    wallet: ["wallet", "iban"], iban: ["wallet", "iban"],
+    person: ["person", "company", "taxid"],
+    company: ["person", "company", "taxid"],
+    onion: ["onion", "email", "username", "domain", "ip", "phone",
+            "wallet", "iban", "person", "company"],
+    darkweb: ["darkweb"],
+  };
+  if (explicit && suggested && (pairs[explicit] || []).includes(suggested))
+    return suggested;
+  return explicit || suggested;
+}
+/* v2.29.0: investigator choice locks the type; autodetect is only a
+   suggestion badge and never blocks. Ambiguous bare Latin word gets
+   Name/Username chips instead of an error. Greek name => person. */
+let explicitType = "";
+function isAmbiguousNameUsername(v) {
+  return /^[a-z]{2,64}$/.test((v || "").trim());
+}
+function setExplicitType(type) {
+  explicitType = type || "";
+  $("type").value = explicitType;
+  $("target").dispatchEvent(new Event("input"));
+}
+function updateTypeBadge() {
   const badge = $("detectedtype");
-  const detected = $("type").value || detectTypeJS($("target").value);
-  if (!detected) { badge.classList.add("hidden");
+  const value = $("target").value.trim();
+  const suggested = detectTypeJS(value);
+  const shown = lockedShownType(explicitType, suggested);
+  if (!shown) { badge.classList.add("hidden"); badge.innerHTML = "";
     $("plate_country").classList.add("hidden"); return; }
-  badge.textContent = t("detected_type", { type: typeLabel(detected) });
-  badge.className = "badge possible";
-  $("plate_country").classList.toggle("hidden", detected !== "plate");
+  badge.className = "badge possible type-badge";
+  let html = esc(t(explicitType ? "chosen_type" : "detected_type",
+    { type: typeLabel(shown) }));
+  const greekName = [...value].some((c) => c.codePointAt(0) > 127) &&
+    suggested === "person";
+  if (explicitType === "username" && greekName) {
+    html += ` <button type="button" class="type-chip" data-choose-type="person">${esc(t("type_mismatch_name"))}</button>`;
+  } else if (!explicitType && isAmbiguousNameUsername(value)) {
+    html += ` <span>${esc(t("ambiguous_type"))}</span>` +
+      ` <button type="button" class="type-chip" data-choose-type="person">${esc(t("type_person"))}</button>` +
+      ` <button type="button" class="type-chip" data-choose-type="username">Username</button>`;
+  }
+  badge.innerHTML = html;
+  badge.querySelectorAll("[data-choose-type]").forEach((b) => {
+    b.onclick = () => {
+      const card = b.dataset.chooseType === "person" ? "person" : "username";
+      if (typeof selectSearchCard === "function") selectSearchCard(card, false);
+      else setExplicitType(b.dataset.chooseType);
+    };
+  });
+  $("plate_country").classList.toggle("hidden", shown !== "plate");
+  badge.dataset.shownType = shown;
+}
+$("target").addEventListener("input", updateTypeBadge);
+$("type").addEventListener("change", () => {
+  explicitType = $("type").value || "";
+  updateTypeBadge();
 });
-$("type").addEventListener("change", () => $("target").dispatchEvent(new Event("input")));
+
+
+/* ---- v2.23.0 dedicated Social Media section (46 platforms) ---- */
+const SOCIAL_PLATFORMS = {
+  confirmed: ["GitHub","GitLab","Codeberg","Dev.to","Hacker News","Keybase","Mastodon (mastodon.social)","Tumblr","WordPress.com","Docker Hub","Patreon","Chess.com"],
+  probable: ["Bluesky","Reddit","X (Twitter)","Instagram","TikTok","YouTube","Telegram","Twitch","Pinterest","Medium","Steam","Spotify","SoundCloud","Flickr","Gravatar","About.me"],
+  manual: ["Facebook","LinkedIn","Snapchat","Threads","VK","OK.ru","Discord","Roblox","Strava","Untappd","Linktree","Beacons","OnlyFans","Fansly","Bitbucket","npm","PyPI","Behance"],
+};
+function renderSocialPlatforms() {
+  const box = $("social_platforms"); if (!box) return;
+  const group = (cat) => `<section class="social-group social-${cat}">
+    <h3>${esc(t(`social_cat_${cat}`))} (${SOCIAL_PLATFORMS[cat].length})</h3>
+    <p class="muted"><b>${esc(t("social_platform_guide"))}:</b> ${esc(t(`social_cat_${cat}_note`))}</p>
+    <div class="social-platform-grid">${SOCIAL_PLATFORMS[cat].map((name) =>
+      `<span class="social-platform">${esc(name)}</span>`).join("")}</div></section>`;
+  box.innerHTML = ["confirmed", "probable", "manual"].map(group).join("");
+}
+async function runSocialSearch() {
+  const username = ($("social_username").value || "").trim().replace(/^@/, "");
+  if (!username) { showToast(t("social_need_username")); $("social_username").focus(); return; }
+  const btn = $("social_run");
+  if (btn) { btn.disabled = true; btn.textContent = t("social_progress"); }
+  try {
+    if ($("social_result")) $("social_result").innerHTML =
+      `<div class="run-progress" role="status"><p><b>${esc(t("social_progress"))}</b></p><div class="progress"><div class="progress-indeterminate"></div></div></div>`;
+    resultBoxId = "social_result"; duplicateBoxId = "social_duplicatebox"; runErrorId = "social_error";
+    selectSearchCard("username", false);
+    $("target").value = username;
+    explicitType = "username"; $("type").value = "username";
+    $("target").dispatchEvent(new Event("input"));
+    await runInvestigation(false);
+  } finally {
+    // Always reset, including setup errors, duplicate (409), cancel and
+    // quick-mode paths; otherwise the button stayed on "checking…".
+    if (typeof restoreRunButtons === "function") restoreRunButtons();
+    else if (btn) { btn.disabled = false; btn.textContent = t("social_run"); }
+  }
+}
+if ($("social_run")) $("social_run").onclick = runSocialSearch;
+if ($("social_username")) $("social_username").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") runSocialSearch();
+});
+renderSocialPlatforms();
+
+/* ---- v2.22.0 search-type cards: guidance per kind, paste-anything stays ---- */
+const SEARCH_CARDS = [
+  { id: "all", type: "", example: "" },
+  { id: "phone", type: "phone", example: "+1 555 010 1234" },
+  { id: "email", type: "email", example: "demo@example.com" },
+  { id: "username", type: "username", example: "demo-investigator" },
+  { id: "domain", type: "domain", example: "example.com" },
+  { id: "person", type: "person", example: "Demo Person", example2: "EL000000000", example2Label: "DEMO ΑΦΜ/VAT" },
+  { id: "vehicle", type: "plate", example: "ΙΥΑ-1234" },
+  { id: "crypto", type: "wallet", example: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", example2: "GR1601101250000000012300695", example2Label: "DEMO IBAN" },
+  { id: "file", type: "", example: "" },
+  { id: "darkweb", type: "darkweb", example: "demo@example.com" },
+];
+let activeSearchCard = "all";
+function renderSearchCards() {
+  const box = $("search-cards"); if (!box) return;
+  box.innerHTML = SEARCH_CARDS.map((c) =>
+    `<button type="button" role="tab" data-search-card="${c.id}"
+      class="search-card-btn${c.id === activeSearchCard ? " active" : ""}"
+      aria-selected="${c.id === activeSearchCard}">${esc(c.id === "all" ? t("card_all") : t(`card_${c.id}_title`))}</button>`).join("");
+  box.querySelectorAll("[data-search-card]").forEach((btn) => {
+    btn.onclick = () => selectSearchCard(btn.dataset.searchCard, true);
+  });
+  const detail = $("search-card-detail"); if (!detail) return;
+  const c = SEARCH_CARDS.find((x) => x.id === activeSearchCard);
+  if ($("target")) $("target").placeholder =
+    (!c || c.id === "all") ? t("target_placeholder") : t(`card_${c.id}_ph`);
+  if (!c || c.id === "all") { detail.innerHTML = ""; return; }
+  const row = (label, key) => `<div class="search-card-row"><b>${esc(t(label))}:</b> ${esc(t(key))}</div>`;
+  detail.innerHTML = `<div class="search-card-detail${c.id === "darkweb" ? " darkweb-card" : ""}">
+    <h3>${esc(t(`card_${c.id}_title`))}</h3>
+    ${row("card_what", `card_${c.id}_what`)}${row("card_find", `card_${c.id}_find`)}
+    ${row("card_sources", `card_${c.id}_sources`)}${row("card_limits", `card_${c.id}_limits`)}
+    ${row("card_next", `card_${c.id}_next`)}
+    <div class="row search-card-actions">
+      ${c.example ? `<button type="button" data-card-example="${esc(c.example)}">${esc(t("card_example"))}</button>` : ""}
+      ${c.example2 ? `<button type="button" data-card-example="${esc(c.example2)}">${esc(c.example2Label || t("card_example"))}</button>` : ""}
+      ${c.id === "file" ? `<button type="button" class="primary" data-card-file>${esc(t("card_file_open"))}</button><button type="button" data-card-demo-file>DEMO osint-demo.txt</button><button type="button" data-card-demo-photo>${esc(t("rphoto_sample"))}</button>` : ""}
+    </div></div>`;
+  detail.querySelectorAll("[data-card-example]").forEach((ex) => {
+    ex.onclick = () => { $("target").value = ex.dataset.cardExample;
+      $("target").dispatchEvent(new Event("input")); $("target").focus(); };
+  });
+  const fileBtn = detail.querySelector("[data-card-file]");
+  const demoPhoto = detail.querySelector("[data-card-demo-photo]");
+  if (demoPhoto) demoPhoto.onclick = () => loadDemoSamplePhoto(true);
+  if (fileBtn) fileBtn.onclick = () => { if (isDemoUser()) showView("tools"); else activateCaseTab("bulk", true);
+    setTimeout(() => { const f = $("evidencefile"); if (f) { f.scrollIntoView({behavior:"smooth", block:"center"}); f.focus(); } }, 50); };
+  const demoFile = detail.querySelector("[data-card-demo-file]");
+  if (demoFile) demoFile.onclick = async () => {
+    demoFile.disabled = true;
+    try {
+      const file = new File(["OSINT Investigator DEMO file\nSafe test content only.\n"],
+        "osint-demo.txt", { type: "text/plain" });
+      const form = new FormData(); form.append("file", file); form.append("lang", lang);
+      if (activeCaseId !== null) form.append("case_id", activeCaseId);
+      const res = await fetch("/api/file", { method: "POST", body: form,
+        credentials: "same-origin", headers: { "X-Lang": lang } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || t("error_status", { status: res.status }));
+      $("result").innerHTML = renderInvestigation(data);
+      bindInvestigationActions($("result"));
+      showToast("DEMO osint-demo.txt ✓");
+      await loadInvestigations(); loadCases(); loadRecent();
+      scrollToResult();
+    } catch (e) { $("result").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    demoFile.disabled = false;
+  };
+}
+function clearRunMessages() {
+  ["runerror","social_error","darkweb_error"].forEach((id) => { if ($(id)) $(id).textContent = ""; });
+  ["duplicatebox","social_duplicatebox","darkweb_duplicatebox"].forEach((id) => { if ($(id)) $(id).innerHTML = ""; });
+}
+function selectSearchCard(id, focusInput) {
+  const c = SEARCH_CARDS.find((x) => x.id === id) || SEARCH_CARDS[0];
+  if ($("target")) cardInputs[activeSearchCard] = $("target").value;
+  activeSearchCard = c.id;
+  clearRunMessages();
+  if ($("target")) $("target").value = c.id === "file" ? "" : (cardInputs[c.id] || "");
+  explicitType = c.type || "";
+  $("type").value = explicitType;
+  $("target").placeholder = c.id === "all" ? t("target_placeholder") : t(`card_${c.id}_ph`);
+  renderSearchCards();
+  $("target").dispatchEvent(new Event("input"));
+  if (focusInput && c.id !== "file") $("target").focus({ preventScroll: true });
+}
+renderSearchCards();
 
 
 /* On phones the report sits below the hero controls: scroll to it, not top. */
 function scrollToResult() {
+  showView("home", { scroll: false });
   if (window.matchMedia("(max-width: 900px)").matches) {
     $("result").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
 
+
+/* v2.24.0 simple flow: 1 found -> 2 search elsewhere -> 3 tools -> 4 next.
+   Links are manual only; nothing is scraped and no owner is identified. */
+function simpleFlowLinks(inv) {
+  const type = inv.type, target = String(inv.target || "");
+  if (!["phone","email","username","domain","ip","wallet","iban","person","company"].includes(type)) return "";
+  let variants;
+  if (type === "phone") {
+    const e164 = target.replace(/[^\d+]/g, "");
+    const digits = e164.replace(/\D/g, "");
+    const national = digits.startsWith("30") && digits.length === 12 ? digits.slice(2) : digits;
+    const spaced = national.length === 10 ? national.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3") : national;
+    variants = [...new Set([e164, "00" + digits, national, spaced].filter(Boolean))];
+  } else if (type === "person" || type === "company") {
+    variants = (inv.result && inv.result.name_queries && inv.result.name_queries.length)
+      ? inv.result.name_queries : [`"${target}"`];
+  } else variants = [target];
+  const query = (type === "person" || type === "company")
+    ? variants.join(" OR ")
+    : variants.map((v) => `"${v}"`).join(" OR ");
+  const q = encodeURIComponent(query);
+  const engines = [
+    ["Google", `https://www.google.com/search?q=${q}`, "flow_google_desc"],
+    ["Bing", `https://www.bing.com/search?q=${q}`, "flow_bing_desc"],
+    ["DuckDuckGo", `https://duckduckgo.com/?q=${q}`, "flow_ddg_desc"],
+    ["Yandex", `https://yandex.com/search/?text=${q}`, "flow_yandex_desc"],
+  ];
+  const card = (name, url, desc, extra="") =>
+    `<a class="flow-card" href="${esc(safeHref(url))}" target="_blank" rel="noopener"${type === "person" ? ` data-engine-url="${esc(url)}" data-name-query="${esc(query)}"` : ""}><b>${esc(name)} ↗</b><span>${esc(desc)}</span>${extra}</a>`;
+  const narrowBox = type === "person"
+    ? `<div class="row" style="flex-wrap:wrap;margin:.4rem 0">
+        <input data-name-narrow placeholder="${esc(t("flow_narrow_ph"))}" style="flex:2">
+        <span class="muted">${esc(t("flow_narrow_note"))}</span></div>
+       <p class="muted">⚠️ ${esc(t("flow_namesake_warn"))}</p>` : "";
+  const searchBox = `<div class="simple-flow"><h3>2. ${esc(t("flow_search_elsewhere"))}</h3>
+    <p class="muted">${esc(t("flow_search_note"))}</p>${narrowBox}
+    <div class="flow-grid">${engines.map(([n,u,d]) => card(n,u,t(d))).join("")}</div></div>`;
+  let tools = [];
+  if (type === "phone") {
+    const e164 = target.replace(/[^\d+]/g, "");
+    tools = [
+      ["Truecaller", "https://www.truecaller.com/reverse-phone-number-lookup", t("tool_truecaller_desc") + " " + t("flow_login_warn")],
+      ["tellows", `https://www.tellows.com/num/${encodeURIComponent(e164)}`, t("tool_tellows_desc")],
+      ["Sync.me", `https://sync.me/search/?number=${encodeURIComponent(e164)}`, t("tool_syncme_desc") + " " + t("flow_login_warn")],
+      ["Hiya", "https://spamblocker-support.hiya.com/en/articles/37-how-to-look-up-a-phone-number", t("tool_hiya_desc") + " " + t("flow_login_warn")],
+      ["NumLookup", "https://www.numlookup.com/", t("tool_numlookup_desc") + " " + t("flow_login_warn")],
+      ["PhoneValidator", "https://www.phonevalidator.com/", t("tool_phonevalidator_desc")],
+    ];
+    if (inv.result && inv.result.foritotita) tools.unshift(
+      ["foritotita.gr", inv.result.foritotita.url, t("tool_foritotita_desc")]);
+  } else {
+    const seen = new Set();
+    for (const sec of (inv.result.sections || [])) {
+      if (sec.kind === "darkweb") continue;
+      for (const l of (sec.links || [])) {
+        if (!l.url || seen.has(l.url)) continue;
+        if (/google\.|bing\.|duckduckgo|yandex|wa\.me|t\.me|viber:|signal\.me/.test(l.url)) continue;
+        seen.add(l.url); tools.push([l.label, l.url, t("tool_generic_desc")]);
+        if (tools.length >= 8) break;
+      }
+      if (tools.length >= 8) break;
+    }
+  }
+  const copyBtn = type === "phone"
+    ? `<button type="button" data-copytext="${esc(target)}">${esc(t("flow_copy_number"))}: ${esc(target)}</button>` : "";
+  const toolsBox = tools.length ? `<div class="simple-flow"><h3>3. ${esc(t("flow_tools"))}</h3>
+    <p class="muted">${esc(t("flow_tools_note"))}</p>${copyBtn}
+    <div class="flow-grid">${tools.map(([n,u,d]) => card(n,u,d)).join("")}</div></div>` : "";
+  return searchBox + toolsBox;
+}
+
 function renderInvestigation(inv) {
+  if (inv && inv.ephemeral) currentEphemeralInvestigation = inv;
   const r = inv.result;
-  const sections = (r.sections || []).map((s) => {
+  const renderSection = (s) => {
     const rows = (s.items || []).map((i) => {
       const starred = (inv.starred_findings || []).some(
         (f) => f.label === i.label && f.value === i.value);
       return `<tr><td>${esc(i.label)}</td><td>
       ${i.status ? `<span class="badge ${esc(i.status)}">${esc(i.value)}</span>` : esc(i.value)}
       ${i.url ? ` <a href="${esc(safeHref(i.url))}" target="_blank" rel="noopener">↗</a>` : ""}
+      ${i.source || i.caveat ? `<div class="meta">${esc(t("darkweb_source"))}: ${esc(i.source || "—")} · ${esc(t("darkweb_confidence"))}: ${esc(i.confidence || i.status || "unknown")} · ${esc(i.caveat || t("darkweb_mention_not_confirmed"))}</div>` : ""}
       ${inv.id ? `<button data-star="${inv.id}" data-starlabel="${esc(i.label)}" data-starvalue="${esc(i.value)}" title="${esc(starred ? t("unstar_finding") : t("star_finding"))}">${starred ? "⭐" : "☆"}</button>` : ""}
       </td></tr>`;
     }).join("");
     const links = (s.links || []).map((l) =>
       `<li><a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join("");
-    return `<h3>${esc(s.title)}</h3>${rows ? `<table class="report-table">${rows}</table>` : ""}${links ? `<ul class="report-links">${links}</ul>` : ""}`;
-  }).join("");
+    if (s.kind === "darkweb") {
+      const queries = (s.ready_queries || []).length
+        ? `<h4>${esc(t("darkweb_queries"))}</h4><div class="darkweb-query-grid">${s.ready_queries.map((q) =>
+            `<code>${esc(q)}</code>`).join("")}</div>` : "";
+      const timeline = (s.timeline || []).length
+        ? `<h4>${esc(t("darkweb_timeline"))}</h4><ol class="darkweb-timeline">${s.timeline.map((row) =>
+            `<li><b>${esc(row.date || "—")}</b> · ${esc(row.source || "—")} · ${esc(row.label || "")}<div class="meta">${esc(t("darkweb_confidence"))}: ${esc(row.confidence || "unknown")} · ${esc(row.caveat || t("darkweb_mention_not_confirmed"))}</div></li>`).join("")}</ol>` : "";
+      const torLinks = (s.tor_links || []).length
+        ? `<div class="row darkweb-tor-links">${s.tor_links.map((l) =>
+            `<a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("")}</div>` : "";
+      return `<section class="darkweb-section"><h3>${esc(s.title)}</h3>`
+        + (s.warning ? `<div class="darkweb-warning">${esc(s.warning)}</div>` : "")
+        + (s.checked_at ? `<div class="meta">${esc(t("darkweb_checked", { when: s.checked_at }))}</div>` : "")
+        + `${queries}${timeline}${rows ? `<table class="report-table">${rows}</table>` : ""}${links ? `<ul class="report-links">${links}</ul>` : ""}${torLinks}</section>`;
+    }
+    return `<details class="finding-section"><summary>${esc(s.title)}</summary>${rows ? `<table class="report-table">${rows}</table>` : ""}${links ? `<ul class="report-links">${links}</ul>` : ""}</details>`;
+  };
+  const sections = (r.sections || []).filter((x) => x.kind !== "darkweb").map(renderSection).join("");
+  const darkwebSections = (r.sections || []).filter((x) => x.kind === "darkweb").map(renderSection).join("");
   const caveats = (r.caveats || []).map((c) => `<div class="caveat">⚠️ ${esc(c)}</div>`).join("");
   const seen = (inv.seen_before || []).length ? `<div class="seenbefore">
     🔁 <b>${esc(t("seen_before_label"))}</b> ${inv.seen_before.map((s) =>
@@ -2470,12 +4082,10 @@ function renderInvestigation(inv) {
     <span class="muted">${esc(t("source_badges"))}:</span>
     ${r.source_status.map((x) => `<span class="badge ${x.status === "answered" ? "found" : x.status === "failed" ? "unknown" : ""}">${esc(x.name)} · ${esc(t("src_" + x.status.replace(/-/g, "_")))}</span>`).join("")}
     </div>` : "";
-  const nextSteps = (r.next_steps || []).length ? `<h3>${esc(t("next_steps"))}</h3>` +
-    r.next_steps.map((n) => `<div class="pivotitem"><b>${esc(n.title || n.label || "")}</b>
+  const stepItems = (r.next_steps || []).map((n) => `<b>${esc(n.title || n.label || "")}</b>
       <span class="muted">${esc(n.detail || "")}</span>
       ${n.already ? `<span class="badge found">${esc(t("already_done"))}</span>` : ""}
-      ${n.pivot_type && !n.already ? `<button data-nextpivot="${esc(n.pivot_type)}" data-nextvalue="${esc(n.pivot_value)}" class="primary">${esc(t("run_btn"))}</button>` : ""}
-      </div>`).join("") : "";
+      ${n.pivot_type && !n.already ? `<button data-nextpivot="${esc(n.pivot_type)}" data-nextvalue="${esc(n.pivot_value)}" class="primary">${esc(t("run_btn"))}</button>` : ""}`);
   const foritotita = r.foritotita ? `<div class="seenbefore"><h3>${esc(t("foritotita_title"))}</h3>
     <p class="muted">${esc(t("foritotita_note"))}</p>
     <div class="row"><b>${esc(r.foritotita.national)}</b>
@@ -2527,6 +4137,8 @@ function renderInvestigation(inv) {
       ${esc(t("mc_orig_provider"))}: ${esc(m.original_provider || "—")} ·
       ${esc(t("mc_ported"))}: ${esc(m.ported === true ? t("mc_yes") : m.ported === false ? t("mc_no") : (m.ported || "—"))} · ${esc(m.checked_date || m.checked_at || "")}
       ${["vehicle_status","insured","insurance_from","insurance_to","make","model","color","vin","first_registration","kteo_result","kteo_date","kteo_next","mileage"].filter((k) => m[k]).map((k) => `· ${esc(k)}: <b>${esc(m[k])}</b>`).join(" ")}
+      ${m.candidate_username ? `· 👤 <b>${esc(m.candidate_username)}</b> (${esc(m.candidate_confidence || "possible")})` : ""}
+      ${m.candidate_url ? `· <a href="${esc(safeHref(m.candidate_url))}" target="_blank" rel="noopener">${esc(m.candidate_url)}</a>` : ""}
       ${m.note ? `· ${esc(m.note)}` : ""} <span class="muted">(${esc(m.by || "")} ${esc(m.at || "")})</span></div>`).join("") : "";
   const hashMatches = inv.hash_matches ? `<h3>${esc(t("hash_matches_title"))}</h3>` +
     (inv.hash_matches.length
@@ -2539,8 +4151,10 @@ function renderInvestigation(inv) {
       ${esc(w.summary || "")}</div>`).join("") : "";
   const assignOptions = `<option value="">${esc(t("no_case"))}</option>` +
     casesCache.map((c) => `<option value="${c.id}" ${c.id === inv.case_id ? "selected" : ""}>${esc(c.title)}</option>`).join("");
-  const quickBox = inv.ephemeral ? `<div class="quick-banner">${esc(t("quick_banner"))}</div>
-    <div class="quick-save"><h3>${esc(t("quick_save_title"))}</h3>
+  const quickBox = inv.ephemeral ? `${inv.demo_ephemeral ? "" : `<div class="quick-banner">${esc(t("quick_banner"))}</div>`}
+    ${inv.demo_ephemeral ? `<div class="quick-save"><div class="row">
+        <button data-quickcopy>${esc(t("quick_copy"))}</button>
+        <span data-quicksavemsg></span></div></div>` : `<div class="quick-save"><h3>${esc(t("quick_save_title"))}</h3>
       <div class="row">
         <select data-quicksave-case><option value="">${esc(t("no_case"))}</option>
           ${casesCache.map((c) => `<option value="${c.id}" ${c.id === activeCaseId ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select>
@@ -2548,20 +4162,89 @@ function renderInvestigation(inv) {
         <button data-quicksavenew>${esc(t("quick_save_new"))}</button>
         <button data-quickcopy>${esc(t("quick_copy"))}</button>
         <span data-quicksavemsg></span>
-      </div></div>` : "";
-  const ephemeralPivots = inv.ephemeral && (inv.pivots || []).length
-    ? `<h3>${esc(t("suggested_pivots", { count: inv.pivots.length }))}</h3>` +
-      inv.pivots.map((p) => `<div class="pivotitem"><span class="badge">${esc(p.type)}</span>
-        <b>${esc(p.value)}</b>
-        <button data-quickpivot="${esc(p.type)}" data-quickvalue="${esc(p.value)}" class="primary">${esc(t("quick_run"))}</button></div>`).join("")
-    : "";
-  return `<div class="invitem" style="cursor:default">${quickBox}${seen}
-    <div class="reporthead"><b>${inv.id ? `[${inv.id}] ` : "⚡ "}${esc(inv.type.toUpperCase())} — ${esc(inv.target)}</b>
+      </div></div>`}` : "";
+  const ephemeralStepItems = inv.ephemeral && (inv.pivots || []).length
+    ? inv.pivots.map((p) => `<span class="badge">${esc(p.type)}</span>
+        <b>${esc(p.value)}</b>${p.reason ? ` <span class="muted">— ${esc(p.reason)}</span>` : ""}
+        <button data-quickpivot="${esc(p.type)}" data-quickvalue="${esc(p.value)}" class="primary">${esc(t("quick_run"))}</button>`)
+    : [];
+  const srcAnswered = (r.source_status || []).filter((x) => x.status === "answered").length;
+  const srcFailed = (r.source_status || []).filter((x) => x.status === "failed").length;
+  const simpleType = ["phone","email","username","domain","ip","wallet","iban","person","company"].includes(inv.type);
+  const allItems = simpleType ? (r.sections || []).filter((x) => x.kind !== "darkweb")
+    .filter((x) => !/προφίλ σάρωσης|scan profile|modules|dork/i.test(x.title || ""))
+    .flatMap((x) => x.items || []).filter((i) => i.label && i.value && !/^modules/i.test(i.label)) : [];
+  const priority = /(zerion|alchemy|etherscan|portfolio|token|usd|σύνολο|υπόλοιπο|balance|δίκτυο|network|διεύθυνση|address|συναλλαγ|transaction|checksum|χώρα|country|τύπος|type|πάροχ|carrier|εκχώρηση|εγκυρότητα|valid|voip|prepaid|risk|ρίσκ|spam|fraud|περιοχή|location|ζώνη|timezone|mx|domain|προφίλ|profile|όνομα|λατιν|υποψήφια|στένεμα|name|latin|candidate|narrow)/i;
+  const keyItems = [...allItems.filter((i) => priority.test(i.label + " " + i.value)),
+    ...allItems.filter((i) => !priority.test(i.label + " " + i.value))].slice(0, inv.type === "username" ? 40 : 18);
+  const whatFound = `<div class="what-found"><h3>${simpleType ? "1. " : ""}${esc(t("what_found"))}</h3>
+    <p>${esc(r.summary || "")}</p>
+    ${keyItems.length ? `<table class="report-table">${keyItems.map((i) =>
+      `<tr><td>${esc(i.label)}</td><td>${esc(i.value)}</td></tr>`).join("")}</table>` : ""}
+    ${(r.source_status || []).length ? `<p class="muted">${esc(t("sources_answered", { answered: srcAnswered, failed: srcFailed }))}</p>` : ""}
+    ${seen}</div>`;
+  const pivotStepItems = inv.id && (inv.pivots || []).length
+    ? inv.pivots.map((p) => pivotRow(p)) : [];
+  const allStepItems = [...stepItems, ...ephemeralStepItems, ...pivotStepItems];
+  const manualFlow = (foritotita || opencar)
+    ? `<details class="manual-flow"><summary>${esc(t("manual_step"))}</summary>${foritotita}${opencar}</details>` : "";
+  const whatNext = (allStepItems.length || manualFlow)
+    ? `<div class="what-next"><h3>${simpleType ? "4. " : ""}${esc(t("what_next"))}</h3>
+      ${allStepItems.length ? `<ol class="next-steps-list">${allStepItems.map((item, i) =>
+        `<li class="next-step"><span class="next-step-num" aria-label="${esc(t("step_label", { n: i + 1 }))}">${i + 1}</span><div class="next-step-body">${item}</div></li>`).join("")}</ol>` : ""}
+      ${manualFlow}</div>` : "";
+  const detailsBox = `<details class="details-box"><summary>${esc(t("details_title"))}</summary>
+    ${badges}${sections}${caveats}${manualChecks}${hashMatches}${watchHistory}
+    <p class="muted">${esc(t("sources_label", { sources: (inv.sources || []).map((x) => (typeof x === "string" ? x : (x.name || x.id || ""))).filter(Boolean).join(", ") }))}</p>
+    </details>`;
+  const sharePanel = inv.id && inv.can_share ? `<details class="share-panel" data-share-panel="${inv.id}">
+      <summary>${esc(t("share_btn"))}</summary>
+      <p class="muted">${esc(t("share_note"))}</p>
+      <div data-share-list="${inv.id}">${(inv.shares || []).length
+        ? inv.shares.map((sh) => `<div class="row"><b>${esc(sh.username)}</b>
+            <span class="badge">${esc(sh.level === "editor" ? t("share_level_editor") : t("share_level_viewer"))}</span>
+            <button type="button" data-share-revoke="${inv.id}" data-share-user="${esc(sh.username)}">${esc(t("share_revoke"))}</button></div>`).join("")
+        : `<p class="muted">${esc(t("share_none"))}</p>`}</div>
+      <div class="row">
+        <select data-share-user-sel="${inv.id}"></select>
+        <select data-share-level="${inv.id}">
+          <option value="viewer">${esc(t("share_level_viewer"))}</option>
+          <option value="editor">${esc(t("share_level_editor"))}</option>
+        </select>
+        <button type="button" class="primary" data-share-send="${inv.id}">${esc(t("share_send"))}</button>
+        <span data-share-msg="${inv.id}"></span>
+      </div>
+    </details>` : "";
+  const exportPanel = `<details class="export-panel" open>
+      <summary>${esc(t("export_panel_title"))}</summary>
+      <p class="muted">${esc(t("export_panel_note"))}</p>
+      <div class="row report-actions">
+        ${["html","pdf","json","txt"].map((f) => inv.id
+          ? `<button type="button" data-invexport="${inv.id}" data-format="${f}">${f.toUpperCase()}</button>`
+          : `<button type="button" data-ephemeral-export data-format="${f}">${f.toUpperCase()}</button>`).join("")}
+        <label><input type="checkbox" ${inv.id ? `data-invexport-redacted="${inv.id}"` : "data-ephemeral-redacted"}> ${esc(t("inv_export_redacted"))}</label>
+        <span data-export-msg></span>
+      </div></details>`;
+  const resultActions = inv.id ? `<div class="result-actions">
+      <button type="button" data-result-case="${inv.id}">${esc(t("result_save_case"))}</button>
+      <button type="button" data-result-dossier="${inv.id}">${esc(t("result_dossier"))}</button>
+      ${inv.can_share ? `<button type="button" data-result-share="${inv.id}">${esc(t("share_btn"))}</button>` : ""}
+      ${deleteInvBtn(inv)}
+    </div>` : "";
+  return `<div class="invitem result-findings" style="cursor:default">
+    <div class="result-target"><b>${inv.ephemeral ? "⚡ " : ""}${esc(inv.target)}</b>
     ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}</div>
-    <span class="badge ${esc(confidenceCanonical(inv.confidence))}">${esc(confidenceLabel(inv.confidence))}</span>
-    <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(r.summary || "")}</div>
-    ${inv.sha256 ? `<div class="hash">SHA-256: ${esc(inv.sha256)}</div>` : ""}
-    ${inv.id ? `<div class="row report-actions" style="margin:.5rem 0">
+    ${whatFound}
+    ${simpleFlowLinks(inv)}
+    ${((r.scan || {}).api_usage_warnings || []).map((w) => `<div class="usage-warn">⚠️ ${esc(w.name)}: ${w.headline ? esc(t("usage_remaining", { remaining: w.headline.remaining })) + " / " + esc(String(w.headline.limit)) : ""}${w.rate_limited_today ? " · " + esc(t("usage_429", { count: w.rate_limited_today })) : ""}</div>`).join("")}
+    ${whatNext}
+    ${darkwebSections}
+    ${detailsBox}
+    ${quickBox}
+    ${exportPanel}
+    ${sharePanel}
+    ${resultActions}
+    ${inv.id ? `<details class="more-actions"><summary>${esc(t("more_btn"))} — ${esc(t("tech_details"))}</summary><div class="tech-meta muted">${inv.id ? `#${inv.id} · ` : ""}${esc(inv.type.toUpperCase())} · ${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(confidenceLabel(inv.confidence))}${inv.sha256 ? `<div class="hash">SHA-256: ${esc(inv.sha256)}</div>` : ""}</div><div class="row report-actions" style="margin:.5rem 0">
       ${inv.type === "url" ? `<button data-capturefill="${esc(inv.target)}" class="primary">${esc(t("capture_as_evidence"))}</button>` : ""}
       <button data-verify="${inv.id}">${esc(t("verify_hash"))}</button>
       <select data-conf="${inv.id}">
@@ -2577,12 +4260,7 @@ function renderInvestigation(inv) {
       <label>${esc(t("assign_case"))} <select data-assign="${inv.id}">${assignOptions}</select></label>
       <button data-assignbtn="${inv.id}">${esc(t("assign_btn"))}</button>
       <span data-actionmsg="${inv.id}"></span>
-    </div>` : ""}
-    ${badges}${nextSteps}${foritotita}${opencar}${manualChecks}${hashMatches}${watchHistory}${ephemeralPivots}
-    ${sections}${caveats}
-    <p class="muted">${esc(t("sources_label", { sources: (inv.sources || []).join(", ") }))}</p>
-    ${inv.id && (inv.pivots || []).length ? `<h3>${esc(t("suggested_pivots", { count: inv.pivots.length }))}</h3>
-      ${inv.pivots.map((p) => pivotRow(p)).join("")}` : ""}
+    </div></details>` : ""}
     ${inv.case_id ? `<div data-guidance-case="${inv.case_id}"></div>` : ""}
   </div>`;
 }
@@ -2657,6 +4335,74 @@ async function loadPivots() {
 
 function bindInvestigationActions(container) {
   bindPivotActions(container);
+  container.querySelectorAll("[data-name-narrow]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const extra = inp.value.trim();
+      container.querySelectorAll("[data-engine-url]").forEach((a) => {
+        const base = a.dataset.engineUrl;
+        const q = a.dataset.nameQuery + (extra ? " " + extra : "");
+        a.href = base.replace(/([?&](?:q|text)=)[^&]*/,
+          "$1" + encodeURIComponent(q));
+      });
+    });
+  });
+  bindDeleteButtons(container);
+  container.querySelectorAll("[data-result-dossier]").forEach((btn) => {
+    btn.onclick = () => {
+      const tab = document.querySelector('[data-tab="dossier"]');
+      if (tab) { tab.click(); $("section-tabs").scrollIntoView({ behavior: "smooth" }); }
+    };
+  });
+  container.querySelectorAll("[data-result-case]").forEach((btn) => {
+    btn.onclick = () => {
+      const det = container.querySelector(".more-actions");
+      if (det) det.open = true;
+      const sel = container.querySelector(`[data-assign="${btn.dataset.resultCase}"]`);
+      if (sel) { sel.scrollIntoView({ behavior: "smooth", block: "center" }); sel.focus(); }
+    };
+  });
+  container.querySelectorAll("[data-result-share]").forEach((btn) => {
+    btn.onclick = () => {
+      const panel = container.querySelector(
+        `[data-share-panel="${btn.dataset.resultShare}"]`);
+      if (panel) { panel.open = true;
+        panel.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    };
+  });
+  container.querySelectorAll("[data-share-user-sel]").forEach(async (sel) => {
+    await loadUsersLite();
+    sel.innerHTML = userOptions("", false);
+  });
+  container.querySelectorAll("[data-share-send]").forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.dataset.shareSend;
+      const username = container.querySelector(
+        `[data-share-user-sel="${id}"]`).value;
+      const level = container.querySelector(
+        `[data-share-level="${id}"]`).value;
+      try {
+        await api(`/api/investigations/${id}/shares`, { method: "POST",
+          body: JSON.stringify({ username, level }) });
+        showToast(t("share_done"));
+        const fresh = await api(`/api/investigations/${id}`);
+        $("result").innerHTML = renderInvestigation(fresh);
+        bindInvestigationActions($("result"));
+      } catch (e) { showToast(e.message); }
+    };
+  });
+  container.querySelectorAll("[data-share-revoke]").forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.dataset.shareRevoke;
+      try {
+        await api(`/api/investigations/${id}/shares/` +
+          encodeURIComponent(btn.dataset.shareUser), { method: "DELETE" });
+        showToast(t("share_revoked"));
+        const fresh = await api(`/api/investigations/${id}`);
+        $("result").innerHTML = renderInvestigation(fresh);
+        bindInvestigationActions($("result"));
+      } catch (e) { showToast(e.message); }
+    };
+  });
   container.querySelectorAll("[data-guidance-case]").forEach((box) => {
     if (!box.dataset.guidanceLoaded) {
       box.dataset.guidanceLoaded = "1";
@@ -2666,6 +4412,7 @@ function bindInvestigationActions(container) {
   container.querySelectorAll("[data-capturefill]").forEach((btn) => {
     btn.onclick = () => {
       $("captureurl").value = btn.dataset.capturefill;
+      showView("tools", { scroll: false });
       $("captureurl").scrollIntoView({ behavior: "smooth",
     block: "center" });
       $("captureurl").focus();
@@ -2678,9 +4425,11 @@ function bindInvestigationActions(container) {
         const v = await api(`/api/investigations/${btn.dataset.verify}/verify`, { method: "POST" });
         out.innerHTML = v.match ? `<span class="badge found">${esc(t("hash_match"))}</span>`
                                 : `<span class="badge" style="color:var(--bad)">${esc(t("hash_mismatch"))}</span>`;
-      } catch (e) { out.textContent = e.message; }
+        showToast(t(v.match ? "hash_match" : "hash_mismatch"));
+      } catch (e) { out.textContent = e.message; showToast(e.message); }
     };
   });
+  bindUsageAdmin($("apikeybox"));
   const msg = (id, text) => {
     const el = container.querySelector(`[data-actionmsg="${id}"]`);
     if (el) el.textContent = text;
@@ -2723,7 +4472,7 @@ function bindInvestigationActions(container) {
         btn.textContent = starred ? "☆" : "⭐";
         btn.title = starred ? t("star_finding") : t("unstar_finding");
         loadChecklist();
-      } catch (e) { alert(e.message); }
+      } catch (e) { showToast(e.message); }
     };
   });
   container.querySelectorAll("[data-pin]").forEach((btn) => {
@@ -2731,7 +4480,7 @@ function bindInvestigationActions(container) {
       try {
         const r = await api(`/api/investigations/${btn.dataset.pin}/pin`, { method: "PUT",
           body: JSON.stringify({ value: btn.textContent === t("pin") }) });
-        btn.textContent = r.pinned ? t("unpin") : t("pin");
+        btn.textContent = r.pinned ? t("unpin") : t("pin"); showToast(btn.textContent);
         loadInvestigations(); loadRecent();
       } catch (e) { alert(e.message); }
     };
@@ -2741,7 +4490,7 @@ function bindInvestigationActions(container) {
       try {
         const r = await api(`/api/investigations/${btn.dataset.watch}/watch`, { method: "PUT",
           body: JSON.stringify({ value: btn.textContent === t("watch") }) });
-        btn.textContent = r.watched ? t("unwatch") : t("watch");
+        btn.textContent = r.watched ? t("unwatch") : t("watch"); showToast(btn.textContent);
         loadInvestigations();
       } catch (e) { alert(e.message); }
     };
@@ -2752,7 +4501,7 @@ function bindInvestigationActions(container) {
         const r = await api(`/api/investigations/${btn.dataset.legalhold}/legal-hold`,
           { method: "PUT", body: JSON.stringify({
             value: btn.textContent === t("legal_hold") }) });
-        btn.textContent = r.legal_hold ? t("legal_hold_release") : t("legal_hold");
+        btn.textContent = r.legal_hold ? t("legal_hold_release") : t("legal_hold"); showToast(btn.textContent);
         loadInvestigations();
       } catch (e) { alert(e.message); }
     };
@@ -2763,12 +4512,53 @@ function bindInvestigationActions(container) {
       try {
         const r = await api(`/api/investigations/${btn.dataset.recheck}/recheck?lang=${lang}`,
           { method: "POST" });
-        msg(btn.dataset.recheck, r.summary);
+        msg(btn.dataset.recheck, r.summary); showToast(r.summary);
         const inv = await api(`/api/investigations/${btn.dataset.recheck}`);
         $("result").innerHTML = renderInvestigation(inv);
         bindInvestigationActions($("result"));
       } catch (e) { msg(btn.dataset.recheck, e.message); }
       btn.disabled = false; btn.textContent = t("recheck_btn");
+    };
+  });
+  container.querySelectorAll("[data-invexport]").forEach((btn) => {
+    btn.onclick = () => {
+      const id = btn.dataset.invexport;
+      const red = container.querySelector(`[data-invexport-redacted="${id}"]`);
+      window.open(`/api/investigations/${id}/export?format=${btn.dataset.format}&lang=${lang}${red && red.checked ? "&redacted=true" : ""}`, "_blank");
+      const panel = btn.closest("details.export-panel");
+      if (panel) panel.open = true;
+      const msg = container.querySelector("[data-export-msg]");
+      if (msg) msg.textContent = btn.dataset.format.toUpperCase() + " ✓";
+    };
+  });
+  container.querySelectorAll("[data-ephemeral-export]").forEach((btn) => {
+    btn.onclick = async () => {
+      const panel = btn.closest("details.export-panel");
+      if (panel) panel.open = true;
+      const msg = container.querySelector("[data-export-msg]");
+      const red = container.querySelector("[data-ephemeral-redacted]");
+      try {
+        const res = await fetch("/api/investigations/ephemeral/export", {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-Lang": lang },
+          body: JSON.stringify({
+            investigation: currentEphemeralInvestigation,
+            format: btn.dataset.format, lang,
+            redacted: !!(red && red.checked) }) });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.detail || t("error_status", { status: res.status }));
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `investigation-ephemeral${red && red.checked ? "-redacted" : ""}.${btn.dataset.format}`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        if (msg) msg.textContent = btn.dataset.format.toUpperCase() + " ✓";
+      } catch (e) { if (msg) msg.textContent = e.message; }
+      if (panel) panel.open = true;
     };
   });
   container.querySelectorAll("[data-copysummary]").forEach((btn) => {
@@ -2778,7 +4568,7 @@ function bindInvestigationActions(container) {
       const text = (head ? head.textContent.trim() + "\n" : "") +
         [...container.querySelectorAll("table tr")].slice(0, 12)
           .map((tr) => tr.textContent.trim().replace(/\s+/g, " ")).join("\n");
-      try { await navigator.clipboard.writeText(text); msg(btn.dataset.copysummary, t("copied")); }
+      try { await navigator.clipboard.writeText(text); msg(btn.dataset.copysummary, t("copied")); showToast(t("copied")); }
       catch { prompt("", text); }
     };
   });
@@ -2788,7 +4578,7 @@ function bindInvestigationActions(container) {
       try {
         await api(`/api/investigations/${btn.dataset.assignbtn}/case`, { method: "PUT",
           body: JSON.stringify({ case_id: sel.value ? Number(sel.value) : null }) });
-        msg(btn.dataset.assignbtn, t("mc_saved"));
+        msg(btn.dataset.assignbtn, t("mc_saved")); showToast(t("mc_saved"));
         await loadInvestigations(); loadCases();
       } catch (e) { alert(e.message); }
     };
@@ -2891,14 +4681,42 @@ function bindInvestigationActions(container) {
   });
 }
 
+
+let runAbort = null;
+function restoreRunButtons() {
+  const sb = $("social_run");
+  if (sb) { sb.disabled = false; sb.textContent = t("social_run"); }
+  const db = $("darkweb_run");
+  if (db) { db.disabled = false; db.textContent = t("darkweb_run"); }
+}
+function showRunProgress() {
+  const started = Date.now();
+  $(resultBoxId || "result").innerHTML = `<div class="run-progress" role="status">
+    <p><b>${esc(t("checking_sources_simple"))}</b>
+    <span class="muted" data-run-elapsed>0s</span></p>
+    <div class="progress"><div class="progress-indeterminate"></div></div>
+    <button type="button" id="runcancel">${esc(t("cancel_search"))}</button></div>`;
+  const timer = setInterval(() => {
+    const el = document.querySelector("[data-run-elapsed]");
+    if (el) el.textContent = Math.round((Date.now() - started) / 1000) + "s";
+    else clearInterval(timer);
+  }, 500);
+  runAbort = new AbortController();
+  const btn = $("runcancel");
+  if (btn) btn.onclick = () => { if (runAbort) runAbort.abort(); };
+  return runAbort.signal;
+}
+function isAbortError(e) {
+  return e && (e.name === "AbortError" || /abort/i.test(e.message || ""));
+}
+
 async function runQuick(target, type) {
-  $("runerror").textContent = "";
-  $("duplicatebox").innerHTML = "";
+  clearRunMessages();
   $("run").disabled = true; $("run").textContent = t("run_in_progress");
-  $("result").innerHTML = `<div class="skeleton"></div><p class="muted">${esc(t("loading"))}</p>`;
+  const signal = showRunProgress();
   const country = $("plate_country").value || "GR";
   try {
-    const inv = await api("/api/quick", { method: "POST",
+    const inv = await api("/api/quick", { method: "POST", signal,
       body: JSON.stringify({ target: target ?? $("target").value,
         type: type ?? ($("type").value || null), country, lang,
         profile: scanProfile() }) });
@@ -2910,8 +4728,10 @@ async function runQuick(target, type) {
     scrollToResult();
   } catch (e) {
     $("result").innerHTML = "";
-    $("runerror").textContent = e.message;
+    $("runerror").textContent = isAbortError(e) ? t("search_cancelled") : e.message;
+    if (isAbortError(e)) showToast(t("search_cancelled"));
   }
+  runAbort = null; restoreRunButtons();
   $("run").disabled = false; $("run").textContent = t("quick_run");
 }
 
@@ -2926,42 +4746,94 @@ function applyHeroMode() {
   document.querySelector(".case-row").classList.toggle("hidden", quick);
   $("run").textContent = t(quick ? "quick_run" : "run_btn");
 }
-$("mode-investigate").onclick = () => { heroMode = "investigate"; applyHeroMode(); };
+function clearNewInvestigation() {
+  if (typeof restoreRunButtons === "function") restoreRunButtons();
+  resultBoxId = "result"; duplicateBoxId = "duplicatebox"; runErrorId = "runerror";
+  Object.keys(cardInputs).forEach((k) => delete cardInputs[k]);
+  $("target").value = ""; explicitType = ""; $("type").value = "";
+  clearRunMessages();
+  ["result","social_result","darkweb_result"].forEach((id) => { if ($(id)) $(id).innerHTML = ""; });
+  saveDraft("target", "");
+  selectSearchCard("all", false);
+  $("target").dispatchEvent(new Event("input"));
+}
+$("mode-investigate").onclick = () => { heroMode = "investigate"; applyHeroMode(); clearNewInvestigation(); $("target").focus(); };
 $("mode-quick").onclick = () => { heroMode = "quick"; applyHeroMode(); $("target").focus(); };
 
 async function runInvestigation(force = false) {
   if (heroMode === "quick") { await runQuick(); return; }
-  $("runerror").textContent = "";
-  $("duplicatebox").innerHTML = "";
+  clearRunMessages();
   $("run").disabled = true; $("run").textContent = t("run_in_progress");
-  $("result").innerHTML = `<div class="skeleton"></div><div class="skeleton"></div><p class="muted">${esc(t("loading"))}</p>`;
+  const signal = showRunProgress();
   try {
-    const inv = await api("/api/investigate", { method: "POST",
+    const inv = await api("/api/investigate", { method: "POST", signal,
     body: JSON.stringify({
       target: $("target").value, type: $("type").value || null,
       case_id: activeCaseId, confidence: $("confidence").value, lang, force,
       country: $("plate_country").value, profile: scanProfile() }) });
-    $("result").innerHTML = renderInvestigation(inv);
-    bindInvestigationActions($("result"));
+    saveDraft("target", "");
+    $(resultBoxId).innerHTML = renderInvestigation(inv);
+    bindInvestigationActions($(resultBoxId));
     await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadRecent();
   } catch (e) {
-    $("result").innerHTML = "";
+    $(resultBoxId).innerHTML = "";
+    if (isAbortError(e)) { $(runErrorId).textContent = t("search_cancelled"); showToast(t("search_cancelled")); }
     if (e.status === 409 && e.payload && e.payload.existing) {
       const ex = e.payload.existing;
-      $("duplicatebox").innerHTML = `<div class="seenbefore"><b>${esc(t("duplicate_title"))}</b>
+      $(duplicateBoxId).innerHTML = `<div class="seenbefore"><b>${esc(t("duplicate_title"))}</b>
         [${ex.id}] ${esc(ex.type)} — ${esc(ex.target)} <span class="muted">${esc(ex.created_at)} UTC</span>
         <div class="row"><button id="dupopen" class="primary">${esc(t("duplicate_open"))}</button>
         <button id="duprerun">${esc(t("duplicate_rerun"))}</button></div></div>`;
       $("dupopen").onclick = () => {
-        $("result").innerHTML = renderInvestigation(ex);
-        bindInvestigationActions($("result"));
+        $(resultBoxId).innerHTML = renderInvestigation(ex);
+        bindInvestigationActions($(resultBoxId));
       };
       $("duprerun").onclick = () => runInvestigation(true);
-    } else { $("runerror").textContent = e.message; }
+    } else if (!isAbortError(e)) { $(runErrorId).textContent = e.message; }
   }
+  runAbort = null; restoreRunButtons();
   $("run").disabled = false; $("run").textContent = t("run_btn");
 }
 $("run").onclick = () => runInvestigation(false);
+
+/* v2.19.0 autosave + plain-language help */
+(function wireSimpleUi() {
+  const hero = $("section-new");
+  if (hero && !$("draftsaved")) {
+    const el = document.createElement("span");
+    el.id = "draftsaved"; el.className = "muted draft-saved";
+    const caseRow = hero.querySelector(".case-row");
+    if (caseRow) caseRow.appendChild(el);
+  }
+  const target = $("target");
+  if (target) {
+    target.addEventListener("input", () => saveDraft("target", target.value));
+  }
+  ["notetitle", "notebody"].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener("input", () => saveDraft(id, el.value));
+  });
+  const helpFor = (selectId, key) => {
+    const sel = $(selectId); if (!sel) return;
+    const label = sel.closest("label"); if (!label) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "help-btn"; b.textContent = "?";
+    b.title = t(key); b.setAttribute("aria-label", t(key));
+    b.onclick = (e) => { e.preventDefault(); showToast(t(key)); };
+    label.appendChild(b);
+  };
+  helpFor("confidence", "help_confidence");
+  helpFor("profile", "help_profile");
+})();
+function restoreDrafts() {
+  const target = $("target");
+  if (target && !target.value) target.value = loadDraft("target");
+  ["notetitle", "notebody"].forEach((id) => {
+    const el = $(id);
+    if (el && !el.value) el.value = loadDraft(id);
+  });
+}
+
 
 async function loadInvestigations() {
   const params = new URLSearchParams();
@@ -2986,10 +4858,13 @@ async function loadInvestigations() {
         ${inv.retention && inv.retention.days_remaining <= 30 ? `<span class="badge possible">⏳ ${esc(t("retention_expires_in", { days: Math.max(0, inv.retention.days_remaining), date: inv.retention.expires_at.slice(0, 10) }))}</span>` : ""}
         <span class="badge ${esc(confidenceCanonical(inv.confidence))}">${esc(confidenceLabel(inv.confidence))}</span>
         <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(inv.result.summary || "")}</div>
+        <div class="invitem-actions">${deleteInvBtn(inv)}</div>
       </div>`).join("")
     : `<div class="empty-state">🔎<p>${esc(t("empty_inv_hint"))}</p></div>`;
+  bindDeleteButtons($("invlist"));
   document.querySelectorAll("[data-inv]").forEach((el) => {
-    el.onclick = async () => {
+    el.onclick = async (e) => {
+      if (e.target.closest("[data-delete-inv]")) return;
       let inv = investigationsCache.find((i) => i.id === Number(el.dataset.inv));
       try { inv = await api(`/api/investigations/${el.dataset.inv}`); } catch { /* cached */ }
       $("result").innerHTML = renderInvestigation(inv);
@@ -3003,6 +4878,7 @@ $("f_apply").onclick = () => loadInvestigations();
 
 async function loadRecent() {
   const box = $("recentbox");
+  if (isDemoUser()) { if (box) box.innerHTML = ""; return; }
   if (!box) return;
   try {
     const all = await api("/api/investigations");
@@ -3011,13 +4887,16 @@ async function loadRecent() {
     const recent = all.slice(0, 5);
     const row = (inv) => `<div class="invitem" data-recent="${inv.id}">
       <b>[${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b>
-      <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.result.summary || "")}</div></div>`;
+      <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.result.summary || "")}</div>
+      <div class="invitem-actions">${deleteInvBtn(inv)}</div></div>`;
     box.innerHTML = (!pinned.length && !recent.length)
       ? `<p class="muted">${esc(t("no_investigations"))}</p>`
       : (pinned.length ? `<h3>${esc(t("pinned_label"))}</h3><div class="recentgrid">` + pinned.map(row).join("") + "</div>" : "") +
         (recent.length ? `<h3>${esc(t("recent_label"))}</h3><div class="recentgrid">` + recent.map(row).join("") + "</div>" : "");
+    bindDeleteButtons(box);
     box.querySelectorAll("[data-recent]").forEach((el) => {
-      el.onclick = async () => {
+      el.onclick = async (e) => {
+        if (e.target.closest("[data-delete-inv]")) return;
         try {
           const inv = await api(`/api/investigations/${el.dataset.recent}`);
           $("result").innerHTML = renderInvestigation(inv);
@@ -3029,21 +4908,9 @@ async function loadRecent() {
   } catch { /* auth transitions */ }
 }
 
-/* ------------------------------------------------------------------ tabs */
-document.querySelectorAll(".tabs button").forEach((btn) => {
-  btn.onclick = () => {
-    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".tabpane").forEach((p) =>
-      p.classList.toggle("hidden", p.id !== `tab-${btn.dataset.tab}`));
-    if (btn.dataset.tab === "evidence") loadEvidence();
-    if (btn.dataset.tab === "pivots") loadPivots();
-    if (btn.dataset.tab === "graph") loadGraph();
-    if (btn.dataset.tab === "timeline") { bindTimelineControls(); loadTimeline(); }
-    if (btn.dataset.tab === "map") { bindMapControls(); loadMap(); }
-    if (btn.dataset.tab === "notes") loadNotes();
-    if (btn.dataset.tab === "audit") loadAudit();
-  };
-});
+/* Case tabs are wired once, in activateCaseTab below (v2.21.1: a second
+   handler here also fired for the "⋯ Περισσότερα" button, which has no
+   data-tab, and hid every pane). */
 
 /* ----------------------------------------------------------------- graph */
 const TYPE_COLORS = { username: "#2f81f7", email: "#3fb950", domain: "#d29922",
@@ -3056,7 +4923,7 @@ const TYPE_COLORS = { username: "#2f81f7", email: "#3fb950", domain: "#d29922",
     taxid: "#ffa657",
                       company: "#7ee787",
     hash: "#a5d6ff",
-    file: "#d2a8ff", plate: "#f778ba", vin: "#ffa657", person: "#ff9e64" };
+    file: "#d2a8ff", plate: "#f778ba", vin: "#ffa657", person: "#ff9e64", onion: "#bc8cff" };
 function relationLabel(rel) {
   const map = { "συνεργάζεται με": "rel_works", "ιδιοκτήτης": "rel_owner",
     "συγγενής": "rel_relative", "συνδεδεμένος λογαριασμός": "rel_linked",
@@ -3546,6 +5413,7 @@ $("runimage").onclick = async () => {
     headers: { "X-Lang": lang } });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || t("error_status", { status: res.status }));
+    lastImageInvId = data.id || null;
     $("imageresult").innerHTML = renderInvestigation(data);
     bindInvestigationActions($("imageresult"));
     await loadInvestigations(); loadCases();
@@ -3553,15 +5421,151 @@ $("runimage").onclick = async () => {
   $("runimage").disabled = false;
 };
 
+
+/* ---- v2.31.5 guided reverse photo search (no face recognition) ---- */
+let lastImageInvId = null;
+const rphotoCandidates = [];
+let rphotoPreviewUrl = "";
+function rphotoFileDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("read"));
+    reader.readAsDataURL(file);
+  });
+}
+async function rphotoPreview(file, suppliedDataUrl = "") {
+  const img = $("rphoto_preview"); if (!img || !file) return false;
+  const status = $("rphoto_preview_status");
+  try {
+    // Production CSP is img-src 'self' data: (no blob:), so a blob: object
+    // URL is blocked by the browser and the preview stays broken. A data:
+    // URL is explicitly allowed and keeps the photo local to this page.
+    const url = suppliedDataUrl || await rphotoFileDataUrl(file);
+    if (!url.startsWith("data:image/")) throw new Error("mime");
+    img.classList.add("hidden");
+    img.src = url;
+    if (typeof img.decode === "function") await img.decode();
+    else await new Promise((resolve, reject) => {
+      img.onload = resolve; img.onerror = reject;
+      if (img.complete && img.naturalWidth) resolve();
+    });
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error("decode");
+    rphotoPreviewUrl = url;
+    img.classList.remove("hidden");
+    if (status) status.textContent = t("rphoto_preview_ready",
+      { width: img.naturalWidth, height: img.naturalHeight });
+    return true;
+  } catch {
+    img.removeAttribute("src"); img.classList.add("hidden");
+    if (status) status.textContent = t("rphoto_preview_failed");
+    return false;
+  }
+}
+if ($("imagefile")) $("imagefile").addEventListener("change", () =>
+  rphotoPreview($("imagefile").files[0]));
+async function rphotoCropBlob() {
+  const file = $("imagefile").files[0]; if (!file) return null;
+  const bmp = await createImageBitmap(file);
+  const x = Math.min(90, Number($("rphoto_x").value)) / 100 * bmp.width;
+  const y = Math.min(90, Number($("rphoto_y").value)) / 100 * bmp.height;
+  const w = Math.max(10, Number($("rphoto_w").value)) / 100 * bmp.width;
+  const h = Math.max(10, Number($("rphoto_h").value)) / 100 * bmp.height;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(Math.min(w, bmp.width - x)));
+  canvas.height = Math.max(1, Math.round(Math.min(h, bmp.height - y)));
+  canvas.getContext("2d").drawImage(bmp, x, y, canvas.width, canvas.height,
+    0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+if ($("rphoto_crop_download")) $("rphoto_crop_download").onclick = async () => {
+  const blob = await rphotoCropBlob(); if (!blob) { alert(t("select_image")); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "reverse-photo-crop.png"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+if ($("rphoto_crop_use")) $("rphoto_crop_use").onclick = async () => {
+  const blob = await rphotoCropBlob(); if (!blob) { alert(t("select_image")); return; }
+  const file = new File([blob], "reverse-photo-crop.png", { type: "image/png" });
+  const dt = new DataTransfer(); dt.items.add(file);
+  $("imagefile").files = dt.files; await rphotoPreview(file);
+};
+function renderRphotoCandidates() {
+  const box = $("rphoto_candidates"); if (!box) return;
+  box.innerHTML = rphotoCandidates.map((c, i) =>
+    `<div class="pivotitem"><span class="badge possible">${esc(t("rphoto_possible"))}</span>
+     <b>${esc(c.username || c.url)}</b> · ${esc(c.source)}
+     ${c.url ? `<a href="${esc(safeHref(c.url))}" target="_blank" rel="noopener">${esc(c.url)}</a>` : ""}
+     ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
+     <div class="row">
+       ${c.username ? `<button type="button" data-rphoto-user="${i}">${esc(t("rphoto_pivot_user"))}</button>` : ""}
+       ${c.url ? `<button type="button" data-rphoto-url="${i}">${esc(t("rphoto_pivot_url"))}</button>` : ""}
+     </div></div>`).join("");
+  box.querySelectorAll("[data-rphoto-user]").forEach((b) => b.onclick = () => {
+    const c = rphotoCandidates[Number(b.dataset.rphotoUser)];
+    showView("social"); $("social_username").value = c.username; runSocialSearch();
+  });
+  box.querySelectorAll("[data-rphoto-url]").forEach((b) => b.onclick = () => {
+    const c = rphotoCandidates[Number(b.dataset.rphotoUrl)];
+    showView("home"); $("target").value = c.url;
+    explicitType = "url"; $("type").value = "url"; runInvestigation(false);
+  });
+}
+async function loadDemoSamplePhoto(runAnalysis) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 640; canvas.height = 400;
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 640, 400);
+  grad.addColorStop(0, "#123a5f"); grad.addColorStop(1, "#7b2d5b");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 640, 400);
+  ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(500, 95, 52, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#2ec4b6"; ctx.fillRect(55, 245, 530, 90);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 42px sans-serif";
+  ctx.fillText("OSINT DEMO", 55, 120);
+  ctx.font = "28px sans-serif"; ctx.fillText("Safe sample image — no person", 55, 170);
+  ctx.font = "22px sans-serif"; ctx.fillText("Reverse photo test · ephemeral in DEMO", 55, 300);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  const file = new File([blob], "osint-demo-sample.png", { type: "image/png" });
+  const dt = new DataTransfer(); dt.items.add(file);
+  $("imagefile").files = dt.files; await rphotoPreview(file, canvas.toDataURL("image/png"));
+  if (isDemoUser()) showView("tools");
+  else activateCaseTab("bulk", true);
+  const panel = $("reverse-photo-panel");
+  if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (runAnalysis && $("runimage")) $("runimage").click();
+}
+if ($("rphoto_demo_sample")) $("rphoto_demo_sample").onclick = () => loadDemoSamplePhoto(true);
+if ($("rphoto_add")) $("rphoto_add").onclick = async () => {
+  const cand = { url: $("rphoto_url").value.trim(),
+    username: $("rphoto_username").value.trim().replace(/^@/, ""),
+    source: $("rphoto_source").value, note: $("rphoto_note").value.trim(),
+    confidence: "possible" };
+  if (!cand.url && !cand.username) { showToast(t("rphoto_need")); return; }
+  rphotoCandidates.push(cand); renderRphotoCandidates();
+  if (isDemoUser() || !lastImageInvId) {
+    $("rphoto_msg").textContent = t("rphoto_demo_local"); return;
+  }
+  try {
+    await api(`/api/investigations/${lastImageInvId}/manual-checks`, {
+      method: "POST", body: JSON.stringify({
+        source: cand.source, note: cand.note,
+        candidate_url: cand.url, candidate_username: cand.username,
+        candidate_confidence: "possible" }) });
+    $("rphoto_msg").textContent = t("rphoto_saved");
+  } catch (e) { $("rphoto_msg").textContent = e.message; }
+};
+
 /* ------------------------------------------------------------ web evidence */
 function renderEvidence(ev) {
-  const shot = ev.has_screenshot
+  const shot = ev.ephemeral
+    ? ""
+    : ev.has_screenshot
     ? `<img class="thumb" alt="Screenshot" src="/api/evidence/${ev.id}/files/screenshot.png">`
     : `<div class="caveat">${esc(t("screenshot_unavailable", { reason: ev.screenshot_status || t("screenshot_unknown_reason") }))}</div>`;
   const chain = (ev.redirect_chain || []).map((h) =>
     `${esc(h.status)} ${esc(h.url)}`).join(" → ");
   return `<div class="invitem" style="cursor:default">
-    <b>[${ev.id}] ${esc(t("evidence_title", { title: ev.title || ev.final_url }))}</b>
+    <b>${ev.id ? `[${ev.id}] ` : "🧪 "}${esc(t("evidence_title", { title: ev.title || ev.final_url }))}</b>
     <div class="meta">${esc(ev.captured_at)} UTC · ${esc(ev.captured_by)} · HTTP ${esc(ev.status_code)}
       · ${esc(ev.size_bytes)} bytes</div>
     <div>${esc(t("evidence_requested"))} <a href="${esc(safeHref(ev.url))}" target="_blank" rel="noopener">${esc(ev.url)}</a><br>
@@ -3573,23 +5577,29 @@ function renderEvidence(ev) {
     SHA-256 screenshot: ${esc(ev.screenshot_sha256 || "—")}<br>
     ${esc(t("hash_text_label"))} ${esc(ev.text_sha256)}<br>
     SHA-256 manifest: ${esc(ev.manifest_sha256)}</div>
-    <div class="row evidence-actions" style="margin:.5rem 0">
+    ${ev.ephemeral ? "" : `<div class="row evidence-actions" style="margin:.5rem 0">
       <button data-evverify="${ev.id}">${esc(t("verify_hashes"))}</button>
       <a href="/api/evidence/${ev.id}/files/page.html"><button>page.html</button></a>
       ${ev.has_screenshot ? `<a href="/api/evidence/${ev.id}/files/screenshot.png"><button>screenshot.png</button></a>` : ""}
       <a href="/api/evidence/${ev.id}/files/text.txt"><button>text.txt</button></a>
       <a href="/api/evidence/${ev.id}/files/metadata.json"><button>metadata.json</button></a>
       <span data-evverifyresult="${ev.id}"></span>
-    </div>
+    </div>`}
     <details><summary>${esc(t("evidence_text_excerpt"))}</summary>
       <pre class="excerpt">${esc(ev.text_excerpt || "")}</pre></details>
     ${(ev.pivots || []).length ? `<h3>${esc(t("suggested_pivots", { count: ev.pivots.length }))}</h3>
-      ${ev.pivots.map((p) => pivotRow(p)).join("")}` : ""}
+      ${ev.ephemeral
+        ? ev.pivots.map((p) => `<div class="pivotitem"><span class="badge">${esc(p.type)}</span> <b>${esc(p.value)}</b>
+            <button data-quickpivot="${esc(p.type)}" data-quickvalue="${esc(p.value)}" class="primary">${esc(t("quick_run"))}</button></div>`).join("")
+        : ev.pivots.map((p) => pivotRow(p)).join("")}` : ""}
   </div>`;
 }
 
 function bindEvidenceActions(container) {
   bindPivotActions(container);
+  container.querySelectorAll("[data-quickpivot]").forEach((btn) => {
+    btn.onclick = () => runQuick(btn.dataset.quickvalue, btn.dataset.quickpivot);
+  });
   container.querySelectorAll("[data-evverify]").forEach((btn) => {
     btn.onclick = async () => {
       const out = container.querySelector(`[data-evverifyresult="${btn.dataset.evverify}"]`);
@@ -3673,45 +5683,15 @@ async function loadAudit() {
 $("loadaudit").onclick = loadAudit;
 
 
-/* ------------------------------------------------------- mobile bottom nav */
-(function setupBottomNav() {
-  const nav = document.querySelector(".bottomnav");
-  if (!nav) return;
-  const buttons = [...nav.querySelectorAll("[data-nav]")];
-  const setActive = (id) => buttons.forEach((b) =>
-    b.classList.toggle("active", b.dataset.nav === id));
-  buttons.forEach((btn) => {
-    btn.onclick = () => {
-      const target = $(btn.dataset.nav);
-      if (!target) return;
-      closeSettings(false);
-      if (target.dataset.acc) openAccordion(target.dataset.acc);
-      setActive(btn.dataset.nav);
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-      if (btn.dataset.mode === "quick") { heroMode = "quick"; applyHeroMode(); }
-      else if (btn.dataset.nav === "section-new") { heroMode = "investigate"; applyHeroMode(); }
-      if (btn.dataset.nav === "section-new")
-        setTimeout(() => $("target").focus({ preventScroll: true }), 450);
-      if (btn.dataset.nav === "section-search")
-        setTimeout(() => $("globalsearch").focus({ preventScroll: true }), 450);
-    };
-  });
-  if ("IntersectionObserver" in window) {
-    const seen = new Map();
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((e) => seen.set(e.target.id, e.intersectionRatio));
-      let best = null, bestRatio = 0;
-      seen.forEach((ratio, id) => { if (ratio > bestRatio) { bestRatio = ratio; best = id; } });
-      if (best) setActive(best);
-    }, { rootMargin: "-15% 0px -55% 0px", threshold: [0, .1, .25, .5] });
-    buttons.forEach((b) => { const el = $(b.dataset.nav); if (el) observer.observe(el); });
-  }
-})();
+/* Main navigation is wired by showView above (desktop mainnav +
+   phone bottomnav share data-view-btn); choosing a section closes
+   every menu and shows only that section. */
 
 
 /* ------------------------------------------- settings page + sidebar accordion */
 const SETTINGS_TABS = ["capability", "users", "modules", "monitoring", "retention", "security", "system"];
 let settingsTab = "capability";
+let settingsReturnState = null;
 function allowedSettingsTabs() {
   return isAdminUser() ? SETTINGS_TABS
     : ["capability", "modules", "monitoring", "retention", "security"];
@@ -3747,6 +5727,9 @@ async function loadSettingsTab(tab) {
   else await loadSettings();
 }
 function openSettings(tab) {
+  closeAllMenus();
+  if ($("settingsview").classList.contains("hidden"))
+    settingsReturnState = { view: currentView, scrollY: window.scrollY };
   if (tab && SETTINGS_TABS.includes(tab)) settingsTab = tab;
   else if (!isAdminUser()) settingsTab = "capability";
   $("app").classList.add("hidden");
@@ -3755,20 +5738,34 @@ function openSettings(tab) {
   window.scrollTo({ top: 0 });
   return loadSettingsTab(settingsTab);
 }
-function closeSettings(updateHash = true) {
+function closeSettings(updateHash = true, restore = false) {
+  closeAllMenus();
   if ($("settingsview").classList.contains("hidden")) return;
   $("settingsview").classList.add("hidden");
   $("app").classList.remove("hidden");
+  if (isDemoUser()) {
+    $("banner").textContent = t("demo_ephemeral_banner");
+    $("banner").classList.remove("hidden");
+  }
   if (updateHash && location.hash.startsWith("#settings"))
     history.replaceState(null, "", location.pathname);
+  if (restore) {
+    // Return to the exact section/result the investigator left; result DOM
+    // is never cleared by opening Settings.
+    const state = settingsReturnState || { view: "home", scrollY: 0 };
+    settingsReturnState = null;
+    showView(state.view, { scroll: false });
+    requestAnimationFrame(() => window.scrollTo({ top: state.scrollY || 0 }));
+  }
 }
 $("settingsbtn").onclick = () => {
   if ($("settingsview").classList.contains("hidden")) openSettings();
-  else closeSettings();
+  else closeSettings(true, true);
 };
-$("settingsback").onclick = () => closeSettings();
+$("settingsback").onclick = () => closeSettings(true, true);
 document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
   btn.onclick = () => {
+    closeAllMenus();
     settingsTab = btn.dataset.settingsTab;
     history.replaceState(null, "", `#settings/${settingsTab}`);
     loadSettingsTab(settingsTab);
@@ -3777,6 +5774,8 @@ document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
 window.addEventListener("hashchange", () => {
   if (location.hash.startsWith("#settings") && me && me.user)
     openSettings(location.hash.split("/")[1] || "");
+  else if (!location.hash.startsWith("#settings"))
+    closeSettings(false, true);
 });
 
 let openAcc = "cases";
@@ -3855,6 +5854,12 @@ function totpStepsHtml() {
 async function loadSecurity() {
   const box = $("totpbox");
   if (!box || !me || !me.user) return;
+  if (isDemoUser()) {
+    box.innerHTML = `<div class="totp-card"><h3>${esc(t("totp_title"))}</h3><p class="muted">${esc(t("demo_locked_action"))}</p></div>`;
+    const sb = $("sessionsbox"); if (sb) sb.innerHTML = "";
+    const pb = $("secpolicybox"); if (pb) pb.classList.add("hidden");
+    return;
+  }
   let st;
   try { st = await api("/api/auth/totp"); } catch { return; }
   let html = `<div class="totp-card" id="totpcard">
@@ -4114,6 +6119,50 @@ async function loadSystem() {
       await loadSystem();
     } catch (e) { alert(e.message); }
   };
+  const cbox = $("clearbox");
+  if (cbox) {
+    let preview = null;
+    try { preview = await api("/api/admin/clear-all/preview"); } catch { /* admin only */ }
+    const counts = (preview && preview.counts) || {};
+    cbox.innerHTML = `<div class="danger-zone">
+      <h3>${esc(t("clear_title"))}</h3>
+      <p class="muted">${esc(t("clear_note"))}</p>
+      <p><b>${esc(t("clear_preview", {
+        investigations: counts.investigations ?? "?",
+        cases: counts.cases ?? "?",
+        evidence: counts.web_evidence ?? "?",
+        pivots: counts.pivots ?? "?" }))}</b></p>
+      <label><input type="radio" name="clear_cases" value="keep" checked>
+        ${esc(t("clear_keep_cases"))}</label>
+      <label><input type="radio" name="clear_cases" value="delete">
+        ${esc(t("clear_delete_cases"))}</label>
+      <label><span>${esc(t("clear_pass"))}</span>
+        <input id="clear_pass" type="password" autocomplete="new-password"></label>
+      <label><input id="clear_skip" type="checkbox">
+        ${esc(t("clear_skip_backup"))}</label>
+      <label><span>${esc(t("clear_confirm_label"))}</span>
+        <input id="clear_confirm" autocapitalize="characters" autocomplete="off"></label>
+      <button id="clear_run" class="danger">${esc(t("clear_btn"))}</button>
+      <div id="clear_result"></div>
+    </div>`;
+    $("clear_run").onclick = async () => {
+      if (!confirm(t("clear_confirm2"))) return;
+      try {
+        const r = await api("/api/admin/clear-all", { method: "POST",
+          body: JSON.stringify({
+            confirm: $("clear_confirm").value.trim(),
+            keep_cases: document.querySelector(
+              'input[name="clear_cases"]:checked').value === "keep",
+            backup_passphrase: $("clear_pass").value,
+            skip_backup: $("clear_skip").checked }) });
+        $("clear_pass").value = "";
+        showToast(t("clear_done", {
+          investigations: (r.deleted_counts || {}).investigations ?? 0 }));
+        await loadSystem(); loadCases(); loadInvestigations();
+        loadRecent(); loadDashboard(); loadPivots(); loadEvidence();
+      } catch (e) { alert(e.message); }
+    };
+  }
   const restoreForm = () => {
     const file = $("restore_file").files[0];
     if (!file) { alert(t("restore_file")); return null; }
@@ -4216,8 +6265,9 @@ function renderGuide(filter = "") {
   const q = filter.trim().toLowerCase();
   const sections = guideCache.sections.filter((sec) => {
     if (!q) return true;
-    const hay = (sec.title + " " + JSON.stringify(sec.blocks)).toLowerCase();
-    return hay.includes(q);
+    const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const hay = sec.title + " " + JSON.stringify(sec.blocks);
+    return hay.toLowerCase().includes(q) || norm(hay).includes(norm(q));
   });
   $("guidetoc").innerHTML = `<h3>${esc(t("guide_contents"))}</h3>` +
     sections.map((sec) => `<a href="#guide/${esc(sec.id)}" data-guide-link="${esc(sec.id)}">${esc(sec.title)}</a>`).join("");
@@ -4239,6 +6289,7 @@ function renderGuide(filter = "") {
 }
 
 async function openGuide(sectionId = "") {
+  closeAllMenus(); closeOverlays("guidepanel");
   guideSection = sectionId || guideSection;
   $("guidepanel").classList.remove("hidden");
   document.body.classList.add("overlay-open");
@@ -4318,11 +6369,13 @@ async function loadNotifications() {
         await loadCases(); await refreshCaseViews(casesCache);
       }
       if (el.dataset.inv) await openInvestigation(Number(el.dataset.inv));
+      else if (el.dataset.case) showView("cases");
     };
   });
 }
 
 $("notifbtn").onclick = async () => {
+  closeAllMenus(); closeOverlays("notifpanel");
   $("notifpanel").classList.remove("hidden");
   document.body.classList.add("overlay-open");
   try { await loadNotifications(); } catch (e) { $("notiflist").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
@@ -4387,12 +6440,12 @@ async function loadCapability() {
             <div class="capitem ${i.done ? "cap-done" : ""}">
               <span>${i.done ? "✅" : (i.partial ? "🟡" : "⬜")} ${esc(capTitle(i))}</span>
               <span class="muted">${esc(t("cap_points", { earned: i.earned, weight: i.weight }))}</span>
-              <div class="muted">${esc(capDetail(i))}</div>${tierLine(i)}
+              <div class="muted">${esc(capDetail(i))}</div>${tierLine(i)}${i.usage ? usageHtml(i.usage, false) : ""}
             </div>`).join("")}
         </div>`).join("")}
       ${(c.bonus_items || []).length ? `<div class="capcat"><b>${esc(t("cap_paid_optional"))}</b>
         ${c.bonus_items.map((i) => `<div class="capitem"><span>${i.done ? "✅" : "⬜"} ${esc(capTitle(i))}</span>
-        <div class="muted">${esc(capDetail(i))}</div>${tierLine(i)}</div>`).join("")}</div>` : ""}
+        <div class="muted">${esc(capDetail(i))}</div>${tierLine(i)}${i.usage ? usageHtml(i.usage, false) : ""}</div>`).join("")}</div>` : ""}
       ${c.can_edit ? "" : `<p class="muted">${esc(t("cap_readonly"))}</p>`}`;
     if (c.can_edit) await loadCapabilityWizard();
     else $("capabilitywizard").innerHTML = "";
@@ -4411,8 +6464,9 @@ function renderCapabilityWizard(msg) {
   if (!box || !capWizard) return;
   const active = capActiveSteps();
   const skippedCount = (capWizard.skipped || []).length + (capWizard.later || []).length;
+  const overviewHtml = apiKeyOverviewHtml(capWizard.api_key_overview, false);
   if (!active.length) {
-    box.innerHTML = `<div class="capwizard"><h3>${esc(t("cap_wizard_title"))}</h3>
+    box.innerHTML = overviewHtml + `<div class="capwizard"><h3>${esc(t("cap_wizard_title"))}</h3>
       <p>${esc(t("cap_done_all"))}</p>
       ${msg ? `<p class="muted">${esc(msg)}</p>` : ""}
       <div class="row">
@@ -4427,14 +6481,14 @@ function renderCapabilityWizard(msg) {
       goto_users: "users", goto_system: "system" }[step.action];
     const applyActions = ["enable_modules", "enable_monitoring",
       "set_2fa_all", "schedule_backup", "enable_retention"];
-    box.innerHTML = `<div class="capwizard">
+    box.innerHTML = overviewHtml + `<div class="capwizard">
       <h3>${esc(t("cap_wizard_title"))}</h3>
       <p class="muted">${esc(t("cap_wizard_intro"))}</p>
       <div class="capcard-head"><b>${esc(t("cap_step_of", { current: capStepIdx + 1, total: active.length }))}</b>
       <span class="badge found">${esc(t("cap_gain", { points: gain }))}</span></div>
       ${capBar(100 * (capStepIdx + 1) / active.length)}
       <h4>${esc(capTitle(step))} ${tierBadge(step)}</h4>
-      <p>${esc(capDetail(step))}</p>${tierLine(step)}
+      <p>${esc(capDetail(step))}</p>${tierLine(step)}${step.usage ? usageHtml(step.usage, false) : ""}
       ${msg ? `<p class="muted" id="cap_wizard_msg">${esc(msg)}</p>` : `<p class="muted" id="cap_wizard_msg"></p>`}
       ${step.provider ? `
         <p><a href="${esc(safeHref(step.signup_url))}" target="_blank" rel="noopener noreferrer">${esc(t("cap_get_key"))} — ${esc(step.provider_name || step.provider)}</a></p>
@@ -4484,6 +6538,7 @@ function renderCapabilityWizard(msg) {
       } catch (e) { renderCapabilityWizard(e.message); }
     };
   }
+  bindApiKeyOverview(box);
   const restore = $("cap_restore"), restart = $("cap_restart");
   if (restore) restore.onclick = async () => {
     capWizard = await api("/api/settings/capability-wizard/reset", { method: "POST" });
@@ -4562,6 +6617,7 @@ async function loadDashboard() {
           await loadCases(); await refreshCaseViews(casesCache);
         }
         if (el.dataset.dashInv) await openInvestigation(Number(el.dataset.dashInv));
+        else if (el.dataset.dashCase) showView("cases");
       };
     });
   } catch { /* dashboard is best-effort */ }
@@ -5012,6 +7068,7 @@ function bindGuidance(box, caseId, data) {
           activateCaseTab(action.tab, true);
         } else if (action.kind === "capture") {
           $("captureurl").value = action.value;
+          showView("tools", { scroll: false });
           $("captureurl").scrollIntoView({ behavior: "smooth", block: "center" });
           $("captureurl").focus();
         } else if (action.kind === "open_investigation") {
@@ -5020,7 +7077,8 @@ function bindGuidance(box, caseId, data) {
           bindInvestigationActions($("result"));
           scrollToResult();
         } else if (action.kind === "focus_target") {
-          if (action.type && $("type")) $("type").value = action.type;
+          if (action.type && $("type")) { explicitType = action.type; $("type").value = action.type; }
+          showView("home", { scroll: false });
           $("target").scrollIntoView({ behavior: "smooth", block: "center" });
           $("target").focus();
         }
@@ -5039,8 +7097,11 @@ function bindGuidance(box, caseId, data) {
 
 
 /* Case tabs: memory + badges + summary/correlations/dossier panes. */
-function activateCaseTab(name, focusPane = false) {
-  document.querySelectorAll(".tabs button").forEach((b) => {
+function activateCaseTab(name, focusPane = false, opts = {}) {
+  if (!name || !document.querySelector(`.tabs button[data-tab="${name}"]`)) return;
+  closeAllMenus();
+  if (opts.view !== false) showView("cases", { scroll: false });
+  document.querySelectorAll(".tabs button[data-tab]").forEach((b) => {
     const on = b.dataset.tab === name;
     b.classList.toggle("active", on);
     b.setAttribute("aria-selected", on ? "true" : "false");
@@ -5052,12 +7113,18 @@ function activateCaseTab(name, focusPane = false) {
   if (name === "correlations") loadCorrelationsTab();
   if (name === "dossier") renderDossierTab();
   if (name === "notes") loadNotes();
+  if (name === "evidence") loadEvidence();
+  if (name === "pivots") loadPivots();
+  if (name === "graph") loadGraph();
+  if (name === "timeline") { bindTimelineControls(); loadTimeline(); }
+  if (name === "map") { bindMapControls(); loadMap(); }
+  if (name === "audit") loadAudit();
   if (focusPane) {
     const pane = $(`tab-${name}`);
     if (pane) pane.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
-document.querySelectorAll(".tabs button").forEach((btn) => {
+document.querySelectorAll(".tabs button[data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => activateCaseTab(btn.dataset.tab));
 });
 function setBadge(id, count) {
@@ -5245,6 +7312,7 @@ $("addnote").onclick = async () => {
     }
     editingNoteId = null;
     ["notetitle", "notebody", "notetags", "noteentity"].forEach((id) => { $(id).value = ""; });
+    saveDraft("notetitle", ""); saveDraft("notebody", "");
     $("notepin").checked = false;
     $("cancelnoteedit").classList.add("hidden");
     loadNotes(); loadTimeline();
@@ -5357,6 +7425,7 @@ async function refreshPalette() {
   renderPalette();
 }
 function openPalette() {
+  closeAllMenus(); closeOverlays("palettepanel");
   $("palettepanel").classList.remove("hidden");
   $("paletteinput").value = "";
   refreshPalette();
@@ -5367,9 +7436,9 @@ async function runPaletteItem(item) {
   if (!item) return;
   closePalette();
   if (item.kind === "action") {
-    if (item.id === "new") { heroMode = "investigate"; applyHeroMode(); $("target").focus(); }
-    if (item.id === "quick") { heroMode = "quick"; applyHeroMode(); $("target").focus(); }
-    if (item.id === "case") { $("newcasebtn").click(); }
+    if (item.id === "new") { showView("home"); heroMode = "investigate"; applyHeroMode(); clearNewInvestigation(); $("target").focus(); }
+    if (item.id === "quick") { showView("home"); heroMode = "quick"; applyHeroMode(); $("target").focus(); }
+    if (item.id === "case") { showView("cases"); $("newcasebtn").click(); }
     if (item.id === "demo") { createDemoCase(); }
     if (item.id === "settings") { openSettings(""); }
     if (item.id === "guide") { openGuide(""); }
@@ -5435,7 +7504,7 @@ setTimeout(() => {
   try {
     const saved = localStorage.getItem("osint-case-tab");
     if (saved && document.querySelector(`[data-tab="${saved}"]`))
-      activateCaseTab(saved);
+      activateCaseTab(saved, false, { view: false });
   } catch { /* noop */ }
   loadSavedSearches();
 }, 600);
@@ -6131,6 +8200,7 @@ async function renderCollab(detail) {
 }
 
 function exportExchange(kind) {
+  if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   const redacted = $("export_redacted") && $("export_redacted").checked;
   window.open(`/api/cases/${activeCaseId}/export/${kind}${redacted ? "?redacted=true" : ""}`, "_blank");

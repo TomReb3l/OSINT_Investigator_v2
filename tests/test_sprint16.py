@@ -56,7 +56,7 @@ class ScoreTests(Base):
             sum(w for _, w, *_ in capability.FREE_PROVIDERS), 30)
         full = capability.compute()
         self.assertEqual(full["max_without_paid"], 100)
-        self.assertEqual(full["bonus_max"], 5)
+        self.assertEqual(full["bonus_max"], 16)
         # Paid keys alone must not raise the core score.
         before = full["score"]
         modules.set_api_key("hibp", "paid-key-123456", "admin16")
@@ -85,7 +85,9 @@ class ScoreTests(Base):
         modules.set_api_key("shodan", "secret-shodan-key-9999", "admin16")
         blob = str(capability.compute()) + str(capability.wizard_steps())
         self.assertNotIn("secret-shodan-key-9999", blob)
-        self.assertNotIn("9999", blob)
+        # v2.31.7 wizard table shows only the masked …last4, never more
+        self.assertIn("…9999", blob)
+        self.assertNotIn("key-9999", blob)
 
     def test_full_configuration_reaches_100_without_paid(self):
         for provider, *_ in capability.FREE_PROVIDERS:
@@ -234,7 +236,7 @@ class WizardApiTests(Base):
 
     def test_health_version(self):
         c = self.login()
-        self.assertEqual(c.get("/api/health").json()["version"], "2.16.1")
+        self.assertEqual(c.get("/api/health").json()["version"], "2.31.7")
 
 
 class FrontendGuideTests(Base):
@@ -257,7 +259,7 @@ class FrontendGuideTests(Base):
     def test_guide_section_parity(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "2.16.1")
+        self.assertEqual(el["version"], "2.31.7")
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
         self.assertIn("capability", [s["id"] for s in el["sections"]])

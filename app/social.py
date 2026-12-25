@@ -19,7 +19,7 @@ from urllib.parse import quote
 import httpx
 
 from . import modules
-from .paths import VERSION, http_client_kwargs
+from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 TIMEOUT = httpx.Timeout(8.0, connect=5.0)
@@ -63,7 +63,11 @@ def transliterate_variants(word: str, limit: int = 6) -> list[str]:
     if not w:
         return []
     if not re.search(r"[α-ω]", w):
-        return [re.sub(r"[^a-z0-9]", "", w)] if re.sub(r"[^a-z0-9]", "", w) else []
+        latin = script_transliterate(w)
+        if latin:
+            return [latin]
+        trans = script_transliterate(w)
+        return [trans] if len(trans) >= 2 else []
     # Tokenise into units with alternate spellings.
     units: list[list[str]] = []
     i = 0
@@ -105,6 +109,36 @@ def transliterate_variants(word: str, limit: int = 6) -> list[str]:
         if v not in variants and len(variants) < limit:
             variants.append(v)
     return variants[:limit]
+
+# v2.29.0 safe transliteration for other scripts. CJK/kana/Hangul have
+# no safe letter-by-letter Latin reading without a dictionary, so they
+# stay exact-name only (no invented romanisation).
+_SCRIPT_MAPS = [
+    # Cyrillic (Russian/Ukrainian/Bulgarian/Serbian common)
+    dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяєіїґђѓєѕјљњћќџ",
+             ["a","b","v","g","d","e","yo","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya","ye","i","yi","g","dj","gj","e","dz","j","lj","nj","tj","kj","dzh"])),
+    # Arabic (consonantal, common)
+    dict(zip("ابتثجحخدذرزسشصضطظعغفقكلمنهويةؤئءآأإ",
+             ["a","b","t","th","j","h","kh","d","dh","r","z","s","sh","s","d","t","z","","gh","f","q","k","l","m","n","h","w","y","a","w","y","","a","a","i"])),
+    # Hebrew
+    dict(zip("אבגדהוזחטיכךלמםנןסעפףצץקרשת",
+             ["","b","g","d","h","v","z","kh","t","y","k","kh","l","m","m","n","n","s","","p","f","ts","ts","q","r","sh","t"])),
+    # Armenian
+    dict(zip("աբգդեզէըթժիլխծկհձղճմնշոչպջռսվտրցւփքօֆ",
+             ["a","b","g","d","e","z","e","y","t","zh","i","l","kh","ts","k","h","dz","gh","tch","m","n","sh","o","ch","p","j","r","s","v","t","r","ts","v","p","k","o","f"])),
+    # Georgian
+    dict(zip("აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ",
+             ["a","b","g","d","e","v","z","t","i","k","l","m","n","o","p","zh","r","s","t","u","p","k","gh","q","sh","ch","ts","dz","ts","tch","kh","j","h"])),
+]
+_SCRIPT_MAP = {"յ": "y", "ł": "l", "đ": "d", "ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "þ": "th", "ð": "d"}
+for _m in _SCRIPT_MAPS:
+    _SCRIPT_MAP.update(_m)
+
+def script_transliterate(word: str) -> str:
+    w = _strip_accents((word or "").strip().lower())
+    out = "".join(_SCRIPT_MAP.get(c, c if c.isascii() and c.isalnum() else "")
+                  for c in w)
+    return out
 
 
 def username_variants(username: str, limit: int = 10) -> list[str]:
@@ -180,8 +214,8 @@ async def lookup_person(target: str) -> dict:
     parsed = parse_person_target(target)
     name = parsed["name"]
     words = name.split()
-    if len(name) < 3 or len(name) > 200 or not words:
-        raise SocialError("Δώσε ονοματεπώνυμο (προαιρετικά «Όνομα Επώνυμο | Πόλη | Επάγγελμα»).")
+    if (len(name) < 2 and not re.search(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]", name)) or len(name) > 200 or not words:
+        raise SocialError("Δώσε όνομα ή επώνυμο (προαιρετικά «Όνομα Επώνυμο | Πόλη | Επάγγελμα»).")
     first, last = words[0], words[-1] if len(words) > 1 else ""
     latin_first = transliterate_variants(first, 4)
     latin_last = transliterate_variants(last, 6) if last else []
@@ -191,7 +225,8 @@ async def lookup_person(target: str) -> dict:
             cand = f"{f} {l}".strip().title()
             if cand and cand not in latin_names:
                 latin_names.append(cand)
-    usernames = person_usernames(first, last) if last else []
+    usernames = (person_usernames(first, last) if last
+                 else transliterate_variants(first, 6))
     context = " ".join(p for p in (parsed["city"], parsed["profession"]) if p)
     caveats = [
         "Προειδοποίηση ομωνύμων: ίδιο ονοματεπώνυμο δεν σημαίνει ίδιο πρόσωπο. "
@@ -203,7 +238,7 @@ async def lookup_person(target: str) -> dict:
         "όχι ευρήματα — έλεγξέ τους ως ξεχωριστές έρευνες username.",
     ]
     items = [
-        {"label": "Ονοματεπώνυμο", "value": name},
+        {"label": "Όνομα/επώνυμο", "value": name},
     ]
     if latin_names:
         items.append({"label": "Λατινικές εκδοχές ονόματος",
@@ -220,9 +255,25 @@ async def lookup_person(target: str) -> dict:
         items.append({"label": "Υποψήφια usernames (pivots)",
                       "value": ", ".join(usernames)})
 
-    queries_el = [f'"{name}"' + (f" {context}" if context else "")]
+    # v2.25.1 ready queries: exact name, reversed order, unaccented
+    # Greek, Greeklish variants; city/profession narrows when given.
+    name_variants = [name]
+    if len(words) >= 2:
+        name_variants.append(" ".join(reversed(words)))
+    unaccented = _strip_accents(name)
+    if unaccented.lower() != name.lower():
+        name_variants.append(unaccented)
+    name_variants += [n for n in latin_names[:3] if n not in name_variants]
+    queries_el = [f'"{n}"' + (f" {context}" if context else "")
+                  for n in name_variants[:3]]
     queries_en = [f'"{n}"' + (f" {context}" if context else "")
                   for n in latin_names[:2]]
+    if context:
+        items.append({"label": "Στένεμα αναζήτησης",
+                      "value": f'"{name}" {context}'})
+    else:
+        items.append({"label": "Στένεμα (προαιρετικό)",
+                      "value": "Πρόσθεσε πόλη/επάγγελμα: «Όνομα Επώνυμο | Πόλη | Επάγγελμα» ή στα πεδία του αποτελέσματος"})
     platform_links: list[dict] = []
     for q in queries_el + queries_en:
         qq = quote(q)
@@ -247,6 +298,7 @@ async def lookup_person(target: str) -> dict:
             (f"Google — προφίλ social {q}",
              f"https://www.google.com/search?q={qq}+(site%3Afacebook.com+OR+site%3Ainstagram.com+OR+site%3Atiktok.com+OR+site%3Alinkedin.com+OR+site%3Ax.com)"),
             (f"Bing — {q}", f"https://www.bing.com/search?q={qq}"),
+            (f"DuckDuckGo — {q}", f"https://duckduckgo.com/?q={qq}"),
             (f"Yandex — {q}", f"https://yandex.com/search/?text={qq}"),
             (f"Google — ειδήσεις/αναφορές {q}",
              f"https://www.google.com/search?tbm=nws&q={qq}"),
@@ -270,7 +322,8 @@ async def lookup_person(target: str) -> dict:
     entities += [{"type": "username", "value": u} for u in usernames[:6]]
     return {
         "target": name, "type": "person",
-        "summary": f"Πρόσωπο: {name}"
+        "name_queries": [f'"{n}"' for n in name_variants],
+        "summary": f"Όνομα: {name}"
                    + (f" · {latin_names[0]}" if latin_names else "")
                    + (f" · {context}" if context else ""),
         "sections": [
@@ -314,9 +367,16 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
         for link in _bio_links(text):
             host = re.sub(r"^https?://", "", link).split("/")[0].lower()
             if host and "." in host:
-                entities.append({"type": "domain", "value": host.removeprefix("www.")})
+                entities.append({"type": "domain",
+                                 "value": host.removeprefix("www."),
+                                 "pivot": False,
+                                 "reason": "σύνδεσμος σε bio προφίλ — όχι τεκμηριωμένο pivot",
+                                 "source": "social bio"})
         for email in re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text or ""):
-            entities.append({"type": "email", "value": email.lower()})
+            entities.append({"type": "email", "value": email.lower(),
+                             "pivot": False,
+                             "reason": "email σε bio προφίλ — όχι τεκμηριωμένο pivot",
+                             "source": "social bio"})
 
     async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
                                  **http_client_kwargs()) as client:
@@ -412,7 +472,8 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
             try:
                 from . import capture
                 r = await capture.safe_get(
-                    client, f"https://t.me/{u}", max_bytes=512 * 1024)
+                    client, f"https://t.me/{u}", max_bytes=512 * 1024,
+                    proxy_resolves=bool(proxy_from_env()))
                 if r.status_code == 200:
                     title = re.search(r'property="og:title" content="([^"]*)"', r.text)
                     desc = re.search(r'property="og:description" content="([^"]*)"', r.text)
@@ -504,7 +565,10 @@ def parse_gravatar_social(data: dict) -> tuple[list[dict], list[dict]]:
             host = re.sub(r"^https?://", "", url).split("/")[0].lower()
             if host and "." in host:
                 entities.append({"type": "domain",
-                                 "value": host.removeprefix("www.")})
+                                 "value": host.removeprefix("www."),
+                                 "pivot": False,
+                                 "reason": "σύνδεσμος σε δημόσιο προφίλ — όχι τεκμηριωμένο pivot",
+                                 "source": "public profile"})
     return items, entities
 
 

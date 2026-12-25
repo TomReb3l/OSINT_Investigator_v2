@@ -54,6 +54,26 @@ def _t(text, lang):
     return i18n.translate_text(text, lang)
 
 
+def _logo_data_uri() -> str:
+    """Small embedded Argos emblem for standalone HTML reports/dossiers."""
+    try:
+        data = (resource_base() / "static" / "logo-argos-128.png").read_bytes()
+    except Exception:
+        return ""
+    if len(data) > 64 * 1024:
+        return ""
+    return "data:image/png;base64," + base64.b64encode(data).decode()
+
+
+def _logo_img(size: int = 72) -> str:
+    uri = _logo_data_uri()
+    if not uri:
+        return ""
+    return (f'<img alt="Argos Panoptes — OSINT Investigator" width="{size}" '
+            f'height="{size}" style="border-radius:50%;vertical-align:middle" '
+            f'src="{uri}">')
+
+
 def _inv_lines(inv: dict, lang: str = "el") -> list[str]:
     result = inv["result"]
     lines = [
@@ -66,6 +86,8 @@ def _inv_lines(inv: dict, lang: str = "el") -> list[str]:
     ]
     for section in result.get("sections", []):
         lines.append(f"    ## {section['title']}")
+        if section.get("kind") == "darkweb" and section.get("warning"):
+            lines.append(f"      ! {section['warning']}")
         for item in section.get("items", []):
             lines.append(f"      - {item['label']}: {item['value']}" + (f" ({item['url']})" if item.get("url") else ""))
         for link in section.get("links", []):
@@ -138,11 +160,72 @@ def _note_label(n: dict, lang: str) -> str:
     return " · ".join(parts)
 
 
+def _masked_copy(value):
+    if isinstance(value, str):
+        return mask_identifiers(value)
+    if isinstance(value, list):
+        return [_masked_copy(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _masked_copy(v) for k, v in value.items()}
+    return value
+
+
+def _count_changed(before, after) -> int:
+    if isinstance(before, str) and isinstance(after, str):
+        return 1 if before != after else 0
+    if isinstance(before, (list, tuple)) and isinstance(after, (list, tuple)):
+        return sum(_count_changed(a, b) for a, b in zip(before, after))
+    if isinstance(before, dict) and isinstance(after, dict):
+        return sum(_count_changed(before.get(k), after.get(k))
+                   for k in before)
+    return 0
+
+
+def _redacted_inputs(case, investigations, notes, audit, evidence, redacted):
+    inputs, _info = _redacted_inputs_info(
+        case, investigations, notes, audit, evidence, redacted)
+    return inputs
+
+
+def _redacted_inputs_info(case, investigations, notes, audit, evidence,
+                          redacted):
+    if not redacted:
+        return (case, investigations, notes, audit, evidence), None
+    ev = []
+    for item in evidence or []:
+        item = dict(item); item["_screenshot_path"] = ""; item["has_screenshot"] = False
+        ev.append(item)
+    masked = (_masked_copy(case), _masked_copy(investigations),
+              _masked_copy(notes), _masked_copy(audit), _masked_copy(ev))
+    original = (case, investigations, notes, audit, ev)
+    info = {"redacted": True,
+            "masked_fields": _count_changed(original, masked),
+            "screenshots_excluded": True,
+            "note": "Identifiers masked; stored data unchanged."}
+    return masked, info
+
+
+def _redaction_banner(info, lang: str) -> str:
+    if not info:
+        return ""
+    if lang == "en":
+        return (f"REDACTED EXPORT — {info['masked_fields']} field(s) masked; "
+                "screenshots excluded; stored data unchanged.")
+    return (f"ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΗ ΕΞΑΓΩΓΗ — καλύφθηκαν "
+            f"{info['masked_fields']} πεδία· screenshots εκτός· "
+            "τα αποθηκευμένα δεδομένα δεν άλλαξαν.")
+
+
 def report_txt(case: dict, investigations: list, notes: list, audit: list,
-               evidence: list | None = None, lang: str = "el") -> str:
+               evidence: list | None = None, lang: str = "el",
+               redacted: bool = False) -> str:
     lang = i18n.normalize_lang(lang)
+    (case, investigations, notes, audit, evidence), redaction = \
+        _redacted_inputs_info(case, investigations, notes, audit, evidence,
+                              redacted)
     out = [
         _t("OSINT INVESTIGATOR — ΑΝΑΦΟΡΑ ΥΠΟΘΕΣΗΣ", lang),
+        *([_redaction_banner(redaction, lang)] if redaction else []),
         "=" * 60,
         f"{_t('Υπόθεση', lang)}: {case['title']}",
         f"{_t('Αριθμός αναφοράς', lang)}: {case.get('reference') or '—'}",
@@ -176,10 +259,15 @@ def report_txt(case: dict, investigations: list, notes: list, audit: list,
 
 
 def report_json(case: dict, investigations: list, notes: list, audit: list,
-                evidence: list | None = None, lang: str = "el") -> str:
+                evidence: list | None = None, lang: str = "el",
+                redacted: bool = False) -> str:
     lang = i18n.normalize_lang(lang)
+    (case, investigations, notes, audit, evidence), redaction = \
+        _redacted_inputs_info(case, investigations, notes, audit, evidence,
+                              redacted)
     return json.dumps(
         {"case": case, "lang": lang, "methodology": _methodology(lang), "exported_at_utc": utcnow(),
+         "redaction": redaction or {"redacted": False, "masked_fields": 0},
          "investigations": investigations, "web_evidence": _public_evidence(evidence),
          "notes": notes, "audit_log": audit},
         ensure_ascii=False, indent=2,
@@ -187,8 +275,12 @@ def report_json(case: dict, investigations: list, notes: list, audit: list,
 
 
 def report_html(case: dict, investigations: list, notes: list, audit: list,
-                evidence: list | None = None, lang: str = "el") -> str:
+                evidence: list | None = None, lang: str = "el",
+                redacted: bool = False) -> str:
     lang = i18n.normalize_lang(lang)
+    (case, investigations, notes, audit, evidence), redaction = \
+        _redacted_inputs_info(case, investigations, notes, audit, evidence,
+                              redacted)
     e = html.escape
     inv_html = ""
     for inv in investigations:
@@ -202,11 +294,40 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
             )
             links = "".join(f'<li><a href="{e(safe_href(l["url"]))}">{e(l["label"])}</a> — {e(l["url"])}</li>'
                             for l in section.get("links", []))
-            sections += f"<h4>{e(section['title'])}</h4>"
+            if section.get("kind") == "darkweb":
+                warn = (f'<p class="darkweb-warning">{e(section.get("warning", ""))}</p>'
+                        if section.get("warning") else "")
+                sections += (f'<div class="darkweb-section">'
+                             f"<h4>{e(section['title'])}</h4>{warn}")
+            else:
+                sections += f"<h4>{e(section['title'])}</h4>"
+            if section.get("kind") == "darkweb":
+                queries = "".join(
+                    f"<li><code>{e(q)}</code></li>"
+                    for q in section.get("ready_queries", []))
+                if queries:
+                    sections += f"<ul>{queries}</ul>"
+                timeline = "".join(
+                    f"<li><b>{e(row.get('date', ''))}</b> · "
+                    f"{e(row.get('source', ''))} · "
+                    f"{e(row.get('label', ''))} · "
+                    f"{e(row.get('confidence', 'unknown'))} · "
+                    f"{e(row.get('caveat', ''))}</li>"
+                    for row in section.get("timeline", []))
+                if timeline:
+                    sections += f"<ol>{timeline}</ol>"
             if rows:
                 sections += f"<table>{rows}</table>"
             if links:
                 sections += f"<ul>{links}</ul>"
+            if section.get("kind") == "darkweb":
+                tor_links = "".join(
+                    f'<li><a href="{e(safe_href(l["url"]))}">'
+                    f'{e(l["label"])}</a> — {e(l["url"])}</li>'
+                    for l in section.get("tor_links", []))
+                if tor_links:
+                    sections += f"<ul>{tor_links}</ul>"
+                sections += "</div>"
         caveats = "".join(f"<li>{e(c)}</li>" for c in result.get("caveats", []))
         inv_html += f"""
         <section class="inv">
@@ -255,14 +376,18 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
 <title>{e(_t('Αναφορά υπόθεσης', lang))} — {e(case['title'])}</title>
 <style>
  body {{ font-family: "DejaVu Sans", sans-serif; margin: 2rem; color: #111; line-height: 1.5; }}
- table {{ border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; }}
- td, th {{ border: 1px solid #bbb; padding: .35rem .5rem; vertical-align: top; font-size: .92rem; }}
+ .darkweb-section {{ border: 2px solid #7c3aed; border-radius: 8px; padding: .6rem; margin: .8rem 0; background: #f5f0ff; }}
+ .darkweb-warning {{ border: 1px solid #b45309; padding: .5rem; background: #fffbeb; font-weight: 600; overflow-wrap: anywhere; }}
+
+ table {{ border-collapse: collapse; width: 100%; max-width: 100%; table-layout: fixed; margin: .5rem 0 1rem; }}
+ td, th {{ border: 1px solid #bbb; padding: .35rem .5rem; vertical-align: top; font-size: .92rem; min-width: 0; overflow-wrap: anywhere; }}
  td:first-child {{ width: 30%; font-weight: 600; background: #f4f4f4; }}
  .inv {{ border: 1px solid #999; border-radius: 6px; padding: 1rem; margin: 1rem 0; page-break-inside: avoid; }}
  .meta {{ color: #444; font-size: .88rem; }} code {{ word-break: break-all; }}
  @media print {{ body {{ margin: 1cm; }} a {{ color: #111; text-decoration: none; }} }}
 </style></head><body>
-<h1>OSINT Investigator — {e(_t('Αναφορά υπόθεσης', lang))}</h1>
+<h1>{_logo_img(64)} OSINT Investigator — {e(_t('Αναφορά υπόθεσης', lang))}</h1>
+{f'<p class="redacted-banner" style="border:2px solid #b45309;background:#fffbeb;padding:.7rem;font-weight:700">{e(_redaction_banner(redaction, lang))}</p>' if redaction else ''}
 <table>
  <tr><td>{e(_t('Υπόθεση', lang))}</td><td>{e(case['title'])}</td></tr>
  <tr><td>{e(_t('Αριθμός αναφοράς', lang))}</td><td>{e(case.get('reference') or '—')}</td></tr>
@@ -284,8 +409,12 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
 
 
 def report_pdf(case: dict, investigations: list, notes: list, audit: list,
-               evidence: list | None = None, lang: str = "el") -> bytes:
+               evidence: list | None = None, lang: str = "el",
+               redacted: bool = False) -> bytes:
     lang = i18n.normalize_lang(lang)
+    (case, investigations, notes, audit, evidence), redaction = \
+        _redacted_inputs_info(case, investigations, notes, audit, evidence,
+                              redacted)
     """PDF with embedded DejaVu Sans so Greek renders correctly anywhere."""
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -337,7 +466,16 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
     body, small = style("body", 9.5), style("small", 8.5)
     e = lambda s: html.escape(str(s))
 
-    story = [Paragraph(f"OSINT Investigator — {_t('Αναφορά υπόθεσης', lang)}", h1)]
+    story = []
+    _logo_path = resource_base() / "static" / "logo-argos-128.png"
+    if _logo_path.exists():
+        try:
+            story.append(RLImage(str(_logo_path), width=64, height=64))
+        except Exception:
+            pass
+    story.append(Paragraph(f"OSINT Investigator — {_t('Αναφορά υπόθεσης', lang)}", h1))
+    if redaction:
+        story.append(Paragraph(e(_redaction_banner(redaction, lang)), body))
     for label, value in [
         ("Υπόθεση", case["title"]), ("Αριθμός αναφοράς", case.get("reference") or "—"),
         ("Κατάσταση", _t(case["status"], lang)),
@@ -400,6 +538,9 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
 import re as _re
 
 _MASK_PATTERNS = [
+    # .onion v3/v2 address (redacted exports never carry a usable address)
+    (_re.compile(r"[a-z2-7]{16,56}(?:\.|%2E)onion\b", _re.IGNORECASE),
+     lambda m: m.group(0)[:6] + "…onion"),
     # IBAN
     (_re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b"),
      lambda m: m.group(0)[:4] + " **** **** **** " + m.group(0)[-4:]),
@@ -449,6 +590,10 @@ def mask_identifiers(text: str) -> str:
     out = _re.sub(r"%2B(\d{10,15})",
                   lambda m: "%2B" + m.group(1)[:3] + " *** **" + m.group(1)[-2:],
                   out, flags=_re.IGNORECASE)
+    # IBANs inside search URLs (%22GR16...%22) or spaced groups, which
+    # word-boundary patterns miss because %22 ends in a digit.
+    out = _re.sub(r"(?:(?<![A-Za-z0-9])|(?<=%22))[A-Z]{2}\d{2}(?:(?: |%20)?[A-Z0-9]{4}){2,7}(?:(?: |%20)?[A-Z0-9]{1,3})?(?![A-Za-z0-9])",
+                  lambda m: m.group(0).replace(" ", "").replace("%20", "")[:4] + " **** **** **** " + m.group(0).replace(" ", "").replace("%20", "")[-4:], out)
     out = _re.sub(r"(?<![0-9a-fA-F])\d{10,15}(?![0-9a-fA-F])",
                   lambda m: m.group(0)[:3] + " *** **" + m.group(0)[-2:], out)
     return out
@@ -473,6 +618,9 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
     summary, key findings, entities, timeline, annexes, evidence inventory,
     watch history, integrity, audit, methodology, declaration."""
     lang = i18n.normalize_lang(lang)
+    (case, investigations, notes, audit, evidence), redaction = \
+        _redacted_inputs_info(case, investigations, notes, audit, evidence,
+                              redacted)
     e = html.escape
 
     def R(text):
@@ -503,7 +651,8 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
     watermark = ""
     if redacted:
         watermark = (f'<div class="watermark">{e(_t("ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΟ", lang))} / REDACTED</div>'
-                     f'<p class="redacted-note">{e(_t("Αντίγραφο με κάλυψη προσωπικών αναγνωριστικών (τηλέφωνο/email/IBAN/wallet/ΑΦΜ-VAT/πινακίδα/VIN). Τα αποθηκευμένα δεδομένα δεν άλλαξαν.", lang))}</p>')
+                     f'<p class="redacted-note">{e(_redaction_banner(redaction, lang))} '
+                     f'{e(_t("Αντίγραφο με κάλυψη προσωπικών αναγνωριστικών (τηλέφωνο/email/IBAN/wallet/ΑΦΜ-VAT/πινακίδα/VIN). Τα αποθηκευμένα δεδομένα δεν άλλαξαν.", lang))}</p>')
     findings_rows = "".join(
         f"<tr><td>[{inv['id']}] {R(inv['type'])} — {R(inv['target'])}</td>"
         f"<td>{R(f.get('label', ''))}: {R(f.get('value', ''))}</td>"
@@ -680,8 +829,11 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
 <title>{e(_t('Φάκελος υπόθεσης', lang))} — {R(case['title'])}</title>
 <style>
  body {{ font-family: "DejaVu Sans", sans-serif; margin: 2rem; color: #111; line-height: 1.5; }}
- table {{ border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; }}
- td, th {{ border: 1px solid #bbb; padding: .35rem .5rem; vertical-align: top; font-size: .92rem; }}
+ .darkweb-section {{ border: 2px solid #7c3aed; border-radius: 8px; padding: .6rem; margin: .8rem 0; background: #f5f0ff; }}
+ .darkweb-warning {{ border: 1px solid #b45309; padding: .5rem; background: #fffbeb; font-weight: 600; overflow-wrap: anywhere; }}
+
+ table {{ border-collapse: collapse; width: 100%; max-width: 100%; table-layout: fixed; margin: .5rem 0 1rem; }}
+ td, th {{ border: 1px solid #bbb; padding: .35rem .5rem; vertical-align: top; font-size: .92rem; min-width: 0; overflow-wrap: anywhere; }}
  td:first-child {{ font-weight: 600; background: #f4f4f4; }}
  .cover {{ text-align: center; margin: 4rem 0; page-break-after: always; }}
  .cover h1 {{ font-size: 1.8rem; }}
@@ -697,6 +849,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
 </style></head><body>
 {watermark}
 <div class="cover">
+ <p>{_logo_img(128)}</p>
  <h1>OSINT Investigator</h1>
  <h2 style="border:none">{e(_t('Φάκελος υπόθεσης', lang))}</h2>
  <p><b>{R(case['title'])}</b></p>

@@ -9,6 +9,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+ROOT = Path(__file__).resolve().parent.parent
+
 STATIC = Path(__file__).resolve().parent.parent / "static"
 BG = (11, 15, 20)        # #0b0f14
 PANEL = (17, 24, 33)
@@ -40,14 +42,48 @@ def draw_icon(size: int, maskable: bool = False) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
 
 
+def emblem_icon(size: int, maskable: bool = False):
+    """Argos emblem icon from bundled original/512 logo, if present."""
+    for candidate in (ROOT / "assets" / "argos-emblem-original.png",
+                      STATIC / "logo-argos-512.png"):
+        if candidate.exists():
+            src = Image.open(candidate).convert("RGBA")
+            side = min(src.size)
+            src = src.crop(((src.width-side)//2, (src.height-side)//2,
+                            (src.width+side)//2, (src.height+side)//2))
+            if maskable:
+                canvas = Image.new("RGBA", (size, size), BG + (255,))
+                inner = int(size * 0.82)
+                canvas.alpha_composite(src.resize((inner, inner), Image.LANCZOS),
+                                       ((size-inner)//2, (size-inner)//2))
+                return canvas.convert("RGB")
+            return src.resize((size, size), Image.LANCZOS)
+    return None
+
+
 def main() -> None:
     STATIC.mkdir(parents=True, exist_ok=True)
     targets = [("icon-192.png", 192, False),
                ("icon-512.png", 512, False),
                ("icon-maskable-512.png", 512, True),
-               ("apple-touch-icon.png", 180, True)]
+               ("apple-touch-icon.png", 180, True),
+               ("logo-argos-512.png", 512, False),
+               ("logo-argos-256.png", 256, False),
+               ("logo-argos-128.png", 128, False),
+               ("logo-argos-64.png", 64, False),
+               ("favicon-32.png", 32, False),
+               ("favicon-16.png", 16, False)]
     for name, size, maskable in targets:
-        draw_icon(size, maskable).save(STATIC / name)
+        icon = emblem_icon(size, maskable)
+        if icon is None:
+            icon = draw_icon(size, maskable).convert("RGBA")
+            if not maskable:
+                # Transparent corners for logo/favicon derivatives when the
+                # binary Argos original is absent from a text-only checkout.
+                mask = Image.new("L", (size, size), 0)
+                ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
+                icon.putalpha(mask)
+        icon.save(STATIC / name, optimize=True)
         print("wrote", STATIC / name)
 
 

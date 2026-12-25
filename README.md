@@ -1,6 +1,8 @@
 # OSINT Investigator
 
-**Version 2.16.1** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+<p align="center"><img src="static/logo-argos-256.png" alt="Argos Panoptes — OSINT Investigator emblem" width="180"></p>
+
+**Version 2.31.7** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -56,6 +58,12 @@ Greek is the default and fully equivalent.
 ## Features
 
 ### Investigations and sources
+- **Search-type cards** on the home screen (Phone, E-mail, Username/Social,
+  Domain/IP, Name/Company, Vehicle, Crypto/IBAN, File/Image, Dark Web
+  separate): what you search, what you will find, sources, limits and next
+  steps per kind; selecting a card adapts the example/hint. The result page
+  shows **findings only** — "What we found" → numbered "What to do now" →
+  closed details, with technical metadata/SHA/manual forms collapsed.
 - One "paste anything" bar with live type detection. Target types: username
   (46 platforms, categorised confirmed/probable/manual), e-mail (incl.
   connected social accounts via public proofs), domain, IP, phone, URL,
@@ -63,7 +71,21 @@ Greek is the default and fully equivalent.
   EU VIES), vehicle plate / VIN (incl. Netherlands RDW open data; Greek
   OpenCar as a guided manual flow), company/name (Greek Diavgeia live, GEMI
   link), person (Greek transliteration variants), hash, and image/file
-  evidence (EXIF/GPS, reverse-image links).
+  evidence (EXIF/GPS, reverse-image links), and .onion address
+  (offline v3 checksum validation only — never any connection).
+- **🧅 Dark Web — mentions only**, a separate clearly-labelled section
+  with a permanent warning: Hudson Rock Cavalier infostealer-log
+  *metadata* for e-mail/username/domain (free community endpoints, target
+  sent to Hudson Rock, credentials/passwords/computer/IP always
+  discarded), plus manual Ahmia / Intelligence X / ransomware.live links
+  (no API/scraping, per their terms; ransomware claims unverified).
+  The tool never opens .onion services, downloads files/credentials, or
+  connects via Tor. Mentions are possible/unverified, kept separate in
+  results and dossiers, and .onion addresses are masked in redacted
+  exports. v2.26.0 adds a dedicated Dark Web navigation section with
+  central mention search, ready queries, a date/source/confidence/
+  caveat timeline and an EL/EN Tor guide with official Tor Project
+  links (verified 2026-12-24); any Tor visit stays outside the app.
 - Greek phone portability (foritotita.gr) as an honest manual flow: the
   official site is CAPTCHA-protected, so the tool provides the recommendation,
   copy button, official link and structured manual-result capture with audit —
@@ -71,15 +93,27 @@ Greek is the default and fully equivalent.
 - Web evidence capture: screenshot, HTML, text, headers, redirect chain, UTC
   timestamp and SHA-256. Automatic pivoting, bulk import, deep pivot,
   cross-case search and "seen before" notices.
-- Scan profiles (Fast / Full / Passive-only) and 38 toggleable source modules;
+- Scan profiles (Fast / Full / Passive-only) and 44 toggleable source modules;
   what ran and what was skipped (and why) is stored with the result.
-- Optional API-key sources, free-first: six **free-plan-with-limits** keys
-  (VirusTotal, AbuseIPDB, urlscan, Shodan, AlienVault OTX, Pulsedive —
-  plans checked on official pages 2026-12-20). Have I Been Pwned and
+- Optional API-key sources, free-first: six core **free-plan-with-limits**
+  keys (VirusTotal, AbuseIPDB, urlscan, Shodan, AlienVault OTX, Pulsedive —
+  plans checked on official pages 2026-12-20) plus free **phone
+  bonus** keys AbstractAPI Phone Intelligence + IPQualityScore (checked 2026-12-23) and free
+  **crypto bonus** keys Zerion + Alchemy + Etherscan for EVM wallets (checked
+  2026-12-24; portfolio/tokens/positions, token balances, recent Ethereum
+  transactions, USD estimates, spam labelling) — all outside the capability
+  score, silent without a key, one call per provider, wallet ≠ identity. Have I Been Pwned and
   SecurityTrails need paid plans, so they are **paid-optional only**:
-  never prompted, outside the capability score, active only if an admin
-  voluntarily adds a key. Without a key the tool says so honestly; rate
-  limits and failures are reported as *unknown*.
+  never prompted, outside the score, active only if an admin voluntarily
+  adds a key. Rate limits and failures are reported as *unknown*.
+- Phone validation (optional keys): validity, line type, VoIP/prepaid and
+  fraud score, and the carrier **as reported by the source** — neither
+  provider guarantees the current/ported carrier, so Greek numbers still
+  need foritotita.gr confirmation; a reported carrier differing from the
+  original prefix allocation is flagged as possible porting, not proof.
+  The number is sent to the provider when a key is configured and the
+  module enabled (admin can disable it); owner name/associated e-mails
+  are always discarded.
 - Quick search without creating a case or history (audit records only the
   target type, never the value).
 
@@ -91,11 +125,18 @@ Greek is the default and fully equivalent.
   extortion/sextortion, trafficking/illegal trade guidance, general) with
   checklists, progress tracking, suggested investigations and warnings;
   custom templates from existing cases (admin).
-- **Collaboration**: case assignment with history and notifications, case
-  members (viewer/editor per case), team comments with @mentions. A case with
-  members becomes restricted to admin/creator/assignee/members and is hidden
-  from everyone else; a case without members stays visible to all signed-in
-  users (legacy behaviour, documented in the in-app guide).
+- **Strict investigator privacy**: each investigator sees only their own
+  investigations/cases and what was explicitly shared with them; only the
+  administrator has the central picture of everything. Backend ACL covers
+  lists, search, palette, dashboard, correlations, seen-before, exports,
+  notifications and monitoring. **Sharing**: send a single investigation or
+  a whole case to a specific investigator/administrator (view or edit,
+  revocable, notification without content). Legacy open cases close
+  automatically to creator/assignee/admin; DEMO is admin/share only.
+- **Clear all investigations** (admin, Settings → System): fresh start with
+  an encrypted backup first (or explicit skip), typed ΚΑΘΑΡΙΣΜΟΣ
+  confirmation, keep-empty-cases or delete-cases; users/settings/API
+  keys/2FA preserved. CLI equivalent: `clear_investigations.py --dry-run`.
 - Print-ready case dossier, integrity verification, ZIP export with manifest,
   redacted export with watermark, starred findings, completeness checklist.
 - Built-in DEMO training case with fictitious data and no external calls.
@@ -116,7 +157,7 @@ Greek is the default and fully equivalent.
 ### Monitoring, exchange and administration
 - Watched targets with automatic re-check (default every 6 h), notifications
   only on meaningful change, "What changed" dashboard, optional SMTP e-mail
-  (contains no findings — only case title, change type and link).
+  (contains no findings, targets or case titles — only change type and link).
 - **STIX 2.1** bundle export/import and **CSV** entity export/import, with
   preview, de-duplication, per-line error reporting and optional redaction.
   Imported entities become pending pivots; nothing is investigated
@@ -146,8 +187,9 @@ Greek is the default and fully equivalent.
   security, users, evidence capture, system) on the admin dashboard and
   in Settings. 100% needs no paid service — the six free-plan keys
   (VirusTotal, AbuseIPDB, urlscan, Shodan, AlienVault OTX, Pulsedive)
-  carry the source weight and paid HIBP/SecurityTrails are bonus only
-  under “Optional paid”. The wizard walks an admin
+  carry the source weight; paid HIBP/SecurityTrails and free phone
+  AbstractAPI/IPQualityScore and free crypto Zerion/Alchemy/Etherscan are bonus only under “Optional bonus”
+  (last, skippable wizard steps). The wizard walks an admin
   step by step with official free-key links, live test-and-save of keys
   (rejected keys are not stored), one-click fixes and skip/later memory.
 - Full **in-app user guide** (Greek/English, searchable, printable) covering
@@ -165,9 +207,9 @@ Download the archive for your operating system from the project's Releases
 
 | OS | Archive | Run |
 |---|---|---|
-| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.16.1-windows.zip` | `OSINT-Investigator.exe` |
-| macOS | `OSINT-Investigator-v2.16.1-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
-| Linux (64-bit) | `OSINT-Investigator-v2.16.1-linux.tar.gz` | `./OSINT-Investigator` |
+| Windows 10/11 (64-bit) | `OSINT-Investigator-v2.31.7-windows.zip` | `OSINT-Investigator.exe` |
+| macOS | `OSINT-Investigator-v2.31.7-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
+| Linux (64-bit) | `OSINT-Investigator-v2.31.7-linux.tar.gz` | `./OSINT-Investigator` |
 
 The macOS build is produced on the GitHub Actions `macos-latest` runner;
 check the release notes for the exact architecture of a given build.
@@ -299,11 +341,21 @@ official pages 2026-12-20; limits shown in Settings/wizard/guide):
 | Shodan | Free plan with limits | Free API plan, limited credits |
 | AlienVault OTX | Free plan with limits | Free account+key, up to 10,000 requests/hour |
 | Pulsedive | Free plan with limits | Free Account 50/day, 500/month, non-commercial |
+| AbstractAPI Phone Intelligence (main; legacy Phone Validation supported) | Free plan with limits (bonus) | 100 requests at signup, no card (monthly renewal not promised), 3/sec, 190+ countries; checked 2026-12-23. **Separate key per product** — Intelligence key ≠ Validation key (wrong product = HTTP 401); Test key auto-detects and stores the product, research calls only that endpoint |
+| IPQualityScore Phone | Free plan with limits (bonus) | 1,000 lookups/month, 35/day, business e-mail required, 150+ countries; checked 2026-12-22 |
+| Zerion Wallet | Free plan with limits (crypto bonus) | Developer $0, 2,000 requests/day, 3/sec (DeFi positions/PnL/chart ≤25% of quota); checked 2026-12-24 |
+| Alchemy Token API | Free plan with limits (crypto bonus) | Free 30M Compute Units/month, 15 requests/sec; checked 2026-12-24 |
+| Etherscan API V2 | Free plan with limits (crypto bonus) | 3 calls/sec, up to 100,000/day, selected chains only (Base/BNB paid), no PRO endpoints; checked 2026-12-24 |
 | Have I Been Pwned | **Paid optional** | API by subscription only (from ~$4.39/month); web search free |
 | SecurityTrails | **Paid optional** | From $500/month; no free plan published |
 
-Paid-optional providers are never prompted and do not count toward the
-capability score; they work only if an admin voluntarily adds a key.
+Bonus providers (paid-optional, free phone validation and free crypto)
+do not count toward the capability score; bonus providers are silent
+without a key and work only if an admin voluntarily adds one. Carrier
+values are reported by the source, not a current/ported guarantee.
+Crypto bonus: the EVM wallet address is sent to Zerion/Alchemy/Etherscan
+only with a configured key + enabled module; USD values are provider
+estimates at check time; spam labelling is a hint, not proof.
 Each provider's terms and rate limits apply; failures are reported as
 *unknown*, never as "not found".
 
@@ -315,7 +367,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v2.16.1 suite passes **235/235 tests** (with the monitoring scheduler
+The v2.31.7 suite contains **508 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 

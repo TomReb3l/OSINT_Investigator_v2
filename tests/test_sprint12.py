@@ -98,7 +98,16 @@ class MapTest(Base):
         denied = v.post(f"/api/cases/{case['id']}/map/points", json={
             "title": "x", "lat": 1, "lon": 1})
         self.assertEqual(denied.status_code, 403)
-        # viewer can read
+        # strict privacy: viewer reads only after explicit share
+        self.assertEqual(
+            v.get(f"/api/cases/{case['id']}/map").status_code, 403)
+        r = c.post(f"/api/cases/{case['id']}/members",
+                   json={"username": "view12", "role": "viewer"})
+        self.assertEqual(r.status_code, 200, r.text)
+        # shared viewer can read, still cannot write
+        denied = v.post(f"/api/cases/{case['id']}/map/points", json={
+            "title": "x", "lat": 1, "lon": 1})
+        self.assertEqual(denied.status_code, 403)
         self.assertEqual(
             v.get(f"/api/cases/{case['id']}/map").status_code, 200)
         upd = c.put(f"/api/cases/{case['id']}/map/points/{pid}", json={
@@ -207,7 +216,8 @@ class GalleryCompareTest(Base):
         self.assertIn("evidence_compared", actions)
 
     def test_demo_map_timeline_gallery_and_frontend(self):
-        c = self.inv()
+        # v2.21.0: DEMO is admin-only unless explicitly shared.
+        c = self.client("admin12", "admin-password-123")
         demo = c.post("/api/cases/demo").json()
         points = c.get(f"/api/cases/{demo['id']}/map").json()["points"]
         self.assertTrue(any(p["kind"] == "manual" for p in points))
@@ -240,7 +250,7 @@ class GalleryCompareTest(Base):
               for s in guide.SECTIONS]
         self.assertEqual(el, en)
         self.assertIn("map-timeline-gallery", [s[0] for s in el])
-        self.assertEqual(guide.guide_view("en")["version"], "2.16.1")
+        self.assertEqual(guide.guide_view("en")["version"], "2.31.7")
 
 
 if __name__ == "__main__":

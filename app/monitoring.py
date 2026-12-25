@@ -11,8 +11,8 @@ Design:
 - A notification is created ONLY for a meaningful change: volatile
   timestamps, the summary line and "source did not answer / unknown"
   transitions never notify. Identical changes are de-duplicated per user.
-- Notifications go to every active admin/investigator (the app has no
-  per-case ACL; viewers are read-only and are not notified).
+- Notifications go only to admins, the owner, explicit share
+  recipients and case owner/assignee/members (strict privacy).
 - Optional SMTP e-mail: settings are admin-only, the password is stored
   encrypted with the same vault as API keys and never returned. The
   e-mail carries only the case title, the change type and a link back to
@@ -30,7 +30,7 @@ import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
-from . import db, modules
+from . import db, modules, privacy
 
 INTERVALS = (1, 3, 6, 12, 24)
 DEFAULT_SETTINGS = {"enabled": True, "interval_hours": 6, "max_per_cycle": 20}
@@ -210,13 +210,16 @@ def severity_for(inv_type: str, diff: list[dict]) -> str:
 
 
 # ------------------------------------------------------------ notifications
-def recipients() -> list[dict]:
+def recipients(inv: dict | None = None) -> list[dict]:
+    """Strict privacy: only people entitled to this investigation."""
     ensure_tables()
-    with db.connect() as conn:
-        rows = conn.execute(
-            "SELECT username, role FROM users WHERE active=1 "
-            "AND role IN ('admin','investigator') ORDER BY id").fetchall()
-    return [dict(r) for r in rows]
+    if inv is None:
+        with db.connect() as conn:
+            rows = conn.execute(
+                "SELECT username, role FROM users WHERE active=1 "
+                "AND role='admin' ORDER BY id").fetchall()
+        return [dict(r) for r in rows]
+    return privacy.recipients_for_investigation(inv)
 
 
 def create_notifications(inv: dict, check_id: int, diff: list[dict],
@@ -235,15 +238,13 @@ def create_notifications(inv: dict, check_id: int, diff: list[dict],
     fields = ", ".join(d["field"].split(" · ")[-1] for d in diff[:3])
     title_el = f"Αλλαγή σε παρακολουθούμενη έρευνα: {inv['type']}"
     title_en = f"Change in watched investigation: {inv['type']}"
-    summary_el = (f"{n} πεδία άλλαξαν ({fields})"
-                  + (f" · υπόθεση «{case_title}»" if case_title else ""))
-    summary_en = (f"{n} fields changed ({fields})"
-                  + (f" · case “{case_title}”" if case_title else ""))
+    summary_el = f"{n} πεδία άλλαξαν ({fields})"
+    summary_en = f"{n} fields changed ({fields})"
     severity = severity_for(inv.get("type", ""), diff)
     dedupe = hashlib.sha256(json.dumps(
         {"inv": inv["id"], "diff": diff}, sort_keys=True,
         ensure_ascii=False).encode("utf-8")).hexdigest()
-    people = recipients()
+    people = recipients(inv)
     if not people:  # open/local mode: single local user
         people = [{"username": "τοπικός χρήστης", "role": "admin"}]
     created = 0
@@ -272,7 +273,8 @@ def create_notifications(inv: dict, check_id: int, diff: list[dict],
     return created
 
 
-def list_notifications(username: str, limit: int = 100) -> dict:
+def _visible_notifications(username: str, user: dict | None,
+                           limit: int) -> list[dict]:
     ensure_tables()
     with db.connect() as conn:
         rows = conn.execute(
@@ -280,27 +282,62 @@ def list_notifications(username: str, limit: int = 100) -> dict:
             "i.type AS inv_type FROM notifications n "
             "LEFT JOIN cases c ON c.id = n.case_id "
             "LEFT JOIN investigations i ON i.id = n.investigation_id "
-            "WHERE n.username=? ORDER BY n.id DESC LIMIT ?",
-            (username, max(1, min(300, limit)))).fetchall()
-        unread = conn.execute(
-            "SELECT COUNT(*) AS c FROM notifications "
-            "WHERE username=? AND is_read=0", (username,)).fetchone()["c"]
+            "WHERE n.username=? ORDER BY n.id DESC LIMIT 1000",
+            (username,)).fetchall()
     items = []
     for row in rows:
         d = dict(row)
         d["is_read"] = bool(d["is_read"])
+        # Notifications never carry target/case content (v2.21.0);
+        # ids remain only while the recipient is still entitled.
+        d["case_title"] = ""
+        d["target"] = ""
+        if user is not None and not privacy.is_admin(user):
+            entitled = True
+            if d.get("investigation_id"):
+                with db.connect() as conn:
+                    inv = conn.execute(
+                        "SELECT * FROM investigations WHERE id=?",
+                        (d["investigation_id"],)).fetchone()
+                entitled = bool(inv and privacy.investigation_level(
+                    user, dict(inv)))
+            elif d.get("case_id"):
+                with db.connect() as conn:
+                    case = conn.execute(
+                        "SELECT * FROM cases WHERE id=?",
+                        (d["case_id"],)).fetchone()
+                entitled = bool(case and privacy.case_level(
+                    user, dict(case)))
+            if not entitled:
+                if d.get("kind") in ("investigation_shared",
+                                     "case_member", "case_assigned"):
+                    # Generic share notice may stay, without any
+                    # target/case title or linkable ids.
+                    d["case_title"] = ""
+                    d["target"] = ""
+                    d["case_id"] = None
+                    d["investigation_id"] = None
+                else:
+                    continue
         items.append(d)
+        if len(items) >= limit:
+            break
+    return items
+
+
+def list_notifications(username: str, limit: int = 100,
+                       user: dict | None = None) -> dict:
+    items = _visible_notifications(username, user,
+                                   max(1, min(300, limit)))
+    unread = sum(1 for i in _visible_notifications(username, user, 1000)
+                 if not i["is_read"])
     return {"notifications": items, "unread": unread}
 
 
-def unread_count(username: str) -> int:
+def unread_count(username: str, user: dict | None = None) -> int:
     try:
-        ensure_tables()
-        with db.connect() as conn:
-            return conn.execute(
-                "SELECT COUNT(*) AS c FROM notifications "
-                "WHERE username=? AND is_read=0",
-                (username,)).fetchone()["c"]
+        return sum(1 for i in _visible_notifications(username, user, 1000)
+                   if not i["is_read"])
     except Exception:
         return 0
 
@@ -594,9 +631,8 @@ def send_change_email(changed_investigations: list[dict]) -> dict:
                 row = conn.execute("SELECT title FROM cases WHERE id=?",
                                    (inv["case_id"],)).fetchone()
             case_title = row["title"] if row else ""
-        lines.append(f"- Αλλαγή σε παρακολουθούμενη έρευνα "
-                     f"(τύπος: {inv.get('type', '')})"
-                     + (f" · υπόθεση: {case_title}" if case_title else ""))
+        lines.append("- Αλλαγή σε παρακολουθούμενη έρευνα "
+                     f"(τύπος: {inv.get('type', '')})")
     link = settings["app_url"] or "(άνοιξε την εφαρμογή)"
     result = _send_email(
         "OSINT Investigator — αλλαγές σε παρακολουθούμενα στοιχεία",

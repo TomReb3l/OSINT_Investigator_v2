@@ -1,18 +1,20 @@
-"""Research-capability meter + setup wizard (v2.16.1).
+"""Research-capability meter + setup wizard (v2.17.0).
 
 Explainable, deterministic score (0-100) of how fully the installation
 is configured for research. 100% is reachable WITHOUT any paid service:
-the six free-plan API keys carry the source weight, while the paid
-providers (HIBP, SecurityTrails) are shown as bonus only and never
-count against the core score. Key values are never exposed — only
-configured / tested / missing state.
+the six core free-plan API keys carry the source weight. Bonus only
+(never counting against the core score): the paid providers (HIBP,
+SecurityTrails) and the free phone providers (AbstractAPI —
+100 requests at signup, renewal not promised; IPQualityScore — business
+e-mail required), so nobody is pushed to register just for the score.
+Key values are never exposed — only configured / tested / missing state.
 """
 from __future__ import annotations
 
 import os
 import shutil
 
-from . import auth, backup as backup_mod, capture, db, modules, monitoring
+from . import api_usage, auth, backup as backup_mod, capture, db, modules, monitoring
 from . import retention, security
 
 # Free-tier providers first, by investigative value. Weights sum to 30.
@@ -30,13 +32,24 @@ FREE_PROVIDERS = [
     ("pulsedive", 3, "Risk/φήμη indicator IP/domain/URL/hash (Pulsedive).",
      "Indicator risk/reputation for IP/domain/URL/hash (Pulsedive)."),
 ]
-# Paid providers: bonus only, excluded from the 100% core score.
-PAID_PROVIDERS = [
+# Bonus providers: excluded from the 100% core score (paid + free phone).
+BONUS_PROVIDERS = [
+    ("abstractapi", 2, "Τηλέφωνο: εγκυρότητα/τύπος/πάροχος όπως αναφέρεται (AbstractAPI Phone Intelligence κύριο· Phone Validation παλιό με ΞΕΧΩΡΙΣΤΟ κλειδί — η δοκιμή αναγνωρίζει αυτόματα ποιο έχεις, δωρεάν bonus). Ο αριθμός αποστέλλεται στον πάροχο.",
+     "Phone: validity/type/carrier as reported (AbstractAPI Phone Intelligence main; legacy Phone Validation has a SEPARATE key — the key test auto-detects which you have, free bonus). The number is sent to the provider."),
+    ("ipqualityscore", 3, "Τηλέφωνο: VoIP/prepaid/fraud score/πάροχος όπως αναφέρεται (IPQualityScore, δωρεάν bonus, business email). Ο αριθμός αποστέλλεται στον πάροχο· όνομα κατόχου απορρίπτεται.",
+     "Phone: VoIP/prepaid/fraud score/carrier as reported (IPQualityScore, free bonus, business e-mail). The number is sent to the provider; owner name discarded."),
+    ("zerion", 2, "Crypto EVM wallet: portfolio/tokens/DeFi positions σε πολλές chains, τιμές USD, spam σήμανση (Zerion, δωρεάν bonus 2.000/ημέρα). Η διεύθυνση αποστέλλεται στη Zerion· wallet ≠ ταυτότητα.",
+     "Crypto EVM wallet: portfolio/tokens/DeFi positions across chains, USD prices, spam labelling (Zerion, free bonus 2,000/day). The address is sent to Zerion; wallet ≠ identity."),
+    ("alchemy", 2, "Crypto EVM wallet: token balances Ethereum/Base/Arbitrum/Optimism/Polygon με τιμές USD (Alchemy, δωρεάν bonus 30M CU/μήνα). Η διεύθυνση αποστέλλεται στην Alchemy.",
+     "Crypto EVM wallet: token balances on Ethereum/Base/Arbitrum/Optimism/Polygon with USD prices (Alchemy, free bonus 30M CU/month). The address is sent to Alchemy."),
+    ("etherscan", 2, "Crypto EVM wallet: πρόσφατες συναλλαγές Ethereum + επίσημο υπόλοιπο ορίου (Etherscan API V2, δωρεάν bonus 100.000/ημέρα επιλεγμένες chains). Η διεύθυνση αποστέλλεται στην Etherscan.",
+     "Crypto EVM wallet: recent Ethereum transactions + official quota remaining (Etherscan API V2, free bonus 100,000/day selected chains). The address is sent to Etherscan."),
     ("hibp", 3, "Μόνο ονόματα/ημερομηνίες διαρροών email (επί πληρωμή).",
      "Email breach names/dates only (paid)."),
     ("securitytrails", 2, "Ιστορικό DNS domain (επί πληρωμή).",
      "Domain DNS history (paid)."),
 ]
+PAID_PROVIDERS = BONUS_PROVIDERS  # back-compat name; includes free phone bonus
 
 CATEGORIES = [
     ("sources", 35, "Πηγές & API keys", "Sources & API keys"),
@@ -70,11 +83,81 @@ def key_tests() -> dict:
     return raw if isinstance(raw, dict) else {}
 
 
-def record_key_test(provider: str, ok: bool, status: str = "") -> None:
+def record_key_test(provider: str, ok: bool, status: str = "",
+                    username: str = "") -> None:
     tests = key_tests()
-    tests[provider] = {"ok": bool(ok), "status": status,
-                       "at": db.utcnow()}
+    key = f"personal:{username}:{provider}" if username else provider
+    tests[key] = {"ok": bool(ok), "status": status, "at": db.utcnow()}
     modules.set_setting("capability_key_tests", tests, "system")
+
+
+def key_test_for(provider: str, username: str = "") -> dict:
+    tests = key_tests()
+    key = f"personal:{username}:{provider}" if username else provider
+    return tests.get(key) or {}
+
+
+def key_status_overview(username: str = "",
+                        include_personal_users: bool = False) -> dict:
+    """Clear admin table of every keyed provider (v2.28.0).
+
+    Only masked …last4 state leaves the server. Categories are plain:
+    free core keys count toward 100%, free bonus keys sit outside the
+    score, and paid keys are optional only.
+    """
+    free_ids = {p for p, *_ in FREE_PROVIDERS}
+    tests = key_tests()
+    providers = []
+    for st in modules.all_key_status(username):
+        provider = st["provider"]
+        tier = st.get("tier", "free_limits")
+        category = ("paid" if tier == "paid" else
+                    "free" if provider in free_ids else "bonus")
+        test = key_test_for(provider, username if st.get("effective_source") == "personal" else "")
+        if not st["configured"]:
+            state = "missing"
+        elif test.get("ok"):
+            state = "tested"
+        else:
+            # Includes never tested and last test failed/unreachable:
+            # in both cases there is no successful test on record.
+            state = "untested"
+        providers.append({
+            **st, "id": provider, "signup_url": st["url"],
+            "category": category, "state": state,
+            "last_test": ({"ok": bool(test.get("ok")),
+                           "status": str(test.get("status", "")),
+                           "at": str(test.get("at", ""))}
+                          if test else None),
+            "usage": api_usage.status(
+                provider, owner=username if st.get("effective_source") == "personal" else ""),
+            "central_usage": api_usage.status(provider),
+            "personal_usage": (api_usage.status(provider, owner=username)
+                               if username else None),
+            "personal_users": ([
+                {**u, "usage": api_usage.status(provider, owner=u["username"]),
+                 "last_test": (key_test_for(provider, u["username"]) or None)}
+                for u in modules.personal_key_users(provider)]
+                if include_personal_users else []),
+        })
+    order = {"free": 0, "bonus": 1, "paid": 2}
+    providers.sort(key=lambda x: (order[x["category"]],
+                                  list(modules.PROVIDERS).index(x["id"])))
+    summary = {}
+    for category in ("free", "bonus", "paid"):
+        rows = [x for x in providers if x["category"] == category]
+        summary[category] = {
+            "configured": sum(x["configured"] for x in rows),
+            "tested": sum(x["state"] == "tested" for x in rows),
+            "untested": sum(x["state"] == "untested" for x in rows),
+            "missing": sum(x["state"] == "missing" for x in rows),
+            "total": len(rows),
+        }
+    summary["all"] = {
+        key: sum(summary[c][key] for c in ("free", "bonus", "paid"))
+        for key in ("configured", "tested", "untested", "missing", "total")
+    }
+    return {"providers": providers, "summary": summary}
 
 
 def _key_item(provider, weight, gain_el, gain_en, bonus=False):
@@ -109,6 +192,7 @@ def _key_item(provider, weight, gain_el, gain_en, bonus=False):
         "pricing_url": meta.get("pricing_url", ""),
         "plan_checked": modules.PLAN_CHECKED,
         "paid": tier == "paid",
+        "usage": api_usage.status(provider),
     })
     return item
 
@@ -158,7 +242,7 @@ def compute(user: dict | None = None) -> dict:
         f"{keyed_on}/{len(keyed_mods)} enabled.",
         action="enable_modules"))
     bonus_items = [_key_item(p, w, gel, gen, bonus=True)
-                   for p, w, gel, gen in PAID_PROVIDERS]
+                   for p, w, gel, gen in BONUS_PROVIDERS]
 
     # --- modules (15): non-key modules enabled proportion
     plain = [m for m in modules.MODULES if not m.get("requires_key")]
@@ -378,15 +462,21 @@ def compute(user: dict | None = None) -> dict:
         "score": max(0, min(100, score)),
         "max_without_paid": 100,
         "bonus_earned": bonus_earned,
-        "bonus_max": sum(w for _, w, *_ in PAID_PROVIDERS),
+        "bonus_max": sum(w for _, w, *_ in BONUS_PROVIDERS),
         "bonus_items": bonus_items,
         "categories": categories,
         "next_steps": next_steps[:5],
-        "note_el": "Το 100% επιτυγχάνεται χωρίς καμία πληρωμή: τα "
-                   "επί πληρωμή κλειδιά (HIBP, SecurityTrails) είναι "
-                   "μόνο bonus και δεν μετρούν στο βασικό σκορ.",
-        "note_en": "100% is reachable without paying anything: paid "
-                   "keys (HIBP, SecurityTrails) are bonus only and do "
+        "note_el": "Το 100% επιτυγχάνεται χωρίς καμία πληρωμή και χωρίς "
+                   "εγγραφή για bonus: επί πληρωμή κλειδιά (HIBP, "
+                   "SecurityTrails) και δωρεάν phone validation "
+                   "(AbstractAPI, IPQualityScore) και crypto bonus "
+                   "(Zerion, Alchemy, Etherscan) είναι μόνο bonus και "
+                   "δεν μετρούν στο βασικό σκορ.",
+        "note_en": "100% is reachable without paying anything and "
+                   "without registering for bonus keys: paid keys (HIBP, "
+                   "SecurityTrails) and free phone validation "
+                   "(AbstractAPI, IPQualityScore) and crypto bonus "
+                   "(Zerion, Alchemy, Etherscan) are bonus only and do "
                    "not count toward the core score.",
     }
 
@@ -403,6 +493,7 @@ def summary(user: dict | None = None) -> dict:
                                "name_el", "name_en")}
             for c in full["categories"]],
         "note_el": full["note_el"], "note_en": full["note_en"],
+        "api_usage": api_usage.all_status(),
     }
 
 
@@ -455,6 +546,10 @@ def wizard_steps(user: dict | None = None) -> dict:
             if not i["done"] and i not in ordered]
     rest.sort(key=lambda i: -(i["weight"] - i["earned"]))
     ordered += rest
+    # Optional FREE bonus keys last in the wizard (skippable, outside
+    # score). Paid providers are never prompted (v2.16.1 principle).
+    ordered += [i for i in full["bonus_items"]
+                if not i["done"] and not i.get("paid")]
     for item in ordered:
         step = dict(item)
         step["step_id"] = item["id"]
@@ -478,6 +573,7 @@ def wizard_steps(user: dict | None = None) -> dict:
             "active_count": len(active),
             "skipped": state["skipped"], "later": state["later"],
             "bonus_items": full["bonus_items"],
+            "api_key_overview": key_status_overview(),
             "note_el": full["note_el"], "note_en": full["note_en"]}
 
 

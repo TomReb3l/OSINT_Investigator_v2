@@ -1,10 +1,9 @@
 """Sprint 13 v2.13.0: case templates, collaboration, STIX/CSV exchange.
 
-Access model (documented honestly): a case with NO members keeps the
-legacy behaviour — every signed-in user can read it, writers can edit.
-Once members are added the case becomes restricted: only admin, the
-creator, the assignee and listed members can access it, with per-case
-viewer/editor roles. The global viewer role always caps at read-only.
+Access model (v2.21.0 strict privacy): only admin, the creator, the
+assignee and explicitly shared members can access a case — legacy
+open access is gone. DEMO cases: admin or explicit share only. The
+global viewer role always caps at read-only. See app/privacy.py.
 """
 from __future__ import annotations
 
@@ -22,7 +21,7 @@ import json
 import re
 import uuid
 
-from . import db, entities
+from . import db, entities, privacy
 
 # ---------------------------------------------------------------- templates
 # (id, icon, name_el, name_en, desc_el, desc_en, warnings_el, warnings_en,
@@ -358,66 +357,44 @@ def case_members(case_id: int):
 
 
 def case_level(user: dict, case: dict):
-    """'editor' | 'viewer' | None for this user on this case."""
-    if user.get("open_mode") or user.get("role") == "admin":
-        return "editor"
-    username = user.get("username")
-    members = case_members(case["id"])
-    if not members:
-        level = "editor"  # legacy open case
-    elif username in (case.get("created_by"), case.get("assignee") or ""):
-        level = "editor"
-    else:
-        level = next((m["role"] for m in members
-                      if m["username"] == username), None)
-    if level and user.get("role") == "viewer":
-        level = "viewer"
-    return level
+    """'editor' | 'viewer' | None — strict privacy (app/privacy.py)."""
+    return privacy.case_level(user, case)
 
 
 def accessible_case_ids(user: dict):
-    """None = all cases (admin/open); else set of accessible case ids."""
-    if user.get("open_mode") or user.get("role") == "admin":
-        return None
-    with db.connect() as conn:
-        cases = conn.execute(
-            "SELECT id, created_by, assignee FROM cases").fetchall()
-        member_cases = {r[0] for r in conn.execute(
-            "SELECT DISTINCT case_id FROM case_members").fetchall()}
-        mine = {r[0] for r in conn.execute(
-            "SELECT case_id FROM case_members WHERE username=?",
-            (user.get("username"),)).fetchall()}
-    out = set()
-    for c in cases:
-        if c["id"] not in member_cases or c["id"] in mine or \
-                user.get("username") in (c["created_by"],
-                                         c["assignee"] or ""):
-            out.add(c["id"])
-    return out
+    """None = all cases (admin/open); else accessible case ids."""
+    return privacy.accessible_case_ids(user)
 
 
 def notify(username, kind, title_el, title_en, summary_el, summary_en,
-           case_id=None, dedupe_key=""):
+           case_id=None, dedupe_key="", investigation_id=None):
     if not username:
         return
     with db.connect() as conn:
+        if conn.execute(
+                "SELECT 1 FROM users WHERE username=? "
+                "AND COALESCE(is_demo,0)=1", (username,)).fetchone():
+            return  # demo ephemeral: no stored notifications
         if dedupe_key and conn.execute(
                 "SELECT 1 FROM notifications WHERE username=? "
                 "AND dedupe_key=? AND is_read=0",
                 (username, dedupe_key)).fetchone():
             return
         conn.execute(
-            "INSERT INTO notifications (username, case_id, kind, title_el, "
-            "title_en, summary_el, summary_en, dedupe_key, created_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?)",
-            (username, case_id, kind, title_el, title_en, summary_el,
-             summary_en, dedupe_key, db.utcnow()))
+            "INSERT INTO notifications (username, case_id, "
+            "investigation_id, kind, title_el, title_en, summary_el, "
+            "summary_en, dedupe_key, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (username, case_id, investigation_id, kind, title_el,
+             title_en, summary_el, summary_en, dedupe_key,
+             db.utcnow()))
 
 
 def user_exists(username: str) -> bool:
     with db.connect() as conn:
         return conn.execute(
-            "SELECT 1 FROM users WHERE username=? AND active=1",
+            "SELECT 1 FROM users WHERE username=? AND active=1 "
+            "AND COALESCE(is_demo,0)=0",
             (username,)).fetchone() is not None
 
 
@@ -440,8 +417,8 @@ def assign_case(case_id: int, assignee: str, actor: str):
     if assignee and assignee != actor:
         notify(assignee, "case_assigned",
                "Σου ανατέθηκε υπόθεση", "A case was assigned to you",
-               f"«{row['title']}» από {actor}",
-               f"“{row['title']}” by {actor}",
+               f"Από {actor}. Άνοιξε την εφαρμογή για λεπτομέρειες.",
+               f"By {actor}. Open the app for details.",
                case_id=case_id,
                dedupe_key=f"assign:{case_id}:{assignee}:{db.utcnow()[:16]}")
     return {"case_id": case_id, "assignee": assignee, "previous": old}
@@ -471,14 +448,22 @@ def add_comment(case_id: int, body: str, actor: str):
                            (cid,)).fetchone()
     db.audit(actor, "case_comment", case_id=case_id, details=body[:200])
     mentioned = []
+    with db.connect() as conn:
+        case_row = conn.execute("SELECT * FROM cases WHERE id=?",
+                                (case_id,)).fetchone()
+        users = {r["username"]: dict(r) for r in conn.execute(
+            "SELECT username, role FROM users WHERE active=1").fetchall()}
     for name in dict.fromkeys(MENTION_RE.findall(body)):
-        if name != actor and user_exists(name):
+        # Only users who can already access the case are notified;
+        # a mention never grants access or leaks content.
+        if name != actor and name in users and case_row is not None \
+                and privacy.case_level(users[name], dict(case_row)):
             mentioned.append(name)
             notify(name, "case_mention",
                    "Αναφέρθηκες σε σχόλιο υπόθεσης",
                    "You were mentioned in a case comment",
-                   f"«{case['title']}» από {actor}: {body[:120]}",
-                   f"“{case['title']}” by {actor}: {body[:120]}",
+                   f"Από {actor}. Άνοιξε την εφαρμογή για λεπτομέρειες.",
+                   f"By {actor}. Open the app for details.",
                    case_id=case_id,
                    dedupe_key=f"mention:{cid}:{name}")
     return {**dict(row), "mentioned": mentioned}
@@ -594,12 +579,13 @@ def export_stix(case: dict, actor: str, redacted: bool = False):
         "created": now, "modified": now,
         "name": "OSINT Investigator", "identity_class": "organization",
         "description": f"Exported by {actor}" + (" (REDACTED)" if redacted else ""),
+        "x_osint_redacted": bool(redacted),
     }]
     refs, by_ref = [], {}
     for ent in ents:
         value = mask_identifiers(ent["value"]) if redacted else ent["value"]
         pattern = _pattern({**ent, "value": value})
-        key = f"case:{case['id']}:{ent['type']}:"
+        key = f"case:{case['id']}:{ent['type']}:{'redacted:' if redacted else ''}"
         key += entities.normalize_target(ent["type"], ent["value"]) \
             if ent["type"] in ENTITY_TYPES else ent["value"].casefold()
         if pattern:
@@ -677,6 +663,10 @@ def export_stix(case: dict, actor: str, redacted: bool = False):
         "published": now, "report_types": ["threat-report"],
         "object_refs": refs or [identity_id],
         "labels": ["osint-investigator"] + (["redacted"] if redacted else []),
+        "x_osint_redacted": bool(redacted),
+        "x_osint_masked_fields": sum(
+            1 for ent in ents
+            if redacted and mask_identifiers(ent["value"]) != ent["value"]),
     })
     return {"type": "bundle",
             "id": _stix_id("bundle", f"case:{case['id']}:{now}"),
@@ -801,13 +791,15 @@ def export_csv(case: dict, redacted: bool = False) -> str:
     ents, _links = case_entities(case["id"])
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["type", "value", "relation", "confidence", "note"])
+    writer.writerow(["type", "value", "relation", "confidence", "note",
+                     "redacted"])
     for e in ents:
         value = mask_identifiers(e["value"]) if redacted else e["value"]
         note = mask_identifiers(e["note"]) if redacted else e["note"]
         writer.writerow([_csv_safe(e["type"]), _csv_safe(value),
                          _csv_safe(e["relation"]),
-                         _csv_safe(e["confidence"]), _csv_safe(note)])
+                         _csv_safe(e["confidence"]), _csv_safe(note),
+                         "yes" if redacted else "no"])
     return buf.getvalue()
 
 

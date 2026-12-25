@@ -252,7 +252,13 @@ class GuidanceRules(Base):
         c = self.login()
         case_id = self.make_case(c)
         viewer = self.login("view15", "view-password-123")
-        data = self.guidance(viewer, case_id)  # read allowed
+        # strict privacy: no read before explicit share
+        self.assertEqual(
+            viewer.get(f"/api/cases/{case_id}/guidance").status_code, 403)
+        r = c.post(f"/api/cases/{case_id}/members",
+                   json={"username": "view15", "role": "viewer"})
+        self.assertEqual(r.status_code, 200, r.text)
+        data = self.guidance(viewer, case_id)  # shared read allowed
         self.assertEqual(data["case_id"], case_id)
         r = viewer.post(f"/api/cases/{case_id}/guidance/dismiss",
                         json={"key": "x:y", "state": "dismissed"})
@@ -297,7 +303,7 @@ class GuidanceRules(Base):
     def test_guide_section_parity_and_version(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "2.16.1")
+        self.assertEqual(el["version"], "2.31.7")
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
         for a, b in zip(el["sections"], en["sections"]):
@@ -305,7 +311,7 @@ class GuidanceRules(Base):
                              [x["type"] for x in b["blocks"]], a["id"])
         self.assertIn("guidance", [s["id"] for s in el["sections"]])
         c = self.login()
-        self.assertEqual(c.get("/api/health").json()["version"], "2.16.1")
+        self.assertEqual(c.get("/api/health").json()["version"], "2.31.7")
 
     def test_guide_first_steps_start_with_2fa_and_welcome(self):
         for lang, needle in (("el", "ΕΝΕΡΓΟΠΟΙΗΣΗ 2FA"),

@@ -66,10 +66,12 @@ class PlanLabelTests(Base):
             if step.get("provider"):
                 self.assertFalse(step["paid"])
                 self.assertTrue(step["tier_label_el"])
-                self.assertEqual(step["plan_checked"], "2026-12-20")
+                self.assertIn(step["plan_checked"],
+                              ("2026-12-20", "2026-12-22", "2026-12-23", "2026-12-24"))
         bonus = {i["provider"] for i in wiz["bonus_items"]}
-        self.assertEqual(bonus, {"hibp", "securitytrails"})
-        self.assertTrue(all(i["paid"] for i in wiz["bonus_items"]))
+        self.assertEqual(bonus, {"hibp", "securitytrails",
+                                 "abstractapi", "ipqualityscore",
+                                 "zerion", "alchemy", "etherscan"})
         nxt = {i.get("provider") for i in capability.compute()["next_steps"]}
         self.assertNotIn("hibp", nxt)
         self.assertNotIn("securitytrails", nxt)
@@ -79,7 +81,7 @@ class PlanLabelTests(Base):
         self.assertEqual([p for p, *_ in capability.FREE_PROVIDERS],
                          ["virustotal", "abuseipdb", "urlscan", "shodan",
                           "otx", "pulsedive"])
-        self.assertEqual(len(modules.MODULES), 38)
+        self.assertEqual(len(modules.MODULES), 44)
 
     def test_paid_sources_silent_without_key(self):
         async def boom():
@@ -103,8 +105,16 @@ class OtxPulsediveTests(Base):
                 {"name": "P1", "adversary": "APT-X", "tags": ["apt"]}]},
              "asn": "AS123", "country_name": "Greece"})
         blob = str(items)
-        self.assertIn("P1", blob)
-        self.assertIn("APT-X", blob)
+        # v2.31.7: pulse with no visible target link is not named
+        self.assertNotIn("P1", blob)
+        self.assertNotIn("APT-X", blob)
+        self.assertIn("χωρίς ορατή σύνδεση", blob)
+        rel = keyed_sources.parse_otx_general(
+            {"pulse_info": {"count": 1, "pulses": [
+                {"name": "example.com P1", "adversary": "APT-X",
+                 "tags": ["apt"]}] }}, target="example.com")
+        self.assertIn("example.com P1", str(rel))
+        self.assertIn("APT-X", str(rel))
         pdns = keyed_sources.parse_otx_passive_dns(
             {"passive_dns": [{"hostname": "a.example.com",
                               "address": "1.2.3.4", "last": "2026-01-01"}]})
@@ -189,24 +199,24 @@ class DocsTests(Base):
                                  ("en", "PAID optional",
                                   "Free plan with limits")):
             g = guide.guide_view(lang)
-            self.assertEqual(g["version"], "2.16.1")
+            self.assertEqual(g["version"], "2.31.7")
             blob = str(g)
             self.assertIn(paid, blob)
             self.assertIn(free, blob)
             self.assertIn("AlienVault OTX", blob)
             self.assertIn("Pulsedive", blob)
             self.assertIn("2026-12-20", blob)
-            self.assertIn("v2.16.1", blob)
+            self.assertIn("v2.17.0", blob)
 
     def test_readme_and_workflow(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.16.1", readme)
+        self.assertIn("Version 2.31.7", readme)
         self.assertIn("Paid optional", readme)
         self.assertIn("AlienVault OTX", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.16.1-windows.zip", wf)
-        self.assertIn('"version":"2.16.1"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.7-windows.zip", wf)
+        self.assertIn('"version":"2.31.7"', wf)
 
 
 if __name__ == "__main__":

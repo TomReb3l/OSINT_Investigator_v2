@@ -93,11 +93,25 @@ def generate_temp_password() -> str:
     return "Osint-" + secrets.token_urlsafe(12)
 
 
+def is_demo_user(user: dict | None) -> bool:
+    return bool(user) and bool(user.get("is_demo")) and not user.get("open_mode")
+
+
 def create_user(username: str, password: str, role: str,
                 force_password_change: bool = False,
-                expires_at: str = "") -> dict:
+                expires_at: str = "", is_demo: bool = False) -> dict:
+    # "demo" is accepted as an admin-facing alias: an investigator whose
+    # research is ephemeral (is_demo flag), never a stored-history role.
+    if role == "demo":
+        role, is_demo = "investigator", True
     if role not in ROLES:
         raise ValueError("Μη έγκυρος ρόλος.")
+    if is_demo and role == "admin":
+        raise ValueError("Ο διαχειριστής δεν μπορεί να είναι test/demo λογαριασμός.")
+    if is_demo:
+        # Shared test/demo accounts must never be trapped by a forced
+        # self-service password change: only an admin reset changes it.
+        force_password_change = False
     if len(username.strip()) < 3:
         raise ValueError("Το όνομα χρήστη θέλει ≥3 χαρακτήρες.")
     import re as _re
@@ -111,13 +125,15 @@ def create_user(username: str, password: str, role: str,
     with db.connect() as conn:
         cur = conn.execute(
             "INSERT INTO users (username, pass_hash, salt, role, created_at, "
-            "force_password_change, expires_at, password_changed_at) "
-            "VALUES (?,?,?,?,?,?,?,?)",
+            "force_password_change, expires_at, password_changed_at, is_demo) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
             (username.strip(), pass_hash, salt, role, now,
-             1 if force_password_change else 0, expires_at or "", now),
+             1 if force_password_change else 0, expires_at or "", now,
+             1 if is_demo else 0),
         )
         user_id = cur.lastrowid
     return {"id": user_id, "username": username.strip(), "role": role,
+            "is_demo": bool(is_demo), "ephemeral": bool(is_demo),
             "force_password_change": bool(force_password_change),
             "expires_at": expires_at or ""}
 
@@ -127,6 +143,11 @@ def set_password(user_id: int, password: str,
     validate_password(password)
     pass_hash, salt = hash_password(password)
     with db.connect() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(is_demo,0) AS is_demo FROM users WHERE id=?",
+            (user_id,)).fetchone()
+        if row is not None and row["is_demo"]:
+            force_password_change = False
         conn.execute(
             "UPDATE users SET pass_hash=?, salt=?, force_password_change=?, "
             "password_changed_at=?, failed_logins=0, locked_until='' WHERE id=?",
@@ -198,9 +219,19 @@ def authenticate(username: str, password: str) -> dict | None:
         except Exception:
             pass
         return None
+    demo = bool(row["is_demo"]) if "is_demo" in keys else False
     force = bool(row["force_password_change"]) \
         if "force_password_change" in keys else False
-    expiry_days = password_policy()["expiry_days"]
+    if demo:
+        # Legacy demo rows may carry a forced-change flag from before
+        # v2.31.3; clear it so a shared account is never trapped.
+        force = False
+        if row["force_password_change"]:
+            with db.connect() as conn:
+                conn.execute(
+                    "UPDATE users SET force_password_change=0 WHERE id=?",
+                    (row["id"],))
+    expiry_days = 0 if demo else password_policy()["expiry_days"]
     changed = (row["password_changed_at"] or row["created_at"]) \
         if "password_changed_at" in keys else row["created_at"]
     if expiry_days and changed:
@@ -220,6 +251,8 @@ def authenticate(username: str, password: str) -> dict | None:
             "UPDATE users SET last_login_at=?, failed_logins=0, "
             "locked_until='' WHERE id=?", (db.utcnow(), row["id"]))
     return {"id": row["id"], "username": row["username"], "role": row["role"],
+            "is_demo": demo,
+            "ephemeral": demo,
             "force_password_change": force,
             "expires_at": row["expires_at"] if "expires_at" in keys else ""}
 
@@ -290,6 +323,7 @@ def user_for_token(token: str | None) -> dict | None:
             extra += ", COALESCE(s.scope,'full') AS scope"
         row = conn.execute(
             f"""SELECT u.id, u.username, u.role,
+                      COALESCE(u.is_demo,0) AS is_demo,
                       COALESCE(u.force_password_change,0)
                           AS force_password_change,
                       COALESCE(u.expires_at,'') AS expires_at{extra}
@@ -301,6 +335,10 @@ def user_for_token(token: str | None) -> dict | None:
         return None
     out = dict(row)
     out["force_password_change"] = bool(out["force_password_change"])
+    out["is_demo"] = bool(out.get("is_demo"))
+    out["ephemeral"] = out["is_demo"]
+    if out["is_demo"]:
+        out["force_password_change"] = False
     out.setdefault("scope", "full")
     last_seen = out.pop("last_seen_at", "") or ""
     if last_seen:

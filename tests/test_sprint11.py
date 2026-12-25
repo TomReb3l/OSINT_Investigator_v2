@@ -167,7 +167,9 @@ class TagsSavedPaletteTest(Base):
 
 class DemoTest(Base):
     def test_demo_case_lifecycle_and_retention_exempt(self):
-        c = self.inv()
+        # v2.21.0: DEMO is admin-only unless explicitly shared.
+        self.assertEqual(self.inv().post("/api/cases/demo").status_code, 403)
+        c = self.admin()
         demo = c.post("/api/cases/demo").json()
         self.assertTrue(demo["is_demo"])
         self.assertIn("DEMO", demo["title"])
@@ -220,7 +222,7 @@ class FrontendGuideTest(Base):
             self.assertEqual([x["type"] for x in a["blocks"]],
                              [x["type"] for x in b["blocks"]], a["id"])
         health = self.admin().get("/api/health").json()
-        self.assertEqual(health["version"], "2.16.1")
+        self.assertEqual(health["version"], "2.31.7")
 
 
 if __name__ == "__main__":

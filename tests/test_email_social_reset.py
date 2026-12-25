@@ -52,7 +52,10 @@ class GravatarSocialTests(unittest.TestCase):
         li_item = next(i for i in items if "LinkedIn" in i["label"])
         self.assertEqual(li_item["status"], "possible")
         self.assertIn({"type": "username", "value": "beaulebens"}, entities)
-        self.assertIn({"type": "domain", "value": "beau.blog"}, entities)
+        # v2.31.7: profile-link domain kept for display, never a pivot
+        blog = next(e for e in entities if e.get("value") == "beau.blog")
+        self.assertEqual(blog["type"], "domain")
+        self.assertIs(blog["pivot"], False)
         # The profile email list is not echoed as a finding.
         self.assertFalse(any("beau@automattic.com" in str(i.get("value"))
                              for i in items))

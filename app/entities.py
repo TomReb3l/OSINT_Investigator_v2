@@ -16,7 +16,7 @@ import phonenumbers
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 URL_RE = re.compile(r"https?://[^\s<>\"'\)\]}]+", re.IGNORECASE)
-IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 ETH_RE = re.compile(r"\b0x[0-9a-fA-F]{40}\b")
 BTC_RE = re.compile(
     r"\b(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}"
@@ -336,6 +336,17 @@ def extract_entities(text: str, exclude: set[tuple[str, str]] | None = None,
     except Exception:
         pass
 
+    # .onion v3 addresses: checksum-validated, offline pivot only
+    # (investigating one never connects to it — v2.18.0).
+    try:
+        from . import darkweb as _dw
+        for candidate in re.findall(
+                r"\b[a-z2-7]{56}\.onion\b", text.lower()):
+            if _dw.validate_onion_v3(candidate)["valid"]:
+                add("onion", candidate)
+    except Exception:
+        pass
+
     # Phone numbers: libphonenumber matcher with Greek default region also
     # catches +CC international formats. Keep only valid numbers to limit
     # false positives from dates/IDs.
@@ -357,7 +368,7 @@ def extract_entities(text: str, exclude: set[tuple[str, str]] | None = None,
     # Prefer actionable types first when capping.
     order = {"email": 0, "phone": 1, "taxid": 2, "company": 3, "person": 3, "username": 4,
              "domain": 5, "ip": 6, "url": 7, "wallet": 8, "iban": 9, "hash": 10,
-             "plate": 2, "vin": 3}
+             "plate": 2, "vin": 3, "onion": 6}
     items = sorted(found.values(), key=lambda e: order.get(e["type"], 9))
     return items[:limit]
 
@@ -366,12 +377,19 @@ def investigation_text(result: dict) -> str:
     """Flatten an investigation result into extractable text."""
     parts = [result.get("summary", "")]
     for entity in result.get("entities", []) or []:
+        if entity.get("pivot") is False:
+            continue
         parts.append(f"{entity.get('type')}: {entity.get('value')}")
     for section in result.get("sections", []) or []:
+        title = str(section.get("title", ""))
+        # v2.31.0: manual/dork/dark-web/scan links and third-party pulse
+        # or scan-history names are not documented pivots. Only reported
+        # entities + finding item text feed extraction; raw URLs hidden.
+        if section.get("kind") == "darkweb" or re.search(r"dork|προφίλ σάρωσης|scan profile|χειροκίνητ|manual|αναζητήσεις|search links|σύνδεσμοι επαλήθευσης|verification links|social|προφίλ|profile|δημόσια στοιχεία|otx|pulsedive|urlscan|φήμη|reputation|passive dns", title, re.I):
+            continue
         for item in section.get("items", []) or []:
-            parts.append(f"{item.get('label', '')}: {item.get('value', '')}")
-            if item.get("url"):
-                parts.append(item["url"])
-        for link in section.get("links", []) or []:
-            parts.append(link.get("url", ""))
+            label = str(item.get("label", ""))
+            if re.search(r"otx|pulsedive|urlscan|pulse|ιστορικό|history|τελευταία σάρωση|latest scan", label + " " + title, re.I):
+                continue
+            parts.append(f"{label}: {item.get('value', '')}")
     return "\n".join(p for p in parts if p)

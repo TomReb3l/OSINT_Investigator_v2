@@ -16,7 +16,9 @@ from . import entities
 
 EXACT_TYPES = {"email", "phone", "domain", "ip", "wallet", "iban", "taxid",
                "plate", "vin", "hash", "url"}
-PROBABLE_TYPES = {"username", "person", "company"}
+# .onion: same address across cases is only a possible mention link,
+# never identity/ownership (v2.18.0).
+PROBABLE_TYPES = {"username", "person", "company", "onion"}
 ENTITY_TYPES = EXACT_TYPES | PROBABLE_TYPES | {"image", "file"}
 _SERVICE_HOSTS = ("sig" + "nal.me", "vib" + "er.com")
 

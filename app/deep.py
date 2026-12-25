@@ -19,7 +19,7 @@ from urllib.parse import quote
 import httpx
 
 from . import modules
-from .paths import VERSION, http_client_kwargs
+from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
@@ -281,7 +281,8 @@ async def domain_age_items(domain: str, caveats: list[str]) -> list[dict]:
                                      **http_client_kwargs()) as client:
             from . import capture
             r = await capture.safe_get(
-                client, f"https://rdap.org/domain/{quote(domain)}")
+                client, f"https://rdap.org/domain/{quote(domain)}",
+                proxy_resolves=bool(proxy_from_env()))
             r.raise_for_status()
             data = r.json()
         events = {e.get("eventAction"): e.get("eventDate", "")
@@ -343,19 +344,39 @@ async def username_metadata_items(username: str,
                               "url": f"https://keybase.io/{u}"})
         except Exception:
             caveats.append(_failed("Keybase API"))
-        # Hacker News (Firebase API).
+        # Hacker News (official Firebase API). Profile HTML returns
+        # HTTP 200 "No such user." for missing users, so never use it
+        # as proof: JSON null = not found, exact case-sensitive id =
+        # found, anything else = unknown.
         try:
             r = await client.get(
                 f"https://hacker-news.firebaseio.com/v0/user/{u}.json")
-            data = r.json() if r.status_code == 200 else None
-            if data:
-                created = datetime.fromtimestamp(
-                    data.get("created", 0), tz=timezone.utc).strftime("%Y-%m-%d") \
-                    if data.get("created") else ""
+            if r.status_code != 200:
                 items.append({"label": "Hacker News — δημόσια στοιχεία",
-                              "value": f"karma {data.get('karma', '—')}"
-                                       + (f" · από {created}" if created else ""),
-                              "url": f"https://news.ycombinator.com/user?id={u}"})
+                              "value": f"Άγνωστο — Hacker News API HTTP {r.status_code}",
+                              "status": "unknown"})
+            else:
+                try:
+                    data = r.json()
+                except Exception:
+                    data = object()
+                if data is None:
+                    items.append({"label": "Hacker News — δημόσια στοιχεία",
+                                  "value": "Δεν βρέθηκε δημόσιος χρήστης",
+                                  "status": "not-found"})
+                elif isinstance(data, dict) and data.get("id") == username:
+                    created = datetime.fromtimestamp(
+                        data.get("created", 0), tz=timezone.utc).strftime("%Y-%m-%d") \
+                        if data.get("created") else ""
+                    items.append({"label": "Hacker News — δημόσια στοιχεία",
+                                  "value": f"karma {data.get('karma', '—')}"
+                                           + (f" · από {created}" if created else ""),
+                                  "url": f"https://news.ycombinator.com/user?id={u}",
+                                  "status": "found"})
+                else:
+                    items.append({"label": "Hacker News — δημόσια στοιχεία",
+                                  "value": "Άγνωστο — μη αναμενόμενη απάντηση API",
+                                  "status": "unknown"})
         except Exception:
             caveats.append(_failed("Hacker News API"))
         # Reddit about.json (often blocked; honest unknown only if 403/429).

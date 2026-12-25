@@ -35,10 +35,10 @@ class PlateError(ValueError):
 # Greek plates use only letters common to Greek/Latin alphabets.
 GR_LETTERS = "ABEHIKMNOPTXYZ"
 _GREEK_TO_LATIN = str.maketrans({
-    "Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I", "Κ": "K",
-    "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P", "Τ": "T", "Υ": "Y", "Χ": "X",
-    "α": "A", "β": "B", "ε": "E", "ζ": "Z", "η": "H", "ι": "I", "κ": "K",
-    "μ": "M", "ν": "N", "ο": "O", "ρ": "P", "τ": "T", "υ": "Y", "χ": "X",
+    "Α": "A", "Β": "B", "Γ": "G", "Δ": "D", "Ε": "E", "Ζ": "Z", "Η": "H", "Θ": "Q", "Ι": "I", "Κ": "K", "Λ": "L",
+    "Μ": "M", "Ν": "N", "Ξ": "J", "Ο": "O", "Π": "P", "Ρ": "P", "Σ": "S", "Τ": "T", "Υ": "Y", "Φ": "F", "Χ": "X", "Ψ": "C", "Ω": "W",
+    "α": "A", "β": "B", "γ": "G", "δ": "D", "ε": "E", "ζ": "Z", "η": "H", "θ": "Q", "ι": "I", "κ": "K", "λ": "L",
+    "μ": "M", "ν": "N", "ξ": "J", "ο": "O", "π": "P", "ρ": "P", "σ": "S", "ς": "S", "τ": "T", "υ": "Y", "φ": "F", "χ": "X", "ψ": "C", "ω": "W",
 })
 
 # First-two-letter issuing region (indicative; series evolve over time and
@@ -153,7 +153,7 @@ NO_PUBLIC_SOURCE = {
 
 # Conservative format patterns per country (format only, never existence).
 FORMATS = {
-    "GR": (re.compile(r"^[ABEHIKMNOPTXYZ]{3}\d{4}$"),
+    "GR": (re.compile(r"^[A-Z]{3}\d{4}$"),
            "3 γράμματα + 4 ψηφία (XXX-0000)"),
     "NL": (re.compile(r"^(\d{2}[A-Z]{3}\d|[A-Z]{2}\d{3}[A-Z]|\d[A-Z]{3}\d{2}|"
                       r"[A-Z]{3}\d{2}[A-Z]|\d{2}[A-Z]{2}\d{2}|[A-Z]{2}\d{2}[A-Z]{2}|"
@@ -211,7 +211,7 @@ def normalize_plate(target: str, country: str | None = None) -> dict:
 
 def detect_country(compact: str) -> str | None:
     """Unambiguous auto-detection only; otherwise the caller picks GR/UI."""
-    if re.fullmatch(r"[ABEHIKMNOPTXYZ]{3}\d{4}", compact):
+    if re.fullmatch(r"[A-Z]{3}\d{4}", compact):
         return "GR"
     if re.fullmatch(r"[A-Z]{2}\d{2}[A-Z]{3}", compact):
         return "GB"

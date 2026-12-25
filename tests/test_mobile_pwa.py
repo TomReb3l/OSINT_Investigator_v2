@@ -48,12 +48,14 @@ class MobilePwaTests(unittest.TestCase):
 
     def test_bottom_nav_sections(self):
         self.assertIn('class="bottomnav"', self.index)
+        for view in ("home", "cases", "recent", "activity", "tools"):
+            self.assertIn(f'data-view-btn="{view}"', self.index)
         for section in ("section-new", "section-cases", "section-recent",
-                        "section-search", "section-export"):
-            self.assertIn(f'data-nav="{section}"', self.index)
+                        "section-search", "section-export",
+                        "section-dashboard", "section-capture"):
             self.assertIn(f'id="{section}"', self.index)
         self.assertIn("safe-area-inset-bottom", self.css)
-        self.assertIn("IntersectionObserver", self.js)
+        self.assertIn("function showView(", self.js)
 
     def test_mobile_css_guards(self):
         for bp in ("max-width: 900px", "max-width: 640px", "max-width: 420px"):

@@ -24,11 +24,11 @@ from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
 from pydantic import BaseModel, Field
 
-from . import (admin_users, auth, backup as backup_mod, capability,
+from . import (admin_users, api_usage, auth, backup as backup_mod, capability,
                capture, collab,
                connectivity, correlation, db, entities, geo_timeline, guide,
                guidance, i18n, keyed_sources, lookups, modules,
-               monitoring, reports,
+               monitoring, privacy, reports,
                retention, security, workspace)
 from .paths import VERSION, resource_base
 
@@ -126,6 +126,9 @@ async def security_headers(request: Request, call_next):
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    elif request.url.path == "/" or request.url.path.startswith("/static/"):
+        # Never mix new HTML with stale CSS/JS layout from browser cache.
+        response.headers["Cache-Control"] = "no-cache"
     if _is_https(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Content-Security-Policy"] = (
@@ -162,7 +165,8 @@ async def startup() -> None:
 # ------------------------------------------------------------------- helpers
 def current_user(request: Request) -> dict | None:
     if not auth.auth_enabled():
-        return {"id": 0, "username": "τοπικός χρήστης", "role": "admin", "open_mode": True}
+        return {"id": 0, "username": "τοπικός χρήστης", "role": "admin",
+                "open_mode": True, "is_demo": False, "ephemeral": False}
     return auth.user_for_token(request.cookies.get("session"))
 
 
@@ -177,7 +181,7 @@ def require_user(request: Request) -> dict:
     user = current_user(request)
     if user is None:
         raise HTTPException(401, "Απαιτείται σύνδεση.")
-    if user.get("force_password_change") and \
+    if user.get("force_password_change") and not is_demo_user(user) and \
             request.url.path not in _FORCE_CHANGE_ALLOWED:
         raise HTTPException(
             403, "Απαιτείται αλλαγή προσωρινού κωδικού πριν συνεχίσεις.")
@@ -188,8 +192,38 @@ def require_user(request: Request) -> dict:
     return user
 
 
+def require_not_demo(request: Request) -> dict:
+    """Shared demo/test account: account-changing and case-export
+    actions are locked even on direct API calls (v2.31.5)."""
+    user = require_user(request)
+    if is_demo_user(user):
+        raise HTTPException(
+            403, "Λογαριασμός DEMO: η ενέργεια είναι κλειδωμένη για "
+                 "κοινό test λογαριασμό. Επικοινώνησε με τον διαχειριστή.")
+    return user
+
+
+# v2.31.2 ephemeral test/demo accounts: research runs in-session only.
+_DEMO_EPHEMERAL_PATHS = {
+    "/api/investigate", "/api/quick", "/api/image", "/api/file",
+    "/api/bulk",
+    "/api/investigations/ephemeral/export",
+}
+
+
+def is_demo_user(user: dict | None) -> bool:
+    return auth.is_demo_user(user)
+
+
 def require_write(request: Request) -> dict:
     user = require_user(request)
+    if is_demo_user(user):
+        if request.url.path in _DEMO_EPHEMERAL_PATHS:
+            return user
+        raise HTTPException(
+            403, "Λογαριασμός DEMO (εφήμερος): η έρευνα δεν αποθηκεύεται "
+                 "και δεν δημιουργούνται υποθέσεις/σημειώσεις/κοινοποιήσεις. "
+                 "Μπορείς να εξάγεις μόνο το τρέχον αποτέλεσμα.")
     if user["role"] == "viewer":
         raise HTTPException(403, "Ο ρόλος «viewer» είναι μόνο για ανάγνωση.")
     return user
@@ -197,7 +231,7 @@ def require_write(request: Request) -> dict:
 
 def require_admin(request: Request) -> dict:
     user = require_user(request)
-    if user["role"] != "admin":
+    if is_demo_user(user) or user["role"] != "admin":
         raise HTTPException(403, "Απαιτείται ρόλος διαχειριστή.")
     return user
 
@@ -211,9 +245,8 @@ def get_case_or_404(case_id: int) -> dict:
 
 
 def get_case_for_user(user: dict, case_id: int, write: bool = False) -> dict:
-    """Case access check (Sprint 13): restricted cases (with members)
-    are visible only to admin/creator/assignee/members; per-case viewer
-    members cannot write. Cases without members keep legacy open access."""
+    """Strict privacy (v2.21.0): only admin/creator/assignee or
+    explicitly shared members; DEMO admin/share only."""
     case = get_case_or_404(case_id)
     level = collab.case_level(user, case)
     if level is None:
@@ -237,10 +270,8 @@ def enrich_case(case: dict, user: dict) -> dict:
 
 def filter_accessible(user: dict, rows: list[dict],
                       key: str = "case_id") -> list[dict]:
-    allowed = collab.accessible_case_ids(user)
-    if allowed is None:
-        return rows
-    return [r for r in rows if r.get(key) is None or r.get(key) in allowed]
+    """Strict row ACL: own/shared/accessible-case rows only."""
+    return privacy.filter_rows(user, rows)
 
 
 def case_investigations(case_id: int) -> list[dict]:
@@ -329,15 +360,22 @@ def _user_dict_for_actor(actor: str | None) -> dict | None:
         return {"id": 0, "username": actor, "role": "admin"}
     with db.connect() as conn:
         row = conn.execute(
-            "SELECT id, username, role FROM users WHERE username=?",
+            "SELECT id, username, role, COALESCE(is_demo,0) AS is_demo "
+            "FROM users WHERE username=?",
             (actor,)).fetchone()
-    return dict(row) if row else None
+    if not row:
+        return None
+    out = dict(row); out["is_demo"] = bool(out.get("is_demo"))
+    out["ephemeral"] = out["is_demo"]
+    return out
 
 
 def seen_before(type_: str, target: str, exclude_id: int | None = None,
                 actor: str | None = None) -> list[dict]:
     """Earlier investigations of the same normalized target, any case
     the actor may access (restricted cases never leak)."""
+    if is_demo_user(_user_dict_for_actor(actor)):
+        return []
     normalized = entities.normalize_target(type_, target)
     with db.connect() as conn:
         rows = conn.execute(
@@ -349,7 +387,7 @@ def seen_before(type_: str, target: str, exclude_id: int | None = None,
         ).fetchall()
     out = [dict(r) for r in rows if r["id"] != exclude_id]
     user = _user_dict_for_actor(actor)
-    return filter_accessible(user, out) if user else out
+    return filter_accessible(user, out) if user else []
 
 
 def create_pivots(candidates: list[dict], case_id, actor: str,
@@ -357,6 +395,8 @@ def create_pivots(candidates: list[dict], case_id, actor: str,
                   source_entity: str = "") -> list[dict]:
     """Store pivot suggestions, skipping anything already known in the case
     (pending, investigated or dismissed — dismissed stays dismissed)."""
+    if is_demo_user(_user_dict_for_actor(actor)):
+        return []
     created = []
     now = db.utcnow()
     with db.connect() as conn:
@@ -393,8 +433,40 @@ def create_pivots(candidates: list[dict], case_id, actor: str,
     return created
 
 
+def ephemeral_investigation(result: dict, user: dict,
+                            confidence: str = "ανεπιβεβαίωτο") -> dict:
+    """In-session-only investigation payload (demo/quick)."""
+    normalized = entities.normalize_target(result["type"], result["target"])
+    pivots, seen_keys = [], {(result["type"], normalized)}
+    for entity in result.get("entities", []) or []:
+        if entity.get("pivot") is False:
+            continue
+        key = (entity["type"],
+               entities.normalize_target(entity["type"], entity["value"]))
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        pivots.append({"type": entity["type"], "value": entity["value"],
+                       "ephemeral": True, "reason": entity.get("reason", ""),
+                       "source": entity.get("source", "")})
+    return {
+        "id": None, "ephemeral": True, "demo_ephemeral": is_demo_user(user),
+        "case_id": None, "target": result["target"], "type": result["type"],
+        "confidence": i18n.canonical_confidence(confidence),
+        "result": result, "sources": result.get("sources", []),
+        "sha256": db.canonical_hash(result),
+        "created_by": user["username"], "created_at": db.utcnow(),
+        "seen_before": [], "pivots": pivots, "manual_checks": [],
+        "starred_findings": [], "pinned": False, "watched": False,
+        "legal_hold": False, "can_share": False, "shares": [], "tags": [],
+    }
+
+
 def store_investigation(result: dict, case_id, confidence: str, actor: str,
                         make_pivots: bool = True) -> dict:
+    if is_demo_user(_user_dict_for_actor(actor)):
+        raise HTTPException(
+            403, "Λογαριασμός DEMO (εφήμερος): η έρευνα δεν αποθηκεύεται.")
     payload_hash = db.canonical_hash(result)
     normalized = entities.normalize_target(result["type"], result["target"])
     with db.connect() as conn:
@@ -424,6 +496,8 @@ def store_investigation(result: dict, case_id, confidence: str, actor: str,
         # domain -> its IPs) are pivots too, even on platform hosts.
         seen_candidates = {(c["type"], c["normalized"]) for c in candidates}
         for entity in result.get("entities", []) or []:
+            if entity.get("pivot") is False:
+                continue
             ent_norm = entities.normalize_target(entity["type"], entity["value"])
             key = (entity["type"], ent_norm)
             if key != (result["type"], normalized) and key not in seen_candidates:
@@ -444,6 +518,7 @@ class LoginIn(BaseModel):
 
 class UserIn(BaseModel):
     username: str = Field(max_length=64)
+    is_demo: bool = False
     password: str = Field(default="", max_length=256)
     role: str = Field(max_length=32)
     expires_at: str = Field(default="", max_length=40)
@@ -451,6 +526,36 @@ class UserIn(BaseModel):
 
 class UserRoleIn(BaseModel):
     role: str = Field(max_length=32)
+
+
+class UserDemoIn(BaseModel):
+    is_demo: bool = True
+
+
+class DemoCleanupIn(BaseModel):
+    confirm_username: str = Field(max_length=64)
+    confirm_phrase: str = Field(max_length=64)
+
+class BulkDemoIn(BaseModel):
+    user_ids: list[int] = Field(min_length=1, max_length=50)
+    is_demo: bool
+
+
+class BulkDemoPreviewIn(BaseModel):
+    user_ids: list[int] = Field(min_length=1, max_length=50)
+
+
+class BulkDemoCleanupIn(BaseModel):
+    user_ids: list[int] = Field(min_length=1, max_length=50)
+    confirm_phrase: str = Field(max_length=100)
+    confirm_count: int
+
+
+class EphemeralExportIn(BaseModel):
+    investigation: dict = Field(default_factory=dict)
+    format: str = Field(default="html", max_length=10)
+    lang: str = Field(default="el", max_length=5)
+    redacted: bool = False
 
 
 class UserExpiryIn(BaseModel):
@@ -546,6 +651,18 @@ class AssignCaseIn(BaseModel):
 class MemberIn(BaseModel):
     username: str = Field(min_length=1, max_length=60)
     role: str = Field(default="viewer", max_length=20)
+
+
+class ShareIn(BaseModel):
+    username: str = Field(min_length=1, max_length=60)
+    level: str = Field(default="viewer", max_length=20)
+
+
+class ClearAllIn(BaseModel):
+    confirm: str = Field(max_length=40)
+    keep_cases: bool = True
+    backup_passphrase: str = Field(default="", max_length=512)
+    skip_backup: bool = False
 
 
 class CommentIn(BaseModel):
@@ -688,6 +805,11 @@ class ManualCheckIn(BaseModel):
     kteo_date: str = Field(default="", max_length=40)
     kteo_next: str = Field(default="", max_length=40)
     mileage: str = Field(default="", max_length=40)
+    # Guided reverse-photo candidate (v2.31.5): researcher-recorded only,
+    # always possible/unverified until human confirmation.
+    candidate_url: str = Field(default="", max_length=2048)
+    candidate_username: str = Field(default="", max_length=200)
+    candidate_confidence: str = Field(default="possible", max_length=40)
 
 
 class QuickIn(BaseModel):
@@ -722,6 +844,8 @@ class ModuleToggleIn(BaseModel):
 
 class ApiKeyIn(BaseModel):
     key: str = Field(min_length=4, max_length=512)
+    # AbstractAPI only: "intelligence" (main) or "validation" (legacy).
+    product: str = Field(default="", max_length=32)
 
 
 class ApiKeyTestIn(BaseModel):
@@ -731,6 +855,11 @@ class ApiKeyTestIn(BaseModel):
 class CapabilitySkipIn(BaseModel):
     step_id: str = Field(min_length=1, max_length=80)
     mode: str = Field(default="skip", max_length=20)
+
+
+class ApiUsageLimitIn(BaseModel):
+    limit: int | None = Field(default=None, ge=1, le=10000000)
+    period: str = Field(default="day", max_length=10)
 
 
 class CapabilityActionIn(BaseModel):
@@ -798,8 +927,8 @@ def me(request: Request):
         "version": VERSION,
         "guide_should_show": bool(user) and monitoring.guide_should_show(
             user["username"], VERSION),
-        "unread_notifications": monitoring.unread_count(
-            user["username"]) if user else 0,
+        "unread_notifications": (monitoring.unread_count(
+            user["username"]) if user and not is_demo_user(user) else 0),
         "security": security.status_for(user) if user else None,
         "integrations": {
             "shodan": bool(os.environ.get("SHODAN_API_KEY")),
@@ -901,7 +1030,7 @@ def totp_status(request: Request):
 
 @app.post("/api/auth/totp/enroll")
 def totp_enroll(body: TotpPasswordCodeIn, request: Request):
-    user = require_user(request)
+    user = require_not_demo(request)
     rate_check(f"totp:{user['username']}")
     try:
         return security.start_enrollment(user, body.password)
@@ -911,7 +1040,7 @@ def totp_enroll(body: TotpPasswordCodeIn, request: Request):
 
 @app.post("/api/auth/totp/confirm")
 def totp_confirm(body: TotpCodeIn, request: Request):
-    user = require_user(request)
+    user = require_not_demo(request)
     rate_check(f"totp:{user['username']}")
     try:
         return security.confirm_enrollment(user, body.code)
@@ -921,7 +1050,7 @@ def totp_confirm(body: TotpCodeIn, request: Request):
 
 @app.post("/api/auth/totp/disable")
 def totp_disable(body: TotpPasswordCodeIn, request: Request):
-    user = require_user(request)
+    user = require_not_demo(request)
     rate_check(f"totp:{user['username']}")
     try:
         return security.disable(user, body.password, body.code)
@@ -931,7 +1060,7 @@ def totp_disable(body: TotpPasswordCodeIn, request: Request):
 
 @app.post("/api/auth/totp/backup-codes/regenerate")
 def totp_backup_regenerate(body: TotpPasswordCodeIn, request: Request):
-    user = require_user(request)
+    user = require_not_demo(request)
     rate_check(f"totp:{user['username']}")
     try:
         return security.regenerate_backup_codes(
@@ -992,7 +1121,7 @@ def hmac_compare(a: str, b: str) -> bool:
 
 @app.post("/api/auth/sessions/revoke-others")
 def revoke_other_sessions(request: Request):
-    user = require_user(request)
+    user = require_not_demo(request)
     current_hash = hashlib.sha256(
         (request.cookies.get("session") or "").encode()).hexdigest()
     with db.connect() as conn:
@@ -1125,7 +1254,8 @@ def create_user(body: UserIn, request: Request):
     admin = require_admin(request)
     try:
         return admin_users.create(admin, body.username, body.role,
-                                  body.password, body.expires_at)
+                                  body.password, body.expires_at,
+                                  is_demo=body.is_demo)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:
@@ -1182,6 +1312,48 @@ def set_user_role(user_id: int, body: UserRoleIn, request: Request):
         lambda: admin_users.set_role(admin, user_id, body.role))
 
 
+@app.put("/api/users/{user_id}/demo")
+def set_user_demo(user_id: int, body: UserDemoIn, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.set_demo(admin, user_id, body.is_demo))
+
+
+@app.get("/api/users/{user_id}/demo-cleanup/preview")
+def demo_cleanup_preview(user_id: int, request: Request):
+    require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.demo_cleanup_preview(user_id))
+
+
+@app.post("/api/users/{user_id}/demo-cleanup")
+def demo_cleanup(user_id: int, body: DemoCleanupIn, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(lambda: admin_users.demo_cleanup(
+        admin, user_id, body.confirm_username, body.confirm_phrase))
+
+
+@app.put("/api/admin/users/demo-bulk")
+def bulk_set_user_demo(body: BulkDemoIn, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(lambda: admin_users.bulk_set_demo(
+        admin, body.user_ids, body.is_demo))
+
+
+@app.post("/api/admin/users/demo-cleanup/preview")
+def bulk_demo_cleanup_preview(body: BulkDemoPreviewIn, request: Request):
+    require_admin(request)
+    return _admin_user_action(
+        lambda: admin_users.bulk_demo_cleanup_preview(body.user_ids))
+
+
+@app.post("/api/admin/users/demo-cleanup")
+def bulk_demo_cleanup(body: BulkDemoCleanupIn, request: Request):
+    admin = require_admin(request)
+    return _admin_user_action(lambda: admin_users.bulk_demo_cleanup(
+        admin, body.user_ids, body.confirm_phrase, body.confirm_count))
+
+
 @app.put("/api/users/{user_id}/expiry")
 def set_user_expiry(user_id: int, body: UserExpiryIn, request: Request):
     admin = require_admin(request)
@@ -1234,6 +1406,11 @@ def change_password(body: ChangePasswordIn, request: Request):
         raise HTTPException(401, "Απαιτείται σύνδεση.")
     if not auth.auth_enabled():
         raise HTTPException(400, "Η αλλαγή κωδικού δεν είναι διαθέσιμη χωρίς σύνδεση.")
+    if is_demo_user(user):
+        db.audit(user["username"], "demo_password_change_denied")
+        raise HTTPException(
+            403, "Λογαριασμός DEMO: η αλλαγή κωδικού είναι κλειδωμένη. "
+                 "Επικοινώνησε με τον διαχειριστή για επαναφορά κωδικού.")
     verified = auth.authenticate(user["username"], body.current_password)
     if verified is None:
         raise HTTPException(401, "Λάθος τρέχων κωδικός.")
@@ -1288,6 +1465,8 @@ def retention_run_now(request: Request):
 @app.get("/api/retention/summary")
 def retention_summary(request: Request):
     user = require_user(request)
+    if is_demo_user(user):
+        return {"demo_ephemeral": True, "expiring": [], "warning": []}
     return retention.summary_for(user["username"],
                                  user.get("role") == "admin")
 
@@ -1330,6 +1509,40 @@ def db_vacuum(request: Request):
     return retention.vacuum(admin["username"])
 
 
+@app.get("/api/admin/clear-all/preview")
+def clear_all_preview(request: Request):
+    require_admin(request)
+    return privacy.clear_preview()
+
+
+@app.post("/api/admin/clear-all")
+def clear_all_investigations(body: ClearAllIn, request: Request):
+    """Fresh start: encrypted backup first (or explicit skip),
+    typed confirmation, users/settings/API keys/2FA preserved."""
+    admin = require_admin(request)
+    if body.confirm.strip() != "ΚΑΘΑΡΙΣΜΟΣ":
+        raise HTTPException(
+            400, "Για καθαρισμό γράψε ΚΑΘΑΡΙΣΜΟΣ στο πεδίο επιβεβαίωσης.")
+    rate_check(f"clear:{admin['username']}", cost=5)
+    backup_meta = None
+    if not body.skip_backup:
+        if len(body.backup_passphrase) < 10:
+            raise HTTPException(
+                400, "Απαιτείται κρυπτογραφημένο backup πρώτα: δώσε φράση "
+                     "≥10 χαρακτήρων ή επίλεξε ρητά παράκαμψη backup.")
+        try:
+            backup_meta = backup_mod.create_backup(
+                passphrase=body.backup_passphrase,
+                actor=admin["username"], kind="pre-clear")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    result = privacy.clear_all(admin["username"],
+                               keep_cases=body.keep_cases)
+    result["backup"] = backup_meta
+    result["backup_skipped"] = bool(body.skip_backup)
+    return result
+
+
 @app.put("/api/investigations/{inv_id}/legal-hold")
 def investigation_legal_hold(inv_id: int, body: FlagIn, request: Request):
     user = require_write(request)
@@ -1363,7 +1576,7 @@ def settings_modules(request: Request):
     admin may change enablement or see/manage API keys."""
     user = require_user(request)
     lang = request_lang(request)
-    view = modules.registry_view(lang)
+    view = modules.registry_view(lang, user["username"] if not is_demo_user(user) else "")
     return {
         "modules": view["modules"],
         "profiles": view["profiles"],
@@ -1383,16 +1596,15 @@ def settings_module_toggle(module_id: str, body: ModuleToggleIn,
     except ValueError:
         raise HTTPException(404, "Το module δεν βρέθηκε.")
     lang = request_lang(request)
-    return next(m for m in modules.registry_view(lang)["modules"]
+    return next(m for m in modules.registry_view(lang, admin["username"])["modules"]
                 if m["id"] == module_id)
 
 
 @app.get("/api/settings/api-keys")
 def settings_api_keys(request: Request):
     require_admin(request)
-    providers = [{**st, "id": st["provider"], "signup_url": st["url"]}
-                 for st in modules.all_key_status()]
-    return {"providers": providers,
+    overview = capability.key_status_overview(include_personal_users=True)
+    return {**overview,
             "encryption_backend": modules.encryption_backend()}
 
 
@@ -1402,7 +1614,8 @@ def settings_api_key_set(provider: str, body: ApiKeyIn, request: Request):
     if provider not in modules.PROVIDERS:
         raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
     try:
-        return modules.set_api_key(provider, body.key, admin["username"])
+        return modules.set_api_key(provider, body.key, admin["username"],
+                                   product=body.product or None)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -1423,18 +1636,167 @@ async def settings_api_key_test(provider: str, body: ApiKeyTestIn,
     require_admin(request)
     if provider not in modules.PROVIDERS:
         raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
-    candidate = (body.key or "").strip() or modules.api_key(provider)
+    typed = modules.normalize_api_key(body.key or "")
+    stored = not typed
+    candidate = typed or modules.stored_key(provider)
     if not candidate:
         return {"ok": False, "status": "not_configured",
                 "message": "Δεν έχει οριστεί API key για αυτόν τον πάροχο."}
     result = await keyed_sources.test_provider_key(provider, candidate)
+    admin = require_admin(request)
+    saved = False
+    if typed and result.get("ok"):
+        # A typed key that the provider accepts is saved immediately,
+        # so pressing Test cannot leave status at "no key".
+        modules.set_api_key(provider, candidate, admin["username"],
+                            product=result.get("product") or None)
+        saved = True
+        result["message"] += " Αποθηκεύτηκε κρυπτογραφημένο."
+    elif provider == "abstractapi" and stored and result.get("ok") and \
+            result.get("product"):
+        modules.set_abstractapi_product(result["product"],
+                                        admin["username"])
     if modules.key_status(provider)["configured"]:
         capability.record_key_test(provider, bool(result.get("ok")),
                                    str(result.get("status", "")))
+    result["saved"] = saved
+    result["configured"] = modules.key_status(provider)["configured"]
     lang = request_lang(request)
     if lang == "en":
         result["message"] = i18n.translate_text(result["message"], lang)
     return result
+
+
+def _require_personal_key_user(request: Request) -> dict:
+    user = require_not_demo(request)
+    if user["role"] == "viewer":
+        raise HTTPException(403, "Ο ρόλος «viewer» δεν αποθηκεύει API keys.")
+    return user
+
+
+@app.get("/api/my-api-keys")
+def my_api_keys(request: Request):
+    """Own personal keys + central fallback status. Masked only."""
+    user = _require_personal_key_user(request)
+    overview = capability.key_status_overview(username=user["username"])
+    return {**overview, "username": user["username"],
+            "encryption_backend": modules.encryption_backend(),
+            "priority": ["personal", "central"]}
+
+
+@app.put("/api/my-api-keys/{provider}")
+def my_api_key_set(provider: str, body: ApiKeyIn, request: Request):
+    user = _require_personal_key_user(request)
+    if provider not in modules.PROVIDERS:
+        raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
+    rate_check(f"mykey:{user['username']}")
+    try:
+        return modules.set_personal_api_key(
+            user["username"], provider, body.key,
+            product=body.product or None)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/my-api-keys/{provider}")
+def my_api_key_delete(provider: str, request: Request):
+    user = _require_personal_key_user(request)
+    if provider not in modules.PROVIDERS:
+        raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
+    return modules.delete_personal_api_key(user["username"], provider)
+
+
+@app.post("/api/my-api-keys/{provider}/test")
+async def my_api_key_test(provider: str, body: ApiKeyTestIn,
+                          request: Request):
+    """Test own candidate/stored personal key; accepted typed key saves
+    encrypted as personal. Never echoes/logs/audits the value."""
+    user = _require_personal_key_user(request)
+    if provider not in modules.PROVIDERS:
+        raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
+    rate_check(f"mykeytest:{user['username']}")
+    typed = modules.normalize_api_key(body.key or "")
+    candidate = typed or modules.personal_stored_key(
+        user["username"], provider)
+    if not candidate:
+        return {"ok": False, "status": "not_configured",
+                "message": "Δεν έχεις προσωπικό API key για αυτόν τον πάροχο."}
+    result = await keyed_sources.test_provider_key(
+        provider, candidate, owner=user["username"])
+    saved = False
+    if typed and result.get("ok"):
+        modules.set_personal_api_key(
+            user["username"], provider, candidate,
+            product=result.get("product") or getattr(body, "product", None) or None)
+        saved = True
+        result["message"] += " Αποθηκεύτηκε κρυπτογραφημένο ως προσωπικό."
+    elif provider == "abstractapi" and not typed and result.get("ok") \
+            and result.get("product"):
+        modules.set_personal_api_key(
+            user["username"], provider, candidate,
+            product=result["product"])
+    if modules.personal_key_status(user["username"], provider)["configured"]:
+        capability.record_key_test(provider, bool(result.get("ok")),
+                                   str(result.get("status", "")),
+                                   username=user["username"])
+    db.audit(user["username"], "personal_api_key_tested",
+             details=f"provider={provider} scope=personal "
+                     f"status={result.get('status', '')}")
+    result["saved"] = saved
+    result["configured"] = modules.personal_key_status(
+        user["username"], provider)["configured"]
+    result["scope"] = "personal"
+    if request_lang(request) == "en":
+        result["message"] = i18n.translate_text(result["message"], "en")
+    return result
+
+
+@app.post("/api/my-api-usage/{provider}/reset")
+def my_api_usage_reset(provider: str, request: Request):
+    user = _require_personal_key_user(request)
+    try:
+        return api_usage.reset_counter(provider, user["username"],
+                                       owner=user["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/api-usage")
+def api_usage_status(request: Request):
+    """Remaining API-key quota: admin + investigator read-only.
+    Viewer gets nothing (no key/quota detail)."""
+    user = require_user(request)
+    if user["role"] == "viewer":
+        raise HTTPException(403, "Ο ρόλος «viewer» δεν βλέπει API keys.")
+    username = "" if is_demo_user(user) else user["username"]
+    effective = []
+    for provider in modules.PROVIDERS:
+        owner = username if username and modules.personal_stored_key(
+            username, provider) else ""
+        effective.append(api_usage.status(provider, owner=owner))
+    return {"providers": effective,
+            "central_providers": api_usage.all_status(),
+            "personal_providers": api_usage.all_status(owner=username) if username else [],
+            "can_edit": user["role"] == "admin", "timezone": "UTC"}
+
+
+@app.put("/api/settings/api-usage/{provider}/limit")
+def api_usage_limit(provider: str, body: ApiUsageLimitIn, request: Request):
+    admin = require_admin(request)
+    try:
+        return api_usage.set_limit(provider, body.limit, body.period,
+                                   admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/settings/api-usage/{provider}/reset")
+def api_usage_reset(provider: str, request: Request):
+    admin = require_admin(request)
+    try:
+        return api_usage.reset_counter(provider, admin["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 # ------------------------------------------- capability meter + wizard
@@ -1492,7 +1854,7 @@ async def capability_wizard_api_key(provider: str, body: ApiKeyIn,
     if provider not in modules.PROVIDERS:
         raise HTTPException(404, "Ο πάροχος δεν βρέθηκε.")
     rate_check(f"capkey:{admin['username']}")
-    candidate = body.key.strip()
+    candidate = modules.normalize_api_key(body.key)
     result = await keyed_sources.test_provider_key(provider, candidate)
     status = str(result.get("status", ""))
     if status == "invalid":
@@ -1505,7 +1867,9 @@ async def capability_wizard_api_key(provider: str, body: ApiKeyIn,
                 "message": message,
                 "wizard": capability.wizard_steps(admin)}
     try:
-        modules.set_api_key(provider, candidate, admin["username"])
+        modules.set_api_key(provider, candidate, admin["username"],
+                            product=result.get("product") or body.product
+                            or None)
     except ValueError as e:
         raise HTTPException(400, str(e))
     capability.record_key_test(provider, bool(result.get("ok")), status)
@@ -1515,6 +1879,8 @@ async def capability_wizard_api_key(provider: str, body: ApiKeyIn,
         message = i18n.translate_text(message, lang)
     return {"ok": bool(result.get("ok")), "saved": True,
             "status": status, "message": message,
+            "product": result.get("product", ""),
+            "product_name": result.get("product_name", ""),
             "wizard": capability.wizard_steps(admin)}
 
 
@@ -1535,21 +1901,27 @@ def guide_seen(request: Request):
 @app.get("/api/notifications")
 def notifications_list(request: Request, limit: int = 100):
     user = require_user(request)
-    return monitoring.list_notifications(user["username"], limit)
+    if is_demo_user(user):
+        return []
+    return monitoring.list_notifications(user["username"], limit, user=user)
 
 
 @app.post("/api/notifications/{notif_id}/read")
 def notification_read(notif_id: int, request: Request):
     user = require_user(request)
+    if is_demo_user(user):
+        raise HTTPException(404, "Η ειδοποίηση δεν βρέθηκε.")
     if not monitoring.mark_read(user["username"], notif_id):
         raise HTTPException(404, "Η ειδοποίηση δεν βρέθηκε.")
     return {"ok": True,
-            "unread": monitoring.unread_count(user["username"])}
+            "unread": monitoring.unread_count(user["username"], user=user)}
 
 
 @app.post("/api/notifications/read-all")
 def notifications_read_all(request: Request):
     user = require_user(request)
+    if is_demo_user(user):
+        return {"ok": True, "marked": 0, "unread": 0}
     return {"ok": True, "marked": monitoring.mark_all_read(user["username"]),
             "unread": 0}
 
@@ -1558,13 +1930,19 @@ def notifications_read_all(request: Request):
 def dashboard(request: Request):
     """«Τι άλλαξε»: recent watch changes, pending correlations, recents."""
     user = require_user(request)
+    if is_demo_user(user):
+        return {"changes": [], "pending_correlations": [],
+                "team_activity": [], "assigned_to_me": [],
+                "recent_cases": [], "recent_investigations": [],
+                "unread_notifications": 0, "retention": None,
+                "monitoring": monitoring.status(), "demo_ephemeral": True}
     with db.connect() as conn:
         changes = [dict(r) for r in conn.execute(
             "SELECT w.*, i.target, i.type AS inv_type, c.title AS case_title "
             "FROM watch_checks w JOIN investigations i "
             "ON i.id = w.investigation_id LEFT JOIN cases c "
             "ON c.id = w.case_id WHERE w.changed=1 "
-            "ORDER BY w.id DESC LIMIT 10").fetchall()]
+            "ORDER BY w.id DESC LIMIT 100").fetchall()]
         for change in changes:
             try:
                 change["diff"] = json.loads(change.pop("diff_json") or "[]")
@@ -1573,18 +1951,18 @@ def dashboard(request: Request):
         recent_cases = [dict(r) for r in conn.execute(
             "SELECT c.*, COUNT(i.id) AS investigation_count FROM cases c "
             "LEFT JOIN investigations i ON i.case_id = c.id "
-            "GROUP BY c.id ORDER BY c.updated_at DESC LIMIT 5").fetchall()]
+            "GROUP BY c.id ORDER BY c.updated_at DESC LIMIT 100").fetchall()]
         recent_invs = [dict(r) for r in conn.execute(
             "SELECT i.id, i.case_id, i.target, i.type, i.created_at, "
-            "i.watched, c.title AS case_title FROM investigations i "
+            "i.created_by, i.watched, c.title AS case_title FROM investigations i "
             "LEFT JOIN cases c ON c.id = i.case_id "
             "WHERE COALESCE(i.deleted_at,'')='' "
-            "ORDER BY i.id DESC LIMIT 5").fetchall()]
-    changes = filter_accessible(user, changes)
+            "ORDER BY i.id DESC LIMIT 100").fetchall()]
+    changes = filter_accessible(user, changes)[:10]
     allowed = collab.accessible_case_ids(user)
     recent_cases = [c for c in recent_cases
-                    if allowed is None or c["id"] in allowed]
-    recent_invs = filter_accessible(user, recent_invs)
+                    if allowed is None or c["id"] in allowed][:5]
+    recent_invs = filter_accessible(user, recent_invs)[:5]
     progress = collab.checklist_progress_map([c["id"] for c in recent_cases])
     for c in recent_cases:
         c["is_demo"] = bool(c.get("is_demo"))
@@ -1595,7 +1973,7 @@ def dashboard(request: Request):
         team_activity = [dict(r) for r in conn.execute(
             "SELECT a.*, c.title AS case_title FROM audit_log a "
             "LEFT JOIN cases c ON c.id=a.case_id "
-            "WHERE a.case_id IS NOT NULL ORDER BY a.id DESC LIMIT 30"
+            "ORDER BY a.id DESC LIMIT 200"
         ).fetchall()]
         assigned = [dict(r) for r in conn.execute(
             "SELECT c.*, COUNT(i.id) AS investigation_count FROM cases c "
@@ -1626,7 +2004,7 @@ def dashboard(request: Request):
             "team_activity": team_activity, "assigned_to_me": assigned,
             "recent_cases": recent_cases,
             "recent_investigations": recent_invs,
-            "unread_notifications": monitoring.unread_count(user["username"]),
+            "unread_notifications": monitoring.unread_count(user["username"], user=user),
             "retention": retention.summary_for(
                 user["username"], user.get("role") == "admin"),
             "monitoring": monitoring.status()}
@@ -1798,7 +2176,8 @@ def users_lite(request: Request):
     require_user(request)
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT username, role FROM users WHERE active=1 "
+            "SELECT username, role, COALESCE(is_demo,0) AS is_demo "
+            "FROM users WHERE active=1 AND COALESCE(is_demo,0)=0 "
             "ORDER BY username").fetchall()
     return {"users": [dict(r) for r in rows]}
 
@@ -1921,7 +2300,8 @@ def delete_checklist_item(case_id: int, item_id: int, request: Request):
 @app.put("/api/cases/{case_id}/assignee")
 def set_case_assignee(case_id: int, body: AssignCaseIn, request: Request):
     user = require_write(request)
-    get_case_for_user(user, case_id, write=True)
+    case = get_case_for_user(user, case_id, write=True)
+    _require_case_share_manager(user, case)
     try:
         result = collab.assign_case(case_id, body.assignee.strip(),
                                     user["username"])
@@ -1931,22 +2311,34 @@ def set_case_assignee(case_id: int, body: AssignCaseIn, request: Request):
             "assignment_history": collab.assignment_history(case_id)}
 
 
+def _require_case_share_manager(user: dict, case: dict) -> None:
+    if privacy.is_admin(user):
+        return
+    if user["username"] in (case.get("created_by"),
+                            case.get("assignee") or "") \
+            and not case.get("is_demo"):
+        return
+    raise HTTPException(
+        403, "Μόνο ο ιδιοκτήτης/ανατεθειμένος ή διαχειριστής "
+             "κοινοποιεί την υπόθεση.")
+
+
 @app.get("/api/cases/{case_id}/members")
 def list_case_members(case_id: int, request: Request):
     user = require_user(request)
     case = get_case_for_user(user, case_id)
     return {"members": collab.case_members(case_id),
-            "restricted": bool(collab.case_members(case_id)),
+            "restricted": True,
             "my_level": case.get("my_level")}
 
 
 @app.post("/api/cases/{case_id}/members")
 def add_case_member(case_id: int, body: MemberIn, request: Request):
-    """Invite a user with per-case role. Only admin/creator/assignee or
-    a per-case editor may manage members; adding the first member makes
-    the case restricted (see collab.case_level)."""
+    """Share a case explicitly (viewer/editor). Only admin/creator/
+    assignee manages sharing; notification carries no case content."""
     user = require_write(request)
     case = get_case_for_user(user, case_id, write=True)
+    _require_case_share_manager(user, case)
     if body.role not in ("viewer", "editor"):
         raise HTTPException(400, "Ρόλος μέλους: viewer ή editor.")
     if not collab.user_exists(body.username.strip()):
@@ -1963,18 +2355,25 @@ def add_case_member(case_id: int, body: MemberIn, request: Request):
              details=f"{body.username.strip()} ({body.role})")
     if body.username.strip() != user["username"]:
         collab.notify(body.username.strip(), "case_member",
-                      "Προστέθηκες σε υπόθεση", "You were added to a case",
-                      f"«{case['title']}» — ρόλος {body.role}.",
-                      f"“{case['title']}” — role {body.role}.",
+                      "Σου κοινοποιήθηκε υπόθεση",
+                      "A case was shared with you",
+                      f"Από {user['username']} — επίπεδο "
+                      f"{'επεξεργασία' if body.role == 'editor' else 'προβολή'}. "
+                      "Άνοιξε την εφαρμογή για λεπτομέρειες.",
+                      f"By {user['username']} — "
+                      f"{'edit' if body.role == 'editor' else 'view'} access. "
+                      "Open the app for details.",
                       case_id=case_id)
     return {"ok": True, "members": collab.case_members(case_id),
+            "shares": collab.case_members(case_id),
             "restricted": True}
 
 
 @app.delete("/api/cases/{case_id}/members/{username}")
 def remove_case_member(case_id: int, username: str, request: Request):
     user = require_write(request)
-    get_case_for_user(user, case_id, write=True)
+    case = get_case_for_user(user, case_id, write=True)
+    _require_case_share_manager(user, case)
     with db.connect() as conn:
         cur = conn.execute(
             "DELETE FROM case_members WHERE case_id=? AND username=?",
@@ -1984,8 +2383,8 @@ def remove_case_member(case_id: int, username: str, request: Request):
     db.audit(user["username"], "case_member_removed", case_id=case_id,
              details=username)
     members = collab.case_members(case_id)
-    return {"ok": True, "members": members,
-            "restricted": bool(members)}
+    return {"ok": True, "members": members, "shares": members,
+            "restricted": True}
 
 
 @app.get("/api/cases/{case_id}/comments")
@@ -2012,7 +2411,7 @@ def add_case_comment(case_id: int, body: CommentIn, request: Request):
 @app.get("/api/cases/{case_id}/export/stix")
 def export_case_stix(case_id: int, request: Request,
                      redacted: bool = False):
-    user = require_user(request)
+    user = require_not_demo(request)
     case = get_case_for_user(user, case_id)
     bundle = collab.export_stix(case, user["username"], redacted=redacted)
     db.audit(user["username"], "stix_exported", case_id=case_id,
@@ -2022,13 +2421,13 @@ def export_case_stix(case_id: int, request: Request,
         json.dumps(bundle, ensure_ascii=False, indent=2),
         media_type="application/stix+json",
         headers={"Content-Disposition":
-                 f'attachment; filename="case-{case_id}-stix.json"'})
+                 f'attachment; filename="case-{case_id}-stix{'-redacted' if redacted else ''}.json"'})
 
 
 @app.get("/api/cases/{case_id}/export/csv")
 def export_case_csv(case_id: int, request: Request,
                     redacted: bool = False):
-    user = require_user(request)
+    user = require_not_demo(request)
     case = get_case_for_user(user, case_id)
     text = collab.export_csv(case, redacted=redacted)
     db.audit(user["username"], "csv_exported", case_id=case_id,
@@ -2036,7 +2435,7 @@ def export_case_csv(case_id: int, request: Request,
     return Response(
         text, media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition":
-                 f'attachment; filename="case-{case_id}-entities.csv"'})
+                 f'attachment; filename="case-{case_id}-entities{'-redacted' if redacted else ''}.csv"'})
 
 
 @app.post("/api/cases/{case_id}/import")
@@ -2066,6 +2465,14 @@ def import_case_entities(case_id: int, body: ImportIn, request: Request):
 
 
 def _note_insert(case_id, body: NoteIn, user) -> dict:
+    if body.investigation_id is not None:
+        with db.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM investigations WHERE id=?",
+                (body.investigation_id,)).fetchone()
+        if row is None or not privacy.investigation_level(
+                user, dict(row)):
+            raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτή την έρευνα.")
     tags = workspace.clean_tags(body.tags)
     now = db.utcnow()
     with db.connect() as conn:
@@ -2096,6 +2503,8 @@ def add_note(case_id: int, body: NoteIn, request: Request):
 def list_notes(request: Request, case_id: int | None = None,
                q: str = "", tag: str = "", pinned: bool = False):
     user = require_user(request)
+    if is_demo_user(user):
+        return []
     clauses, params = [], []
     if case_id is not None:
         clauses.append("case_id=?"); params.append(case_id)
@@ -2177,15 +2586,18 @@ def delete_note(note_id: int, request: Request):
 @app.get("/api/palette")
 def command_palette(request: Request, q: str = ""):
     user = require_user(request)
+    if is_demo_user(user):
+        return {"query": q, "role": user["role"], "results": []}
     return {"query": q, "role": user["role"],
-            "results": workspace.palette_search(
-                q, accessible=collab.accessible_case_ids(user))}
+            "results": workspace.palette_search(q, user=user)}
 
 
 @app.get("/api/tags")
 def list_tags(request: Request):
     user = require_user(request)
-    return workspace.all_tags()
+    if is_demo_user(user):
+        return []
+    return workspace.all_tags(user)
 
 
 @app.put("/api/cases/{case_id}/tags")
@@ -2213,6 +2625,8 @@ def set_investigation_tags(inv_id: int, body: TagsIn, request: Request):
 @app.get("/api/saved-searches")
 def list_saved_searches(request: Request):
     user = require_user(request)
+    if is_demo_user(user):
+        return []
     with db.connect() as conn:
         rows = conn.execute(
             "SELECT * FROM saved_searches WHERE username=? ORDER BY name",
@@ -2257,13 +2671,13 @@ def delete_saved_search(search_id: int, request: Request):
 
 @app.post("/api/cases/demo")
 def create_demo(request: Request):
-    user = require_write(request)
+    user = require_admin(request)
     return workspace.create_demo_case(user["username"])
 
 
 @app.delete("/api/cases/{case_id}/demo")
 def delete_demo(case_id: int, request: Request):
-    user = require_write(request)
+    user = require_admin(request)
     if not workspace.delete_demo_case(case_id, user["username"]):
         raise HTTPException(400, "Μόνο DEMO υπόθεση διαγράφεται έτσι.")
     return {"ok": True, "id": case_id}
@@ -2288,7 +2702,9 @@ def _manual_check_dict(body: ManualCheckIn, actor: str) -> dict:
     }
     for key in ("vehicle_status", "insured", "insurance_from", "insurance_to",
                 "make", "model", "color", "vin", "first_registration",
-                "kteo_result", "kteo_date", "kteo_next", "mileage"):
+                "kteo_result", "kteo_date", "kteo_next", "mileage",
+                "candidate_url", "candidate_username",
+                "candidate_confidence"):
         value = getattr(body, key).strip()
         if value:
             check[key] = value.upper() if key == "vin" else value
@@ -2325,23 +2741,36 @@ def _attach_manual_checks(inv: dict, checks_in: list, actor: str) -> dict:
 
 
 # -------------------------------------------------------------- investigations
+def _find_duplicate(user: dict, case_id, dup_type: str, normalized: str):
+    """Duplicate only within what this user may see — another
+    investigator's identical target is never revealed."""
+    with db.connect() as conn:
+        rows = conn.execute(
+            """SELECT * FROM investigations WHERE case_id IS ?
+               AND type=? AND normalized_target=?
+               AND COALESCE(deleted_at,'')='' ORDER BY id DESC"""
+            if case_id is None else
+            """SELECT * FROM investigations WHERE case_id=?
+               AND type=? AND normalized_target=?
+               AND COALESCE(deleted_at,'')='' ORDER BY id DESC""",
+            (case_id, dup_type, normalized)).fetchall()
+    for row in rows:
+        if privacy.investigation_level(user, dict(row)):
+            return row
+    return None
+
+
 @app.post("/api/investigate")
 async def investigate(body: InvestigateIn, request: Request):
     user = require_write(request)
     rate_check(f"inv:{user['username']}:{request.client.host if request.client else '?'}")
-    if body.case_id is not None:
+    demo = is_demo_user(user)
+    if body.case_id is not None and not demo:
         get_case_for_user(user, body.case_id, write=True)
-    if not body.force:
+    if not body.force and not demo:
         dup_type = body.type if body.type in lookups.TYPES else lookups.detect_type(body.target)
         normalized = entities.normalize_target(dup_type, body.target.strip())
-        with db.connect() as conn:
-            row = conn.execute(
-                """SELECT id FROM investigations WHERE case_id IS ?
-                   AND type=? AND normalized_target=? ORDER BY id DESC LIMIT 1"""
-                if body.case_id is None else
-                """SELECT id FROM investigations WHERE case_id=?
-                   AND type=? AND normalized_target=? ORDER BY id DESC LIMIT 1""",
-                (body.case_id, dup_type, normalized)).fetchone()
+        row = _find_duplicate(user, body.case_id, dup_type, normalized)
         if row is not None:
             existing = get_investigation(row["id"], request)
             return JSONResponse(status_code=409, content={
@@ -2354,7 +2783,7 @@ async def investigate(body: InvestigateIn, request: Request):
         result = await lookups.investigate(body.target, body.type,
                                           lang=request_lang(request, body.lang),
                                           country=body.country,
-                                          profile=body.profile)
+                                          profile=body.profile, username=user["username"])
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
     except Exception as e:
@@ -2362,9 +2791,16 @@ async def investigate(body: InvestigateIn, request: Request):
             502, f"Η έρευνα απέτυχε λόγω σφάλματος πηγής/δικτύου ({type(e).__name__}). "
                  "Έλεγξε τη σύνδεση στο διαδίκτυο και ξαναδοκίμασε — δεν καταγράφηκε "
                  "ως «δεν βρέθηκε».")
+    if demo:
+        # Ephemeral: result only in this response/session, audit type only.
+        db.audit(user["username"], "demo_investigation",
+                 details=f"type={result['type']}")
+        inv = ephemeral_investigation(result, user, body.confidence)
+        inv["hash_matches"] = []
+        return inv
     inv = store_investigation(result, body.case_id, body.confidence, user["username"])
     if inv["type"] == "hash":
-        inv["hash_matches"] = filter_accessible(user, hash_matches(inv["target"], exclude_id=inv["id"]))
+        inv["hash_matches"] = hash_matches(inv["target"], exclude_id=inv["id"], actor=user["username"])
     return inv
 
 
@@ -2380,33 +2816,21 @@ async def quick_search(body: QuickIn, request: Request):
     try:
         result = await lookups.investigate(
             body.target, body.type, lang=request_lang(request, body.lang),
-            country=body.country, profile=body.profile)
+            country=body.country, profile=body.profile, username=user["username"])
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
     except Exception as e:
         raise HTTPException(
             502, f"Η γρήγορη αναζήτηση απέτυχε λόγω σφάλματος πηγής/δικτύου "
                  f"({type(e).__name__}) — δεν καταγράφηκε ως «δεν βρέθηκε».")
-    db.audit(user["username"], "quick_search",
+    db.audit(user["username"],
+             "demo_investigation" if is_demo_user(user) else "quick_search",
              details=f"type={result['type']}")
-    normalized = entities.normalize_target(result["type"], result["target"])
-    pivots = []
-    for entity in result.get("entities", []) or []:
-        if (entity["type"], entities.normalize_target(entity["type"], entity["value"])) \
-                == (result["type"], normalized):
-            continue
-        pivots.append({"type": entity["type"], "value": entity["value"],
-                       "ephemeral": True})
-    return {
-        "id": None, "ephemeral": True, "case_id": None,
-        "target": result["target"], "type": result["type"],
-        "confidence": "ανεπιβεβαίωτο", "result": result,
-        "sources": result.get("sources", []), "sha256": "",
-        "created_by": user["username"], "created_at": db.utcnow(),
-        "seen_before": filter_accessible(user, seen_before(result["type"], result["target"])),
-        "pivots": pivots, "manual_checks": [], "starred_findings": [],
-        "pinned": False, "watched": False,
-    }
+    inv = ephemeral_investigation(result, user)
+    if not is_demo_user(user):
+        inv["seen_before"] = seen_before(
+            result["type"], result["target"], actor=user["username"])
+    return inv
 
 
 @app.post("/api/quick/save")
@@ -2431,7 +2855,7 @@ async def quick_save(body: QuickSaveIn, request: Request):
     try:
         result = await lookups.investigate(
             body.target, body.type, lang=request_lang(request, body.lang),
-            country=body.country, profile=body.profile)
+            country=body.country, profile=body.profile, username=user["username"])
     except lookups.LookupError_ as e:
         raise HTTPException(400, str(e))
     inv = store_investigation(result, case_id, body.confidence, user["username"])
@@ -2445,39 +2869,37 @@ async def quick_save(body: QuickSaveIn, request: Request):
 def hash_matches(hash_value: str, exclude_id: int | None = None,
                  actor: str | None = None) -> list[dict]:
     """Stored investigations/evidence whose payload contains this hash."""
+    if is_demo_user(_user_dict_for_actor(actor)):
+        return []
     needle = hash_value.lower()
     matches = []
     with db.connect() as conn:
         rows = conn.execute(
-            """SELECT id, case_id, type, target, created_at FROM investigations
+            """SELECT id, case_id, type, target, created_at, created_by FROM investigations
                WHERE lower(result_json) LIKE ? ORDER BY id DESC LIMIT 20""",
             (f"%{needle}%",)).fetchall()
     for row in rows:
         if row["id"] != exclude_id:
             matches.append(dict(row))
     user = _user_dict_for_actor(actor)
-    return filter_accessible(user, matches) if user else matches
+    return filter_accessible(user, matches) if user else []
 
 
 @app.get("/api/duplicate")
 def duplicate_check(request: Request, target: str, type: str | None = None,
                     case_id: int | None = None):
     user = require_user(request)
+    dup_type = type if type in lookups.TYPES else lookups.detect_type(target)
+    if is_demo_user(user):
+        return {"duplicate": False, "type": dup_type,
+                "existing_id": None, "seen_before": []}
     if case_id is not None:
         get_case_for_user(user, case_id)
-    dup_type = type if type in lookups.TYPES else lookups.detect_type(target)
     normalized = entities.normalize_target(dup_type, target.strip())
-    with db.connect() as conn:
-        row = conn.execute(
-            """SELECT id FROM investigations WHERE case_id IS ?
-               AND type=? AND normalized_target=? ORDER BY id DESC LIMIT 1"""
-            if case_id is None else
-            """SELECT id FROM investigations WHERE case_id=?
-               AND type=? AND normalized_target=? ORDER BY id DESC LIMIT 1""",
-            (case_id, dup_type, normalized)).fetchone()
+    row = _find_duplicate(user, case_id, dup_type, normalized)
     return {"duplicate": row is not None, "type": dup_type,
             "existing_id": row["id"] if row else None,
-            "seen_before": filter_accessible(user, seen_before(dup_type, target))}
+            "seen_before": seen_before(dup_type, target, actor=user["username"])}
 
 
 @app.get("/api/investigations")
@@ -2487,10 +2909,19 @@ def list_investigations(request: Request, case_id: int | None = None,
                         confidence: str | None = None, pinned: bool = False,
                         watched: bool = False, expiring: bool = False, tag: str = ""):
     user = require_user(request)
+    if is_demo_user(user):
+        return []
     if case_id is not None:
         get_case_for_user(user, case_id)
     limit = max(1, min(limit, 500))
     clauses, params = ["COALESCE(deleted_at,'')=''"], []
+    accessible_ids = privacy.accessible_investigation_ids(user)
+    if accessible_ids is not None:
+        if not accessible_ids:
+            return []
+        marks = ",".join("?" * len(accessible_ids))
+        clauses.append(f"id IN ({marks})")
+        params += sorted(accessible_ids)
     if unassigned:
         clauses.append("case_id IS NULL")
     elif case_id is not None:
@@ -2557,18 +2988,226 @@ def get_investigation(inv_id: int, request: Request, write: bool = False):
         row = conn.execute("SELECT * FROM investigations WHERE id=? AND COALESCE(deleted_at,'')=''", (inv_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Η έρευνα δεν βρέθηκε.")
-    if row["case_id"] is not None:
-        get_case_for_user(user, row["case_id"], write=write)
+    level = privacy.investigation_level(user, dict(row))
+    if level is None:
+        raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτή την έρευνα.")
+    if write and level != "editor":
+        raise HTTPException(
+            403, "Έχεις ρόλο μόνο ανάγνωσης σε αυτή την έρευνα.")
     inv = db.investigation_to_dict(row)
+    inv["my_level"] = level
+    inv["can_share"] = privacy.can_manage_investigation_shares(
+        user, dict(row))
+    inv["shares"] = (privacy.investigation_shares(inv_id)
+                     if inv["can_share"] else [])
     inv["tags"] = workspace.tags_for("investigation", inv_id)
-    inv["seen_before"] = filter_accessible(
-        user, seen_before(inv["type"], inv["target"], exclude_id=inv_id))
+    inv["seen_before"] = seen_before(inv["type"], inv["target"],
+                                     exclude_id=inv_id,
+                                     actor=user["username"])
     with db.connect() as conn:
         inv["watch_history"] = [dict(r) for r in conn.execute(
             "SELECT * FROM watch_checks WHERE investigation_id=? ORDER BY id DESC",
             (inv_id,)).fetchall()]
     return inv
 
+
+@app.post("/api/investigations/ephemeral/export")
+def export_ephemeral_investigation(body: EphemeralExportIn, request: Request):
+    """Export the current in-session result (demo/quick). Nothing is
+    stored; audit records format/redaction only, never the target."""
+    user = require_write(request) if is_demo_user(current_user(request)) \
+        else require_user(request)
+    lang = request_lang(request, body.lang)
+    fmt = body.format.lower()
+    if fmt not in ("html", "pdf", "json", "txt"):
+        raise HTTPException(400, "Μορφή εξαγωγής έρευνας: html, pdf, json ή txt.")
+    raw = body.investigation or {}
+    result = raw.get("result")
+    if not isinstance(result, dict) or not result.get("target") \
+            or not result.get("type"):
+        raise HTTPException(400, "Δεν υπάρχει τρέχον αποτέλεσμα για εξαγωγή.")
+    if len(json.dumps(raw, ensure_ascii=False)) > 2_000_000:
+        raise HTTPException(413, "Το τρέχον αποτέλεσμα είναι πολύ μεγάλο για εξαγωγή.")
+    inv = {
+        "id": 0, "case_id": None, "target": str(result["target"])[:2048],
+        "type": str(result["type"])[:40],
+        "confidence": i18n.canonical_confidence(
+            str(raw.get("confidence") or "ανεπιβεβαίωτο")),
+        "result": result, "sources": result.get("sources", []),
+        "sha256": db.canonical_hash(result),
+        "created_by": user["username"],
+        "created_at": str(raw.get("created_at") or db.utcnow())[:40],
+        "manual_checks": [], "starred_findings": [],
+    }
+    case = {"id": 0,
+            "title": ("DEMO εφήμερη έρευνα — " if is_demo_user(user)
+                      else "Εφήμερη έρευνα — ") + inv["target"],
+            "reference": "EPHEMERAL", "status": "ανοιχτή",
+            "created_at": inv["created_at"], "created_by": user["username"],
+            "legal_basis": "", "description":
+                "Εξαγωγή τρέχοντος αποτελέσματος συνεδρίας· δεν αποθηκεύτηκε ιστορικό."}
+    db.audit(user["username"],
+             "demo_export" if is_demo_user(user) else "investigation_exported",
+             details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if body.redacted else ""))
+    filename = f"investigation-ephemeral{'-redacted' if body.redacted else ''}.{fmt}"
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if fmt == "html":
+        return HTMLResponse(reports.report_html(
+            case, [inv], [], [], [], lang=lang, redacted=body.redacted),
+            headers=headers)
+    if fmt == "txt":
+        return PlainTextResponse(reports.report_txt(
+            case, [inv], [], [], [], lang=lang, redacted=body.redacted),
+            headers=headers)
+    if fmt == "json":
+        return Response(reports.report_json(
+            case, [inv], [], [], [], lang=lang, redacted=body.redacted),
+            media_type="application/json", headers=headers)
+    return Response(reports.report_pdf(
+        case, [inv], [], [], [], lang=lang, redacted=body.redacted),
+        media_type="application/pdf", headers=headers)
+
+
+@app.get("/api/investigations/{inv_id}/export")
+def export_investigation(inv_id: int, request: Request, format: str = "html",
+                         lang: str | None = None, redacted: bool = False):
+    """Single-investigation export (HTML/PDF/JSON/TXT), ACL-checked."""
+    lang = request_lang(request, lang)
+    user = require_user(request)
+    inv = get_investigation(inv_id, request)
+    fmt = format.lower()
+    if fmt not in ("html", "pdf", "json", "txt"):
+        raise HTTPException(400, "Μορφή εξαγωγής έρευνας: html, pdf, json ή txt.")
+    case = None
+    if inv.get("case_id"):
+        try:
+            case = get_case_for_user(user, inv["case_id"])
+        except Exception:
+            case = None
+    if case is None:
+        case = {"id": 0, "title": f"Έρευνα #{inv_id} — {inv.get('target','')}",
+                "reference": f"INV-{inv_id}", "status": "ανοιχτή",
+                "created_at": inv.get("created_at", ""), "created_by": inv.get("created_by", ""),
+                "legal_basis": "", "description": ""}
+    db.audit(user["username"], "investigation_exported",
+             case_id=inv.get("case_id"), investigation_id=inv_id,
+             details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if redacted else ""))
+    filename = f"investigation-{inv_id}{'-redacted' if redacted else ''}.{fmt}"
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if fmt == "html":
+        return HTMLResponse(reports.report_html(case, [inv], [], [], [], lang=lang, redacted=redacted), headers=headers)
+    if fmt == "txt":
+        return PlainTextResponse(reports.report_txt(case, [inv], [], [], [], lang=lang, redacted=redacted), headers=headers)
+    if fmt == "json":
+        return Response(reports.report_json(case, [inv], [], [], [], lang=lang, redacted=redacted),
+                        media_type="application/json", headers=headers)
+    return Response(reports.report_pdf(case, [inv], [], [], [], lang=lang, redacted=redacted),
+                    media_type="application/pdf", headers=headers)
+
+
+@app.get("/api/investigations/{inv_id}/shares")
+def list_investigation_shares(inv_id: int, request: Request):
+    user = require_user(request)
+    inv = get_investigation(inv_id, request)
+    if not inv.get("can_share"):
+        raise HTTPException(
+            403, "Μόνο ο ιδιοκτήτης ή διαχειριστής βλέπει τις κοινοποιήσεις.")
+    return {"shares": privacy.investigation_shares(inv_id),
+            "my_level": inv.get("my_level")}
+
+
+@app.post("/api/investigations/{inv_id}/shares")
+def share_investigation(inv_id: int, body: ShareIn, request: Request):
+    """Send one investigation to a specific investigator/admin."""
+    user = require_write(request)
+    inv = get_investigation(inv_id, request, write=True)
+    if not inv.get("can_share"):
+        raise HTTPException(
+            403, "Μόνο ο ιδιοκτήτης ή διαχειριστής κοινοποιεί την έρευνα.")
+    username = body.username.strip()
+    if body.level not in privacy.LEVELS:
+        raise HTTPException(400, "Επίπεδο κοινοποίησης: viewer ή editor.")
+    if not collab.user_exists(username):
+        raise HTTPException(400, "Ο χρήστης δεν βρέθηκε ή είναι ανενεργός.")
+    privacy.ensure_tables()
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO investigation_shares (investigation_id, "
+            "username, level, shared_by, created_at) VALUES (?,?,?,?,?) "
+            "ON CONFLICT(investigation_id, username) DO UPDATE SET "
+            "level=excluded.level, shared_by=excluded.shared_by",
+            (inv_id, username, body.level, user["username"],
+             db.utcnow()))
+    db.audit(user["username"], "investigation_shared",
+             case_id=inv["case_id"], investigation_id=inv_id,
+             details=f"{username} ({body.level})")
+    if username != user["username"]:
+        collab.notify(
+            username, "investigation_shared",
+            "Σου κοινοποιήθηκε έρευνα", "An investigation was shared with you",
+            f"Από {user['username']} — επίπεδο "
+            f"{'επεξεργασία' if body.level == 'editor' else 'προβολή'}. "
+            "Άνοιξε την εφαρμογή για λεπτομέρειες.",
+            f"By {user['username']} — "
+            f"{'edit' if body.level == 'editor' else 'view'} access. "
+            "Open the app for details.",
+            case_id=None, investigation_id=inv_id)
+    return {"ok": True, "shares": privacy.investigation_shares(inv_id)}
+
+
+@app.delete("/api/investigations/{inv_id}/shares/{username}")
+def unshare_investigation(inv_id: int, username: str, request: Request):
+    user = require_write(request)
+    inv = get_investigation(inv_id, request, write=True)
+    if not inv.get("can_share"):
+        raise HTTPException(
+            403, "Μόνο ο ιδιοκτήτης ή διαχειριστής ανακαλεί κοινοποιήσεις.")
+    privacy.ensure_tables()
+    with db.connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM investigation_shares WHERE investigation_id=? "
+            "AND username=?", (inv_id, username))
+    if not cur.rowcount:
+        raise HTTPException(404, "Η κοινοποίηση δεν βρέθηκε.")
+    db.audit(user["username"], "investigation_unshared",
+             case_id=inv["case_id"], investigation_id=inv_id,
+             details=username)
+    return {"ok": True, "shares": privacy.investigation_shares(inv_id)}
+
+
+@app.delete("/api/investigations/{inv_id}")
+def delete_investigation(inv_id: int, request: Request):
+    """Soft-delete one investigation to the trash (v2.19.0).
+
+    Write role + case write access required; viewer cannot delete.
+    Pinned/starred/legal-hold items are refused with an explanation.
+    """
+    user = require_write(request)
+    get_investigation(inv_id, request, write=True)
+    try:
+        return retention.delete_investigation(user["username"], inv_id)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/investigations/{inv_id}/restore")
+def restore_investigation(inv_id: int, request: Request):
+    """Undo a soft delete from the trash (same write/ACL rules)."""
+    user = require_write(request)
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM investigations WHERE id=? "
+            "AND COALESCE(deleted_at,'')<>''", (inv_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Η έρευνα δεν βρέθηκε στον κάδο.")
+    if privacy.investigation_level(user, dict(row)) != "editor":
+        raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτή την έρευνα.")
+    try:
+        return retention.restore(user["username"], inv_id)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
 
 @app.put("/api/investigations/{inv_id}/confidence")
 def set_confidence(inv_id: int, body: ConfidenceIn, request: Request):
@@ -2602,6 +3241,9 @@ def verify_evidence(inv_id: int, request: Request):
 def assign_investigation(inv_id: int, body: AssignIn, request: Request):
     user = require_write(request)
     inv = get_investigation(inv_id, request, write=True)
+    if not inv.get("can_share"):
+        raise HTTPException(
+            403, "Μόνο ο ιδιοκτήτης ή διαχειριστής μετακινεί την έρευνα.")
     if body.case_id is not None:
         get_case_for_user(user, body.case_id, write=True)
     with db.connect() as conn:
@@ -2727,7 +3369,7 @@ async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
                 result = await lookups.investigate(
                     pivot["value"], pivot["type"],
                     lang=request_lang(request, body.lang),
-                    profile=body.profile)
+                    profile=body.profile, username=user["username"])
                 inv = store_investigation(result, case_id, "ανεπιβεβαίωτο",
                                           user["username"])
                 inv_id = inv["id"]
@@ -3101,7 +3743,7 @@ async def run_transform(case_id: int, body: TransformIn, request: Request):
                     "graph": graph}
         try:
             result = await lookups.investigate(value, type_, lang=lang,
-                                              profile=body.profile)
+                                              profile=body.profile, username=user["username"])
         except lookups.LookupError_ as e:
             raise HTTPException(400, str(e))
         except Exception as e:
@@ -3183,6 +3825,8 @@ def create_map_point(case_id: int, body: MapPointIn, request: Request):
     get_case_for_user(user, case_id, write=True)
     if not geo_timeline.valid_coords(body.lat, body.lon):
         raise HTTPException(400, "Μη έγκυρες συντεταγμένες (lat -90..90, lon -180..180).")
+    if body.investigation_id is not None:
+        get_investigation(body.investigation_id, request)
     now = db.utcnow()
     with db.connect() as conn:
         cur = conn.execute(
@@ -3204,6 +3848,7 @@ def create_map_point(case_id: int, body: MapPointIn, request: Request):
 def update_map_point(case_id: int, point_id: int, body: MapPointIn,
                      request: Request):
     user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
     _point_or_404(case_id, point_id)
     if not geo_timeline.valid_coords(body.lat, body.lon):
         raise HTTPException(400, "Μη έγκυρες συντεταγμένες (lat -90..90, lon -180..180).")
@@ -3224,6 +3869,7 @@ def update_map_point(case_id: int, point_id: int, body: MapPointIn,
 @app.delete("/api/cases/{case_id}/map/points/{point_id}")
 def delete_map_point(case_id: int, point_id: int, request: Request):
     user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
     point = _point_or_404(case_id, point_id)
     with db.connect() as conn:
         conn.execute("DELETE FROM map_points WHERE id=? AND case_id=?",
@@ -3236,7 +3882,7 @@ def delete_map_point(case_id: int, point_id: int, request: Request):
 @app.get("/api/cases/{case_id}/map/export")
 def export_map(case_id: int, request: Request, format: str = "geojson",
                redacted: bool = False):
-    user = require_user(request)
+    user = require_not_demo(request)
     get_case_for_user(user, case_id)
     points = geo_timeline.all_points(case_id, case_investigations(case_id))
     fmt = format.lower()
@@ -3311,6 +3957,7 @@ def create_timeline_event(case_id: int, body: TimelineEventIn,
 def update_timeline_event(case_id: int, event_id: int,
                           body: TimelineEventIn, request: Request):
     user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
     _event_or_404(case_id, event_id)
     starts = _validate_event_time(body.starts_at)
     ends = _validate_event_time(body.ends_at, required=False)
@@ -3332,6 +3979,7 @@ def update_timeline_event(case_id: int, event_id: int,
 @app.delete("/api/cases/{case_id}/timeline/events/{event_id}")
 def delete_timeline_event(case_id: int, event_id: int, request: Request):
     user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
     event = _event_or_404(case_id, event_id)
     with db.connect() as conn:
         conn.execute("DELETE FROM timeline_events WHERE id=? AND case_id=?",
@@ -3488,8 +4136,8 @@ def _compare_side(kind: str, ref_id: int, request: Request) -> dict:
                 "text": geo_timeline.investigation_text(inv)}
     if kind in ("evidence", "web_evidence"):
         ev = get_evidence_or_404(ref_id)
-        if ev.get("case_id") is not None:
-            get_case_for_user(require_user(request), ev["case_id"])
+        if not privacy.evidence_level(require_user(request), ev):
+            raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτό το αποδεικτικό.")
         text_path = db.data_dir() / "evidence" / str(ref_id) / "text.txt"
         text = (text_path.read_text(encoding="utf-8", errors="replace")
                 if text_path.exists() else ev.get("text_excerpt", ""))
@@ -3530,6 +4178,8 @@ def compare_items(body: CompareIn, request: Request):
 @app.get("/api/audit")
 def audit_log(request: Request, case_id: int | None = None, limit: int = 200):
     user = require_user(request)
+    if is_demo_user(user):
+        return []
     if case_id is not None:
         get_case_for_user(user, case_id)
     limit = max(1, min(limit, 1000))
@@ -3545,9 +4195,9 @@ def audit_log(request: Request, case_id: int | None = None, limit: int = 200):
             # Non-admins see only their own actions plus audit of cases
             # they can access — not global security events.
             rows = conn.execute(
-                "SELECT * FROM audit_log WHERE actor=? OR case_id IS NOT NULL "
-                "ORDER BY id DESC LIMIT ?", (user["username"], limit)).fetchall()
-    return filter_accessible(user, [dict(r) for r in rows])
+                "SELECT * FROM audit_log ORDER BY id DESC LIMIT 2000"
+            ).fetchall()
+    return filter_accessible(user, [dict(r) for r in rows])[:limit]
 
 
 # -------------------------------------------------------------------- report
@@ -3555,7 +4205,7 @@ def audit_log(request: Request, case_id: int | None = None, limit: int = 200):
 def export_report(case_id: int, request: Request, format: str = "html",
                   lang: str | None = None, redacted: bool = False):
     lang = request_lang(request, lang)
-    user = require_user(request)
+    user = require_not_demo(request)
     case = get_case_for_user(user, case_id)
     investigations, notes, audit = case_investigations(case_id), case_notes(case_id), case_audit(case_id)
     evidence = evidence_for_report(case_id)
@@ -3566,7 +4216,7 @@ def export_report(case_id: int, request: Request, format: str = "html",
              "dossier_exported" if fmt == "dossier" else "report_exported",
              case_id=case_id,
              details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if redacted else ""))
-    filename = f"case-{case_id}-{'dossier' if fmt == 'dossier' else 'report'}.{'html' if fmt == 'dossier' else fmt}"
+    filename = f"case-{case_id}-{'dossier' if fmt == 'dossier' else 'report'}{'-redacted' if redacted else ''}.{'html' if fmt == 'dossier' else fmt}"
     if fmt == "dossier":
         graph = case_graph(case_id, request)
         with db.connect() as conn:
@@ -3586,16 +4236,16 @@ def export_report(case_id: int, request: Request, format: str = "html",
                 timeline_events=geo_timeline.manual_events(case_id)),
             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
     if fmt == "html":
-        return HTMLResponse(reports.report_html(case, investigations, notes, audit, evidence, lang=lang),
+        return HTMLResponse(reports.report_html(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted),
                             headers={"Content-Disposition": f'inline; filename="{filename}"'})
     if fmt == "txt":
-        return PlainTextResponse(reports.report_txt(case, investigations, notes, audit, evidence, lang=lang),
+        return PlainTextResponse(reports.report_txt(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted),
                                  headers={"Content-Disposition": f'attachment; filename="{filename}"'})
     if fmt == "json":
-        return Response(reports.report_json(case, investigations, notes, audit, evidence, lang=lang),
+        return Response(reports.report_json(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted),
                         media_type="application/json",
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
-    return Response(reports.report_pdf(case, investigations, notes, audit, evidence, lang=lang),
+    return Response(reports.report_pdf(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted),
                     media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
@@ -3611,7 +4261,7 @@ def evidence_for_report(case_id: int) -> list[dict]:
 @app.get("/api/cases/{case_id}/export.zip")
 def export_case_zip(case_id: int, request: Request, lang: str | None = None,
                     redacted: bool = False):
-    user = require_user(request)
+    user = require_not_demo(request)
     lang = request_lang(request, lang)
     case = get_case_for_user(user, case_id)
     db.audit(user["username"], "case_exported_zip", case_id=case_id,
@@ -3642,12 +4292,12 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
     else:
         files = {
             "dossier.html": dossier.encode(),
-            "report.html": reports.report_html(case, investigations, notes, audit, evidence, lang=lang).encode(),
-            "report.txt": reports.report_txt(case, investigations, notes, audit, evidence, lang=lang).encode(),
-            "report.json": reports.report_json(case, investigations, notes, audit, evidence, lang=lang).encode(),
+            "report.html": reports.report_html(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted).encode(),
+            "report.txt": reports.report_txt(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted).encode(),
+            "report.json": reports.report_json(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted).encode(),
         }
         try:
-            files["report.pdf"] = reports.report_pdf(case, investigations, notes, audit, evidence, lang=lang)
+            files["report.pdf"] = reports.report_pdf(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted)
         except Exception as e:  # e.g. missing font — ZIP must still succeed
             files["report-pdf-error.txt"] = i18n.translate_text(
                 f"Η δημιουργία PDF απέτυχε: {e}", lang).encode()
@@ -3700,7 +4350,7 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
         zf.writestr("manifest.json", manifest_text)
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition":
-                             f'attachment; filename="case-{case_id}-export.zip"'})
+                             f'attachment; filename="case-{case_id}-export{'-redacted' if redacted else ''}.zip"'})
 
 
 # --------------------------------------------------------------------- image
@@ -3720,7 +4370,8 @@ async def image_metadata(request: Request, file: UploadFile = File(...),
     lang = request_lang(request, lang)
     user = require_write(request)
     rate_check(f"img:{user['username']}")
-    if case_id is not None:
+    demo = is_demo_user(user)
+    if case_id is not None and not demo:
         get_case_for_user(user, case_id, write=True)
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
@@ -3735,7 +4386,8 @@ async def image_metadata(request: Request, file: UploadFile = File(...),
         raise HTTPException(400, f"Μη υποστηριζόμενη μορφή εικόνας: {image.format}")
     file_hash = hashlib.sha256(data).hexdigest()
     safe_name = f"{file_hash[:16]}-{re.sub(r'[^A-Za-z0-9._-]', '_', file.filename or 'image')}"[:120]
-    (db.data_dir() / "uploads" / safe_name).write_bytes(data)
+    if not demo:
+        (db.data_dir() / "uploads" / safe_name).write_bytes(data)
 
     items = [
         {"label": "Όνομα αρχείου", "value": file.filename or "—"},
@@ -3782,14 +4434,39 @@ async def image_metadata(request: Request, file: UploadFile = File(...),
                 {"label": "Bing Visual Search (χειροκίνητα)", "url": "https://www.bing.com/images/searchbyimage/upload"},
             ]},
         ],
+        "reverse_photo": {
+            "engines": [
+                {"name": "Google Lens", "url": "https://lens.google.com/"},
+                {"name": "Yandex Images", "url": "https://yandex.com/images/"},
+                {"name": "TinEye", "url": "https://tineye.com/"},
+                {"name": "Bing Visual Search",
+                 "url": "https://www.bing.com/images/searchbyimage/upload"},
+            ],
+            "steps": [
+                "Ανέβασε την ίδια φωτογραφία (ή τοπικό crop περιοχής) σε κάθε μηχανή χειροκίνητα.",
+                "Σύγκρινε ακριβείς/παρόμοιες εικόνες, πλαίσιο, φόντο, ρούχα, πινακίδες/σήματα — όχι πρόσωπο.",
+                "Καταχώρησε πιθανό social URL/username ως υποψήφιο (possible), ποτέ ως ταυτοποίηση.",
+                "Τρέξε pivot username/social έλεγχο και επιβεβαίωσε ανθρώπινα με ανεξάρτητα στοιχεία.",
+            ],
+            "caveat": ("Καμία αναγνώριση προσώπου/ταυτοποίηση από την "
+                       "εφαρμογή· κάθε υποψήφιος είναι πιθανός μόνο και "
+                       "θέλει ανθρώπινη επιβεβαίωση."),
+            "demo_ephemeral": demo,
+        },
         "caveats": [
+            "Καμία αναγνώριση προσώπου/ταυτοποίηση· reverse photo υποψήφιοι είναι πιθανοί μόνο, με ανθρώπινη επιβεβαίωση.",
             "Τα EXIF μπορούν να έχουν αλλοιωθεί ή αφαιρεθεί· αντιμετωπίζονται ως ένδειξη, όχι απόδειξη.",
-            "Το αρχείο αποθηκεύτηκε στον server (data/uploads) με το hash του για chain of custody.",
+            ("DEMO εφήμερο: το αρχείο δεν αποθηκεύτηκε στον server."
+             if demo else
+             "Το αρχείο αποθηκεύτηκε στον server (data/uploads) με το hash του για chain of custody."),
         ],
         "sources": ["Μεταδεδομένα αρχείου (EXIF)"],
         "entities": [{"type": "image", "value": file_hash[:16]}],
     }
     result = i18n.translate_result(result, lang)
+    if demo:
+        db.audit(user["username"], "demo_investigation", details="type=image")
+        return ephemeral_investigation(result, user)
     inv = store_investigation(result, case_id, "ανεπιβεβαίωτο", user["username"])
     db.audit(user["username"], "image_uploaded", case_id=case_id,
              investigation_id=inv["id"], details=f"{file.filename} · sha256 {file_hash[:16]}…")
@@ -3804,7 +4481,8 @@ async def file_metadata(request: Request, file: UploadFile = File(...),
     lang = request_lang(request, lang)
     user = require_write(request)
     rate_check(f"img:{user['username']}")
-    if case_id is not None:
+    demo = is_demo_user(user)
+    if case_id is not None and not demo:
         get_case_for_user(user, case_id, write=True)
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
@@ -3813,7 +4491,8 @@ async def file_metadata(request: Request, file: UploadFile = File(...),
     md5 = hashlib.md5(data).hexdigest()
     sha1 = hashlib.sha1(data).hexdigest()
     safe_name = f"{sha256[:16]}-{re.sub(r'[^A-Za-z0-9._-]', '_', file.filename or 'file')}"[:120]
-    (db.data_dir() / "uploads" / safe_name).write_bytes(data)
+    if not demo:
+        (db.data_dir() / "uploads" / safe_name).write_bytes(data)
     is_image = False
     try:
         with Image.open(io.BytesIO(data)) as img:
@@ -3839,8 +4518,11 @@ async def file_metadata(request: Request, file: UploadFile = File(...),
                    "url": "https://yandex.com/images/"}] if is_image else [])},
         ],
         "caveats": [
-            "Το αρχείο αποθηκεύτηκε με το hash του για chain of custody· "
-            "η ταύτιση hash αποδεικνύει ταυτόσημο περιεχόμενο, όχι προέλευση.",
+            ("DEMO εφήμερο: το αρχείο δεν αποθηκεύτηκε στον server· "
+             "η ταύτιση hash αποδεικνύει ταυτόσημο περιεχόμενο, όχι προέλευση."
+             if demo else
+             "Το αρχείο αποθηκεύτηκε με το hash του για chain of custody· "
+             "η ταύτιση hash αποδεικνύει ταυτόσημο περιεχόμενο, όχι προέλευση."),
         ],
         "sources": ["Μεταδεδομένα αρχείου (hashes)"],
         "entities": [{"type": "hash", "value": sha256}],
@@ -3851,6 +4533,11 @@ async def file_metadata(request: Request, file: UploadFile = File(...),
                         "priority": 1}],
     }
     result = i18n.translate_result(result, lang)
+    if demo:
+        db.audit(user["username"], "demo_investigation", details="type=file")
+        inv = ephemeral_investigation(result, user)
+        inv["hash_matches"] = []
+        return inv
     inv = store_investigation(result, case_id, "ανεπιβεβαίωτο",
                               user["username"], make_pivots=False)
     inv["hash_matches"] = hash_matches(sha256, exclude_id=inv["id"], actor=user["username"])
@@ -3865,7 +4552,8 @@ async def file_metadata(request: Request, file: UploadFile = File(...),
 async def bulk_import(body: BulkIn, request: Request):
     user = require_write(request)
     lang = request_lang(request, body.lang)
-    if body.case_id is not None:
+    demo = is_demo_user(user)
+    if body.case_id is not None and not demo:
         get_case_for_user(user, body.case_id, write=True)
     rows = []
     for raw_line in body.text.splitlines():
@@ -3899,14 +4587,8 @@ async def bulk_import(body: BulkIn, request: Request):
                                 "Διπλή εγγραφή στην ίδια εισαγωγή — παραλείφθηκε", lang)})
             continue
         seen_keys.add(key)
-        with db.connect() as conn:
-            existing = conn.execute(
-                """SELECT id FROM investigations WHERE case_id IS ?
-                   AND type=? AND normalized_target=? LIMIT 1"""
-                if body.case_id is None else
-                """SELECT id FROM investigations WHERE case_id=?
-                   AND type=? AND normalized_target=? LIMIT 1""",
-                (body.case_id, dup_type, key[1])).fetchone()
+        existing = None if demo else _find_duplicate(
+            user, body.case_id, dup_type, key[1])
         if existing is not None:
             results.append({"target": target, "ok": True, "duplicate": True,
                             "type": dup_type,
@@ -3916,9 +4598,19 @@ async def bulk_import(body: BulkIn, request: Request):
             continue
         try:
             result = await lookups.investigate(target, type_, lang=lang,
-                                              profile=body.profile)
-            inv = store_investigation(result, body.case_id, "ανεπιβεβαίωτο", user["username"])
+                                              profile=body.profile, username=user["username"])
             scan = result.get("scan") or {}
+            if demo:
+                results.append({"target": target, "ok": True,
+                                "investigation_id": None, "ephemeral": True,
+                                "type": result["type"],
+                                "summary": result.get("summary", ""),
+                                "profile": scan.get("profile"),
+                                "modules_used": [m["id"] for m in scan.get("modules_used", [])],
+                                "modules_skipped": scan.get("modules_skipped", []),
+                                "seen_before": []})
+                continue
+            inv = store_investigation(result, body.case_id, "ανεπιβεβαίωτο", user["username"])
             results.append({"target": target, "ok": True, "investigation_id": inv["id"],
                             "type": inv["type"], "summary": result.get("summary", ""),
                             "profile": scan.get("profile"),
@@ -3929,8 +4621,11 @@ async def bulk_import(body: BulkIn, request: Request):
             results.append({"target": target, "ok": False,
                             "error": i18n.translate_text(str(e), lang)})
         await asyncio.sleep(0.2)  # be polite to public sources
-    db.audit(user["username"], "bulk_import", case_id=body.case_id,
-             details=f"{sum(1 for r in results if r['ok'])}/{len(results)} επιτυχείς")
+    db.audit(user["username"],
+             "demo_investigation" if demo else "bulk_import",
+             case_id=None if demo else body.case_id,
+             details=(f"type=bulk count={len(results)}" if demo else
+                      f"{sum(1 for r in results if r['ok'])}/{len(results)} επιτυχείς"))
     return {"total": len(results),
             "succeeded": sum(1 for r in results if r["ok"] and not r.get("duplicate")),
             "duplicates": sum(1 for r in results if r.get("duplicate")),
@@ -3948,9 +4643,10 @@ EVIDENCE_FILES = {
 
 
 async def run_capture(url: str, case_id, note: str, actor: str,
-                      lang: str = "el", profile: str = "full") -> dict:
+                      lang: str = "el", profile: str = "full",
+                      ephemeral: bool = False) -> dict:
     lang = i18n.normalize_lang(lang)
-    ctx = modules.begin_scan(profile, "url")
+    ctx = modules.begin_scan(profile, "url", username=actor)
     if not modules.allowed("capture"):
         reason = ctx.skipped.get("capture", "disabled")
         raise HTTPException(403, i18n.translate_text(
@@ -3962,7 +4658,10 @@ async def run_capture(url: str, case_id, note: str, actor: str,
         payload = await capture.fetch_url(url)
     except capture.CaptureError as e:
         raise HTTPException(400, str(e))
-    png, shot_status = await capture.screenshot_url(payload["final_url"])
+    if ephemeral:
+        png, shot_status = None, "DEMO εφήμερο: χωρίς αποθηκευμένο screenshot"
+    else:
+        png, shot_status = await capture.screenshot_url(payload["final_url"])
     shot_status = i18n.translate_text(shot_status, lang)
     captured_at = db.utcnow()
     html_sha = capture.sha256_hex(payload["html_bytes"])
@@ -3980,6 +4679,33 @@ async def run_capture(url: str, case_id, note: str, actor: str,
         "size_bytes": len(payload["html_bytes"]), "lang": lang,
     }
     manifest_sha = db.canonical_hash(manifest_core)
+    if ephemeral:
+        db.audit(actor, "demo_investigation", details="type=url_capture")
+        candidates = entities.extract_entities(
+            "\n".join([payload["title"], payload["text"],
+                        "\n".join(payload["links"]), payload["final_url"]]),
+            exclude={("url", entities.normalize_target(
+                "url", payload["final_url"]))})
+        return {
+            "id": None, "ephemeral": True, "demo_ephemeral": True,
+            "case_id": None, "url": payload["requested_url"],
+            "final_url": payload["final_url"], "title": payload["title"],
+            "status_code": payload["status_code"],
+            "content_type": payload["content_type"],
+            "headers": payload["headers"],
+            "redirect_chain": payload["redirect_chain"], "note": note,
+            "text_excerpt": payload["text"][:4000],
+            "html_sha256": html_sha, "screenshot_sha256": "",
+            "text_sha256": text_sha, "manifest_sha256": manifest_sha,
+            "screenshot_status": shot_status,
+            "size_bytes": len(payload["html_bytes"]),
+            "captured_by": actor, "captured_at": captured_at,
+            "has_screenshot": False,
+            "pivots": [{"type": c["type"], "value": c["value"],
+                        "ephemeral": True, "status": "pending",
+                        "source_entity": "url:ephemeral"}
+                       for c in candidates],
+        }
     with db.connect() as conn:
         cur = conn.execute(
             """INSERT INTO web_evidence
@@ -4027,18 +4753,19 @@ async def run_capture(url: str, case_id, note: str, actor: str,
 
 @app.post("/api/capture")
 async def capture_url(body: CaptureIn, request: Request):
-    user = require_write(request)
+    user = require_not_demo(request)
     rate_check(f"capture:{user['username']}:{request.client.host if request.client else '?'}", cost=2)
     if body.case_id is not None:
         get_case_for_user(user, body.case_id, write=True)
-    return await run_capture(body.url, body.case_id, body.note.strip(),
-                             user["username"], lang=request_lang(request, body.lang),
+    return await run_capture(body.url, body.case_id,
+                             body.note.strip(), user["username"],
+                             lang=request_lang(request, body.lang),
                              profile=body.profile)
 
 
 @app.post("/api/cases/{case_id}/capture")
 async def capture_url_in_case(case_id: int, body: CaptureIn, request: Request):
-    user = require_write(request)
+    user = require_not_demo(request)
     rate_check(f"capture:{user['username']}:{request.client.host if request.client else '?'}", cost=2)
     get_case_for_user(user, case_id, write=True)
     return await run_capture(body.url, case_id, body.note.strip(),
@@ -4049,6 +4776,8 @@ async def capture_url_in_case(case_id: int, body: CaptureIn, request: Request):
 @app.get("/api/evidence")
 def list_evidence(request: Request, case_id: int | None = None, limit: int = 100):
     user = require_user(request)
+    if is_demo_user(user):
+        return []
     if case_id is not None:
         get_case_for_user(user, case_id)
     limit = max(1, min(limit, 500))
@@ -4059,8 +4788,9 @@ def list_evidence(request: Request, case_id: int | None = None, limit: int = 100
                 (case_id, limit)).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM web_evidence ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return filter_accessible(user, [db.evidence_to_dict(r) for r in rows])
+                "SELECT * FROM web_evidence ORDER BY id DESC LIMIT 1000").fetchall()
+    return filter_accessible(
+        user, [db.evidence_to_dict(r) for r in rows])[:limit]
 
 
 def get_evidence_or_404(evidence_id: int) -> dict:
@@ -4075,8 +4805,8 @@ def get_evidence_or_404(evidence_id: int) -> dict:
 def evidence_detail(evidence_id: int, request: Request):
     user = require_user(request)
     evidence = get_evidence_or_404(evidence_id)
-    if evidence.get("case_id") is not None:
-        get_case_for_user(user, evidence["case_id"])
+    if not privacy.evidence_level(user, evidence):
+        raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτό το αποδεικτικό.")
     with db.connect() as conn:
         rows = conn.execute(
             "SELECT * FROM pivots WHERE source_evidence_id=? ORDER BY id",
@@ -4089,8 +4819,8 @@ def evidence_detail(evidence_id: int, request: Request):
 def evidence_file(evidence_id: int, filename: str, request: Request):
     user = require_user(request)
     evidence = get_evidence_or_404(evidence_id)
-    if evidence.get("case_id") is not None:
-        get_case_for_user(user, evidence["case_id"])
+    if not privacy.evidence_level(user, evidence):
+        raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτό το αποδεικτικό.")
     if filename not in EVIDENCE_FILES:
         raise HTTPException(404, "Το αρχείο δεν βρέθηκε.")
     path = db.data_dir() / "evidence" / str(evidence_id) / filename
@@ -4110,8 +4840,8 @@ def evidence_file(evidence_id: int, filename: str, request: Request):
 def verify_web_evidence(evidence_id: int, request: Request):
     user = require_user(request)
     evidence = get_evidence_or_404(evidence_id)
-    if evidence.get("case_id") is not None:
-        get_case_for_user(user, evidence["case_id"])
+    if not privacy.evidence_level(user, evidence):
+        raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτό το αποδεικτικό.")
     folder = db.data_dir() / "evidence" / str(evidence_id)
     checks = {}
     for name, stored in (("page.html", evidence["html_sha256"]),
@@ -4157,6 +4887,8 @@ def verify_web_evidence(evidence_id: int, request: Request):
 def list_pivots(request: Request, case_id: int | None = None,
                 status: str | None = None, all_cases: bool = False):
     user = require_user(request)
+    if is_demo_user(user):
+        return []
     if case_id is not None:
         get_case_for_user(user, case_id)
     if all_cases:
@@ -4166,9 +4898,9 @@ def list_pivots(request: Request, case_id: int | None = None,
             if status:
                 query += " WHERE status=?"
                 params.append(status)
-            rows = conn.execute(query + " ORDER BY id DESC LIMIT 300", params).fetchall()
-        return filter_accessible(user, [dict(r) for r in rows])
-    return case_pivots(case_id, status=status)
+            rows = conn.execute(query + " ORDER BY id DESC LIMIT 1000", params).fetchall()
+        return filter_accessible(user, [dict(r) for r in rows])[:300]
+    return filter_accessible(user, case_pivots(case_id, status=status))
 
 
 def get_pivot_or_404(pivot_id: int) -> dict:
@@ -4185,8 +4917,8 @@ async def investigate_pivot(pivot_id: int, request: Request,
     user = require_write(request)
     rate_check(f"inv:{user['username']}:{request.client.host if request.client else '?'}")
     pivot = get_pivot_or_404(pivot_id)
-    if pivot.get("case_id") is not None:
-        get_case_for_user(user, pivot["case_id"], write=True)
+    if privacy.pivot_level(user, pivot) != "editor":
+        raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτό το pivot.")
     if pivot["status"] == "investigated" and pivot["investigated_investigation_id"]:
         raise HTTPException(409, "Αυτό το pivot έχει ήδη ερευνηθεί.")
     profile = body.profile if body else "full"
@@ -4205,7 +4937,7 @@ async def investigate_pivot(pivot_id: int, request: Request,
             result = await lookups.investigate(
                 pivot["value"], pivot["type"],
                 lang=request_lang(request, body.lang if body else None),
-                profile=profile)
+                profile=profile, username=user["username"])
         except lookups.LookupError_ as e:
             raise HTTPException(400, str(e))
         inv = store_investigation(result, pivot["case_id"], "ανεπιβεβαίωτο", user["username"])
@@ -4233,8 +4965,8 @@ async def investigate_pivot(pivot_id: int, request: Request,
 def dismiss_pivot(pivot_id: int, request: Request):
     user = require_write(request)
     pivot = get_pivot_or_404(pivot_id)
-    if pivot.get("case_id") is not None:
-        get_case_for_user(user, pivot["case_id"], write=True)
+    if privacy.pivot_level(user, pivot) != "editor":
+        raise HTTPException(403, "Δεν έχεις πρόσβαση σε αυτό το pivot.")
     with db.connect() as conn:
         conn.execute("UPDATE pivots SET status='dismissed', updated_at=? WHERE id=?",
                      (db.utcnow(), pivot_id))
@@ -4258,6 +4990,8 @@ def _snippet(text: str, query: str, width: int = 160) -> str:
 @app.get("/api/search")
 def global_search(request: Request, q: str = ""):
     user = require_user(request)
+    if is_demo_user(user):
+        return {"query": q.strip(), "total": 0, "groups": []}
     lang = request_lang(request)
     query = q.strip()
     if len(query) < 2:
@@ -4268,7 +5002,7 @@ def global_search(request: Request, q: str = ""):
     # Normalized variants for exact-target highlighting.
     exact_norms = {entities.normalize_target(t, query)
                    for t in ("email", "domain", "username", "phone", "ip", "url",
-                             "wallet", "iban", "taxid", "company", "hash", "person", "plate", "vin")}
+                             "wallet", "iban", "taxid", "company", "hash", "person", "plate", "vin", "onion")}
     results: list[dict] = []
 
     def add(kind, case_id, case_title, title, context, exact=False, ref_id=None, ts=""):
@@ -4279,7 +5013,7 @@ def global_search(request: Request, q: str = ""):
     with db.connect() as conn:
         cases = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM cases").fetchall()}
         investigations = conn.execute(
-            "SELECT id, case_id, target, type, normalized_target, result_json, created_at "
+            "SELECT id, case_id, target, type, normalized_target, result_json, created_at, created_by "
             "FROM investigations WHERE COALESCE(deleted_at,'')='' ORDER BY id DESC LIMIT 2000").fetchall()
         notes = conn.execute("SELECT * FROM notes ORDER BY id DESC LIMIT 2000").fetchall()
         evidence_rows = conn.execute(

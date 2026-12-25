@@ -81,6 +81,41 @@ PROVIDERS = {
                   "pricing_url": "https://pulsedive.com/about/api",
                   "limits_el": "Free Account: 50 αιτήματα/ημέρα, 500/μήνα· μη εμπορική χρήση",
                   "limits_en": "Free Account: 50 requests/day, 500/month; non-commercial use"},
+    "abstractapi": {"name": "AbstractAPI Phone Intelligence",
+                    "env": "ABSTRACTAPI_PHONE_API_KEY",
+                    "url": "https://docs.abstractapi.com/api/phone-intelligence",
+                    "tier": "free_limits", "checked": "2026-12-23",
+                    "pricing_url": "https://www.abstractapi.com/api/phone-validation-api",
+                    "limits_el": "Κύριο προϊόν Phone Intelligence (phoneintelligence.abstractapi.com/v1). Free: 100 αιτήματα στο signup χωρίς κάρτα (μηνιαία ανανέωση δεν υπόσχεται η σελίδα), 3/δευτ., 190+ χώρες. ΠΡΟΣΟΧΗ: κάθε προϊόν AbstractAPI έχει ΞΕΧΩΡΙΣΤΟ κλειδί — κλειδί Phone Validation (phonevalidation.abstractapi.com/v1) δεν δουλεύει στο Intelligence και αντίστροφα (HTTP 401). Η «Δοκιμή κλειδιού» αναγνωρίζει αυτόματα ποιο προϊόν έχεις και το αποθηκεύει· κάθε έρευνα κάνει μία μόνο κλήση στο σωστό προϊόν. Ο αριθμός αποστέλλεται στην AbstractAPI· όνομα κατόχου/email απορρίπτονται.",
+                    "limits_en": "Main product Phone Intelligence (phoneintelligence.abstractapi.com/v1). Free: 100 requests at signup, no card (monthly renewal not promised), 3/sec, 190+ countries. NOTE: every AbstractAPI product has a SEPARATE key — a Phone Validation key (phonevalidation.abstractapi.com/v1) does not work on Intelligence and vice versa (HTTP 401). “Test key” auto-detects which product you have and stores it; each investigation makes one call to the right product. The number is sent to AbstractAPI; owner name/e-mails are discarded."},
+    "ipqualityscore": {"name": "IPQualityScore Phone Validation",
+                       "env": "IPQUALITYSCORE_API_KEY",
+                       "url": "https://www.ipqualityscore.com/solutions/phone-validation",
+                       "tier": "free_limits", "checked": "2026-12-22",
+                       "pricing_url": "https://www.ipqualityscore.com/plans",
+                       "limits_el": "Free: 1.000 lookups/μήνα, 35/ημέρα (κοινό όριο προϊόντων IPQS), απαιτείται business email· 150+ χώρες. Ο αριθμός αποστέλλεται στην IPQualityScore· όνομα κατόχου/associated emails απορρίπτονται πάντα.",
+                       "limits_en": "Free: 1,000 lookups/month, 35/day (shared IPQS product allowance), business e-mail required; 150+ countries. The number is sent to IPQualityScore; owner name/associated e-mails are always discarded."},
+    "zerion": {"name": "Zerion Wallet API (crypto bonus)",
+               "env": "ZERION_API_KEY",
+               "url": "https://developers.zerion.io/",
+               "tier": "free_limits", "checked": "2026-12-24",
+               "pricing_url": "https://zerion.io/api",
+               "limits_el": "Developer δωρεάν: 2.000 αιτήματα/ημέρα, 3/δευτ. (DeFi positions/PnL/chart έως 25% της ποσόστωσης). Portfolio/tokens/positions EVM wallet σε πολλές chains με τιμές USD. Η διεύθυνση wallet αποστέλλεται στη Zerion· wallet ≠ ταυτότητα. Σιωπή χωρίς key.",
+               "limits_en": "Developer free: 2,000 requests/day, 3/sec (DeFi positions/PnL/chart up to 25% of quota). EVM wallet portfolio/tokens/positions across chains with USD prices. The wallet address is sent to Zerion; wallet ≠ identity. Silent without a key."},
+    "alchemy": {"name": "Alchemy Token API (crypto bonus)",
+                "env": "ALCHEMY_API_KEY",
+                "url": "https://dashboard.alchemy.com/",
+                "tier": "free_limits", "checked": "2026-12-24",
+                "pricing_url": "https://www.alchemy.com/pricing",
+                "limits_el": "Free: 30M Compute Units/μήνα, 15 αιτήματα/δευτ. Token balances EVM σε Ethereum/Base/Arbitrum/Optimism/Polygon με metadata και τιμές USD. Η διεύθυνση wallet αποστέλλεται στην Alchemy· wallet ≠ ταυτότητα. Σιωπή χωρίς key.",
+                "limits_en": "Free: 30M Compute Units/month, 15 requests/sec. EVM token balances on Ethereum/Base/Arbitrum/Optimism/Polygon with metadata and USD prices. The wallet address is sent to Alchemy; wallet ≠ identity. Silent without a key."},
+    "etherscan": {"name": "Etherscan API V2 (crypto bonus)",
+                  "env": "ETHERSCAN_API_KEY",
+                  "url": "https://etherscan.io/apis",
+                  "tier": "free_limits", "checked": "2026-12-24",
+                  "pricing_url": "https://etherscan.io/apis",
+                  "limits_el": "Free: 3 κλήσεις/δευτ., έως 100.000/ημέρα, επιλεγμένες chains μόνο (π.χ. Base/BNB θέλουν επί πληρωμή), χωρίς PRO endpoints. Ένα key για 50+ chains (API V2). Πρόσφατες συναλλαγές Ethereum· η διεύθυνση αποστέλλεται στην Etherscan· wallet ≠ ταυτότητα. Σιωπή χωρίς key.",
+                  "limits_en": "Free: 3 calls/sec, up to 100,000/day, selected chains only (e.g. Base/BNB need a paid plan), no PRO endpoints. One key across 50+ chains (API V2). Recent Ethereum transactions; the address is sent to Etherscan; wallet ≠ identity. Silent without a key."},
     "hibp": {"name": "Have I Been Pwned", "env": "HIBP_API_KEY",
              "url": "https://haveibeenpwned.com/API/Key",
              "tier": "paid",
@@ -95,6 +130,24 @@ PROVIDERS = {
                        "limits_el": "API μόνο επί πληρωμή (από $500/μήνα)· δεν δημοσιεύεται δωρεάν πλάνο",
                        "limits_en": "Paid API only (from $500/month); no free plan published"},
 }
+# AbstractAPI sells phone lookup as two products with SEPARATE keys and
+# different response shapes (official docs checked 2026-12-23). Phone
+# Intelligence is the current/main product; Phone Validation is the older
+# one. A key for one returns HTTP 401 on the other.
+ABSTRACTAPI_PRODUCTS = {
+    "intelligence": {
+        "name": "Phone Intelligence",
+        "endpoint": "https://phoneintelligence.abstractapi.com/v1/",
+        "docs_url": "https://docs.abstractapi.com/api/phone-intelligence",
+    },
+    "validation": {
+        "name": "Phone Validation",
+        "endpoint": "https://phonevalidation.abstractapi.com/v1/",
+        "docs_url": "https://docs.abstractapi.com/api/phone-validation",
+    },
+}
+ABSTRACTAPI_DEFAULT_PRODUCT = "intelligence"
+
 TIER_LABELS = {
     "free": ("ΔΩΡΕΑΝ", "FREE"),
     "free_limits": ("Δωρεάν πλάνο με όρια", "Free plan with limits"),
@@ -111,21 +164,24 @@ CATEGORIES = {
     "crypto": {"el": "Crypto", "en": "Crypto"},
     "registry": {"el": "Μητρώα", "en": "Registries"},
     "reputation": {"el": "Φήμη (με API key)", "en": "Reputation (API key)"},
+    "darkweb": {"el": "🧅 Dark Web — αναφορές μόνο", "en": "🧅 Dark Web — mentions only"},
 }
 
 ALL_TYPES = ("username", "email", "domain", "ip", "phone", "url", "wallet",
-             "iban", "taxid", "company", "hash", "plate", "vin", "person")
+             "iban", "taxid", "company", "hash", "plate", "vin", "person",
+             "onion", "darkweb")
 
 
 def _m(mid, name_el, name_en, desc_el, desc_en, types, category,
        mode="passive", requires_key=None, key_optional=False,
-       default=True, timeout=10, fast=False):
+       default=True, timeout=10, fast=False, silent_without_key=False):
     return {
         "id": mid, "name_el": name_el, "name_en": name_en,
         "description_el": desc_el, "description_en": desc_en,
         "types": list(types), "category": category, "mode": mode,
         "requires_key": requires_key, "key_optional": key_optional,
         "default_enabled": default, "timeout": timeout, "fast": fast,
+        "silent_without_key": silent_without_key,
     }
 
 
@@ -142,12 +198,19 @@ MODULES = [
        "Έτοιμα ερωτήματα Google/Bing/Yandex ανά τύπο στόχου (χειροκίνητα).",
        "Ready Google/Bing/Yandex queries per target type (manual).",
        ALL_TYPES, "links", timeout=1),
-    _m("darkweb_mentions", "Dark-web αναφορές (Ahmia)",
-       "Dark-web mentions (Ahmia)",
-       "Μόνο δημόσιος σύνδεσμος αναζήτησης Ahmia· ποτέ πρόσβαση σε .onion.",
-       "Public Ahmia search link only; never .onion access.",
-       ("username", "email", "domain", "person", "company", "wallet"),
-       "links", timeout=1),
+    _m("darkweb_mentions", "🧅 Dark Web — χειροκίνητοι σύνδεσμοι αναφορών",
+       "🧅 Dark Web — manual mention links",
+       "Ξεχωριστή ενότητα αναφορών μόνο: χειροκίνητοι σύνδεσμοι Ahmia/Intelligence X/ransomware.live (χωρίς API/scraping, όροι πηγών). Ποτέ πρόσβαση σε .onion, ποτέ κατέβασμα. Το ερώτημα φεύγει σε τρίτο μόνο με κλικ.",
+       "Separate mentions-only section: manual Ahmia/Intelligence X/ransomware.live links (no API/scraping, per source terms). Never .onion access, never downloads. The query leaves to a third party only on click.",
+       ("username", "email", "domain", "ip", "person", "company", "wallet",
+        "url", "phone", "onion", "darkweb"),
+       "darkweb", timeout=1),
+    _m("hudsonrock_infostealer", "🧅 Dark Web — Hudson Rock infostealer αναφορές",
+       "🧅 Dark Web — Hudson Rock infostealer mentions",
+       "Μεταδεδομένα μόνο από Hudson Rock Cavalier community endpoints (δωρεάν, χωρίς key, όριο παρόχου 50/10δευτ.· τοπικό όριο 1/δευτ. + cache 30′). Ο στόχος αποστέλλεται στην Hudson Rock. Credentials/passwords/computer/IP απορρίπτονται πάντα. Παθητικό: καμία επαφή με στόχο/.onion.",
+       "Metadata only from Hudson Rock Cavalier community endpoints (free, no key, provider limit 50/10s; local cap 1/s + 30-min cache). The target is sent to Hudson Rock. Credentials/passwords/computer/IP are always discarded. Passive: no contact with target/.onion.",
+       ("username", "email", "domain", "darkweb"),
+       "darkweb", timeout=12),
     _m("dns", "DNS εγγραφές", "DNS records",
        "A/AAAA/MX/NS/TXT/CNAME/CAA/DS/DNSKEY και SPF/DMARC.",
        "A/AAAA/MX/NS/TXT/CNAME/CAA/DS/DNSKEY and SPF/DMARC.",
@@ -277,7 +340,8 @@ MODULES = [
     _m("hibp", "Have I Been Pwned (key)", "Have I Been Pwned (key)",
        "Μόνο ονόματα/ημερομηνίες παραβιάσεων για email. ΕΠΙ ΠΛΗΡΩΜΗ προαιρετικό: API μόνο με συνδρομή.",
        "Breach names/dates only for email. PAID optional: API by subscription only.",
-       ("email",), "reputation", requires_key="hibp", timeout=12),
+       ("email",), "reputation", requires_key="hibp", timeout=12,
+       silent_without_key=True),
     _m("abuseipdb", "AbuseIPDB (key)", "AbuseIPDB (key)",
        "Confidence score και πλήθος αναφορών IP. Απαιτεί API key.",
        "IP confidence score and report count. Requires API key.",
@@ -286,19 +350,50 @@ MODULES = [
        "SecurityTrails (key)",
        "Υποτομείς/passive DNS domain. ΕΠΙ ΠΛΗΡΩΜΗ προαιρετικό: δεν δημοσιεύεται δωρεάν πλάνο.",
        "Domain subdomains/passive DNS. PAID optional: no free plan published.",
-       ("domain",), "network", requires_key="securitytrails", timeout=12),
+       ("domain",), "network", requires_key="securitytrails", timeout=12,
+       silent_without_key=True),
     _m("otx", "AlienVault OTX (δωρεάν key)",
        "AlienVault OTX (free key)",
        "Pulses/φήμη domain/IP/hash και passive DNS όπου υπάρχει. Δωρεάν πλάνο με όρια.",
        "Pulses/reputation for domain/IP/hash and passive DNS where available. Free plan with limits.",
        ("domain", "ip", "hash"), "reputation", requires_key="otx",
        timeout=15),
+    _m("abstractapi_phone", "AbstractAPI τηλέφωνο (δωρεάν key)",
+       "AbstractAPI phone (free key)",
+       "Phone Intelligence (κύριο) ή Phone Validation (παλιό) — ξεχωριστά κλειδιά ανά προϊόν, αυτόματη αναγνώριση στη δοκιμή. Εγκυρότητα/τύπος/χώρα και πάροχος όπως αναφέρεται (όχι εγγύηση τρέχοντος/φορητότητας). Ο αριθμός αποστέλλεται στην AbstractAPI· σιωπή χωρίς key.",
+       "Phone Intelligence (main) or Phone Validation (legacy) — separate keys per product, auto-detected on key test. Validity/type/country and carrier as reported (no current/ported guarantee). The number is sent to AbstractAPI; silent without a key.",
+       ("phone",), "reputation", requires_key="abstractapi", timeout=12,
+       silent_without_key=True),
+    _m("ipqs_phone", "IPQualityScore τηλέφωνο (δωρεάν key)",
+       "IPQualityScore phone (free key)",
+       "Εγκυρότητα/τύπος/VoIP/prepaid/fraud score και πάροχος όπως αναφέρεται από την πηγή. Ο αριθμός αποστέλλεται στην IPQualityScore· όνομα κατόχου απορρίπτεται· σιωπή χωρίς key.",
+       "Validity/type/VoIP/prepaid/fraud score and carrier as reported by the source. The number is sent to IPQualityScore; owner name discarded; silent without a key.",
+       ("phone",), "reputation", requires_key="ipqualityscore", timeout=12,
+       silent_without_key=True),
     _m("pulsedive", "Pulsedive (δωρεάν key)",
        "Pulsedive (free key)",
        "Risk/φήμη indicator για IP/domain/URL/hash. Δωρεάν πλάνο με όρια (50/ημέρα).",
        "Indicator risk/reputation for IP/domain/URL/hash. Free plan with limits (50/day).",
        ("domain", "ip", "url", "hash"), "reputation",
        requires_key="pulsedive", timeout=15),
+    _m("zerion_wallet", "Zerion portfolio (δωρεάν key)",
+       "Zerion portfolio (free key)",
+       "EVM wallet portfolio/tokens/DeFi positions σε πολλές chains, τιμές USD, spam/trash σήμανση. Η διεύθυνση αποστέλλεται στη Zerion· σιωπή χωρίς key.",
+       "EVM wallet portfolio/tokens/DeFi positions across chains, USD prices, spam/trash labelling. The address is sent to Zerion; silent without a key.",
+       ("wallet",), "crypto", requires_key="zerion", timeout=15,
+       silent_without_key=True),
+    _m("alchemy_wallet", "Alchemy tokens (δωρεάν key)",
+       "Alchemy tokens (free key)",
+       "EVM token balances σε Ethereum/Base/Arbitrum/Optimism/Polygon με metadata/τιμές USD. Η διεύθυνση αποστέλλεται στην Alchemy· σιωπή χωρίς key.",
+       "EVM token balances on Ethereum/Base/Arbitrum/Optimism/Polygon with metadata/USD prices. The address is sent to Alchemy; silent without a key.",
+       ("wallet",), "crypto", requires_key="alchemy", timeout=15,
+       silent_without_key=True),
+    _m("etherscan_wallet", "Etherscan συναλλαγές (δωρεάν key)",
+       "Etherscan transactions (free key)",
+       "Πρόσφατες συναλλαγές Ethereum (API V2, επιλεγμένες chains στο free). Η διεύθυνση αποστέλλεται στην Etherscan· σιωπή χωρίς key.",
+       "Recent Ethereum transactions (API V2, selected chains on free). The address is sent to Etherscan; silent without a key.",
+       ("wallet",), "crypto", requires_key="etherscan", timeout=15,
+       silent_without_key=True),
 ]
 
 MODULE_BY_ID = {m["id"]: m for m in MODULES}
@@ -340,6 +435,15 @@ CREATE TABLE IF NOT EXISTS api_keys (
     updated_by TEXT DEFAULT '',
     updated_at TEXT DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS user_api_keys (
+    username TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    ciphertext TEXT NOT NULL,
+    last4 TEXT DEFAULT '',
+    product TEXT DEFAULT '',
+    updated_at TEXT DEFAULT '',
+    PRIMARY KEY (username, provider)
+);
 """
 
 
@@ -373,6 +477,26 @@ def set_setting(key: str, value, actor: str) -> None:
             "value=excluded.value, updated_by=excluded.updated_by, "
             "updated_at=excluded.updated_at",
             (key, json.dumps(value, ensure_ascii=False), actor, db.utcnow()))
+
+
+def abstractapi_product(username: str | None = None) -> str:
+    """Product matching the effective key: personal key wins, then
+    central. Defaults to Phone Intelligence."""
+    ctx = _ctx.get() if "_ctx" in globals() else None
+    owner = username or (ctx.username if ctx is not None else "")
+    if owner and personal_stored_key(owner, "abstractapi"):
+        raw = personal_key_status(owner, "abstractapi").get("product")
+        return raw if raw in ABSTRACTAPI_PRODUCTS else ABSTRACTAPI_DEFAULT_PRODUCT
+    raw = get_setting("abstractapi_product", ABSTRACTAPI_DEFAULT_PRODUCT)
+    return raw if raw in ABSTRACTAPI_PRODUCTS else ABSTRACTAPI_DEFAULT_PRODUCT
+
+
+def set_abstractapi_product(product: str, actor: str) -> str:
+    if product not in ABSTRACTAPI_PRODUCTS:
+        raise ValueError("Άγνωστο προϊόν AbstractAPI (intelligence/validation).")
+    set_setting("abstractapi_product", product, actor)
+    db.audit(actor, "abstractapi_product_set", details=f"product={product}")
+    return product
 
 
 def module_overrides() -> dict:
@@ -491,10 +615,20 @@ def decrypt_secret(ciphertext: str) -> str | None:
     return None
 
 
-def set_api_key(provider: str, value: str, actor: str) -> dict:
+def normalize_api_key(value: str) -> str:
+    """Clean a pasted key: dashboards/copy-paste often add whitespace,
+    newlines or surrounding quotes. API keys never contain whitespace."""
+    value = "".join((value or "").split())
+    while len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"`":
+        value = value[1:-1]
+    return value
+
+
+def set_api_key(provider: str, value: str, actor: str,
+                product: str | None = None) -> dict:
     if provider not in PROVIDERS:
         raise ValueError("Άγνωστος πάροχος API key.")
-    value = (value or "").strip()
+    value = normalize_api_key(value)
     if len(value) < 8 or len(value) > 512:
         raise ValueError("Το API key πρέπει να έχει 8–512 χαρακτήρες.")
     ensure_tables()
@@ -507,9 +641,12 @@ def set_api_key(provider: str, value: str, actor: str) -> dict:
             (provider, encrypt_secret(value), value[-4:], actor,
              db.utcnow()))
     db.audit(actor, "api_key_set", details=f"provider={provider}")
+    if provider == "abstractapi" and product:
+        set_abstractapi_product(product, actor)
     ctx = _ctx.get()
-    if ctx is not None:
+    if ctx is not None and ctx.key_sources.get(provider) != "personal":
         ctx.keys[provider] = value
+        ctx.key_sources[provider] = "central"
     return key_status(provider)
 
 
@@ -521,8 +658,9 @@ def delete_api_key(provider: str, actor: str) -> dict:
         conn.execute("DELETE FROM api_keys WHERE provider=?", (provider,))
     db.audit(actor, "api_key_deleted", details=f"provider={provider}")
     ctx = _ctx.get()
-    if ctx is not None:
+    if ctx is not None and ctx.key_sources.get(provider) != "personal":
         ctx.keys[provider] = stored_key(provider)
+        ctx.key_sources[provider] = "central" if ctx.keys[provider] else ""
     return key_status(provider)
 
 
@@ -557,7 +695,7 @@ def key_status(provider: str) -> dict:
                 "updated_by": row["updated_by"],
                 "updated_at": row["updated_at"]}
     env_name = PROVIDERS[provider]["env"]
-    env_value = os.environ.get(env_name, "").strip()
+    env_value = normalize_api_key(os.environ.get(env_name, ""))
     if env_value:
         return {"provider": provider, "configured": True, "source": "env",
                 "masked": f"…{env_value[-4:]}", "updated_by": "",
@@ -566,7 +704,117 @@ def key_status(provider: str) -> dict:
             "masked": "", "updated_by": "", "updated_at": ""}
 
 
-def all_key_status() -> list[dict]:
+def personal_stored_key(username: str, provider: str) -> str:
+    """Decrypted personal key. Server-side only; never returned by API."""
+    if not username or provider not in PROVIDERS:
+        return ""
+    try:
+        ensure_tables()
+        with db.connect() as conn:
+            row = conn.execute(
+                "SELECT ciphertext FROM user_api_keys "
+                "WHERE username=? AND provider=?",
+                (username, provider)).fetchone()
+        if row is not None:
+            return decrypt_secret(row["ciphertext"]) or ""
+    except Exception:
+        pass
+    return ""
+
+
+def personal_key_status(username: str, provider: str,
+                        include_masked: bool = True) -> dict:
+    ensure_tables()
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT last4, product, updated_at FROM user_api_keys "
+            "WHERE username=? AND provider=?",
+            (username, provider)).fetchone()
+    if row is None:
+        return {"provider": provider, "configured": False,
+                "source": "", "masked": "", "product": "",
+                "updated_at": ""}
+    return {"provider": provider, "configured": True,
+            "source": "personal",
+            "masked": f"…{row['last4']}" if include_masked else "",
+            "product": row["product"] or "",
+            "updated_at": row["updated_at"] or ""}
+
+
+def set_personal_api_key(username: str, provider: str, value: str,
+                         product: str | None = None) -> dict:
+    if provider not in PROVIDERS:
+        raise ValueError("Άγνωστος πάροχος API key.")
+    value = normalize_api_key(value)
+    if len(value) < 8 or len(value) > 512:
+        raise ValueError("Το API key πρέπει να έχει 8–512 χαρακτήρες.")
+    if provider == "abstractapi" and product and \
+            product not in ABSTRACTAPI_PRODUCTS:
+        raise ValueError("Άγνωστο προϊόν AbstractAPI.")
+    ensure_tables()
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO user_api_keys (username,provider,ciphertext,"
+            "last4,product,updated_at) VALUES (?,?,?,?,?,?) "
+            "ON CONFLICT(username,provider) DO UPDATE SET "
+            "ciphertext=excluded.ciphertext,last4=excluded.last4,"
+            "product=excluded.product,updated_at=excluded.updated_at",
+            (username, provider, encrypt_secret(value), value[-4:],
+             product or "", db.utcnow()))
+    # Audit scope/provider only — never value or last4.
+    db.audit(username, "personal_api_key_set",
+             details=f"provider={provider} scope=personal")
+    ctx = _ctx.get()
+    if ctx is not None and ctx.username == username:
+        ctx.keys[provider] = value
+        ctx.key_sources[provider] = "personal"
+    return personal_key_status(username, provider)
+
+
+def delete_personal_api_key(username: str, provider: str) -> dict:
+    if provider not in PROVIDERS:
+        raise ValueError("Άγνωστος πάροχος API key.")
+    ensure_tables()
+    with db.connect() as conn:
+        conn.execute("DELETE FROM user_api_keys WHERE username=? "
+                     "AND provider=?", (username, provider))
+    db.audit(username, "personal_api_key_deleted",
+             details=f"provider={provider} scope=personal")
+    ctx = _ctx.get()
+    if ctx is not None and ctx.username == username:
+        central = stored_key(provider)
+        ctx.keys[provider] = central
+        ctx.key_sources[provider] = "central" if central else ""
+    return personal_key_status(username, provider)
+
+
+def resolved_keys(username: str = "") -> tuple[dict, dict]:
+    """Effective keys + source per provider: personal, then central/env."""
+    keys, sources = {}, {}
+    for provider in PROVIDERS:
+        personal = personal_stored_key(username, provider) if username else ""
+        if personal:
+            keys[provider], sources[provider] = personal, "personal"
+        else:
+            central = stored_key(provider)
+            keys[provider] = central
+            sources[provider] = "central" if central else ""
+    return keys, sources
+
+
+def personal_key_users(provider: str) -> list[dict]:
+    """Admin view: usernames/status only, no masked value."""
+    ensure_tables()
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT username, updated_at FROM user_api_keys "
+            "WHERE provider=? ORDER BY username", (provider,)).fetchall()
+    return [{"username": r["username"], "configured": True,
+             "source": "personal", "updated_at": r["updated_at"] or ""}
+            for r in rows]
+
+
+def all_key_status(username: str = "") -> list[dict]:
     out = []
     for provider, meta in PROVIDERS.items():
         status = key_status(provider)
@@ -578,14 +826,41 @@ def all_key_status() -> list[dict]:
                        "limits_el": meta.get("limits_el", ""),
                        "limits_en": meta.get("limits_en", ""),
                        "pricing_url": meta.get("pricing_url", ""),
-                       "plan_checked": PLAN_CHECKED})
+                       "plan_checked": meta.get("checked", PLAN_CHECKED)})
+        central = dict(status)
+        personal = personal_key_status(username, provider) if username else {
+            "configured": False, "masked": "", "product": "",
+            "updated_at": ""}
+        status.update({
+            "central_configured": bool(central.get("configured")),
+            "central_masked": central.get("masked", ""),
+            "personal_configured": bool(personal.get("configured")),
+            "personal_masked": personal.get("masked", ""),
+            "effective_source": ("personal" if personal.get("configured")
+                                 else "central" if central.get("configured")
+                                 else ""),
+        })
+        if personal.get("configured"):
+            status.update({"configured": True, "source": "personal",
+                           "masked": personal.get("masked", ""),
+                           "updated_at": personal.get("updated_at", "")})
+        if provider == "abstractapi":
+            product = abstractapi_product(username or None)
+            status.update({
+                "product": product,
+                "product_name": ABSTRACTAPI_PRODUCTS[product]["name"],
+                "products": [{"id": pid, "name": meta_p["name"],
+                              "endpoint": meta_p["endpoint"],
+                              "docs_url": meta_p["docs_url"]}
+                             for pid, meta_p in ABSTRACTAPI_PRODUCTS.items()],
+            })
         out.append(status)
     return out
 
 
-def registry_view(lang: str = "el") -> dict:
+def registry_view(lang: str = "el", username: str = "") -> dict:
     overrides = module_overrides()
-    keys = {s["provider"]: s for s in all_key_status()}
+    keys = {s["provider"]: s for s in all_key_status(username)}
     modules = []
     for mod in MODULES:
         entry = dict(mod)
@@ -615,6 +890,8 @@ class ScanContext:
     target_type: str = ""
     overrides: dict = field(default_factory=dict)
     keys: dict = field(default_factory=dict, repr=False)
+    username: str = ""
+    key_sources: dict = field(default_factory=dict)
     used: list = field(default_factory=list)
     skipped: dict = field(default_factory=dict)  # module_id -> reason code
     statuses: dict = field(default_factory=dict)  # module_id -> status
@@ -643,7 +920,10 @@ class ScanContext:
             return False  # not applicable to this target type
         reason = self.skip_reason(module_id)
         if reason:
-            self.skipped.setdefault(module_id, reason)
+            mod = MODULE_BY_ID.get(module_id) or {}
+            if not (reason == "requires_key"
+                    and mod.get("silent_without_key")):
+                self.skipped.setdefault(module_id, reason)
             return False
         if module_id in MODULE_BY_ID and module_id not in self.used:
             self.used.append(module_id)
@@ -666,7 +946,8 @@ class ScanContext:
             if self.target_type and self.target_type not in mod["types"]:
                 continue
             reason = self.skip_reason(mod["id"])
-            if reason:
+            if reason and not (reason == "requires_key"
+                               and mod.get("silent_without_key")):
                 self.skipped.setdefault(mod["id"], reason)
 
     def summary(self, lang: str = "el") -> dict:
@@ -693,16 +974,19 @@ _ctx: contextvars.ContextVar = contextvars.ContextVar(
 def current() -> ScanContext:
     ctx = _ctx.get()
     if ctx is None:
-        ctx = ScanContext(keys={p: stored_key(p) for p in PROVIDERS})
+        keys, sources = resolved_keys()
+        ctx = ScanContext(keys=keys, key_sources=sources)
         _ctx.set(ctx)
     return ctx
 
 
-def begin_scan(profile: str | None, target_type: str = "") -> ScanContext:
+def begin_scan(profile: str | None, target_type: str = "",
+               username: str = "") -> ScanContext:
+    keys, sources = resolved_keys(username)
     ctx = ScanContext(
         profile=normalize_profile(profile), target_type=target_type,
-        overrides=module_overrides(),
-        keys={p: stored_key(p) for p in PROVIDERS})
+        overrides=module_overrides(), keys=keys, username=username or "",
+        key_sources=sources)
     ctx.plan()
     _ctx.set(ctx)
     return ctx
@@ -767,9 +1051,7 @@ def dork_links(target: str, type_: str, lang: str = "el") -> list[dict]:
     return links
 
 
-def darkweb_links(target: str, lang: str = "el") -> list[dict]:
-    from urllib.parse import quote
-    label = ("Ahmia — mention search (public index)" if lang == "en"
-             else "Ahmia — αναζήτηση αναφορών (δημόσιο ευρετήριο)")
-    return [{"label": label,
-             "url": f"https://ahmia.fi/search/?q={quote(target)}"}]
+def darkweb_links(target: str, lang: str = "el",
+                  type_: str = "") -> list[dict]:
+    from . import darkweb
+    return darkweb.manual_links(target, type_, lang)

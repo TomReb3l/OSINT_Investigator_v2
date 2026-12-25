@@ -62,6 +62,8 @@ def display_confidence(value: str, lang: str) -> str:
 # Filled from lookups.py / main.py / reports.py / capture.py /
 # connectivity.py user-facing strings. Templates keep {} placeholders.
 EN: dict[str, str] = {
+    'Λογαριασμός DEMO: η αλλαγή κωδικού είναι κλειδωμένη. Επικοινώνησε με τον διαχειριστή για επαναφορά κωδικού.': 'DEMO account: password change is locked. Contact the administrator for a password reset.',
+    'Λογαριασμός DEMO: η ενέργεια είναι κλειδωμένη για κοινό test λογαριασμό. Επικοινώνησε με τον διαχειριστή.': 'DEMO account: this action is locked for a shared test account. Contact the administrator.',
     '\n        <section class="inv">\n          <h3>[{}] {} — {}</h3>\n          <p class="meta">Χρόνος (UTC): {} · Ερευνητής: {}\n             · Βεβαιότητα: <b>{}</b><br>SHA-256: <code>{}</code></p>\n          <p>{}</p>\n          {}\n          {}\n          <p class="meta">Πηγές: {}</p>\n        </section>': '\n        <section class="inv">\n          <h3>[{}] {} — {}</h3>\n          <p class="meta">Time (UTC): {} · Investigator: {}\n             · Confidence: <b>{}</b><br>SHA-256: <code>{}</code></p>\n          <p>{}</p>\n          {}\n          {}\n          <p class="meta">Sources: {}</p>\n        </section>',
     '\n        <section class="inv">\n          <h3>[{}] Καταγραφή web — {}</h3>\n          <table>{}</table>\n          {}\n          <p class="meta">Απόσπασμα κειμένου: {}</p>\n        </section>': '\n        <section class="inv">\n          <h3>[{}] Web capture — {}</h3>\n          <table>{}</table>\n          {}\n          <p class="meta">Text excerpt: {}</p>\n        </section>',
     '      - Σύνδεσμος:': '      - Link:',
@@ -401,7 +403,7 @@ EN: dict[str, str] = {
     'Μη έγκυρη μορφή email.': 'Invalid email format.',
     'Μη έγκυρο URL (απαιτείται http:// ή https:// με host).': 'Invalid URL (http:// or https:// with a host is required).',
     'Μη έγκυρο domain (π.χ. example.com).': 'Invalid domain (e.g. example.com).',
-    'Μη έγκυρο username (γράμματα, αριθμοί, τελεία, παύλα, κάτω παύλα· 2–64 χαρακτήρες).': 'Invalid username (letters, numbers, dot, hyphen, underscore; 2–64 characters).',
+    'Μη έγκυρο username (γράμματα, αριθμοί, τελεία, παύλα, κάτω παύλα· 2–64 χαρακτήρες). Αν είναι όνομα/επώνυμο, διάλεξε καρτέλα «Όνομα / Εταιρεία».': 'Invalid username (letters, numbers, dot, hyphen, underscore; 2–64 characters). If this is a name/surname, pick the “Name / Company” card.',
     'Μη έγκυρο όνομα host.': 'Invalid host name.',
     'Μη έγκυρος βαθμός βεβαιότητας.': 'Invalid confidence level.',
     'Μη υποστηριζόμενη μορφή εικόνας: {}': 'Unsupported image format: {}',
@@ -1044,6 +1046,14 @@ EN.update({
         'The “Roblox API” source did not answer — the result is unknown, not “not found”.',
     'ακόλουθοι {}': 'followers {}', 'αναρτήσεις {}': 'posts {}', 'από {}': 'since {}',
     'Πρόσωπο: {}': 'Person: {}',
+    'Όνομα: {}': 'Name: {}',
+    'Όνομα/επώνυμο': 'Name/surname',
+    'Στένεμα αναζήτησης': 'Narrowed search',
+    'Στένεμα (προαιρετικό)': 'Narrow down (optional)',
+    'Πρόσθεσε πόλη/επάγγελμα: «Όνομα Επώνυμο | Πόλη | Επάγγελμα» ή στα πεδία του αποτελέσματος':
+        'Add city/profession: “First Last | City | Profession” or in the result fields',
+    'Δώσε όνομα ή επώνυμο (προαιρετικά «Όνομα Επώνυμο | Πόλη | Επάγγελμα»).':
+        'Give a name or surname (optionally “First Last | City | Profession”).',
     'Λατινικές εκδοχές ονόματος': 'Latin name variants',
     'Πόλη (φίλτρο ερευνητή)': 'City (investigator filter)',
     'Επάγγελμα (φίλτρο ερευνητή)': 'Profession (investigator filter)',
@@ -1272,6 +1282,53 @@ EN.update({
         "API key required (administrator settings) — without it the source remains a manual-check link",
     "Άγνωστο — όριο ρυθμού παρόχου (HTTP 429)· περίμενε και ξαναδοκίμασε αργότερα (backoff), δεν είναι «δεν βρέθηκε»":
         "Unknown — provider rate limit (HTTP 429); wait and retry later (backoff), this is not “not found”",
+    "Crypto bonus πηγές (με API key)": "Crypto bonus sources (API key)",
+    "Zerion — σύνολο portfolio (USD)": "Zerion — portfolio total (USD)",
+    "Zerion — tokens/positions": "Zerion — tokens/positions",
+    "Zerion — portfolio": "Zerion — portfolio",
+    "⚠️ Zerion — πιθανά spam/trash tokens": "⚠️ Zerion — possible spam/trash tokens",
+    "Alchemy — σύνολο tokens (USD)": "Alchemy — tokens total (USD)",
+    "Alchemy — token balances": "Alchemy — token balances",
+    "Alchemy — tokens": "Alchemy — tokens",
+    "Alchemy — μερική απάντηση": "Alchemy — partial response",
+    "⚠️ Alchemy — tokens χωρίς metadata/τιμή (πιθανό spam/μη επαληθευμένο)": "⚠️ Alchemy — tokens without metadata/price (possible spam/unverified)",
+    "Etherscan — πρόσφατες συναλλαγές Ethereum": "Etherscan — recent Ethereum transactions",
+    "Etherscan — συναλλαγές Ethereum": "Etherscan — Ethereum transactions",
+    "εκτίμηση Zerion": "Zerion estimate",
+    "εκτίμηση Alchemy": "Alchemy estimate",
+    "spam/trash εκτός συνόλου": "spam/trash excluded from total",
+    "wallet ≠ ταυτότητα": "wallet ≠ identity",
+    "tokens με τιμή USD": "tokens with USD price",
+    "σημασμένα trash από τη Zerion· μην αλληλεπιδράς με άγνωστα tokens/airdrops.": "flagged trash by Zerion; do not interact with unknown tokens/airdrops.",
+    "χωρίς metadata/τιμή από την Alchemy· μην αλληλεπιδράς με άγνωστα tokens/airdrops.": "no metadata/price from Alchemy; do not interact with unknown tokens/airdrops.",
+    "token χωρίς metadata": "token without metadata",
+    "άγνωστο token": "unknown token",
+    "τιμή USD άγνωστη": "USD price unknown",
+    "εξερχόμενη": "outgoing",
+    "εισερχόμενη": "incoming",
+    "αποτυχημένη": "failed",
+    "χρόνος άγνωστος": "time unknown",
+    "Ethereum μόνο· free πλάνο επιλεγμένες chains, χωρίς PRO token list": "Ethereum only; free plan selected chains, no PRO token list",
+    "Δεν αναφέρθηκαν positions από τη Zerion για αυτή τη διεύθυνση (όχι απόδειξη ότι δεν υπάρχουν περιουσιακά στοιχεία αλλού).": "Zerion reported no positions for this address (not proof that no assets exist elsewhere).",
+    "Δεν αναφέρθηκαν token balances από την Alchemy στις ελεγχθείσες chains (Ethereum/Base/Arbitrum/Optimism/Polygon)· όχι απόδειξη ότι δεν υπάρχουν αλλού.": "Alchemy reported no token balances on the checked chains (Ethereum/Base/Arbitrum/Optimism/Polygon); not proof that none exist elsewhere.",
+    "Δεν αναφέρθηκαν συναλλαγές Ethereum από την Etherscan για αυτή τη διεύθυνση (άλλες chains δεν ελέγχθηκαν εδώ).": "Etherscan reported no Ethereum transactions for this address (other chains were not checked here).",
+    "Δεν αναφέρθηκαν συναλλαγές Ethereum από την Etherscan για αυτή τη διεύθυνση.": "Etherscan reported no Ethereum transactions for this address.",
+    "Crypto bonus πηγές (Zerion/Alchemy/Etherscan): η διεύθυνση wallet στάλθηκε στον πάροχο επειδή ο διαχειριστής έχει ρυθμίσει API key και το module είναι ενεργό. Τιμές USD = εκτιμήσεις παρόχου τη στιγμή του ελέγχου, όχι εγγυημένη αξία εκτέλεσης· wallet ≠ ταυτότητα· spam σήμανση = ένδειξη παρόχου, όχι απόδειξη.": "Crypto bonus sources (Zerion/Alchemy/Etherscan): the wallet address was sent to the provider because the administrator configured an API key and the module is enabled. USD prices are provider estimates at check time, not guaranteed execution value; wallet ≠ identity; spam labelling is a provider hint, not proof.",
+    "AbstractAPI — εγκυρότητα": "AbstractAPI — validity",
+    "AbstractAPI — πάροχος (όπως αναφέρεται)": "AbstractAPI — carrier (as reported)",
+    "AbstractAPI — τύπος γραμμής": "AbstractAPI — line type",
+    "AbstractAPI — χώρα": "AbstractAPI — country",
+    "AbstractAPI — τοποθεσία (ένδειξη)": "AbstractAPI — location (hint)",
+    "AbstractAPI — κατάσταση γραμμής (ένδειξη)": "AbstractAPI — line status (hint)",
+    "AbstractAPI — ελάχιστη ηλικία αριθμού (ένδειξη)": "AbstractAPI — minimum number age (hint)",
+    "AbstractAPI — επίπεδο risk (ένδειξη)": "AbstractAPI — risk level (hint)",
+    "AbstractAPI — disposable/προσωρινός (ένδειξη)": "AbstractAPI — disposable/temporary (hint)",
+    "AbstractAPI — abuse/spam (ένδειξη)": "AbstractAPI — abuse/spam (hint)",
+    "Έγκυρος σύμφωνα με την πηγή ({})": "Valid according to the source ({})",
+    "Μη έγκυρος σύμφωνα με την πηγή ({})": "Invalid according to the source ({})",
+    "Άγνωστο — το API key απορρίφθηκε (HTTP 401) από το {}. Πιθανότατα είναι κλειδί του άλλου προϊόντος ({}): κάθε προϊόν AbstractAPI έχει ξεχωριστό κλειδί. Πήγαινε Ρυθμίσεις → Modules & API keys → AbstractAPI → «Δοκιμή κλειδιού» για αυτόματη αναγνώριση προϊόντος, ή πάρε το σωστό κλειδί από τη σελίδα {} στο AbstractAPI dashboard. Δεν είναι «δεν βρέθηκε».": "Unknown — the API key was rejected (HTTP 401) by {}. It is probably a key for the other product ({}): every AbstractAPI product has a separate key. Go to Settings → Modules & API keys → AbstractAPI → “Test key” for auto-detection, or get the right key from the {} page in the AbstractAPI dashboard. This is not “not found”.",
+    "Το API key έγινε δεκτό — προϊόν: {}. Αυτό το προϊόν θα χρησιμοποιείται στις έρευνες.": "The API key was accepted — product: {}. This product will be used in investigations.",
+    "Το API key απορρίφθηκε (HTTP 401) και από τα δύο προϊόντα AbstractAPI (Phone Intelligence και Phone Validation). Κάθε προϊόν έχει ξεχωριστό κλειδί: έλεγξε στο AbstractAPI dashboard ότι αντιγράφεις το κλειδί από τη σελίδα Phone Intelligence (κύριο) ή Phone Validation, χωρίς κενά.": "The API key was rejected (HTTP 401) by both AbstractAPI products (Phone Intelligence and Phone Validation). Each product has a separate key: check in the AbstractAPI dashboard that you copied the key from the Phone Intelligence (main) or Phone Validation page, with no spaces.",
     "Άγνωστο — το API key απορρίφθηκε (HTTP {})· έλεγξε το κλειδί στις ρυθμίσεις":
         "Unknown — the API key was rejected (HTTP {}); check the key in settings",
     "Άγνωστο — η πηγή δεν απάντησε (HTTP {})":
@@ -1351,6 +1408,44 @@ def _templates() -> list[tuple[re.Pattern, str]]:
     return _template_cache
 
 
+# v2.18.0 dark-web mentions section.
+EN.update({
+    '🧅 Dark Web — αναφορές μόνο': '🧅 Dark Web — mentions only',
+    '⚠️ Dark Web — αναφορές μόνο: το εργαλείο ΔΕΝ ανοίγει .onion, ΔΕΝ κατεβάζει αρχεία/credentials και ΔΕΝ συνδέεται μέσω Tor. Εμφανίζονται μόνο μεταδεδομένα/αναφορές από clearnet ευρετήρια και χειροκίνητοι σύνδεσμοι. Τυχόν επίσκεψη γίνεται μόνο με Tor Browser σε απομονωμένο περιβάλλον, με νομική βάση και διαδικασίες της υπηρεσίας. Αναφορά = πιθανή/ανεπιβεβαίωτη ένδειξη, ποτέ απόδειξη ταυτότητας ή εμπλοκής.': '⚠️ Dark Web — mentions only: this tool does NOT open .onion services, does NOT download files/credentials and does NOT connect via Tor. Only metadata/mentions from clearnet indexes and manual links are shown. Any visit must use Tor Browser in an isolated environment, with a legal basis and agency procedures. A mention is a possible/unverified indicator, never proof of identity or involvement.',
+    'Χειροκίνητοι έλεγχοι αναφορών': 'Manual mention checks',
+    'Ahmia/Intelligence X/ransomware.live μόνο με κλικ ερευνητή (χωρίς API/scraping κατά τους όρους τους)· το ερώτημα φεύγει τότε σε τρίτο. Ισχυρισμοί ransomware = ανεπιβεβαίωτοι.': 'Ahmia/Intelligence X/ransomware.live only on investigator click (no API/scraping per their terms); the query then leaves to a third party. Ransomware claims are unverified.',
+    'Hudson Rock Cavalier (community, μεταδεδομένα)': 'Hudson Rock Cavalier (community, metadata)',
+    'Ahmia/Intelligence X/ransomware.live (χειροκίνητοι σύνδεσμοι)': 'Ahmia/Intelligence X/ransomware.live (manual links)',
+    'Άγνωστο — η πηγή δεν έδωσε μετρήσιμο αποτέλεσμα (όχι «δεν βρέθηκε»).': "Unknown — the source gave no measurable result (not 'not found').",
+    'Καμία αναφορά στο ευρετήριο infostealer logs κατά τον έλεγχο (δεν αποδεικνύει απουσία έκθεσης).': 'No mention in the infostealer-log index at check time (does not prove absence of exposure).',
+    'Οικογένειες stealer (Hudson Rock)': 'Stealer families (Hudson Rock)',
+    'Ημερομηνίες παραβίασης (Hudson Rock)': 'Compromise dates (Hudson Rock)',
+    'Infostealer αναφορά (Hudson Rock)': 'Infostealer mention (Hudson Rock)',
+    'Hosts σύνδεσης από logs (Hudson Rock)': 'Login hosts from logs (Hudson Rock)',
+    'Άγνωστο — η πηγή δεν απάντησε (δίκτυο/timeout/όριο). Όχι «δεν βρέθηκε».': "Unknown — the source did not answer (network/timeout/limit). Not 'not found'.",
+    'Άγνωστο — η Hudson Rock δεν απάντησε (δίκτυο/timeout/όριο). Όχι «δεν βρέθηκε».': "Unknown — Hudson Rock did not answer (network/timeout/limit). Not 'not found'.",
+    'Άγνωστο — η Hudson Rock δεν απάντησε (HTTP {}). Όχι «δεν βρέθηκε».': "Unknown — Hudson Rock did not answer (HTTP {}). Not 'not found'.",
+    'Τοπική ανάλυση .onion (offline, χωρίς σύνδεση)': 'Local .onion analysis (offline, no connection)',
+    'Διεύθυνση .onion': '.onion address',
+    'Έλεγχος μορφής v3': 'v3 format check',
+    'Τι σημαίνει': 'What it means',
+    'Έγκυρη v3 (56 χαρακτήρες, checksum OK)': 'Valid v3 (56 chars, checksum OK)',
+    'Το checksum πιάνει τυπογραφικά λάθη· δεν αποδεικνύει νομιμότητα, ιδιοκτησία ή ότι η υπηρεσία είναι online.': 'The checksum catches typos; it does not prove legality, ownership, or that the service is online.',
+    'Έγκυρη μορφή διεύθυνσης Tor onion v3 (offline έλεγχος checksum/version). Δεν έγινε καμία σύνδεση.': 'Valid Tor onion v3 address format (offline checksum/version check). No connection was made.',
+    'Παλιά διεύθυνση Tor onion v2 (16 χαρακτήρες, deprecated/μη λειτουργική). Δεν έγινε καμία σύνδεση.': 'Legacy Tor onion v2 address (16 chars, deprecated/non-functional). No connection was made.',
+    'Μη έγκυρη μορφή διεύθυνσης .onion v3 (offline έλεγχος). Δεν έγινε καμία σύνδεση.': 'Invalid .onion v3 address format (offline check). No connection was made.',
+    'Καμία σύνδεση σε .onion από αυτό το εργαλείο. Τυχόν επίσκεψη μόνο με Tor Browser σε απομονωμένο περιβάλλον, με νομική βάση.': 'No .onion connection from this tool. Any visit only with Tor Browser in an isolated environment, with a legal basis.',
+    'Τοπικά (offline Tor v3 checksum)': 'Local (offline Tor v3 checksum)',
+    'Πιθανή αναφορά σε infostealer logs — ': 'Possible infostealer-log mention — ',
+    'αναφορές: ': 'mentions: ',
+    'εργαζόμενοι: ': 'employees: ',
+    'χρήστες: ': 'users: ',
+    'τρίτοι: ': 'third parties: ',
+    '. Μεταδεδομένα μόνο· κανένα credential δεν ανακτήθηκε/αποθηκεύτηκε.': '. Metadata only; no credential was retrieved/stored.',
+    'εταιρικές υπηρεσίες: ': 'corporate services: ',
+    'προσωπικές υπηρεσίες: ': 'personal services: ',
+})
+
 def translate_text(text, lang: str = DEFAULT_LANG):
     """Translate one Greek UI string to English; pass data through."""
     if normalize_lang(lang) != "en" or not isinstance(text, str) or not text:
@@ -1377,7 +1472,12 @@ def translate_text(text, lang: str = DEFAULT_LANG):
                              if len(k) >= 3 and "{}" not in k]
     for src, dst in sorted(pairs, key=lambda p: -len(p[0])):
         if src in out:
-            out = re.sub(r"(?<![Ͱ-Ͽ])" + re.escape(src) + r"(?![Ͱ-Ͽ])",
+            # Boundary guards only where the phrase itself starts/ends
+            # with a Greek letter; phrases ending in space/punctuation
+            # (e.g. "…logs — ") must still match before Greek text.
+            pre = r"(?<![Ͱ-Ͽ])" if re.match(r"[Ͱ-Ͽ]", src) else ""
+            post = r"(?![Ͱ-Ͽ])" if re.search(r"[Ͱ-Ͽ]$", src) else ""
+            out = re.sub(pre + re.escape(src) + post,
                          lambda _m, d=dst: d, out)
     return out
 
@@ -1398,6 +1498,8 @@ def translate_result(result: dict, lang: str = DEFAULT_LANG) -> dict:
         result["summary"] = translate_text(result["summary"], lang)
     for section in result.get("sections", []):
         section["title"] = translate_text(section.get("title", ""), lang)
+        if section.get("warning"):
+            section["warning"] = translate_text(section["warning"], lang)
         for item in section.get("items", []):
             item["label"] = translate_text(item.get("label", ""), lang)
             if isinstance(item.get("value"), str):

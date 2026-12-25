@@ -69,7 +69,7 @@ class PersonDetectTests(unittest.TestCase):
                 "Γιώργος Παπαδόπουλος", "person", lang="en"))
         titles = " ".join(sec["title"] for sec in result["sections"])
         self.assertNotRegex(titles, r"[Α-Ωα-ω]")
-        self.assertIn("Person:", result["summary"])
+        self.assertIn("Name:", result["summary"])
 
 
 class UsernameGroupingTests(unittest.TestCase):

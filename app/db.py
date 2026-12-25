@@ -440,6 +440,8 @@ def init_db() -> None:
             ("totp_failed", "INTEGER NOT NULL DEFAULT 0"),
             ("totp_locked_until", "TEXT DEFAULT ''"),
             ("totp_grace_until", "TEXT DEFAULT ''"),
+            # v2.31.2 ephemeral test/demo accounts: no research history.
+            ("is_demo", "INTEGER NOT NULL DEFAULT 0"),
         ):
             if col not in user_cols:
                 conn.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
@@ -485,6 +487,21 @@ def init_db() -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_guidance_case
             ON guidance_dismissals(case_id);
+        """)
+        # v2.21.0 strict investigator privacy: per-investigation shares.
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS investigation_shares (
+            investigation_id INTEGER NOT NULL
+                REFERENCES investigations(id),
+            username TEXT NOT NULL,
+            level TEXT NOT NULL DEFAULT 'viewer'
+                CHECK (level IN ('viewer','editor')),
+            shared_by TEXT DEFAULT '',
+            created_at TEXT DEFAULT '',
+            PRIMARY KEY (investigation_id, username)
+        );
+        CREATE INDEX IF NOT EXISTS idx_inv_shares_user
+            ON investigation_shares(username);
         """)
         rows = conn.execute(
             "SELECT id, type, target FROM investigations "

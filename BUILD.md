@@ -30,7 +30,7 @@ Smoke-test the result before distributing:
 # Windows:  dist\OSINT-Investigator.exe --port 3210 --no-browser
 # macOS/Linux:  ./dist/OSINT-Investigator --port 3210 --no-browser
 curl http://127.0.0.1:3210/api/health
-# expect: {"ok":true,"version":"2.16.1","auth_enabled":true}
+# expect: {"ok":true,"version":"2.31.7","auth_enabled":true}
 ```
 
 ## CI build (GitHub Actions)
@@ -40,7 +40,7 @@ curl http://127.0.0.1:3210/api/health
 - **Manual:** repository → Actions → *Build local executables* → Run workflow.
   Produces three artifacts (Windows zip, macOS zip, Linux tar.gz), each
   smoke-tested against `/api/health` on its runner.
-- **Release:** push a tag `v*` (e.g. `v2.16.1`). The same three builds run,
+- **Release:** push a tag `v*` (e.g. `v2.26.0`). The same three builds run,
   then a release job publishes a GitHub Release with the three archives and
   a combined `SHA256SUMS`.
 

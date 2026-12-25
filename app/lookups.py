@@ -25,14 +25,14 @@ import hashlib
 import ipaddress
 import os
 import re
-from urllib.parse import quote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import httpx
 import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
-from . import deep, i18n, keyed_sources, modules, plate as plate_mod, registry, social
-from .paths import VERSION, http_client_kwargs
+from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, registry, social
+from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
     import dns.asyncresolver
@@ -44,7 +44,8 @@ except Exception:  # pragma: no cover
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 TYPES = ("username", "email", "domain", "ip", "phone", "url", "wallet", "iban",
-         "taxid", "company", "hash", "plate", "vin", "person")
+         "taxid", "company", "hash", "plate", "vin", "person", "onion",
+         "darkweb")
 MAX_JSON_BYTES = 1024 * 1024
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
@@ -68,22 +69,35 @@ _B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 _BECH32_CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
 
 
-def _base58check_valid(address: str) -> bool:
-    """Legacy/P2SH BTC address: 25-byte payload, double-SHA256 checksum."""
+def _base58_decode(address: str, alphabet: str = _B58_ALPHABET) -> bytes | None:
     try:
         n = 0
         for ch in address:
-            n = n * 58 + _B58_ALPHABET.index(ch)
+            n = n * 58 + alphabet.index(ch)
         raw = n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b""
-        pad = len(address) - len(address.lstrip("1"))
-        raw = b"\x00" * pad + raw
+        pad = len(address) - len(address.lstrip(alphabet[0]))
+        return b"\x00" * pad + raw
     except Exception:
-        return False
-    if len(raw) != 25 or raw[0] not in (0x00, 0x05):
-        return False
+        return None
+
+
+def _base58check_version(address: str,
+                         alphabet: str = _B58_ALPHABET) -> int | None:
+    """Version byte of a 25-byte base58check address, else None."""
+    raw = _base58_decode(address, alphabet)
+    if raw is None or len(raw) != 25:
+        return None
     payload, checksum = raw[:21], raw[21:]
     digest = hashlib.sha256(hashlib.sha256(payload).digest()).digest()
-    return digest[:4] == checksum
+    return raw[0] if digest[:4] == checksum else None
+
+
+def _base58check_valid(address: str) -> bool:
+    """Legacy/P2SH BTC address: 25-byte payload, double-SHA256 checksum."""
+    return _base58check_version(address) in (0x00, 0x05)
+
+
+_XRP_ALPHABET = "rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz"
 
 
 def _bech32_polymod(values) -> int:
@@ -98,15 +112,15 @@ def _bech32_polymod(values) -> int:
     return chk
 
 
-def _bech32_valid(address: str) -> bool:
-    """SegWit/Taproot BTC address (BIP-173 bech32 / BIP-350 bech32m)."""
+def _bech32_valid(address: str, hrp: str = "bc") -> bool:
+    """SegWit/Taproot bech32/bech32m address for the given HRP."""
     addr = address.lower()
-    if not addr.startswith("bc1") or len(addr) < 14 or len(addr) > 74:
+    if not addr.startswith(hrp + "1") or len(addr) < 14 or len(addr) > 74:
         return False
-    data_part = addr[3:]
+    data_part = addr[len(hrp) + 1:]
     if any(c not in _BECH32_CHARSET for c in data_part):
         return False
-    hrp_expand = [ord(c) >> 5 for c in "bc"] + [0] + [ord(c) & 31 for c in "bc"]
+    hrp_expand = [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp]
     values = [_BECH32_CHARSET.index(c) for c in data_part]
     # First data value is the witness version: 0 -> bech32 (const 1),
     # 1 (taproot) -> bech32m (const 0x2bc830a3).
@@ -118,15 +132,45 @@ def _bech32_valid(address: str) -> bool:
     return False
 
 
+def normalize_wallet_target(target: str) -> str:
+    """Strip wallet URI schemes / whitespace users paste from apps/QR."""
+    t = re.sub(r"\s+", "", (target or "").strip())
+    t = re.sub(r"^(?:bitcoin|ethereum|litecoin|dogecoin|tron|solana|ripple):",
+               "", t, flags=re.IGNORECASE)
+    return t.split("?")[0]
+
+
 def classify_wallet(target: str) -> str | None:
-    """'btc' / 'eth' if the target is a checksum-valid wallet address."""
-    t = target.strip()
+    """Chain id if the target is a checksum-valid wallet address.
+
+    BTC/ETH plus the chains most seen in fraud reports: TRON (USDT),
+    LTC, DOGE, XRP and SOL.  Before v2.24.1 only BTC/ETH were known,
+    so e.g. a TRON address fell through to a username scan and the
+    investigator saw «no results».
+    """
+    t = normalize_wallet_target(target)
     if ETH_RE.match(t):
         return "eth"
     if BTC_BECH32_RE.match(t) and _bech32_valid(t):
         return "btc"
-    if BTC_LEGACY_RE.match(t) and _base58check_valid(t):
-        return "btc"
+    if re.match(r"^ltc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}$", t,
+                re.IGNORECASE) and _bech32_valid(t, "ltc"):
+        return "ltc"
+    version = _base58check_version(t) if 26 <= len(t) <= 35 else None
+    if version is not None:
+        chain = {0x00: "btc", 0x05: "btc", 0x30: "ltc", 0x32: "ltc",
+                 0x1e: "doge", 0x41: "trx"}.get(version)
+        if chain:
+            return chain
+    if t.startswith("r") and 25 <= len(t) <= 35 and \
+            _base58check_version(t, _XRP_ALPHABET) == 0x00:
+        return "xrp"
+    # Solana: base58-encoded 32-byte public key, no checksum exists.
+    if 40 <= len(t) <= 44 and re.fullmatch(
+            r"[1-9A-HJ-NP-Za-km-z]+", t):
+        raw = _base58_decode(t)
+        if raw is not None and len(raw) == 32:
+            return "sol"
     return None
 
 
@@ -190,6 +234,8 @@ def format_iban(iban: str) -> str:
 
 def detect_type(target: str) -> str:
     t = target.strip()
+    if darkweb.is_onion_target(t):
+        return "onion"
     if re.match(r"^https?://", t, re.IGNORECASE) and urlparse(t).hostname:
         return "url"
     if EMAIL_RE.match(t):
@@ -223,6 +269,26 @@ def detect_type(target: str) -> str:
         return "domain"
     if "|" in t or len(t.split()) >= 2:
         return "company" if social.looks_like_company(t) else "person"
+    # v2.25.1: a bare name/surname is a person search, never a username
+    # error. Greek (any case, tonos, hyphen/apostrophe) always; Latin
+    # Titlecase/ALL-CAPS or accented/apostrophe/hyphenated-capitalised
+    # names too (Marinidis, MARINIDIS, O'Brien, Jean-Luc). A lowercase
+    # Latin token without spaces (torvalds, demo-investigator, user_1)
+    # stays a username — use the Username card to force that reading.
+    # v2.29.0: any non-Latin Unicode script (Greek, Cyrillic, Arabic,
+    # Hebrew, Armenian, Georgian, CJK, kana, Hangul, ...) is a person
+    # name suggestion, never a username. Username only by explicit card.
+    if re.fullmatch(r"[^\W\d_]+(?:[-'\u2019][^\W\d_]+)*", t, re.UNICODE) and \
+            any(ord(c) > 127 and c.isalpha() for c in t):
+        return "company" if social.looks_like_company(t) else "person"
+    if re.fullmatch(r"[^\W\d_]+(?:[-'\u2019][^\W\d_]+)*", t, re.UNICODE):
+        letters = [c for c in t if c.isalpha()]
+        accented = any(ord(c) > 127 for c in letters)
+        capitalised = t[:1].isupper() and (t[1:].islower() or t.isupper()
+                                           or "-" in t or "'" in t
+                                           or "\u2019" in t)
+        if len(letters) >= 2 and (accented or capitalised):
+            return "person"
     return "username"
 
 
@@ -248,7 +314,8 @@ async def _get_json(client: httpx.AsyncClient, url: str, **kw):
     from . import capture
     r = await capture.safe_get(client, url, headers=kw.get("headers"),
                                params=kw.get("params"),
-                               max_bytes=MAX_JSON_BYTES)
+                               max_bytes=MAX_JSON_BYTES,
+                               proxy_resolves=bool(proxy_from_env()))
     r.raise_for_status()
     return r.json()
 
@@ -271,6 +338,28 @@ async def _run_keyed(module_id: str, provider_name: str, factory):
 async def _run_paid_optional(module_id: str, provider: str, factory):
     """Paid-optional source (HIBP/SecurityTrails): runs ONLY if the admin
     voluntarily configured a key; never prompts for one (v2.16.1)."""
+    if not modules.api_key(provider):
+        return []
+    if modules.allowed(module_id):
+        return await factory()
+    return []
+
+
+def _carrier_family(name: str) -> str:
+    """Normalise Greek carrier names for prefix-vs-reported comparison."""
+    n = (name or "").lower()
+    if any(x in n for x in ("cosmote", "telekom", "ote", "οτε")):
+        return "cosmote"
+    if "vodafone" in n:
+        return "vodafone"
+    if any(x in n for x in ("nova", "wind", "q telecom", "qtelecom")):
+        return "nova"
+    return ""
+
+
+async def _run_free_optional(module_id: str, provider: str, factory):
+    """Free-optional source: runs only if admin configured a key and the
+    module is enabled; silent otherwise (no requires-key prompt)."""
     if not modules.api_key(provider):
         return []
     if modules.allowed(module_id):
@@ -381,10 +470,16 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
     key = modules.api_key("urlscan")
     headers = {"API-Key": key} if key else {}
     try:
-        data = await _get_json(
+        from . import capture as _capture
+        _r = await _capture.safe_get(
             client, "https://urlscan.io/api/v1/search/",
             params={"q": query, "size": "10" if key else "3"},
-            headers=headers)
+            headers=headers, max_bytes=MAX_JSON_BYTES,
+            proxy_resolves=bool(proxy_from_env()))
+        if key:  # only keyed calls count against the key quota
+            api_usage.record("urlscan", _r.status_code, getattr(_r, "headers", None))
+        _r.raise_for_status()
+        data = _r.json()
     except Exception:
         caveats.append(_source_failed_caveat("urlscan.io"))
         return [{"label": "urlscan.io (δημόσια αναζήτηση)",
@@ -441,7 +536,12 @@ async def dns_records_status(domain: str, rtype: str) -> tuple[list[str], bool]:
             out = []
             for rdata in answer:
                 if rtype == "MX":
-                    out.append(f"{rdata.preference} {str(rdata.exchange).rstrip('.')}")
+                    exchange = str(rdata.exchange).strip()
+                    # RFC 7505 null MX: preference 0, exchange "." (root).
+                    # Keep the dot so callers can recognise/filter it;
+                    # rstrip(".") turned it into "0 " and summary said MX yes.
+                    out.append(f"{rdata.preference} {exchange}" if exchange == "."
+                               else f"{rdata.preference} {exchange.rstrip('.')}")
                 elif rtype == "TXT":
                     out.append("".join(s.decode(errors="ignore") for s in rdata.strings))
                 else:
@@ -548,6 +648,8 @@ async def lookup_phone(target: str) -> dict:
     ]
     if tz:
         items.append({"label": "Ζώνη ώρας", "value": tz})
+    if re.search(r"(\d)\1{5,}$", national_digits) or national_digits.endswith("000000"):
+        items.append({"label": "Πιθανός πλασματικός/μη εκχωρημένος αριθμός", "value": "Η μορφή μπορεί να είναι έγκυρη, αλλά τα επαναλαμβανόμενα/μηδενικά ψηφία δείχνουν πιθανό DEMO ή μη εκχωρημένο αριθμό· η εγκυρότητα μορφής δεν αποδεικνύει συνδρομητή."})
     if assumed_gr:
         items.append({"label": "Σημείωση", "value": "Υποτέθηκε ελληνικός αριθμός (+30) επειδή δόθηκε 10ψήφιος εθνικός αριθμός."})
     if region == "GR" and national_digits.startswith("69"):
@@ -585,6 +687,45 @@ async def lookup_phone(target: str) -> dict:
             {"title": "Ανάλυση αριθμού (βιβλιοθήκη phonenumbers)", "items": items, "links": []},
             {"title": "Δημόσιες αναζητήσεις & εφαρμογές", "items": [], "links": links},
         ]
+    # Free-optional phone validation (v2.17.0): only when admin configured
+    # a key + module enabled; silent without key. The number is sent to
+    # the provider (third party, no target contact => passive profile OK;
+    # admin can disable the module for sensitive cases). Quick search uses
+    # the same lookup, same rule as other keyed sources.
+    phone_sources = []
+    prefix_carrier = ""
+    if region == "GR" and national_digits.startswith("69"):
+        prefix_carrier = GR_MOBILE_CARRIERS.get(national_digits[:3], "")
+    for module_id, provider, label, factory in (
+            ("abstractapi_phone", "abstractapi", "AbstractAPI",
+             lambda: keyed_sources.abstractapi_phone_items(e164, region)),
+            ("ipqs_phone", "ipqualityscore", "IPQualityScore",
+             lambda: keyed_sources.ipqs_phone_items(e164, region))):
+        prov_items = await _run_free_optional(module_id, provider, factory)
+        if not prov_items:
+            continue
+        reported = keyed_sources.reported_carrier(prov_items)
+        if reported and prefix_carrier:
+            fam_r, fam_p = _carrier_family(reported), _carrier_family(prefix_carrier)
+            if reported.casefold() not in prefix_carrier.casefold() and (not fam_r or not fam_p or fam_r != fam_p):
+                prov_items.append({
+                    "label": f"{label} — σύγκριση με αρχική εκχώρηση",
+                    "value": f"Ο πάροχος όπως αναφέρεται ({reported}) διαφέρει "
+                             f"από την αρχική εκχώρηση προθέματος "
+                             f"({prefix_carrier}) — πιθανή φορητότητα ή σφάλμα/παλιά καταχώριση τρίτης πηγής, όχι "
+                             "βεβαιότητα. Επιβεβαίωση τρέχοντος παρόχου "
+                             "μόνο μέσω foritotita.gr."})
+            elif fam_r and fam_p:
+                prov_items.append({
+                    "label": f"{label} — σύγκριση με αρχική εκχώρηση",
+                    "value": "Συμφωνεί με την αρχική εκχώρηση προθέματος — "
+                             "αυτό δεν αποδεικνύει τον τρέχοντα πάροχο· "
+                             "για Ελλάδα επιβεβαίωση μέσω foritotita.gr."})
+        sections.insert(1, {
+            "title": f"Επικύρωση τηλεφώνου ({label}, με API key)",
+            "items": prov_items, "links": []})
+        phone_sources.append(f"{label} Phone API" if label == "AbstractAPI"
+                             else f"{label} Phone Validation API")
     foritotita = None
     if region == "GR" and len(national_digits) == 10:
         foritotita = {"national": national_digits,
@@ -620,25 +761,34 @@ async def lookup_phone(target: str) -> dict:
         "foritotita": foritotita,
         "summary": f"{international} · {description or region} · {ntype}",
         "sections": sections,
-        "caveats": [
+        "caveats": ([
+            "Ο αριθμός στάλθηκε σε τρίτο πάροχο επικύρωσης τηλεφώνου "
+            "(" + ", ".join(phone_sources) + ") επειδή ο διαχειριστής "
+            "ρύθμισε API key και το module είναι ενεργό. Ο πάροχος που "
+            "αναφέρεται δεν εγγυάται τρέχοντα/φορητότητα· για ελληνικούς "
+            "αριθμούς επιβεβαίωση μόνο μέσω foritotita.gr. Για ευαίσθητες "
+            "υποθέσεις ο admin απενεργοποιεί το module.",
+        ] if phone_sources else []) + [
             "Η ένδειξη παρόχου βασίζεται στην αρχική εκχώρηση του προθέματος. Λόγω φορητότητας, ο τρέχων πάροχος μπορεί να διαφέρει — για ελληνικούς αριθμούς έλεγξε το foritotita.gr και κατάγραψε χειροκίνητα το αποτέλεσμα.",
             "Δεν γίνεται ταυτοποίηση κατόχου. Οι σύνδεσμοι ανοίγουν δημόσιες αναζητήσεις/υπηρεσίες τρίτων.",
             "Το άνοιγμα WhatsApp/Telegram/Viber/Signal μπορεί να δείξει αν ο αριθμός είναι εγγεγραμμένος εκεί — η ύπαρξη λογαριασμού δεν επιβεβαιώνεται χωρίς άνοιγμα της εφαρμογής· χρησιμοποίησέ το υπεύθυνα και τεκμηριωμένα.",
             "Η ανάλυση αριθμού γίνεται τοπικά· οι σύνδεσμοι αναζήτησης απαιτούν διαδίκτυο.",
         ],
-        "sources": ["phonenumbers (Google libphonenumber data)", "Δημόσιες μηχανές αναζήτησης (σύνδεσμοι)"],
+        "sources": ["phonenumbers (Google libphonenumber data)",
+                    "Δημόσιες μηχανές αναζήτησης (σύνδεσμοι)"] + phone_sources,
         "entities": [{"type": "phone", "value": e164}],
     }
 
 
 # ---------------------------------------------------------------- username
 # Automatic checks: reliable=True only where a public API or verified
-# status response distinguishes existing/nonexistent without sign-in or
-# CAPTCHA (GitHub/GitLab/Dev.to/HN/Keybase/Codeberg/Tumblr/WordPress/
-# Docker Hub verified live 2026-12-18; Patreon 200 vs 404 verified live
-# 2026-12-18; Bluesky/Mastodon/Chess.com/Roblox via public APIs in
-# social.py). reliable=False platforms answer 200/block bots for both
-# cases, so a 200 is only "possible" and needs manual confirmation.
+# status/body response distinguishes existing/nonexistent without sign-in
+# or CAPTCHA. Hacker News profile HTML is NOT reliable (HTTP 200 with
+# "No such user."), so HN is checked through the official Firebase API:
+# a user object with the exact case-sensitive id means found, JSON null
+# means not found, anything else is unknown. Other reliable platforms
+# also get soft-404 body/redirect checks below. reliable=False platforms
+# answer 200/block bots for both cases, so a 200 is only "possible".
 PLATFORMS = [
     ("GitHub", "https://github.com/{u}", True),
     ("GitLab", "https://gitlab.com/{u}", True),
@@ -679,9 +829,9 @@ MANUAL_PROFILE_LINKS = [
     ("Threads (χειροκίνητος έλεγχος)", "https://www.threads.net/@{u}"),
     ("VK (χειροκίνητος έλεγχος)", "https://vk.com/{u}"),
     ("OK.ru (χειροκίνητος έλεγχος)", "https://ok.ru/{u}"),
-    ("Discord (χειροκίνητος έλεγχος)", "https://discord.com/users/{u}"),
+    ("Discord (χειροκίνητος έλεγχος — θέλει αριθμητικό ID, όχι username)", "https://discord.com/app"),
     ("Roblox (χειροκίνητος έλεγχος)", "https://www.roblox.com/search/users?keyword={u}"),
-    ("Strava (χειροκίνητος έλεγχος)", "https://www.strava.com/athletes/{u}"),
+    ("Strava (χειροκίνητος έλεγχος — αναζήτηση αθλητή)", "https://www.strava.com/athletes/search?query={u}"),
     ("Untappd (χειροκίνητος έλεγχος)", "https://untappd.com/user/{u}"),
     ("Linktree (χειροκίνητος έλεγχος)", "https://linktr.ee/{u}"),
     ("Beacons (χειροκίνητος έλεγχος)", "https://beacons.ai/{u}"),
@@ -695,15 +845,92 @@ MANUAL_PROFILE_LINKS = [
 STATUS_EL = {"found": "Βρέθηκε", "possible": "Πιθανό", "unknown": "Άγνωστο", "not-found": "Δεν βρέθηκε"}
 
 
-async def _check_profile(client, name, url, reliable):
+_SOFT_NOT_FOUND_MARKERS = (
+    "no such user", "user not found", "profile not found",
+    "account not found", "page not found", "404: page not found",
+    "this account doesn't exist", "this account does not exist",
+    "sorry, this page isn't available", "there's nothing here",
+    "player not found", "member not found",
+)
+
+
+def _soft_not_found(text: str) -> bool:
+    """Strong not-found wording in title/headings (soft-404 pages).
+
+    Only title/h1/h2 text is inspected, so a real profile whose bio
+    happens to contain such a phrase is not downgraded.
+    """
+    head = re.findall(r"<(?:title|h1|h2)[^>]*>(.*?)</(?:title|h1|h2)>",
+                      text or "", flags=re.I | re.S)
+    blob = re.sub(r"<[^>]+>", " ", " ".join(head)).lower()
+    blob = " ".join(blob.split())
+    return any(marker in blob for marker in _SOFT_NOT_FOUND_MARKERS)
+
+
+def hacker_news_status(data, username: str) -> str:
+    """Official HN Firebase user payload -> found/not-found/unknown.
+
+    Usernames are case-sensitive and only users with public activity are
+    in the API. JSON null is the documented missing-user response; a
+    payload without the exact id is never treated as confirmation.
+    """
+    if data is None:
+        return "not-found"
+    if isinstance(data, dict) and data.get("id") in (username, True):
+        return "found"
+    return "unknown"
+
+
+async def _check_hacker_news(client, profile_url: str) -> dict:
+    username = (parse_qs(urlparse(profile_url).query).get("id") or [""])[0]
+    username = unquote(username)
+    if not username:
+        return {"label": "Hacker News", "value": "Άγνωστο (λείπει username)",
+                "status": "unknown", "url": profile_url}
     try:
         from . import capture
-        r = await capture.safe_get(client, url, max_bytes=512 * 1024)
+        r = await capture.safe_get(
+            client,
+            f"https://hacker-news.firebaseio.com/v0/user/{quote(username, safe='')}.json?shallow=true",
+            max_bytes=64 * 1024,
+            proxy_resolves=bool(proxy_from_env()))
+        if r.status_code != 200:
+            status, note = "unknown", f"Άγνωστο (Hacker News API HTTP {r.status_code})"
+        else:
+            try:
+                data = r.json()
+            except Exception:
+                data = object()
+            status = hacker_news_status(data, username)
+            note = {"found": "Βρέθηκε",
+                    "not-found": "Δεν βρέθηκε δημόσιος χρήστης",
+                    "unknown": "Άγνωστο (μη αναμενόμενη απάντηση Hacker News API)"}[status]
+    except Exception:
+        status, note = "unknown", "Άγνωστο (timeout/σφάλμα δικτύου)"
+    return {"label": "Hacker News", "value": note, "status": status,
+            "url": profile_url}
+
+
+async def _check_profile(client, name, url, reliable):
+    if name == "Hacker News":
+        return await _check_hacker_news(client, url)
+    try:
+        from . import capture
+        r = await capture.safe_get(client, url, max_bytes=512 * 1024,
+                                   proxy_resolves=bool(proxy_from_env()))
         if name == "WordPress.com" and "/typo/" in str(r.url):
             # Nonexistent subdomain redirected to the typo page (HTTP 200).
             return {"label": name, "value": "Δεν βρέθηκε", "status": "not-found",
                     "url": url}
-        if r.status_code == 200:
+        final_path = urlparse(str(r.url)).path.rstrip("/").lower()
+        original_path = urlparse(url).path.rstrip("/").lower()
+        if reliable and original_path and final_path in ("", "/login", "/signin", "/sign-in",
+                                       "/signup", "/sign-up", "/register"):
+            # A profile URL that lands on home/login proves nothing.
+            status, note = "unknown", "Άγνωστο (ανακατεύθυνση σε αρχική/σύνδεση)"
+        elif r.status_code == 200 and reliable and _soft_not_found(r.text):
+            status, note = "not-found", "Δεν βρέθηκε"
+        elif r.status_code == 200:
             status = "found" if reliable else "possible"
             note = "Βρέθηκε" if reliable else "Πιθανό (η πλατφόρμα απαντά 200 ακόμη και για ανύπαρκτα προφίλ ή μπλοκάρει bots)"
         elif r.status_code == 404:
@@ -738,7 +965,7 @@ def parse_github_profile(data: dict) -> list[dict]:
 async def lookup_username(target: str) -> dict:
     username = target.strip().lstrip("@")
     if not USERNAME_RE.match(username):
-        raise LookupError_("Μη έγκυρο username (γράμματα, αριθμοί, τελεία, παύλα, κάτω παύλα· 2–64 χαρακτήρες).")
+        raise LookupError_("Μη έγκυρο username (γράμματα, αριθμοί, τελεία, παύλα, κάτω παύλα· 2–64 χαρακτήρες). Αν είναι όνομα/επώνυμο, διάλεξε καρτέλα «Όνομα / Εταιρεία».")
     caveats = [
         "«Πιθανό» σημαίνει ότι η σελίδα απάντησε, αλλά η πλατφόρμα μπορεί να επιστρέφει το ίδιο και για ανύπαρκτα ονόματα — απαιτείται χειροκίνητη επαλήθευση.",
         "Ίδιο username σε πολλές πλατφόρμες δεν σημαίνει απαραίτητα ίδιο πρόσωπο.",
@@ -770,7 +997,10 @@ async def lookup_username(target: str) -> dict:
                 if blog:
                     host = urlparse(blog if "://" in blog else f"https://{blog}").hostname
                     if host and DOMAIN_RE.match(host):
-                        entities.append({"type": "domain", "value": host.lower()})
+                        entities.append({
+                            "type": "domain", "value": host.lower(),
+                            "reason": "δηλωμένος ιστότοπος στο επιβεβαιωμένο GitHub προφίλ",
+                            "source": "GitHub profile blog"})
             except Exception:
                 caveats.append(_source_failed_caveat("GitHub API"))
     order = {"found": 0, "possible": 1, "unknown": 2, "not-found": 3}
@@ -778,7 +1008,7 @@ async def lookup_username(target: str) -> dict:
     if items and all(i["status"] == "unknown" for i in items):
         caveats.append(_source_failed_caveat("πλατφόρμες προφίλ (όλες)"))
     if items:
-        sources.append(f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} πλατφορμών")
+        sources.append(f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} αυτόματων πλατφορμών")
     hits = sum(1 for i in items if i["status"] in ("found", "possible"))
     links = _links_search(f'"{username}"') + [
         {"label": "Google — προφίλ (site:)", "url": f"https://www.google.com/search?q={quote(chr(34)+username+chr(34)+' (site:github.com OR site:reddit.com OR site:instagram.com OR site:x.com OR site:tiktok.com)')}"},
@@ -817,7 +1047,9 @@ async def lookup_username(target: str) -> dict:
                        "value": ", ".join(variants)}],
             "links": []})
         for variant in variants[:4]:
-            entities.append({"type": "username", "value": variant})
+            entities.append({"type": "username", "value": variant,
+                             "reason": "υποψήφια παραλλαγή username — πιθανό, όχι ίδιο πρόσωπο",
+                             "source": "username variants"})
     if github_items:
         sections.append({"title": "GitHub — δημόσια στοιχεία προφίλ (API)",
                          "items": github_items, "links": []})
@@ -826,7 +1058,7 @@ async def lookup_username(target: str) -> dict:
     sections.append({"title": "Αναζητήσεις στο web & ελληνικές πηγές", "items": [], "links": links})
     return {
         "target": username, "type": "username",
-        "summary": (f"{hits} πιθανά/βρέθηκαν προφίλ σε {len(items)} πλατφόρμες"
+        "summary": (f"{hits} πιθανά/βρέθηκαν προφίλ · {len(items)} αυτόματοι έλεγχοι (12 επιβεβαιωμένης κατηγορίας + 16 πιθανής) + {len(MANUAL_PROFILE_LINKS)} χειροκίνητοι = {len(items)+len(MANUAL_PROFILE_LINKS)} πλατφόρμες"
                     if items else
                     "Έλεγχος πλατφορμών παραλείφθηκε (προφίλ/module) — χειροκίνητοι σύνδεσμοι"),
         "sections": sections,
@@ -874,6 +1106,8 @@ async def lookup_email(target: str) -> dict:
         dns_records_status(domain, "MX"), dns_records_status(domain, "TXT"),
         dns_records_status(f"_dmarc.{domain}", "TXT"),
     )
+    # RFC 7505 null MX ("0 .") explicitly means no mail service.
+    mx = [r for r in mx if not re.fullmatch(r"0(?:\s+\.?)?", r.strip())]
     dns_failed = mx_failed or txt_failed or dmarc_failed
     spf = [t for t in txt if t.lower().startswith("v=spf1")]
     md5 = hashlib.md5(email.encode()).hexdigest()
@@ -1023,11 +1257,17 @@ async def lookup_domain(target: str) -> dict:
         *[dns_records_status(domain, t) for t in types])
     results = [vals for vals, _failed in status_results]
     dns_failed = any(failed for _vals, failed in status_results)
-    dns_items = [
-        {"label": t, "value": "; ".join(v[:220] for v in vals[:10]) if vals else
-         "Άγνωστο — η DNS πηγή δεν απάντησε" if failed else "—"}
-        for t, (vals, failed) in zip(types, status_results)
-    ]
+    dns_items = []
+    for t, (vals, failed) in zip(types, status_results):
+        if t == "MX":
+            vals = [v for v in vals if not re.fullmatch(r"0(?:\s+\.?)?", v.strip())]
+            value = "; ".join(vals[:10]) if vals else (
+                "Άγνωστο — η DNS πηγή δεν απάντησε" if failed else
+                "Καμία — null MX / χωρίς υπηρεσία email")
+        else:
+            value = "; ".join(v[:220] for v in vals[:10]) if vals else (
+                "Άγνωστο — η DNS πηγή δεν απάντησε" if failed else "—")
+        dns_items.append({"label": t, "value": value})
     ds_vals, dnskey_vals = results[7], results[8]
     if ds_vals or dnskey_vals:
         dnssec = "Ενδείξεις ενεργού DNSSEC (υπάρχουν εγγραφές DS/DNSKEY)"
@@ -1594,19 +1834,173 @@ def parse_eth_address(data: dict, counters: dict | None = None) -> list[dict]:
     return items
 
 
+WALLET_CHAINS = {
+    "trx": ("TRON (TRX/USDT-TRC20)", "TRX",
+            [("Tronscan", "https://tronscan.org/#/address/{a}"),
+             ("Blockchair", "https://blockchair.com/tron/address/{a}")]),
+    "ltc": ("Litecoin (LTC)", "LTC",
+            [("Blockchair", "https://blockchair.com/litecoin/address/{a}"),
+             ("Litecoin explorer", "https://litecoinspace.org/address/{a}")]),
+    "doge": ("Dogecoin (DOGE)", "DOGE",
+             [("Blockchair", "https://blockchair.com/dogecoin/address/{a}"),
+              ("Doge explorer", "https://dogechain.info/address/{a}")]),
+    "xrp": ("XRP Ledger (XRP)", "XRP",
+            [("XRPScan", "https://xrpscan.com/account/{a}"),
+             ("Blockchair", "https://blockchair.com/ripple/address/{a}")]),
+    "sol": ("Solana (SOL)", "SOL",
+            [("Solscan", "https://solscan.io/account/{a}"),
+             ("Solana explorer", "https://explorer.solana.com/address/{a}")]),
+}
+
+
+async def _generic_wallet_items(kind: str, addr: str) -> tuple[list, str]:
+    """Best-effort public API balance; explorers remain the fallback."""
+    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
+                                 **http_client_kwargs()) as client:
+        if kind == "trx":
+            data = await _get_json(
+                client, f"https://api.trongrid.io/v1/accounts/{quote(addr)}")
+            rows = (data or {}).get("data") or []
+            if not rows:
+                return ([{"label": "Κατάσταση λογαριασμού",
+                          "value": "Δεν βρέθηκε ενεργοποιημένος λογαριασμός TRON "
+                                   "(πιθανό νέο/κενό wallet) — έλεγξε Tronscan",
+                          "status": "unknown"}], "TronGrid API (δημόσιο)")
+            row = rows[0]
+            items = [{"label": "Υπόλοιπο (on-chain)",
+                      "value": f"{int(row.get('balance') or 0) / 1e6:.6f} TRX"}]
+            for tok in (row.get("trc20") or [])[:5]:
+                for contract, amount in tok.items():
+                    try:
+                        shown = f"{int(amount):,}".replace(",", ".")
+                    except (TypeError, ValueError):
+                        shown = str(amount)
+                    items.append({
+                        "label": f"Token TRC20 {contract[:10]}…",
+                        "value": shown + " (μικρότερη μονάδα token — "
+                                 "δεκαδικά ανά token στο Tronscan)"})
+            return items, "TronGrid API (δημόσιο)"
+        if kind in ("ltc", "doge"):
+            unit = "LTC" if kind == "ltc" else "DOGE"
+            # Blockchair blacklists datacenter IPs (HTTP 430, seen live
+            # 2026-12-23); try chain-native public APIs first.
+            if kind == "ltc":
+                try:
+                    data = await _get_json(
+                        client, "https://litecoinspace.org/api/address/"
+                                + quote(addr))
+                    items = parse_btc_address(data)
+                    for it in items:
+                        it["value"] = re.sub(r" \(\d+ sat\)", "",
+                                         it["value"].replace(" BTC", " LTC"))
+                    return items, "litecoinspace.org API (δημόσιο)"
+                except Exception:
+                    pass
+            try:
+                data = await _get_json(
+                    client, f"https://api.blockcypher.com/v1/{kind}/main/"
+                            f"addrs/{quote(addr)}/balance")
+                if (data or {}).get("balance") is None:
+                    raise ValueError("empty")
+                return ([{"label": "Υπόλοιπο (on-chain)",
+                          "value": f"{int(data['balance']) / 1e8:.8f} {unit}"},
+                         {"label": "Πλήθος συναλλαγών",
+                          "value": str(data.get("n_tx", "—"))}],
+                        "BlockCypher API (δημόσιο)")
+            except Exception:
+                pass
+            chain = "litecoin" if kind == "ltc" else "dogecoin"
+            data = await _get_json(
+                client, f"https://api.blockchair.com/{chain}/dashboards/"
+                        f"address/{quote(addr)}")
+            info = (((data or {}).get("data") or {}).get(addr) or {})
+            addr_info = info.get("address") or {}
+            if not addr_info:
+                raise ValueError("empty")
+            return ([{"label": "Υπόλοιπο (on-chain)",
+                      "value": f"{int(addr_info.get('balance') or 0) / 1e8:.8f} {unit}"},
+                     {"label": "Πλήθος συναλλαγών",
+                      "value": str(addr_info.get("transaction_count", "—"))}],
+                    "Blockchair API (δημόσιο)")
+        if kind == "xrp":
+            data = await _get_json(
+                client, f"https://api.xrpscan.com/api/v1/account/{quote(addr)}")
+            bal = (data or {}).get("Balance") or (data or {}).get("balance")
+            if bal is None:
+                raise ValueError("empty")
+            return ([{"label": "Υπόλοιπο (on-chain)",
+                      "value": f"{int(bal) / 1e6:.6f} XRP"}],
+                    "XRPScan API (δημόσιο)")
+        # sol: public JSON-RPC getBalance (lamports)
+        r = await client.post("https://api.mainnet-beta.solana.com", json={
+            "jsonrpc": "2.0", "id": 1, "method": "getBalance",
+            "params": [addr]})
+        r.raise_for_status()
+        value = ((r.json() or {}).get("result") or {}).get("value")
+        if value is None:
+            raise ValueError("empty")
+        return ([{"label": "Υπόλοιπο (on-chain)",
+                  "value": f"{int(value) / 1e9:.9f} SOL"}],
+                "Solana public RPC")
+
+
+async def _lookup_generic_wallet(kind: str, addr: str,
+                                 caveats: list) -> dict:
+    name, unit, explorers = WALLET_CHAINS[kind]
+    items = [{"label": f"Διεύθυνση {unit}", "value": addr},
+             {"label": "Δίκτυο", "value": name},
+             {"label": "Checksum", "value": "Έγκυρο" if kind != "sol"
+              else "Δεν υπάρχει checksum στη Solana — επαλήθευσε χαρακτήρα-χαρακτήρα"}]
+    sources = ["Επικύρωση μορφής/checksum (τοπικά)"]
+    if not modules.allowed("wallet_chain"):
+        chain_items = [{"label": "On-chain στοιχεία",
+                        "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ) "
+                                 "— άνοιξε explorer παρακάτω",
+                        "status": "unknown"}]
+    else:
+        try:
+            chain_items, source = await _generic_wallet_items(kind, addr)
+            sources.append(source)
+        except Exception:
+            chain_items = [{"label": "On-chain στοιχεία",
+                            "value": "Άγνωστο — η δημόσια πηγή δεν απάντησε· "
+                                     "το wallet αναγνωρίστηκε, έλεγξε υπόλοιπο/"
+                                     "συναλλαγές χειροκίνητα από τους explorers",
+                            "status": "unknown"}]
+            caveats.append(_source_failed_caveat(name))
+    links = [{"label": label, "url": tpl.format(a=quote(addr))}
+             for label, tpl in explorers] + _links_search(f'"{addr}"')
+    return {
+        "target": addr, "type": "wallet",
+        "summary": f"{unit} · {addr[:12]}…{addr[-6:]}",
+        "sections": [
+            {"title": f"Διεύθυνση {name}", "items": items, "links": []},
+            {"title": "On-chain στοιχεία (δημόσια)", "items": chain_items,
+             "links": []},
+            {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
+        ],
+        "caveats": caveats, "sources": sources,
+        "entities": [{"type": "wallet", "value": addr}],
+    }
+
+
 async def lookup_wallet(target: str) -> dict:
-    address = target.strip()
+    address = normalize_wallet_target(target)
     kind = classify_wallet(address)
     if kind is None:
         raise LookupError_(
-            "Μη έγκυρη διεύθυνση wallet. Υποστηρίζονται BTC (legacy 1…/3…, "
-            "SegWit/Taproot bc1…) με έλεγχο checksum και ETH (0x + 40 hex).")
+            "Μη έγκυρη διεύθυνση wallet. Υποστηρίζονται BTC, ETH, TRON "
+            "(USDT-TRC20), LTC, DOGE, XRP και SOL με έλεγχο checksum όπου "
+            "υπάρχει. Έλεγξε ότι αντέγραψες ολόκληρη τη διεύθυνση χωρίς "
+            "κενά/χαρακτήρες που λείπουν.")
     caveats = [
         "Μια διεύθυνση wallet δεν ταυτοποιεί πρόσωπο. Το ίδιο πρόσωπο μπορεί να "
         "ελέγχει πολλές διευθύνσεις και μια διεύθυνση μπορεί να ανήκει σε "
         "ανταλλακτήριο/υπηρεσία με πολλούς χρήστες.",
         "Υπόλοιπα/συναλλαγές είναι δημόσια on-chain δεδομένα τη στιγμή της έρευνας.",
     ]
+    if kind in WALLET_CHAINS:
+        return await _lookup_generic_wallet(kind, address, caveats)
     if kind == "btc":
         addr = address.lower() if address.lower().startswith("bc1") else address
         fmt = ("SegWit/Taproot (bech32)" if addr.startswith("bc1")
@@ -1679,12 +2073,63 @@ async def lookup_wallet(target: str) -> dict:
                 chain_items = parse_eth_address(data, counters)
                 sources.append("Blockscout API (eth.blockscout.com, δημόσιο)")
             except Exception:
-                chain_items = [{"label": "On-chain στοιχεία",
-                                "value": "Άγνωστο — η πηγή Blockscout δεν απάντησε· "
-                                         "έλεγξε χειροκίνητα από τους explorers"}]
-                caveats.append(_source_failed_caveat("Blockscout"))
+                # Blockscout often Cloudflare-blocks datacenter IPs (403);
+                # fall back to a public JSON-RPC for balance/nonce.
+                try:
+                    async def _rpc(method):
+                        last = None
+                        for rpc_url in ("https://cloudflare-eth.com",
+                                        "https://ethereum-rpc.publicnode.com"):
+                            try:
+                                r = await client.post(rpc_url, json={
+                                    "jsonrpc": "2.0", "id": 1,
+                                    "method": method,
+                                    "params": [addr, "latest"]})
+                                r.raise_for_status()
+                                return int((r.json() or {})["result"], 16)
+                            except Exception as exc:  # try next public RPC
+                                last = exc
+                        raise last or ValueError("rpc")
+                    wei = await _rpc("eth_getBalance")
+                    nonce = await _rpc("eth_getTransactionCount")
+                    chain_items = [
+                        {"label": "Υπόλοιπο (on-chain)",
+                         "value": f"{wei / 1e18:.6f} ETH"},
+                        {"label": "Συναλλαγές από τη διεύθυνση (nonce)",
+                         "value": str(nonce)}]
+                    sources.append("Ethereum public RPC (fallback, Blockscout "
+                                   "δεν απάντησε)")
+                except Exception:
+                    chain_items = [{"label": "On-chain στοιχεία",
+                                    "value": "Άγνωστο — καμία πηγή δεν απάντησε· "
+                                             "έλεγξε χειροκίνητα από τους explorers",
+                                    "status": "unknown"}]
+                    caveats.append(_source_failed_caveat("Blockscout / ETH RPC"))
     tx_items, counterparties = await deep.wallet_tx_items("eth", addr, caveats)
     chain_items += tx_items
+    # Crypto bonus keys (v2.25.0): Zerion/Alchemy/Etherscan free plans.
+    # Silent without a key; one call per provider; the address is sent
+    # to the provider only when the admin configured a key + module on.
+    bonus_items: list[dict] = []
+    for module_id, provider, source_name, factory in (
+            ("zerion_wallet", "zerion", "Zerion API (bonus key)",
+             lambda: keyed_sources.zerion_wallet_items(addr)),
+            ("alchemy_wallet", "alchemy", "Alchemy API (bonus key)",
+             lambda: keyed_sources.alchemy_wallet_items(addr)),
+            ("etherscan_wallet", "etherscan", "Etherscan API V2 (bonus key)",
+             lambda: keyed_sources.etherscan_wallet_items(addr))):
+        got = await _run_paid_optional(module_id, provider, factory)
+        if got:
+            bonus_items += got
+            sources.append(source_name)
+    if bonus_items:
+        caveats.append(
+            "Crypto bonus πηγές (Zerion/Alchemy/Etherscan): η διεύθυνση "
+            "wallet στάλθηκε στον πάροχο επειδή ο διαχειριστής έχει "
+            "ρυθμίσει API key και το module είναι ενεργό. Τιμές USD = "
+            "εκτιμήσεις παρόχου τη στιγμή του ελέγχου, όχι εγγυημένη "
+            "αξία εκτέλεσης· wallet ≠ ταυτότητα· spam σήμανση = "
+            "ένδειξη παρόχου, όχι απόδειξη.")
     links = [
         {"label": "Etherscan", "url": f"https://etherscan.io/address/{addr}"},
         {"label": "Blockscout", "url": f"https://eth.blockscout.com/address/{addr}"},
@@ -1696,8 +2141,9 @@ async def lookup_wallet(target: str) -> dict:
         "sections": [
             {"title": "Διεύθυνση Ethereum", "items": items, "links": []},
             {"title": "On-chain στοιχεία (δημόσια)", "items": chain_items, "links": []},
-            {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
-        ],
+        ] + ([{"title": "Crypto bonus πηγές (με API key)",
+               "items": bonus_items, "links": []}] if bonus_items else [])
+        + [{"title": "Explorers & αναζητήσεις", "items": [], "links": links}],
         "caveats": caveats, "sources": sources,
         "entities": [{"type": "wallet", "value": addr}] +
                     [{"type": "wallet", "value": c} for c in counterparties],
@@ -1802,6 +2248,175 @@ async def _lookup_hash(target: str) -> dict:
         raise LookupError_(str(e)) from e
 
 
+async def lookup_onion(target: str) -> dict:
+    """Offline .onion validation only — never any network contact."""
+    v = darkweb.validate_onion_v3(target)
+    label = v["label"]
+    host = f"{label}.onion" if label else target.strip().lower()
+    if v["valid"]:
+        summary = ("Έγκυρη μορφή διεύθυνσης Tor onion v3 (offline έλεγχος "
+                   "checksum/version). Δεν έγινε καμία σύνδεση.")
+        status, value = "found", "Έγκυρη v3 (56 χαρακτήρες, checksum OK)"
+    elif v["legacy_v2"]:
+        summary = ("Παλιά διεύθυνση Tor onion v2 (16 χαρακτήρες, "
+                   "deprecated/μη λειτουργική). Δεν έγινε καμία σύνδεση.")
+        status, value = "unknown", "Legacy v2 — deprecated"
+    else:
+        summary = ("Μη έγκυρη μορφή διεύθυνσης .onion v3 (offline έλεγχος). "
+                   "Δεν έγινε καμία σύνδεση.")
+        status, value = "not-found", f"Μη έγκυρη μορφή ({v['reason']})"
+    return {
+        "target": host, "type": "onion", "summary": summary,
+        "sections": [{
+            "title": "Τοπική ανάλυση .onion (offline, χωρίς σύνδεση)",
+            "items": [
+                {"label": "Διεύθυνση .onion", "value": host, "status": status},
+                {"label": "Έλεγχος μορφής v3", "value": value,
+                 "status": status},
+                {"label": "Τι σημαίνει",
+                 "value": "Το checksum πιάνει τυπογραφικά λάθη· δεν "
+                          "αποδεικνύει νομιμότητα, ιδιοκτησία ή ότι η "
+                          "υπηρεσία είναι online."},
+            ], "links": []}],
+        "caveats": ["Καμία σύνδεση σε .onion από αυτό το εργαλείο. Τυχόν "
+                    "επίσκεψη μόνο με Tor Browser σε απομονωμένο "
+                    "περιβάλλον, με νομική βάση."],
+        "sources": ["Τοπικά (offline Tor v3 checksum)"],
+        "entities": [{"type": "onion", "value": host}],
+    }
+
+
+async def lookup_darkweb(target: str, lang: str = "el") -> dict:
+    """Standalone Dark Web mentions search (v2.31.5).
+
+    Runs ONLY the mentions section the UI promises — Hudson Rock
+    metadata where supported plus manual Ahmia/Intelligence X/
+    ransomware.live links, ready queries and timeline. It never runs
+    the normal email/domain/username lookup, never connects to Tor
+    and never opens a .onion service. A .onion selector additionally
+    gets the offline v3 format check.
+    """
+    selector_type = detect_type(target)
+    result = {
+        "target": target.strip(), "type": "darkweb",
+        "selector_type": selector_type,
+        "summary": ("Αναζήτηση αναφορών Dark Web (mentions only) για "
+                    f"{selector_type}: μεταδεδομένα/χειροκίνητοι σύνδεσμοι "
+                    "μόνο — αναφορά, όχι επιβεβαιωμένο εύρημα. Καμία "
+                    "σύνδεση Tor/.onion."),
+        "sections": [], "caveats": [
+            "Αναφορά, όχι επιβεβαιωμένο εύρημα· θέλει διασταύρωση και "
+            "νομική βάση."],
+        "sources": [], "entities": [],
+    }
+    if selector_type == "onion":
+        onion = await lookup_onion(target)
+        result["sections"].extend(onion.get("sections", []))
+        result["sources"].extend(onion.get("sources", []))
+        result["entities"] = onion.get("entities", [])
+    section = await _darkweb_section(result, target, selector_type, lang)
+    if section:
+        result["sections"].append(section)
+    else:
+        result["sections"].append({
+            "title": darkweb.SECTION_TITLE_EL, "kind": "darkweb",
+            "warning": darkweb.WARNING_EL,
+            "items": [{"label": "Dark Web αναφορές",
+                       "value": "Άγνωστο — καμία πηγή αναφορών δεν "
+                                "απάντησε/δεν είναι ενεργή για αυτόν τον "
+                                "selector (όχι «δεν βρέθηκε»).",
+                       "status": "unknown"}],
+            "links": darkweb.manual_links(target, selector_type, lang),
+            "ready_queries": darkweb.ready_queries(target, selector_type),
+            "timeline": []})
+    return result
+
+
+async def _darkweb_section(result: dict, target: str, type_: str,
+                           lang: str) -> dict | None:
+    """Separate, clearly-labelled dark-web mentions section (v2.18.0).
+
+    Hudson Rock community metadata is the only automated call (clearnet
+    third party, passive: no target/.onion contact, runs also in passive
+    profile). Ahmia/IntelX/ransomware.live are manual links per their
+    terms. Findings stay in this section, marked possible/unverified.
+    """
+    items, links, sources = [], [], []
+    parsed = None
+    checked = __import__("datetime").datetime.now(
+        __import__("datetime").timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    if type_ in ("email", "username", "domain") and \
+            modules.allowed("hudsonrock_infostealer"):
+        sources.append("Hudson Rock Cavalier (community, μεταδεδομένα)")
+        try:
+            async with httpx.AsyncClient(
+                    timeout=darkweb.TIMEOUT,
+                    **http_client_kwargs()) as client:
+                parsed = await darkweb.hudsonrock_lookup(
+                    client, result.get("target", target), type_)
+            items += darkweb.hudsonrock_items(parsed, lang)
+        except Exception as exc:
+            status = getattr(getattr(exc, "response", None),
+                             "status_code", None)
+            detail = (f"HTTP {status}" if status else
+                      "δίκτυο/timeout/όριο")
+            items.append({
+                "label": "Hudson Rock Cavalier (infostealer logs)",
+                "value": f"Άγνωστο — η Hudson Rock δεν απάντησε "
+                         f"({detail}). Όχι «δεν βρέθηκε».",
+                "status": "unknown"})
+            result.setdefault("caveats", []).append(
+                _source_failed_caveat("Hudson Rock Cavalier"))
+    if modules.allowed("darkweb_mentions"):
+        candidates = result.get("entities") or []
+        links = darkweb.manual_links(result.get("target", target), type_,
+                                     lang, candidates=candidates)
+        if not darkweb.intelx_selector(result.get("target", target),
+                                       type_):
+            suggested = darkweb.intelx_suggestion(candidates)
+            guidance = (darkweb.INTELX_GUIDANCE_EN if lang == "en"
+                        else darkweb.INTELX_GUIDANCE_EL)
+            if suggested:
+                guidance += (f" Suggested selector from findings: "
+                             f"{suggested}." if lang == "en" else
+                             f" Προτεινόμενος selector από ευρήματα: "
+                             f"{suggested}.")
+            items.append({
+                "label": "Intelligence X",
+                "value": guidance,
+                "status": "unknown"})
+        sources.append("Ahmia/Intelligence X/ransomware.live "
+                       "(χειροκίνητοι σύνδεσμοι)")
+        items.append({
+            "label": "Χειροκίνητοι έλεγχοι αναφορών",
+            "value": "Ahmia/Intelligence X/ransomware.live μόνο με κλικ "
+                     "ερευνητή (χωρίς API/scraping κατά τους όρους τους)· "
+                     "το ερώτημα φεύγει τότε σε τρίτο. Ισχυρισμοί "
+                     "ransomware = ανεπιβεβαίωτοι.",
+            "status": "unknown"})
+    if not items and not links:
+        return None
+    for src in sources:
+        if src not in result.setdefault("sources", []):
+            result["sources"].append(src)
+    return {
+        "title": darkweb.SECTION_TITLE_EL, "kind": "darkweb",
+        "warning": darkweb.WARNING_EL,
+        "checked_at": checked,
+        "items": items, "links": links,
+        "ready_queries": darkweb.ready_queries(
+            result.get("target", target), type_),
+        "timeline": darkweb.mention_timeline(parsed, checked, lang),
+        "tor_links": [{
+            "label": link["label_en" if lang == "en" else "label_el"],
+            "url": link["url"], "source": "Tor Project",
+            "confidence": "unknown",
+            "caveat": (darkweb.MENTION_CAVEAT_EN if lang == "en"
+                       else darkweb.MENTION_CAVEAT_EL),
+        } for link in darkweb.TOR_OFFICIAL_LINKS],
+    }
+
+
 LOOKUP_FUNCS = {
     "phone": lookup_phone,
     "username": lookup_username,
@@ -1817,12 +2432,14 @@ LOOKUP_FUNCS = {
     "plate": _lookup_plate,
     "vin": _lookup_vin,
     "person": _lookup_person,
+    "onion": lookup_onion,
 }
 
 
 async def investigate(target: str, type_: str | None = None,
                       lang: str = "el", country: str | None = None,
-                      profile: str | None = None) -> dict:
+                      profile: str | None = None,
+                      username: str = "") -> dict:
     """Run a lookup; result chrome is in ``lang`` (el default, or en).
 
     The result records the language it was produced in (``result["lang"]``)
@@ -1835,34 +2452,56 @@ async def investigate(target: str, type_: str | None = None,
     if not target or len(target) > 2048:
         raise LookupError_(i18n.translate_text(
             "Δώσε στόχο έως 2048 χαρακτήρες.", lang))
+    # v2.29.0: explicit investigator choice locks the type and is never
+    # overridden; autodetect is only a suggestion (Greek name => person).
     resolved = type_ if type_ in TYPES else detect_type(target)
-    ctx = modules.begin_scan(profile, resolved)
+    # v2.31.0 live DEMO fixes: Domain/IP card accepts an IP; Dark Web
+    # card accepts mention selectors (email/username/domain/etc.) and
+    # must not force them through .onion validation.
+    if resolved in ("person", "company") and detect_type(target) == "taxid":
+        resolved = "taxid"
+    if resolved == "wallet" and is_valid_iban(target):
+        resolved = "iban"
+    elif resolved == "iban" and classify_wallet(target):
+        resolved = "wallet"
+    if resolved == "domain":
+        try:
+            ipaddress.ip_address(target)
+            resolved = "ip"
+        except ValueError:
+            pass
+    if resolved == "onion" and not darkweb.is_onion_target(target):
+        resolved = detect_type(target)
+    darkweb_standalone = resolved == "darkweb"
+    ctx = modules.begin_scan(profile, resolved, username=username)
     modules.allowed("local_analysis")
     modules.allowed("search_links")
     try:
-        if resolved == "plate":
+        if darkweb_standalone:
+            result = await lookup_darkweb(target, lang)
+        elif resolved == "plate":
             result = await _lookup_plate(target, country)
         else:
             result = await LOOKUP_FUNCS[resolved](target)
     except LookupError_ as e:
         raise LookupError_(i18n.translate_text(str(e), lang)) from e
     # Dork packs + dark-web mention links (manual links only).
-    if modules.allowed("dork_packs"):
+    if not darkweb_standalone and resolved != "onion" and modules.allowed("dork_packs"):
         result.setdefault("sections", []).append({
             "title": "Dork packs (Google/Bing/Yandex, χειροκίνητα)",
             "items": [], "links": modules.dork_links(
                 result.get("target", target), resolved, lang)})
-    if modules.allowed("darkweb_mentions"):
-        result.setdefault("sections", []).append({
-            "title": "Dark-web αναφορές (μόνο δημόσιο ευρετήριο)",
-            "items": [{"label": "Ahmia (δημόσιο ευρετήριο .onion)",
-                       "value": "Μόνο σύνδεσμος αναζήτησης στο δημόσιο "
-                                "ευρετήριο Ahmia. Δεν γίνεται πρόσβαση σε "
-                                ".onion υπηρεσίες από αυτό το εργαλείο· "
-                                "αναφορά δεν αποδεικνύει εμπλοκή.",
-                       "status": "unknown"}],
-            "links": modules.darkweb_links(result.get("target", target), lang)})
+    dark_section = None if darkweb_standalone else await _darkweb_section(
+        result, target, resolved, lang)
+    if dark_section:
+        result.setdefault("sections", []).append(dark_section)
     scan = ctx.summary(lang)
+    _used_providers = sorted({
+        modules.MODULE_BY_ID[m]["requires_key"]
+        for m in ctx.used
+        if modules.MODULE_BY_ID.get(m, {}).get("requires_key")})
+    scan["api_usage_warnings"] = api_usage.warnings_for(_used_providers, username=username)
+    scan["api_key_sources"] = {p: ctx.key_sources.get(p, "") for p in _used_providers}
     result["scan"] = scan
     result["profile"] = scan["profile"]
     result.setdefault("sections", []).append({
@@ -1906,6 +2545,12 @@ def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
         elif "τοπικά" in source:
             status = "local"
         elif core and core in caveats and "δεν απάντησε" in caveats:
+            status = "failed"
+        elif any((item.get("status") == "unknown" or "Άγνωστο" in str(item.get("value", "")) or "Unknown" in str(item.get("value", "")))
+                 and core and (core.casefold() in (str(item.get("label", "")) + " " + str(sec.get("title", ""))).casefold()
+                               or any(tok.casefold() in (str(item.get("label", "")) + " " + str(sec.get("title", ""))).casefold()
+                                      for tok in re.findall(r"[A-Za-z][A-Za-z0-9]{2,}", core)))
+                 for sec in result.get("sections", []) for item in sec.get("items", [])):
             status = "failed"
         else:
             status = "answered"
@@ -1953,6 +2598,10 @@ _NEXT_STEP_TEXT = {
             "Σύγκρινε το VIN με άδεια κυκλοφορίας και φυσική σήμανση οχήματος."),
     "hash": ("Ταύτιση και δημόσιες βάσεις",
              "Έλεγξε ταύτιση σε αποθηκευμένο υλικό και VirusTotal/MalwareBazaar χειροκίνητα."),
+    "darkweb": ("Χειροκίνητος έλεγχος αναφορών (Ahmia/Intelligence X)",
+              "Μόνο χειροκίνητα, σε απομονωμένο περιβάλλον με νομική βάση· ποτέ σύνδεση .onion από το εργαλείο."),
+    "onion": ("Χειροκίνητος έλεγχος αναφορών (Ahmia)",
+              "Μόνο χειροκίνητα, σε απομονωμένο περιβάλλον με νομική βάση· ποτέ σύνδεση .onion από το εργαλείο."),
     "image": ("Reverse image search",
               "Χειροκίνητος έλεγχος Lens/TinEye/Yandex και τεκμηρίωση EXIF ως ένδειξης."),
     "file": ("Ταύτιση hash",
@@ -1965,10 +2614,13 @@ def _next_steps(result: dict) -> list[dict]:
     text = _NEXT_STEP_TEXT.get(result.get("type", ""))
     if text:
         steps.append({"label": text[0], "detail": text[1], "priority": 1})
-    for entity in (result.get("entities") or [])[1:4]:
+    for entity in [e for e in (result.get("entities") or [])[1:]
+                   if e.get("pivot") is not False][:3]:
         steps.append({
-            "label": f"Pivot: {entity.get('type')} {entity.get('value')}",
-            "detail": "Σχετική οντότητα από τα ευρήματα — τρέξε την ως ξεχωριστή έρευνα στην ίδια υπόθεση.",
+            "label": f"Pivot: {entity.get('type')} {str(entity.get('value'))[:80]}",
+            "detail": (entity.get("reason") or
+                       "Σχετική οντότητα από τα ευρήματα")
+                      + " — τρέξε την ως ξεχωριστή έρευνα στην ίδια υπόθεση.",
             "priority": 2,
             "pivot_type": entity.get("type"), "pivot_value": entity.get("value"),
         })
