@@ -19,9 +19,12 @@ WF = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
 class Qa23120WorkflowTests(unittest.TestCase):
     def test_version(self):
         self.assertEqual(VERSION, "2.31.20")
-        self.assertIn("OSINT-Investigator-v2.31.20-windows.zip", WF)
-        self.assertIn("OSINT-Investigator-v2.31.20-macos.zip", WF)
-        self.assertIn("OSINT-Investigator-v2.31.20-linux.tar.gz", WF)
+        # Archive names are derived from VERSION at runtime: no hardcoded
+        # version in the workflow, so tagging main can never race a
+        # manual workflow upload (root cause of the v2.31.20 run failure).
+        self.assertNotIn("OSINT-Investigator-v2.31.20-", WF)
+        self.assertIn('archive = f"OSINT-Investigator-v{version}-{key}.{ext}"', WF)
+        self.assertIn("APP_VERSION", WF)
 
     def test_setup_python_before_preflight_and_utf8(self):
         self.assertLess(WF.index("actions/setup-python@v5"),
