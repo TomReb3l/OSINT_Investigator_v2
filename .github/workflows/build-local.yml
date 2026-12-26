@@ -27,19 +27,43 @@ jobs:
         include:
           - os: windows-latest
             key: windows
-            archive: OSINT-Investigator-v2.31.18-windows.zip
+            archive: OSINT-Investigator-v2.31.19-windows.zip
             binary: dist/OSINT-Investigator.exe
           - os: macos-latest
             key: macos
-            archive: OSINT-Investigator-v2.31.18-macos.zip
+            archive: OSINT-Investigator-v2.31.19-macos.zip
             binary: dist/OSINT-Investigator
           - os: ubuntu-latest
             key: linux
-            archive: OSINT-Investigator-v2.31.18-linux.tar.gz
+            archive: OSINT-Investigator-v2.31.19-linux.tar.gz
             binary: dist/OSINT-Investigator
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check version consistency (tag/workflow/code)
+        shell: bash
+        run: |
+          python - <<'PYEOF'
+          import os, re, sys
+          from pathlib import Path
+          version = re.search(r'VERSION = "([^"]+)"',
+                              Path("app/paths.py").read_text()).group(1)
+          workflow = Path(".github/workflows/build-local.yml").read_text()
+          archives = re.findall(r"OSINT-Investigator-v([0-9.]+)-", workflow)
+          ref = os.environ.get("GITHUB_REF_NAME", "")
+          problems = []
+          if not archives or set(archives) != {version}:
+              problems.append(f"workflow archives {archives} != VERSION {version}")
+          if ref.startswith("v") and ref[1:] != version:
+              problems.append(f"tag {ref} != VERSION {version}; push the code "
+                              "release before tagging (workflow-only upload "
+                              "is not a release)")
+          if problems:
+              print("VERSION MISMATCH: " + "; ".join(problems))
+              sys.exit(1)
+          print(f"Version consistency OK: {version}")
+          PYEOF
 
       - uses: actions/setup-python@v5
         with:
@@ -95,7 +119,7 @@ jobs:
           for i in $(seq 1 30); do
             if curl -fs http://127.0.0.1:3210/api/health | tee health.json; then
               echo
-              grep -q '"version":"2.31.18"' health.json || grep -q '"version": "2.27.0"' health.json
+              grep -q '"version":"2.31.19"' health.json || grep -q '"version": "2.27.0"' health.json
               echo "Smoke test OK"
               kill $APP_PID || true
               exit 0
