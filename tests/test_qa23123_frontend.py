@@ -1,4 +1,4 @@
-"""QA-009/012/013/016/017/018 + export/clipboard frontend v2.31.23.
+"""QA-009/012/013/016/017/018 + export/clipboard frontend v2.31.24.
 
 Node executes the real pure/state-machine code extracted from static/app.js;
 static assertions pin HTML/CSS wiring and edition branding/language defaults.
@@ -98,12 +98,18 @@ eval(extract('const SOCIAL_PLATFORMS =', 'function renderSocialPlatforms()') + '
 function displayResult(inv) {
   return (inv && inv.result_i18n && inv.result_i18n[lang]) || (inv && inv.result) || {};
 }
+let me = {version:'2.31.24', social_enabled:true};
+let profile = 'standard';
+const scanProfile = () => profile;
 const cfg = socialConfigSnapshot();
 check('social config 13+33=46', cfg.auto.length === 13 && cfg.manual.length === 33 && cfg.total === 46);
 const before = socialConfigHtml('before');
 check('social before transparency', before.includes('data-social-config="before"')
   && before.includes('13') && before.includes('33') && before.includes('GitHub')
   && before.includes('Instagram'));
+profile = 'passive';
+check('passive disables automatic checks', socialConfigHtml('before').includes('έλεγχοι: 0'));
+profile = 'standard';
 const socialInv = {type:'username', result:{sections:[{items:[
   {label:'GitHub', status:'found'}, {label:'GitLab', status:'not-found'},
   {label:'Roblox', status:'unknown'}]}], source_status:[]}};
@@ -114,7 +120,7 @@ check('social after transparency', after.includes('data-social-config="after"')
 
 /* --- clipboard traceability / UTC / local / protection --- */
 eval(extract('function typeLabel(type)', 'function lockedShownType'));
-let me = {version:'2.31.23'};
+
 eval(extract('function maskSensitiveText', '/* QA-007:'));
 const inv = {id:42, case_id:7, case_title:'Case Alpha', target:'person@example.com',
   type:'email', created_at:'2026-12-26 10:00:00', created_by:'investigator1',
@@ -130,7 +136,7 @@ const copiedAt = new Date('2026-12-26T12:00:00Z');
 const full = buildInvestigationSummary(inv, {protection:'standard', copiedAt});
 check('clipboard traceability', full.includes('42') && full.includes('Case Alpha')
   && full.includes('investigator1') && full.includes('abc123')
-  && full.includes('2.31.23') && full.includes('(standard)'));
+  && full.includes('2.31.24') && full.includes('(standard)'));
 check('clipboard UTC+local', full.includes('2026-12-26 10:00:00 UTC')
   && full.includes(I18N.el.sum_created_local)
   && full.includes('2026-12-26 12:00:00 UTC')
@@ -279,9 +285,9 @@ const rphotoCandidates = globalThis.__rphotoCandidates;
 
 class Frontend23123Tests(unittest.TestCase):
     def test_version_and_wiring(self):
-        self.assertIn("v2.31.23", HTML)
-        self.assertIn("/static/app.js?v=2.31.23", HTML)
-        self.assertIn("/static/styles.css?v=2.31.23", HTML)
+        self.assertIn("v2.31.24", HTML)
+        self.assertIn("/static/app.js?v=2.31.24", HTML)
+        self.assertIn("/static/styles.css?v=2.31.24", HTML)
         for token in ('id="social_config_before"',
                       'id="case_export_protection"',
                       'id="image_retry"', 'id="image_cancel"'):
@@ -299,16 +305,11 @@ class Frontend23123Tests(unittest.TestCase):
         self.assertIn(".social-config-transparency", CSS)
 
     def test_edition_branding_and_language_default(self):
-        public = ROOT.name.endswith("-public")
-        if public:
-            self.assertIn('<html lang="en">', HTML)
-            self.assertIn("logo-osint-128.png", HTML)
-            self.assertNotIn("logo-argos", HTML)
-            self.assertIn('let lang = "en"', JS)
-        else:
-            self.assertIn('<html lang="el">', HTML)
-            self.assertIn("logo-argos-128.png", HTML)
-            self.assertIn('let lang = "el"', JS)
+        # Checkout directory names are chosen by CI and say nothing about branding.
+        self.assertIn('<html lang="en">', HTML)
+        self.assertIn("logo-osint-128.png", HTML)
+        self.assertNotIn("logo-argos", HTML)
+        self.assertIn('let lang = "en"', JS)
 
     def test_node_regressions(self):
         node = shutil.which("node")
@@ -324,3 +325,4 @@ class Frontend23123Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
