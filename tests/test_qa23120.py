@@ -51,6 +51,19 @@ class Qa23120WorkflowTests(unittest.TestCase):
         self.assertIn("ci-test-log-${{ matrix.key }}", WF)
         self.assertIn("if: failure()", WF)
 
+    def test_package_step_reads_archive_from_env(self):
+        # Run 51946082690 (tag v2.31.21): tests/smoke passed, Package
+        # archive failed on Ubuntu+Windows. The dynamic-archive change
+        # left "$ARCHIVE" inside quoted heredocs (<<'EOF'), where the
+        # shell does NOT expand variables: Python opened a literal file
+        # named $ARCHIVE and died with FileNotFoundError. Python snippets
+        # must read os.environ["ARCHIVE"] instead.
+        self.assertNotIn('archive = "$ARCHIVE"', WF)
+        self.assertNotIn('Path("$ARCHIVE")', WF)
+        self.assertNotIn("ZipFile('$ARCHIVE'", WF)
+        self.assertEqual(WF.count('os.environ["ARCHIVE"]'), 2)
+        self.assertIn("os.environ['ARCHIVE']", WF)
+
 
 if __name__ == "__main__":
     unittest.main()
