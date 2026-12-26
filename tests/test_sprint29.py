@@ -47,14 +47,14 @@ class TypeChoiceTests(unittest.TestCase):
         self.assertIn(r"\p{L}\p{M}", JS)
 
     def test_version_and_cache_busting(self):
-        self.assertEqual(VERSION, "2.31.19")
-        self.assertIn("/static/app.js?v=2.31.19", HTML)
-        self.assertIn("/static/styles.css?v=2.31.19", HTML)
-        self.assertIn("v2.31.19", guide.guide_view("el")["sections"][-1]["body"]
+        self.assertEqual(VERSION, "2.31.20")
+        self.assertIn("/static/app.js?v=2.31.20", HTML)
+        self.assertIn("/static/styles.css?v=2.31.20", HTML)
+        self.assertIn("v2.31.20", guide.guide_view("el")["sections"][-1]["body"]
                       if False else str(guide.guide_view("el")))
-        self.assertIn("Version 2.31.19",
+        self.assertIn("Version 2.31.20",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.19",
+        self.assertIn("## 2.31.20",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

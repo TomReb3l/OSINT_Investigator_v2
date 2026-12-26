@@ -1,5 +1,15 @@
 # Changelog — OSINT Investigator
 
+## 2.31.20 — 2026-12-26
+
+- CI workflow fix (run 51931609837): setup-python now runs before the
+  version-consistency preflight and the preflight reads files with
+  explicit UTF-8 (Windows cp1252 default died on Greek/em-dash bytes
+  in app/paths.py before tests could start). Test step now tees its
+  log, emits ::error:: annotations naming FAIL/ERROR tests, and
+  uploads the log as an artifact on failure, so a runner-specific
+  failure is diagnosable from annotations/artifacts.
+
 ## 2.31.19 — 2026-12-26
 
 - Live-retest fixes: image-analysis button is never disabled by the

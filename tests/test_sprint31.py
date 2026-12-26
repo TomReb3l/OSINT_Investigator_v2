@@ -67,10 +67,10 @@ class LiveDemoFixesTests(unittest.TestCase):
         self.assertIn('id="social_result"', HTML)
 
     def test_version_whats_new(self):
-        self.assertEqual(VERSION, "2.31.19")
+        self.assertEqual(VERSION, "2.31.20")
         for lang in ("el", "en"):
             text = str(guide.guide_view(lang))
-            self.assertIn("v2.31.19", text)
+            self.assertIn("v2.31.20", text)
             self.assertIn("Hacker News", text)
 
 

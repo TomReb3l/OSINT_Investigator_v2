@@ -239,17 +239,17 @@ class KeyTestDetectionTests(Base):
 
 class DocsTests(Base):
     def test_version_guide_readme(self):
-        self.assertEqual(VERSION, "2.31.19")
+        self.assertEqual(VERSION, "2.31.20")
         for lang in ("el", "en"):
             blob = str(guide.guide_view(lang))
             self.assertIn("Phone Intelligence", blob)
             self.assertIn("phoneintelligence", blob)
             self.assertIn("401", blob)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.19", readme)
+        self.assertIn("Version 2.31.20", readme)
         self.assertIn("Separate key per product", readme)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 2.31.19", changelog)
+        self.assertIn("## 2.31.20", changelog)
         app_js = (ROOT / "static/app.js").read_text(encoding="utf-8")
         self.assertIn("data-apikey-product", app_js)
         self.assertIn("apikey_product_note", app_js)
