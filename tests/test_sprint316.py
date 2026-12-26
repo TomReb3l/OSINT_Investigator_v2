@@ -44,20 +44,20 @@ class Sprint316MinorUiTests(unittest.TestCase):
         self.assertIn("await runInvestigation(false, ctx);", JS)
         social = JS[JS.index("async function runSocialSearch()"):JS.index('if ($("social_run"))')]
         self.assertIn("} finally {", social)
-        self.assertIn("restoreRunButtons()", social)
-        self.assertIn('sb.textContent = t("social_run")', JS)
+        self.assertIn("settleRunButtons(ctx)", social)
+        self.assertIn('labelKey: "social_run"', JS)
 
     def test_version_guide_changelog(self):
-        self.assertEqual(VERSION, "2.31.18")
-        self.assertIn("v2.31.18", HTML)
-        self.assertIn("styles.css?v=2.31.18", HTML)
-        self.assertIn("app.js?v=2.31.18", HTML)
-        self.assertIn("Version 2.31.18", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.18", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "2.31.19")
+        self.assertIn("v2.31.19", HTML)
+        self.assertIn("styles.css?v=2.31.19", HTML)
+        self.assertIn("app.js?v=2.31.19", HTML)
+        self.assertIn("Version 2.31.19", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.19", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.18-windows.zip", wf)
+        self.assertIn("OSINT-Investigator-v2.31.19-windows.zip", wf)
         for lang in ("el", "en"):
-            self.assertIn("v2.31.18", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.19", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

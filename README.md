@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator badge" width="180"></p>
 
-**Version 2.31.18** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 2.31.19** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -171,7 +171,7 @@ Screenshots use the built-in DEMO training case with fictitious data only.
 - Full **in-app user guide** (Greek/English, searchable, printable) covering
   every target type, profiles, modules, external APIs and troubleshooting.
 - Mobile-first responsive UI / PWA (no service-worker caching of case or auth
-  data), Greek by default with a persisted EL/EN switch. Stored evidence keeps
+  data), English by default on first run with a persisted EL/EN switch (Greek available). Stored evidence keeps
   the language it was produced in.
 
 ## Installation

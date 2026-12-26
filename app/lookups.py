@@ -463,10 +463,14 @@ async def _wayback_items(client: httpx.AsyncClient, target_url: str,
 
 
 async def _urlscan_items(client: httpx.AsyncClient, query: str,
-                         caveats: list[str]) -> list[dict]:
-    """urlscan.io search summary; deeper with an API key when configured."""
+                         caveats: list[str]) -> tuple[list[dict], str]:
+    """urlscan.io search summary + explicit provider status.
+
+    The status is the single source of truth for source badges/summary:
+    success / no-result / timeout / unavailable / skipped / failed.
+    """
     if not modules.allowed("urlscan"):
-        return []
+        return [], "skipped"
     key = modules.api_key("urlscan")
     headers = {"API-Key": key} if key else {}
     try:
@@ -480,14 +484,17 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
             api_usage.record("urlscan", _r.status_code, getattr(_r, "headers", None))
         _r.raise_for_status()
         data = _r.json()
-    except Exception:
+    except Exception as e:
         caveats.append(_source_failed_caveat("urlscan.io"))
-        return [{"label": "urlscan.io (δημόσια αναζήτηση)",
-                 "value": "Άγνωστο — η πηγή δεν απάντησε"}]
+        return ([{"label": "urlscan.io (δημόσια αναζήτηση)",
+                  "value": "Άγνωστο — η πηγή δεν απάντησε",
+                  "status": "unknown"}],
+                _provider_error_status(e))
     summary = parse_urlscan(data)
     if not summary["total"]:
-        return [{"label": "urlscan.io (δημόσια αναζήτηση)",
-                 "value": "Δεν βρέθηκαν δημόσιες σαρώσεις"}]
+        return ([{"label": "urlscan.io (δημόσια αναζήτηση)",
+                  "value": "Δεν βρέθηκαν δημόσιες σαρώσεις"}],
+                "no-result")
     value = f"{summary['total']} δημόσιες σαρώσεις"
     if summary["latest_time"]:
         value += f" · τελευταία: {summary['latest_time']}"
@@ -515,7 +522,7 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
         if servers:
             items.append({"label": "urlscan.io — servers (με API key)",
                           "value": ", ".join(servers[:6])})
-    return items
+    return items, "success"
 
 
 # ---------------------------------------------------------------- DNS helpers
@@ -995,21 +1002,46 @@ async def _check_roblox(client, profile_url: str) -> dict:
                     "value": f"Άγνωστο (Roblox API HTTP {r.status_code})",
                     "status": "unknown", "url": profile_url}
         data = (r.json() or {}).get("data") or []
-        if not data:
-            return {"label": "Roblox", "value": "Δεν βρέθηκε",
-                    "status": "not-found", "url": profile_url}
-        user = data[0] if isinstance(data[0], dict) else {}
-        returned = str(user.get("name") or "")
-        if returned.casefold() != username.casefold():
+        if not isinstance(data, list):
             return {"label": "Roblox",
                     "value": "Άγνωστο (μη αναμενόμενη απάντηση Roblox API)",
                     "status": "unknown", "url": profile_url}
-        bits = ["Βρέθηκε", user.get("displayName"),
-                f"ID {user.get('id')}" if user.get("id") else ""]
+        if not data:
+            return {"label": "Roblox", "value": "Δεν βρέθηκε",
+                    "status": "not-found", "url": profile_url}
+        # Never trust data[0]/an ID blindly: exactly one record whose
+        # requestedUsername AND name both exactly match (case-insensitive),
+        # then verify that ID resolves back to the same exact name.
+        exact = [u for u in data if isinstance(u, dict)
+                 and str(u.get("requestedUsername") or "").casefold() == username.casefold()
+                 and str(u.get("name") or "").casefold() == username.casefold()]
+        if len(exact) != 1:
+            return {"label": "Roblox",
+                    "value": "Άγνωστο (μη αναμενόμενη απάντηση Roblox API)",
+                    "status": "unknown", "url": profile_url}
+        user = exact[0]
+        uid = user.get("id")
+        if not isinstance(uid, int) or isinstance(uid, bool) or uid <= 0:
+            return {"label": "Roblox",
+                    "value": "Άγνωστο (μη αναμενόμενη απάντηση Roblox API)",
+                    "status": "unknown", "url": profile_url}
+        verify = await client.get(f"https://users.roblox.com/v1/users/{uid}")
+        if verify.status_code != 200:
+            return {"label": "Roblox",
+                    "value": f"Άγνωστο (Roblox API HTTP {verify.status_code})",
+                    "status": "unknown", "url": profile_url}
+        verified = verify.json() or {}
+        if (verified.get("id") != uid
+                or str(verified.get("name") or "").casefold() != username.casefold()):
+            return {"label": "Roblox",
+                    "value": "Άγνωστο (μη αναμενόμενη απάντηση Roblox API)",
+                    "status": "unknown", "url": profile_url}
+        bits = ["Βρέθηκε", verified.get("displayName") or user.get("displayName"),
+                f"ID {uid}"]
         return {"label": "Roblox",
                 "value": " · ".join(str(b) for b in bits if b),
                 "status": "found",
-                "url": f"https://www.roblox.com/users/{user.get('id')}/profile"}
+                "url": f"https://www.roblox.com/users/{uid}/profile"}
     except Exception:
         return {"label": "Roblox",
                 "value": "Άγνωστο (timeout/σφάλμα δικτύου)",
@@ -1468,7 +1500,9 @@ async def lookup_domain(target: str) -> dict:
         history_items = await _wayback_items(client, domain, caveats)
         if "wayback" in modules.current().used:
             sources.append("Wayback Machine")
-        history_items += await _urlscan_items(client, f"domain:{domain}", caveats)
+        _urlscan, urlscan_provider_status = await _urlscan_items(
+            client, f"domain:{domain}", caveats)
+        history_items += _urlscan
         if "urlscan" in modules.current().used:
             sources.append("urlscan.io (δημόσια αναζήτηση)")
     vt_items = await _run_keyed(
@@ -1565,7 +1599,9 @@ async def lookup_domain(target: str) -> dict:
                                   in zip(types, dns_statuses)),
              "module": "dns"},
             {"name": "RDAP (rdap.org)", "status": rdap_provider_status,
-             "module": "rdap"}],
+             "module": "rdap"},
+            {"name": "urlscan.io (δημόσια αναζήτηση)",
+             "status": urlscan_provider_status, "module": "urlscan"}],
         "sources": sources,
         "entities": entities,
     }
@@ -1906,8 +1942,9 @@ async def lookup_url(target: str) -> dict:
                                  headers=UA,
                                  **http_client_kwargs()) as client:
         history_items += await _wayback_items(client, clean_url, caveats)
-        history_items += await _urlscan_items(
+        _urlscan, urlscan_provider_status = await _urlscan_items(
             client, f'page.url:"{clean_url}"', caveats)
+        history_items += _urlscan
     fetch_items = await deep.url_fetch_items(clean_url, caveats)
     vt_items = await _run_keyed(
         "virustotal", "VirusTotal",
@@ -1942,6 +1979,9 @@ async def lookup_url(target: str) -> dict:
              "links": links},
         ],
         "caveats": caveats,
+        "provider_status": [
+            {"name": "urlscan.io (δημόσια αναζήτηση)",
+             "status": urlscan_provider_status, "module": "urlscan"}],
         "sources": ["Ανάλυση δομής URL (τοπικά)"]
                    + (["Ζωντανή λήψη SSRF-guarded"]
                       if "url_fetch" in modules.current().used else [])

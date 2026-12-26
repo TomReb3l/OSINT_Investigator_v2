@@ -1,5 +1,18 @@
 # Changelog — OSINT Investigator
 
+## 2.31.19 — 2026-12-26
+
+- Live-retest fixes: image-analysis button is never disabled by the
+  sample/manual flow (aria-busy + re-entry guard; follow-up reloads no
+  longer hold it). urlscan.io carries one explicit provider status
+  (success/no-result/timeout/unavailable/skipped/failed) used by both
+  the per-source badge and the answered summary. Roblox shows an ID
+  only after exactly one requestedUsername+name exact match and an
+  ID-to-name verification call; any mismatch is unknown with no ID.
+- ARGOS-QA-004: centralized generation-safe search-button lifecycle
+  (begin/invalidate/finish/settle -> syncRunButtons) for Home/Quick,
+  Social and Dark Web; stale settles cannot re-enable a newer run.
+
 ## 2.31.18 — 2026-12-26
 
 - Independent QA remediation: search results use an immutable routing

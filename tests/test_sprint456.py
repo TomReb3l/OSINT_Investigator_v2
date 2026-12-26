@@ -223,14 +223,14 @@ class ApiFlowTests(unittest.TestCase):
         self.assertTrue(done["findings"])
 
         dossier = self.client.get(
-            f"/api/cases/{case_id}/report?format=dossier")
+            f"/api/cases/{case_id}/report?format=dossier&lang=el")
         self.assertEqual(dossier.status_code, 200)
         for needle in ("Φάκελος υπόθεσης", "Εκτελεστική σύνοψη",
                        "Βασικά ευρήματα", "Δήλωση ερευνητή", "Vodafone"):
             self.assertIn(needle, dossier.text)
 
         redacted = self.client.get(
-            f"/api/cases/{case_id}/export.zip?redacted=true")
+            f"/api/cases/{case_id}/export.zip?redacted=true&lang=el")
         self.assertEqual(redacted.status_code, 200)
         with zipfile.ZipFile(io.BytesIO(redacted.content)) as zf:
             names = zf.namelist()

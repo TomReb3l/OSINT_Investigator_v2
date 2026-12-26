@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="el">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <title>OSINT Investigator — Εργαλείο Ερευνών</title>
-<link rel="stylesheet" href="/static/styles.css?v=2.31.18">
+<link rel="stylesheet" href="/static/styles.css?v=2.31.19">
 </head>
 <body>
 <header>
@@ -22,7 +22,7 @@
     <img class="brand-logo" src="/static/logo-osint-128.png" srcset="/static/logo-osint-64.png 64w, /static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="44px" width="44" height="44" alt="Σήμα OSINT Investigator">
     <div class="brand-text">
     <h1>OSINT Investigator</h1>
-    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" title="Έκδοση εφαρμογής">v2.31.18</span></p>
+    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" title="Έκδοση εφαρμογής">v2.31.19</span></p>
     </div>
   </div>
   <div class="header-controls">
@@ -32,7 +32,7 @@
     <div id="headermore" class="headermore">
     <select id="langselect" data-i18n-title="lang_select_title" title="Γλώσσα">
       <option value="el">EL</option>
-      <option value="en">EN</option>
+      <option value="en" selected>EN</option>
     </select>
     <span id="connectivity" class="badge unknown" data-i18n="connectivity_checking" data-i18n-title="connectivity_title" title="Οι έρευνες απαιτούν διαδίκτυο">Έλεγχος σύνδεσης…</span>
     <button id="recheck" data-i18n="recheck" data-i18n-title="recheck_title" title="Επανέλεγχος σύνδεσης στο διαδίκτυο">Επανέλεγχος</button>
@@ -204,7 +204,7 @@
       </div>
       <div class="hero-row">
         <input id="target" enterkeyhint="search" autocapitalize="none" spellcheck="false" data-i18n-placeholder="target_placeholder" placeholder="Επικόλλησε οτιδήποτε…" autocomplete="off">
-        <button id="run" class="primary" data-i18n="run_btn">Έρευνα</button>
+        <button type="button" id="run" class="primary" data-i18n="run_btn">Έρευνα</button>
         <details class="hero-options" id="hero-options"><summary data-i18n="hero_options">Επιλογές (προαιρετικά)</summary><div class="hero-options-body">
         <label><span data-i18n="type_label">Τι είδους στοιχείο είναι;</span>
         <select id="type">
@@ -298,7 +298,7 @@
       </div>
       <div class="row social-search-row">
         <input id="social_username" enterkeyhint="search" autocapitalize="none" spellcheck="false" autocomplete="off" data-i18n-placeholder="social_username_ph" placeholder="username χωρίς @, π.χ. demo-investigator">
-        <button id="social_run" class="primary" data-i18n="social_run">Αναζήτηση 13 αυτόματα + 33 χειροκίνητα</button>
+        <button type="button" id="social_run" class="primary" data-i18n="social_run">Αναζήτηση 13 αυτόματα + 33 χειροκίνητα</button>
       </div>
       <p class="muted" data-i18n="social_run_note">Η αναζήτηση τρέχει ως κανονική έρευνα username και αποθηκεύεται με τα ίδια δικαιώματα ιδιωτικότητας. Οι χειροκίνητοι σύνδεσμοι ανοίγουν στον browser σου, όπου μπορεί να είσαι συνδεδεμένος με τον λογαριασμό έρευνας.</p>
       <div id="social_duplicatebox"></div><p id="social_error" class="error"></p><div id="social_result"></div><div id="social_platforms"></div>
@@ -318,7 +318,7 @@
       </ol>
       <div class="row darkweb-search-row">
         <input id="darkweb_target" enterkeyhint="search" autocapitalize="none" spellcheck="false" autocomplete="off" data-i18n-placeholder="darkweb_ph" placeholder="email / username / domain / τηλέφωνο / wallet / όνομα / .onion">
-        <button id="darkweb_run" class="primary" data-i18n="darkweb_run">Αναζήτηση αναφορών</button>
+        <button type="button" id="darkweb_run" class="primary" data-i18n="darkweb_run">Αναζήτηση αναφορών</button>
         <button id="darkweb_demo" type="button">DEMO demo@example.com</button>
       </div>
       <p class="muted" data-i18n="darkweb_run_note">Η αναζήτηση τρέχει ως κανονική έρευνα με τα ίδια δικαιώματα ιδιωτικότητας. Hudson Rock μεταδεδομένα αυτόματα όπου υποστηρίζεται· Ahmia/Intelligence X/ransomware.live μόνο χειροκίνητοι σύνδεσμοι, το ερώτημα φεύγει μόνο με κλικ.</p>
@@ -599,7 +599,7 @@
       <p class="muted" data-i18n="image_intro">Ανέβασε εικόνα για εξαγωγή μεταδεδομένων EXIF/GPS και hash αρχείου. Αποθηκεύεται ως αποδεικτικό υλικό.</p>
       <div class="row">
         <input type="file" id="imagefile" accept="image/*" style="flex:3">
-        <button id="runimage" class="primary" data-i18n="run_image">Ανάλυση εικόνας</button>
+        <button type="button" id="runimage" class="primary" data-i18n="run_image">Ανάλυση εικόνας</button>
       </div>
       <div class="row"><button id="rphoto_demo_sample" type="button" data-i18n="rphoto_sample">🧪 DEMO ασφαλής εικόνα δείγματος (χωρίς πρόσωπο)</button><span class="muted" data-i18n="rphoto_sample_note">Τοπικά παραγόμενη εικόνα για δοκιμή reverse photo· σε DEMO δεν αποθηκεύεται.</span></div>
       <div id="imageresult"></div>
@@ -902,7 +902,7 @@
   </div>
 </div>
 
-<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v2.31.18</span></footer>
-<script src="/static/app.js?v=2.31.18"></script>
+<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v2.31.19</span></footer>
+<script src="/static/app.js?v=2.31.19"></script>
 </body>
 </html>

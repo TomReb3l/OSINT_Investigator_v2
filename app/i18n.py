@@ -18,7 +18,7 @@ import copy
 import re
 
 LANGS = ("el", "en")
-DEFAULT_LANG = "el"
+DEFAULT_LANG = "en"  # public/Europol edition first-run default
 
 # Confidence is stored canonically in Greek in the database; the API also
 # accepts the English values and maps them back.

@@ -16,8 +16,8 @@ class MacCiTimeoutTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 35", wf)
         # One OS failing/cancelling must not cancel the other builds.
         self.assertIn("fail-fast: false", wf)
-        self.assertIn("OSINT-Investigator-v2.31.18-macos.zip", wf)
-        self.assertIn('"version":"2.31.18"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.19-macos.zip", wf)
+        self.assertIn('"version":"2.31.19"', wf)
         # CI runs the full suite through the fast-hashing runner.
         self.assertIn("tools/run_ci_tests.py", wf)
 

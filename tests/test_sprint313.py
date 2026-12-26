@@ -43,7 +43,7 @@ class DemoPasswordLocked(unittest.TestCase):
 
     def test_demo_direct_api_rejected_el_en_password_unchanged(self):
         demo = self.client("demo313", "demo-password-123")
-        r = demo.post("/api/auth/change-password", json={
+        r = demo.post("/api/auth/change-password?lang=el", json={
             "current_password": "demo-password-123",
             "new_password": "attacker-password-123"})
         self.assertEqual(r.status_code, 403, r.text)
@@ -134,14 +134,14 @@ class DemoPasswordLocked(unittest.TestCase):
             inv.get("/api/me").json()["user"]["force_password_change"])
 
     def test_ui_hidden_guide_and_version(self):
-        self.assertEqual(VERSION, "2.31.18")
+        self.assertEqual(VERSION, "2.31.19")
         self.assertIn('u.is_demo ? "" : `<button id="changepwbtn"', JS)
         self.assertIn('securityPw.classList.toggle("hidden", !!u.is_demo)', JS)
         self.assertIn('demo_password_locked', JS)
         self.assertIn('if (u.force_password_change && !u.is_demo)', JS)
         for lang in ("el", "en"):
             text = str(guide.guide_view(lang))
-            self.assertIn("v2.31.18", text)
+            self.assertIn("v2.31.19", text)
         self.assertIn("δεν μπορεί να αλλάξει κωδικό",
                       str(guide.guide_view("el")))
         self.assertIn("cannot change its password",

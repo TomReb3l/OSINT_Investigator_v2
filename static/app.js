@@ -2311,7 +2311,7 @@ const I18N = {
   },
 };
 
-let lang = "el";
+let lang = "en"; // Public/Europol edition: English first-run; saved EL/EN choice wins.
 try {
   const savedLang = localStorage.getItem("osint-lang");
   if (savedLang === "el" || savedLang === "en") lang = savedLang;
@@ -2475,13 +2475,16 @@ function clearStaleResults(exceptId = "") {
    the previous request, so a late response cannot paint a hidden view. */
 const RESULT_ROUTES = {
   home: { view: "home", resultBoxId: "result",
-    duplicateBoxId: "duplicatebox", runErrorId: "runerror", inputId: "target" },
+    duplicateBoxId: "duplicatebox", runErrorId: "runerror", inputId: "target",
+    buttonId: "run", labelKey: "run_btn", busyKey: "run_in_progress" },
   social: { view: "social", resultBoxId: "social_result",
     duplicateBoxId: "social_duplicatebox", runErrorId: "social_error",
-    inputId: "social_username" },
+    inputId: "social_username", buttonId: "social_run",
+    labelKey: "social_run", busyKey: "social_progress" },
   darkweb: { view: "darkweb", resultBoxId: "darkweb_result",
     duplicateBoxId: "darkweb_duplicatebox", runErrorId: "darkweb_error",
-    inputId: "darkweb_target" },
+    inputId: "darkweb_target", buttonId: "darkweb_run",
+    labelKey: "darkweb_run", busyKey: "run_in_progress" },
 };
 let activeRun = null;
 let runGeneration = 0;
@@ -2491,12 +2494,30 @@ function setLegacyRunRoute(route) {
   resultBoxId = r.resultBoxId; duplicateBoxId = r.duplicateBoxId;
   runErrorId = r.runErrorId;
 }
+/* QA004: one generation-safe lifecycle owns every search button.
+   begin/invalidate/finish/settle all funnel through syncRunButtons();
+   a stale settle can never re-enable or relabel a newer run. */
+function syncRunButtons() {
+  Object.values(RESULT_ROUTES).forEach((r) => {
+    const btn = $(r.buttonId); if (!btn) return;
+    const busy = !!activeRun;
+    const mine = busy && activeRun.buttonId === r.buttonId;
+    btn.disabled = busy;
+    btn.setAttribute("aria-disabled", busy ? "true" : "false");
+    btn.setAttribute("aria-busy", mine ? "true" : "false");
+    const idleKey = r.view === "home" && typeof heroMode !== "undefined" && heroMode === "quick"
+      ? "quick_run" : r.labelKey;
+    btn.textContent = t(mine ? r.busyKey : idleKey);
+  });
+}
+function restoreRunButtons() { if (!activeRun) syncRunButtons(); }
 function beginRun(route) {
   if (activeRun && activeRun.controller) activeRun.controller.abort();
   const r = RESULT_ROUTES[route] || RESULT_ROUTES.home;
   const ctx = { id: ++runGeneration, route: r.view, ...r,
     controller: new AbortController() };
   activeRun = ctx; runAbort = ctx.controller; setLegacyRunRoute(r.view);
+  syncRunButtons();
   return ctx;
 }
 function isCurrentRun(ctx) {
@@ -2507,11 +2528,15 @@ function invalidateRun() {
   runGeneration += 1;
   if (activeRun && activeRun.controller) activeRun.controller.abort();
   activeRun = null; runAbort = null;
+  syncRunButtons();
 }
 function finishRun(ctx) {
-  if (activeRun !== ctx) return false;
-  activeRun = null; runAbort = null; return true;
+  if (!ctx || activeRun !== ctx || ctx.id !== runGeneration) return false;
+  activeRun = null; runAbort = null;
+  syncRunButtons();
+  return true;
 }
+function settleRunButtons(ctx) { return finishRun(ctx); }
 function validateRunTarget(ctx, value) {
   if (String(value ?? "").trim()) return true;
   clearStaleResults(ctx.resultBoxId); clearRunMessages();
@@ -4013,8 +4038,6 @@ async function runSocialSearch() {
     showToast(t("social_need_username")); $("social_username").focus(); return;
   }
   clearToasts(); clearStaleResults("social_result");
-  const btn = $("social_run");
-  if (btn) { btn.disabled = true; btn.textContent = t("social_progress"); }
   const ctx = beginRun("social");
   try {
     selectSearchCard("username", false, { keepResult: true });
@@ -4023,8 +4046,7 @@ async function runSocialSearch() {
     $("target").dispatchEvent(new Event("input"));
     await runInvestigation(false, ctx);
   } finally {
-    if (!activeRun && typeof restoreRunButtons === "function") restoreRunButtons();
-    else if (!activeRun && btn) { btn.disabled = false; btn.textContent = t("social_run"); }
+    settleRunButtons(ctx);
   }
 }
 if ($("social_run")) $("social_run").onclick = runSocialSearch;
@@ -4853,12 +4875,6 @@ function bindInvestigationActions(container) {
 }
 
 
-function restoreRunButtons() {
-  const sb = $("social_run");
-  if (sb) { sb.disabled = false; sb.textContent = t("social_run"); }
-  const db = $("darkweb_run");
-  if (db) { db.disabled = false; db.textContent = t("darkweb_run"); }
-}
 function showRunProgress(ctx) {
   const started = Date.now();
   const box = $(ctx.resultBoxId);
@@ -4879,18 +4895,11 @@ function showRunProgress(ctx) {
 function isAbortError(e) {
   return e && (e.name === "AbortError" || /abort/i.test(e.message || ""));
 }
-function settleRunButtons(ctx, labelKey) {
-  if (!finishRun(ctx)) return;
-  restoreRunButtons();
-  $("run").disabled = false; $("run").textContent = t(labelKey);
-}
-
 async function runQuick(target, type, suppliedCtx = null) {
   const ctx = suppliedCtx || beginRun("home");
   const value = String(target ?? $("target").value ?? "").trim();
   if (!validateRunTarget(ctx, value)) return;
   clearToasts(); clearStaleResults(ctx.resultBoxId); clearRunMessages();
-  $("run").disabled = true; $("run").textContent = t("run_in_progress");
   const signal = showRunProgress(ctx);
   const country = $("plate_country").value || "GR";
   const typeValue = type ?? ($("type").value || null);
@@ -4911,7 +4920,7 @@ async function runQuick(target, type, suppliedCtx = null) {
     $(ctx.runErrorId).textContent = isAbortError(e) ? t("search_cancelled") : e.message;
     if (isAbortError(e)) showToast(t("search_cancelled"));
   } finally {
-    settleRunButtons(ctx, "quick_run");
+    settleRunButtons(ctx);
   }
 }
 
@@ -4924,12 +4933,10 @@ function applyHeroMode() {
   $("activecase").classList.toggle("hidden", quick);
   $("confidence").classList.toggle("hidden", quick);
   document.querySelector(".case-row").classList.toggle("hidden", quick);
-  $("run").textContent = t(quick ? "quick_run" : "run_btn");
+  syncRunButtons();
 }
 function clearNewInvestigation() {
   invalidateRun();
-  if (typeof restoreRunButtons === "function") restoreRunButtons();
-  $("run").disabled = false;
   setLegacyRunRoute("home");
   Object.keys(cardInputs).forEach((k) => delete cardInputs[k]);
   $("target").value = ""; explicitType = ""; $("type").value = "";
@@ -4942,7 +4949,7 @@ function clearNewInvestigation() {
 $("mode-investigate").onclick = () => { heroMode = "investigate"; applyHeroMode(); clearNewInvestigation(); $("target").focus(); };
 $("mode-quick").onclick = () => {
   invalidateRun(); clearToasts(); clearStaleResults(); clearRunMessages();
-  setLegacyRunRoute("home"); restoreRunButtons(); $("run").disabled = false;
+  setLegacyRunRoute("home");
   heroMode = "quick"; applyHeroMode(); $("target").focus();
 };
 
@@ -4953,7 +4960,6 @@ async function runInvestigation(force = false, suppliedCtx = null) {
   if (!validateRunTarget(ctx, value)) return;
   clearToasts(); clearStaleResults(ctx.resultBoxId);
   clearRunMessages();
-  $("run").disabled = true; $("run").textContent = t("run_in_progress");
   const signal = showRunProgress(ctx);
   const payload = {
     target: value, type: $("type").value || null,
@@ -4989,7 +4995,7 @@ async function runInvestigation(force = false, suppliedCtx = null) {
       };
     } else if (!isAbortError(e)) { $(ctx.runErrorId).textContent = e.message; }
   } finally {
-    settleRunButtons(ctx, "run_btn");
+    settleRunButtons(ctx);
   }
 }
 $("run").onclick = () => runInvestigation(false);
@@ -5601,15 +5607,18 @@ $("runbulk").onclick = async () => {
   $("runbulk").disabled = false;
   $("cancelbulk").classList.add("hidden");
 };
+let imageAnalysisRunning = false;
 async function runImageAnalysis() {
   const btn = $("runimage");
+  if (imageAnalysisRunning) return false;
   const file = $("imagefile").files[0];
   if (!file) { alert(t("select_image")); return false; }
+  imageAnalysisRunning = true;
   const form = new FormData();
   form.append("file", file);
   form.append("lang", lang);
   if (activeCaseId !== null) form.append("case_id", activeCaseId);
-  if (btn) { btn.disabled = true; btn.setAttribute("aria-disabled", "true"); }
+  if (btn) { btn.disabled = false; btn.removeAttribute("disabled"); btn.setAttribute("aria-disabled", "false"); btn.setAttribute("aria-busy", "true"); }
   try {
     const res = await fetch("/api/image", { method: "POST",
       body: form, credentials: "same-origin", headers: { "X-Lang": lang } });
@@ -5618,17 +5627,19 @@ async function runImageAnalysis() {
     lastImageInvId = data.id || null;
     $("imageresult").innerHTML = renderInvestigation(data);
     bindInvestigationActions($("imageresult"));
-    await Promise.allSettled([loadInvestigations(), loadCases()]);
+    // Follow-up reloads must never keep the button looking disabled.
+    Promise.allSettled([loadInvestigations(), loadCases()]);
     return true;
   } catch (e) {
     $("imageresult").innerHTML = `<p class="error">${esc(e.message)}</p>`;
     return false;
   } finally {
-    // Always really enabled after sample/manual analysis, success or error.
+    imageAnalysisRunning = false;
     if (btn) {
       btn.disabled = false;
       btn.removeAttribute("disabled");
       btn.setAttribute("aria-disabled", "false");
+      btn.setAttribute("aria-busy", "false");
     }
   }
 }
@@ -5678,7 +5689,7 @@ async function rphotoPreview(file, suppliedDataUrl = "") {
 if ($("imagefile")) $("imagefile").addEventListener("change", () => {
   const runBtn = $("runimage");
   if (runBtn && $("imagefile").files[0]) {
-    runBtn.disabled = false; runBtn.removeAttribute("disabled");
+    runBtn.disabled = false; runBtn.removeAttribute("disabled"); runBtn.setAttribute("aria-disabled", "false"); runBtn.setAttribute("aria-busy", "false");
   }
   rphotoPreview($("imagefile").files[0]);
 });
@@ -5708,7 +5719,7 @@ if ($("rphoto_crop_use")) $("rphoto_crop_use").onclick = async () => {
   const dt = new DataTransfer(); dt.items.add(file);
   $("imagefile").files = dt.files; await rphotoPreview(file);
   const runBtn = $("runimage");
-  if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); }
+  if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); runBtn.setAttribute("aria-disabled", "false"); runBtn.setAttribute("aria-busy", "false"); }
 };
 function renderRphotoCandidates() {
   const box = $("rphoto_candidates"); if (!box) return;
@@ -5754,7 +5765,7 @@ async function loadDemoSamplePhoto(runAnalysis) {
   const panel = $("reverse-photo-panel");
   if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
   const runBtn = $("runimage");
-  if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); }
+  if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); runBtn.setAttribute("aria-disabled", "false"); runBtn.setAttribute("aria-busy", "false"); }
   // No toast here: it covered the candidate form. Preview status and
   // the analysis result itself are the visible confirmation.
   if (runAnalysis) await runImageAnalysis();

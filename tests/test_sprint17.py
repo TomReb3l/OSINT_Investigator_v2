@@ -201,14 +201,14 @@ class IntegrationTests(Base):
             self.assertIn("IPQualityScore", blob)
             self.assertIn("40 modules", blob)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.18", readme)
+        self.assertIn("Version 2.31.19", readme)
         self.assertIn("AbstractAPI Phone", readme)
         self.assertIn("as reported by the source", readme)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## 2.17.0", changelog)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.18-windows.zip", wf)
+        self.assertIn("OSINT-Investigator-v2.31.19-windows.zip", wf)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""ARGOS QA001-003 remediation regression tests (v2.31.18)."""
+"""ARGOS QA001-003 remediation regression tests (v2.31.19)."""
 import asyncio
 import pathlib
 import shutil
@@ -40,6 +40,7 @@ class El {
   constructor(id='') { this.id=id; this.innerHTML=''; this.textContent=''; this.value='';
     this.disabled=false; this.dataset={}; this.classList={toggle(){},add(){},remove(){},contains(){return false}}; }
   focus() { this.focused=true; }
+  setAttribute(k,v){(this.attrs??={})[k]=v} removeAttribute(k){if(this.attrs)delete this.attrs[k]}
   dispatchEvent() {}
   addEventListener() {}
   querySelector(sel) {
@@ -52,7 +53,7 @@ class El {
 const ids=['result','duplicatebox','runerror','social_result','social_duplicatebox','social_error',
 'darkweb_result','darkweb_duplicatebox','darkweb_error','target','social_username','darkweb_target',
 'type','confidence','plate_country','run','social_run','darkweb_run','mode-investigate','mode-quick',
-'hero-title','quick-note','activecase','app'];
+'hero-title','quick-note','activecase','app','social_run','darkweb_run'];
 const byId={}; ids.forEach(id=>byId[id]=new El(id));
 byId.confidence.value='x'; byId.plate_country.value='GR';
 const $=(id)=>byId[id]||null;
@@ -80,7 +81,7 @@ let apiImpl=null;
 async function api(path,opts){return apiImpl(path,opts)}
 eval(extract('const RESULT_ROUTES', 'let confirmResolve').replace('const RESULT_ROUTES','var RESULT_ROUTES').replace('let activeRun','var activeRun').replace('let runGeneration','var runGeneration').replace('let runAbort','var runAbort'));
 eval(extract('const APP_VIEWS', 'const OVERLAY_IDS').replace('const APP_VIEWS','var APP_VIEWS').replace('let currentView = "home";',''));
-eval(extract('function restoreRunButtons()', '/* v2.19.0 autosave'));
+eval(extract('function showRunProgress(ctx)', '/* v2.19.0 autosave'));
 const tick=()=>new Promise(r=>setTimeout(r,0));
 function deferred(){let resolve,reject;const promise=new Promise((res,rej)=>{resolve=res;reject=rej});return{promise,resolve,reject}}
 (async()=>{
@@ -129,7 +130,7 @@ function deferred(){let resolve,reject;const promise=new Promise((res,rej)=>{res
 
 class Qa23118Tests(unittest.TestCase):
     def test_version_and_js_wiring(self):
-        self.assertEqual(VERSION, "2.31.18")
+        self.assertEqual(VERSION, "2.31.19")
         for token in ("const RESULT_ROUTES", "function beginRun", "function isCurrentRun",
                       "function invalidateRun", "normalizeApiError(data, res.status)",
                       "validateRunTarget(ctx, value)"):

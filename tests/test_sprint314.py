@@ -40,15 +40,15 @@ class Sprint314(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text); return c
 
     def test_version_visible_header_footer_guide(self):
-        self.assertEqual(VERSION, "2.31.18")
+        self.assertEqual(VERSION, "2.31.19")
         self.assertIn('id="appversion"', HTML)
         self.assertIn('id="footerversion"', HTML)
-        self.assertIn("v2.31.18", HTML)
+        self.assertIn("v2.31.19", HTML)
         self.assertIn('$("appversion").textContent = "v" + me.version', JS)
         for lang in ("el", "en"):
             view = guide.guide_view(lang)
-            self.assertEqual(view["version"], "2.31.18")
-            self.assertIn("v2.31.18", str(view))
+            self.assertEqual(view["version"], "2.31.19")
+            self.assertIn("v2.31.19", str(view))
 
     def test_demo_api_locked_actions_403_normal_ok(self):
         demo = self.client("demo314", "demo-password-123")
@@ -117,9 +117,9 @@ class Sprint314(unittest.TestCase):
         self.assertIn("Όχι «δεν βρέθηκε»", hud[0]["value"])
 
     def test_social_progress_and_restore(self):
-        self.assertIn('btn.textContent = t("social_progress")', JS)
+        self.assertIn('busyKey: "social_progress"', JS)
         self.assertIn("function restoreRunButtons()", JS)
-        self.assertIn('sb.textContent = t("social_run")', JS)
+        self.assertIn('function syncRunButtons()', JS)
         self.assertIn('$(ctx.resultBoxId)', JS)
 
     def test_zerion_zero_no_call_unknown(self):

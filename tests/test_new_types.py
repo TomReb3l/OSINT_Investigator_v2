@@ -180,7 +180,7 @@ class LookupBehaviourTests(unittest.IsolatedAsyncioTestCase):
             return [{"label": "Wayback", "value": "fake"}]
 
         async def fake_urlscan(client, query, caveats):
-            return [{"label": "urlscan", "value": "fake"}]
+            return [{"label": "urlscan", "value": "fake"}], "success"
 
         with mock.patch.object(lookups, "_wayback_items", fake_wayback), \
                 mock.patch.object(lookups, "_urlscan_items", fake_urlscan):

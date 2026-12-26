@@ -175,7 +175,7 @@ class Sprint7ApiTests(unittest.TestCase):
         self.assertTrue(dup.json()["duplicate"])
 
         dossier = c.get(
-            f"/api/cases/{case_id}/report?format=dossier&redacted=true")
+            f"/api/cases/{case_id}/report?format=dossier&redacted=true&lang=el")
         self.assertEqual(dossier.status_code, 200)
         self.assertIn("Συσχετίσεις", dossier.text)
         self.assertIn("Χειροκίνητες σχέσεις", dossier.text)
