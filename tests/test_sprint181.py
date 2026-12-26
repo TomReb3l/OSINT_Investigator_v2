@@ -49,14 +49,14 @@ class LayoutWrapTests(unittest.TestCase):
 
     def test_version_2181(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.21")
+        self.assertEqual(VERSION, "2.31.22")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.21", readme)
+        self.assertIn("Version 2.31.22", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v{version}-{key}", wf)
+        self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 2.31.21", changelog)
+        self.assertIn("## 2.31.22", changelog)
 
 
 if __name__ == "__main__":

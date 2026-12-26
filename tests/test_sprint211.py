@@ -293,15 +293,15 @@ class MenuAutoCloseWiring(unittest.TestCase):
 
     def test_version_2211(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.21")
-        self.assertIn("Version 2.31.21",
+        self.assertEqual(VERSION, "2.31.22")
+        self.assertIn("Version 2.31.22",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.21",
+        self.assertIn("## 2.31.22",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v{version}-{key}", wf)
-        self.assertIn("$APP_VERSION", wf)
+        self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
+        self.assertIn("tools/release_tools.py smoke", wf)  # BUILD-002 strict smoke
 
 
 if __name__ == "__main__":

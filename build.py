@@ -19,13 +19,10 @@ see BUILD.md for SmartScreen/Gatekeeper notes.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import platform
 import shutil
 import subprocess
 import sys
-import tarfile
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -52,49 +49,15 @@ def os_key() -> str:
 
 
 def package(key: str) -> Path:
-    dist = ROOT / "dist"
-    base = f"OSINT-Investigator-v{VERSION}-{key}"
-    if key == "windows":
-        exe = dist / "OSINT-Investigator.exe"
-        if not exe.exists():
-            raise SystemExit(f"Missing {exe}")
-        archive = dist / f"{base}.zip"
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            z.write(exe, exe.name)
-        return archive
-    if key == "macos":
-        app = dist / "OSINT-Investigator.app"
-        binary = dist / "OSINT-Investigator"
-        archive = dist / f"{base}.zip"
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            if app.exists():
-                for path in sorted(app.rglob("*")):
-                    if path.is_file() or path.is_symlink():
-                        z.write(path, path.relative_to(dist))
-            if binary.exists():
-                z.write(binary, binary.name)
-            if not app.exists() and not binary.exists():
-                raise SystemExit("Missing macOS .app/binary in dist/")
-        return archive
-    binary = dist / "OSINT-Investigator"
-    if not binary.exists():
-        raise SystemExit(f"Missing {binary}")
-    archive = dist / f"{base}.tar.gz"
-    with tarfile.open(archive, "w:gz") as t:
-        t.add(binary, arcname=binary.name)
-    return archive
-
-
-def write_sums(archive: Path) -> Path:
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    sums = archive.parent / "SHA256SUMS"
-    lines = []
-    if sums.exists():
-        lines = [ln for ln in sums.read_text(encoding="utf-8").splitlines()
-                 if ln.strip() and not ln.strip().endswith(archive.name)]
-    lines.append(f"{digest}  {archive.name}")
-    sums.write_text("\n".join(sorted(lines)) + "\n", encoding="utf-8")
-    return sums
+    """Shared packaging (tools/release_tools.py): same implementation
+    as GitHub Actions — validate dist, archive, validate archive,
+    checksum only after validation (BUILD-001/BUILD-004)."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import release_tools
+    try:
+        return release_tools.package_archive(ROOT / "dist", key, VERSION)
+    except release_tools.ReleaseError as exc:
+        raise SystemExit(f"Packaging failed: {exc}") from exc
 
 
 def main() -> int:
@@ -103,6 +66,8 @@ def main() -> int:
                         help="skip pip install of requirements/PyInstaller")
     parser.add_argument("--skip-tests", action="store_true",
                         help="skip the unit-test run before building")
+    parser.add_argument("--skip-acceptance", action="store_true",
+                        help="skip post-packaging acceptance launch")
     args = parser.parse_args()
 
     if sys.version_info < (3, 11):
@@ -134,7 +99,14 @@ def main() -> int:
          "osint-investigator.spec"])
 
     archive = package(key)
-    sums = write_sums(archive)
+    sums = ROOT / "dist" / "SHA256SUMS"
+    if not args.skip_acceptance:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import release_tools
+        try:
+            release_tools.acceptance(archive, key, VERSION)
+        except release_tools.ReleaseError as exc:
+            raise SystemExit(f"Acceptance failed: {exc}") from exc
     print(f"\nDone: {archive}")
     print(f"Checksums: {sums}")
     print("Note: binary is unsigned (SmartScreen/Gatekeeper warning on "

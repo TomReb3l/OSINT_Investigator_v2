@@ -236,7 +236,7 @@ class WizardApiTests(Base):
 
     def test_health_version(self):
         c = self.login()
-        self.assertEqual(c.get("/api/health").json()["version"], "2.31.21")
+        self.assertEqual(c.get("/api/health").json()["version"], "2.31.22")
 
 
 class FrontendGuideTests(Base):
@@ -259,7 +259,7 @@ class FrontendGuideTests(Base):
     def test_guide_section_parity(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "2.31.21")
+        self.assertEqual(el["version"], "2.31.22")
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
         self.assertIn("capability", [s["id"] for s in el["sections"]])

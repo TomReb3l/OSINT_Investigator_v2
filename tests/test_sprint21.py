@@ -339,18 +339,18 @@ class ClearAll(Base):
 
 class DocsVersion(Base):
     def test_version_guide_docs(self):
-        self.assertEqual(VERSION, "2.31.21")
+        self.assertEqual(VERSION, "2.31.22")
         for lang in ("el", "en"):
             text = json.dumps(guide.guide_view(lang), ensure_ascii=False)
-            self.assertIn("2.31.21", text)
+            self.assertIn("2.31.22", text)
             self.assertIn("ΚΑΘΑΡΙΣΜΟΣ", text)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.21", readme)
+        self.assertIn("Version 2.31.22", readme)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 2.31.21", changelog)
+        self.assertIn("## 2.31.22", changelog)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v{version}-{key}", wf)
+        self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
         js = (ROOT / "static/app.js").read_text(encoding="utf-8")
         self.assertIn("data-share-send", js)
         self.assertIn("clear_run", js)

@@ -16,8 +16,8 @@ class MacCiTimeoutTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 35", wf)
         # One OS failing/cancelling must not cancel the other builds.
         self.assertIn("fail-fast: false", wf)
-        self.assertIn("OSINT-Investigator-v{version}-{key}", wf)
-        self.assertIn("$APP_VERSION", wf)
+        self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
+        self.assertIn("tools/release_tools.py smoke", wf)  # BUILD-002 strict smoke
         # CI runs the full suite through the fast-hashing runner.
         self.assertIn("tools/run_ci_tests.py", wf)
 

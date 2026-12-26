@@ -22,15 +22,25 @@ the unit tests, builds with `osint-investigator.spec` and packages:
 | Linux | `OSINT-Investigator-v<version>-linux.tar.gz` (binary) |
 
 plus `dist/SHA256SUMS` with the archive's SHA-256. Options:
-`python build.py --no-deps` (skip pip install), `--skip-tests`.
+`python build.py --no-deps` (skip pip install), `--skip-tests`,
+`--skip-acceptance`.
 
-Smoke-test the result before distributing:
+Packaging is one shared implementation (`tools/release_tools.py`) used by
+both `build.py` and GitHub Actions: the PyInstaller output is validated
+(required platform files, non-empty, executable bits, macOS `.app` bundle
+with valid `Info.plist` and Mach-O architecture report), the archive is
+built and re-validated, and checksums are written only after validation.
+After packaging, post-packaging acceptance extracts the archive into a
+clean directory, launches it (macOS: standalone binary and bundle binary),
+verifies strict JSON health, homepage, JS/CSS/assets, Greek UTF-8, local
+database initialisation and a synthetic Greek PDF, then restarts with the
+same data directory.
+
+Manual smoke test of a built binary:
 
 ```bash
-# Windows:  dist\OSINT-Investigator.exe --port 3210 --no-browser
-# macOS/Linux:  ./dist/OSINT-Investigator --port 3210 --no-browser
-curl http://127.0.0.1:3210/api/health
-# expect: {"ok":true,"version":"2.31.11","auth_enabled":true}
+python tools/release_tools.py smoke --binary dist/OSINT-Investigator
+# Windows: --binary dist\OSINT-Investigator.exe
 ```
 
 ## CI build (GitHub Actions)

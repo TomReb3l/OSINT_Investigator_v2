@@ -35,10 +35,10 @@ class TestCleanHome(unittest.TestCase):
   for k in ('nav_home','nav_activity','nav_tools','activity_intro'):
    self.assertEqual(JS.count(f'    {k}:'),2,k)
   from app.paths import VERSION
-  self.assertEqual(VERSION,"2.31.21")
-  self.assertIn("Version 2.31.21",(ROOT/"README.md").read_text(encoding="utf-8"))
-  self.assertIn("## 2.31.21",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+  self.assertEqual(VERSION,"2.31.22")
+  self.assertIn("Version 2.31.22",(ROOT/"README.md").read_text(encoding="utf-8"))
+  self.assertIn("## 2.31.22",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
   wf=(ROOT/".github/workflows/build-local.yml").read_text(encoding="utf-8")
-  self.assertIn("OSINT-Investigator-v{version}-{key}", wf)
-  self.assertIn("$APP_VERSION", wf)
+  self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
+  self.assertIn("tools/release_tools.py smoke", wf)  # BUILD-002 strict smoke
 if __name__=="__main__": unittest.main()

@@ -22,6 +22,8 @@ import argparse
 import os
 import sys
 import threading
+import time
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -97,6 +99,28 @@ def _console_lang(argv: list[str] | None) -> str:
     return env if env in MESSAGES else "el"
 
 
+def _open_when_ready(url: str, timeout: float = 30.0) -> bool:
+    """Open the browser only after /api/health answers (BUILD-005).
+
+    Bounded readiness poll instead of a fixed sleep: fast machines open
+    immediately, slow first starts (antivirus scan, cold disk) no longer
+    show a connection-refused tab. Returns False on timeout without
+    opening anything; the console banner still shows the address.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(url + "/api/health",
+                                        timeout=2) as resp:
+                if resp.status == 200:
+                    webbrowser.open(url)
+                    return True
+        except OSError:
+            pass
+        time.sleep(0.25)
+    return False
+
+
 def main(argv: list[str] | None = None) -> int:
     lang = _console_lang(argv)
     m = MESSAGES[lang]
@@ -134,7 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 64)
 
     if not args.no_browser:
-        threading.Timer(1.2, webbrowser.open, args=(url,)).start()
+        threading.Thread(target=_open_when_ready, args=(url,),
+                         daemon=True).start()
 
     import uvicorn
 

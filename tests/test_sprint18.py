@@ -229,7 +229,7 @@ class IntegrationTests(Base):
     def test_guide_parity_and_section(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "2.31.21")
+        self.assertEqual(el["version"], "2.31.22")
         ids_el = [s["id"] for s in el["sections"]]
         ids_en = [s["id"] for s in en["sections"]]
         self.assertEqual(ids_el, ids_en)
@@ -242,13 +242,13 @@ class IntegrationTests(Base):
 
     def test_docs_version(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.21", readme)
+        self.assertIn("Version 2.31.22", readme)
         self.assertIn("Dark Web — mentions only", readme)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## 2.18.0", changelog)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v{version}-{key}", wf)
+        self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
 
 
 if __name__ == "__main__":

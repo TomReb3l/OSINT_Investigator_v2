@@ -1,5 +1,21 @@
 # Changelog — OSINT Investigator
 
+## 2.31.22 — 2026-12-26
+
+- Build/release hardening (BUILD-001..005): one shared packaging
+  implementation (`tools/release_tools.py`) for build.py and GitHub
+  Actions; archives validated before and after creation (required
+  platform files, non-empty, executable bits, macOS .app bundle with
+  valid Info.plist, Mach-O architecture report, symlink preservation),
+  checksums only after validation; smoke test uses strict JSON health
+  validation (HTTP 200, ok exactly true, exact version) with isolated
+  data dir, occupied-port refusal and premature-termination detection;
+  post-packaging acceptance extracts each archive clean, launches it,
+  verifies health/homepage/assets/Greek UTF-8/DB init/synthetic PDF,
+  clean shutdown and restart with the same data directory (macOS:
+  standalone + bundle binary); browser opens only after a bounded
+  local readiness check instead of a fixed delay.
+
 ## 2.31.21 — 2026-12-26
 
 - Independent QA RUN 02 remediation (QA-005..QA-008): language switch

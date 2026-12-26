@@ -199,7 +199,7 @@ class DocsTests(Base):
                                  ("en", "PAID optional",
                                   "Free plan with limits")):
             g = guide.guide_view(lang)
-            self.assertEqual(g["version"], "2.31.21")
+            self.assertEqual(g["version"], "2.31.22")
             blob = str(g)
             self.assertIn(paid, blob)
             self.assertIn(free, blob)
@@ -210,13 +210,13 @@ class DocsTests(Base):
 
     def test_readme_and_workflow(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.21", readme)
+        self.assertIn("Version 2.31.22", readme)
         self.assertIn("Paid optional", readme)
         self.assertIn("AlienVault OTX", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v{version}-{key}", wf)
-        self.assertIn("$APP_VERSION", wf)
+        self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
+        self.assertIn("tools/release_tools.py smoke", wf)  # BUILD-002 strict smoke
 
 
 if __name__ == "__main__":
