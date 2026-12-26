@@ -18,11 +18,11 @@ WF = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
 
 class Qa23120WorkflowTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(VERSION, "2.31.23")
+        self.assertEqual(VERSION, "2.31.24")
         # Archive names are derived from VERSION at runtime: no hardcoded
         # version in the workflow, so tagging main can never race a
         # manual workflow upload (root cause of the v2.31.20 run failure).
-        self.assertNotIn("OSINT-Investigator-v2.31.23-", WF)
+        self.assertNotIn("OSINT-Investigator-v2.31.24-", WF)
         # v2.31.23 BUILD-004: dynamic naming lives in the shared
         # tools/release_tools.py used by build.py and Actions alike.
         rt = (ROOT / "tools/release_tools.py").read_text(encoding="utf-8")

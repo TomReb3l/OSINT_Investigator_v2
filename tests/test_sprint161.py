@@ -199,7 +199,7 @@ class DocsTests(Base):
                                  ("en", "PAID optional",
                                   "Free plan with limits")):
             g = guide.guide_view(lang)
-            self.assertEqual(g["version"], "2.31.23")
+            self.assertEqual(g["version"], "2.31.24")
             blob = str(g)
             self.assertIn(paid, blob)
             self.assertIn(free, blob)
@@ -210,7 +210,7 @@ class DocsTests(Base):
 
     def test_readme_and_workflow(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.23", readme)
+        self.assertIn("Version 2.31.24", readme)
         self.assertIn("Paid optional", readme)
         self.assertIn("AlienVault OTX", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(

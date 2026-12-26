@@ -1,4 +1,4 @@
-"""ARGOS QA001-003 remediation regression tests (v2.31.23)."""
+"""ARGOS QA001-003 remediation regression tests (v2.31.24)."""
 import asyncio
 import pathlib
 import shutil
@@ -131,7 +131,7 @@ function deferred(){let resolve,reject;const promise=new Promise((res,rej)=>{res
 
 class Qa23118Tests(unittest.TestCase):
     def test_version_and_js_wiring(self):
-        self.assertEqual(VERSION, "2.31.23")
+        self.assertEqual(VERSION, "2.31.24")
         for token in ("const RESULT_ROUTES", "function beginRun", "function isCurrentRun",
                       "function invalidateRun", "normalizeApiError(data, res.status)",
                       "validateRunTarget(ctx, value)"):

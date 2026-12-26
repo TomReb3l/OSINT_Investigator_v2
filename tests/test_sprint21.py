@@ -339,15 +339,15 @@ class ClearAll(Base):
 
 class DocsVersion(Base):
     def test_version_guide_docs(self):
-        self.assertEqual(VERSION, "2.31.23")
+        self.assertEqual(VERSION, "2.31.24")
         for lang in ("el", "en"):
             text = json.dumps(guide.guide_view(lang), ensure_ascii=False)
-            self.assertIn("2.31.23", text)
+            self.assertIn("2.31.24", text)
             self.assertIn("ΚΑΘΑΡΙΣΜΟΣ", text)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.23", readme)
+        self.assertIn("Version 2.31.24", readme)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 2.31.23", changelog)
+        self.assertIn("## 2.31.24", changelog)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
         self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming

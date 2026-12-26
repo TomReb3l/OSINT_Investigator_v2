@@ -394,14 +394,14 @@ const I18N = {
     nav_tools: "Εργαλεία",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "Συγκεντρωτική αναζήτηση username: 13 αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + 33 χειροκίνητοι = 46 πλατφόρμες.",
+    social_intro: "Κατάλογος 46 πλατφορμών (13 αυτόματα + 33 χειροκίνητα). Η διαθεσιμότητα εξαρτάται από τις ρυθμίσεις.",
     social_account_title: "Σύσταση: ξεχωριστός λογαριασμός έρευνας",
     social_account_body: "Για περισσότερα ευρήματα, σύνδεσε στον browser σου έναν δικό σου λογαριασμό που έφτιαξες ειδικά για έρευνες — όχι τον προσωπικό σου. Η σύνδεση γίνεται μόνο στον browser σου· μην δίνεις ποτέ κωδικούς social στην εφαρμογή, η οποία δεν αποθηκεύει social credentials.",
     social_warn_terms: "Μην παραβιάζεις τους όρους χρήσης καμίας πλατφόρμας.",
     social_warn_identity: "Μην δημιουργείς ψεύτικη ταυτότητα και μην κάνεις επαφή ή παρακολούθηση χωρίς νόμιμη βάση και εξουσιοδότηση.",
     social_warn_same: "Ίδιο username σε πολλές πλατφόρμες δεν αποδεικνύει ίδιο πρόσωπο· πλατφόρμες με soft-200 ελέγχονται μόνο χειροκίνητα.",
     social_username_ph: "username χωρίς @, π.χ. demo-investigator",
-    social_run: "Αναζήτηση 13 αυτόματα + 33 χειροκίνητα",
+    social_run: "Αναζήτηση βάσει προφίλ",
     social_run_note: "Η αναζήτηση τρέχει ως κανονική έρευνα username και αποθηκεύεται με τα ίδια δικαιώματα ιδιωτικότητας. Οι χειροκίνητοι σύνδεσμοι ανοίγουν στον browser σου, όπου μπορεί να είσαι συνδεδεμένος με τον λογαριασμό έρευνας.",
     social_cat_confirmed: "Επιβεβαιωμένα αυτόματα",
     social_cat_probable: "Πιθανά — χειροκίνητη επιβεβαίωση",
@@ -790,7 +790,7 @@ const I18N = {
     demo_no_case: "DEMO εφήμερο — χωρίς υπόθεση, τίποτα δεν αποθηκεύεται",
     demo_locked_action: "Λογαριασμός DEMO: η ενέργεια είναι κλειδωμένη για κοινό test λογαριασμό.",
     type_darkweb: "🧅 Dark Web (αναφορές μόνο)",
-    social_progress: "Έλεγχος 13 αυτόματων πλατφορμών…",
+    social_progress: "Έλεγχος βάσει προφίλ…",
     demo_cleanup_confirm: "Πληκτρολόγησε ΚΑΘΑΡΙΣΜΟΣ DEMO για διαγραφή του παλιού ιστορικού του demo λογαριασμού:",
     bulk_demo_title: "🧪 Υπάρχοντες test/demo λογαριασμοί (bulk)",
     bulk_demo_note: "Διάλεξε τους υπάρχοντες test λογαριασμούς, σήμανσέ τους DEMO εφήμερους, δες dry-run counts και καθάρισε το παλιό ιστορικό τους. Κανονικοί λογαριασμοί δεν πειράζονται.",
@@ -1587,14 +1587,14 @@ const I18N = {
     nav_tools: "Tools",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "One username search across 46 platforms: 13 automatically confirmed + 33 manual.",
+    social_intro: "Catalog of 46 platforms (13 automatic + 33 manual). Availability depends on settings.",
     social_account_title: "Recommendation: a separate research account",
     social_account_body: "For more findings, sign in in your browser with an account you created specifically for investigations — not your personal account. Sign-in happens only in your browser; never give social passwords to this app, which stores no social credentials.",
     social_warn_terms: "Do not violate any platform's terms of use.",
     social_warn_identity: "Do not create a false identity and do not contact or monitor anyone without a legal basis and authorisation.",
     social_warn_same: "The same username on many platforms does not prove the same person; soft-200 platforms are manual-only.",
     social_username_ph: "username without @, e.g. demo-investigator",
-    social_run: "Search 13 auto + 33 manual",
+    social_run: "Search with active profile",
     social_run_note: "The search runs as a normal username investigation with the same privacy rights. Manual links open in your browser, where you may be signed in with your research account.",
     social_cat_confirmed: "Automatically confirmed",
     social_cat_probable: "Probable — confirm manually",
@@ -1983,7 +1983,7 @@ const I18N = {
     demo_no_case: "DEMO ephemeral — no case, nothing is saved",
     demo_locked_action: "DEMO account: this action is locked for a shared test account.",
     type_darkweb: "🧅 Dark Web (mentions only)",
-    social_progress: "Checking 13 automatic platforms…",
+    social_progress: "Checking active profile…",
     demo_cleanup_confirm: "Type ΚΑΘΑΡΙΣΜΟΣ DEMO to delete the demo account's old history:",
     bulk_demo_title: "🧪 Existing test/demo accounts (bulk)",
     bulk_demo_note: "Select the existing test accounts, mark them DEMO ephemeral, view dry-run counts and clean their old history. Normal accounts are untouched.",
@@ -3684,6 +3684,7 @@ async function loadSettings() {
   }
   try {
     const data = await api("/api/settings/modules");
+    if (me) me.social_enabled = data.modules.find(m => m.id === "username_probes")?.enabled;
     settingsCanEdit = !!data.can_edit;
     const groups = {};
     for (const m of data.modules) (groups[m.category] ||= []).push(m);
@@ -4099,6 +4100,7 @@ function caseExportProtection() {
   return selectedExportProtection(document, "case-export-protection");
 }
 function setExportProtection(root, name, value) {
+  if (value === "partial" && selectedExportProtection(root, name) === "strict") return "strict";
   const protection = normalizeProtection(value);
   if (!root || !root.querySelectorAll) return protection;
   root.querySelectorAll(`input[type="radio"][name="${name}"]`).forEach((input) => {
@@ -4328,6 +4330,11 @@ function socialConfigSnapshot() {
 }
 function socialConfigHtml(phase = "before", inv = null) {
   const cfg = socialConfigSnapshot();
+  const profile = scanProfile();
+  const available = profile === "passive" || me?.social_enabled === false ? 0
+    : me?.social_enabled === true ? cfg.auto.length : "?";
+  const reason = profile === "passive" ? t("profile_passive")
+    : me?.social_enabled === false ? t("module_disabled") : t("profile_" + profile);
   let after = "";
   if (phase === "after" && inv) {
     const r = displayResult(inv);
@@ -4346,16 +4353,16 @@ function socialConfigHtml(phase = "before", inv = null) {
     const autoItems = [...byPlatform.values()];
     const found = autoItems.filter((i) => i.status === "found").length;
     const notfound = autoItems.filter((i) => i.status === "not-found").length;
-    const unknown = Math.max(0, cfg.auto.length - found - notfound);
+    const unknown = autoItems.length - found - notfound;
     after = `<p><b>${esc(t("social_after_summary", {
-      found, notfound, unknown, manual: cfg.manual.length }))}</b></p>`;
+      found, notfound, unknown, manual: cfg.manual.length }))}</b></p><p>${lang === "el" ? "Χωρίς καταγεγραμμένο έλεγχο" : "No recorded check"}: ${cfg.auto.length - autoItems.length}</p>`;
   }
   return `<section class="social-config-transparency" data-social-config="${phase}">
     <h3>${esc(t(phase === "after" ? "social_config_after" : "social_config_before"))}</h3>
     <p><b>${esc(t("social_config_summary", {
       auto: cfg.auto.length, manual: cfg.manual.length, total: cfg.total }))}</b></p>
     ${after}
-    <p class="muted">${esc(t("social_config_auto_note"))}</p>
+    ${phase === "before" ? `<p>${esc(reason)} · ${lang === "el" ? "Διαθέσιμοι αυτόματοι έλεγχοι" : "Available automatic checks"}: ${available}</p>` : ""}
     <p class="muted">${esc(t("social_config_manual_note"))}</p>
     <p class="muted">${esc(t("social_config_no_credentials"))}</p>
     <details><summary>${esc(t("social_cat_confirmed"))} (${cfg.auto.length})</summary>
@@ -4625,6 +4632,30 @@ function maskSensitiveText(text, protection = "partial") {
   }
   return out;
 }
+async function copyInvestigation(btn, inv, protection, label) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    let record = inv;
+    if (protection !== "standard") {
+      const { result_i18n, ...fields } = inv;
+      const response = await api("/api/investigations/protected-summary", {
+        method: "POST", body: JSON.stringify({protection, redacted: true,
+          investigation: {...fields, result: displayResult(inv)}})
+      });
+      if (response?.mode !== protection || !response.record?.result) throw new Error();
+      record = response.record;
+    }
+    if (!btn.isConnected) return;
+    const container = btn.closest("[id=result],[id=imageresult],[id=fileresult],[id=darkweb_result],[id=social_result]");
+    if (container && selectedExportProtection(container,
+        `export-protection-${inv.id || "ephemeral"}`) !== protection) return;
+    await copyWithFeedback(btn, buildInvestigationSummary(record, {protection, prepared: true}), label);
+  } catch {
+    showToast(t("copy_failed"));
+  } finally { btn.disabled = false; }
+}
+
 function buildInvestigationSummary(inv, opts = {}) {
   const r = displayResult(inv);
   const protection = normalizeProtection(opts.protection,
@@ -4632,7 +4663,7 @@ function buildInvestigationSummary(inv, opts = {}) {
   const protectedMode = protection !== "standard";
   const clean = (v) => {
     const text = String(v ?? "").trim();
-    return protectedMode ? maskSensitiveText(text, protection) : text;
+    return protectedMode && !opts.prepared ? maskSensitiveText(text, protection) : text;
   };
   const identity = (v) => protection === "strict" ? "[anonymous]" : clean(v);
   const secretLabel = /(api.?key|password|passwd|secret|token|credential|authorization)/i;
@@ -5265,7 +5296,7 @@ function bindInvestigationActions(container) {
       if (!inv) return;
       const protection = selectedExportProtection(container,
         `export-protection-${inv.id || "ephemeral"}`);
-      copyWithFeedback(btn, buildInvestigationSummary(inv, { protection }),
+      copyInvestigation(btn, inv, protection,
         "copy_summary");
     };
   });
@@ -5317,7 +5348,7 @@ function bindInvestigationActions(container) {
       if (!inv) return;
       const protection = selectedExportProtection(container,
         `export-protection-${inv.id || "ephemeral"}`);
-      copyWithFeedback(btn, buildInvestigationSummary(inv, { protection }),
+      copyInvestigation(btn, inv, protection,
         "quick_copy");
     };
   });
@@ -6239,7 +6270,7 @@ async function decodeImagePreview(url) {
 async function setImageFile(file, suppliedDataUrl = "", opts = {}) {
   if (!file || imageState.running) return false;
   const signature = imageSignature(file);
-  if (imageState.file && signature === imageState.signature && !opts.force) {
+  if (imageState.file === file && signature === imageState.signature && !opts.force) {
     /* Same image reselected: preserve preview, crop, result, candidates. */
     restoreImagePreview();
     setImageStatus(imageState.failed ? "image_preserved" : "rphoto_preview_ready",
@@ -6286,8 +6317,8 @@ async function runImageAnalysis() {
   const controller = new AbortController();
   imageState.running = true; imageState.controller = controller;
   imageState.cancelReason = ""; imageState.failed = false;
-  if ($("imageresult")) $("imageresult").innerHTML = "";
-  renderedInvestigations.delete("imageresult");
+  // File and crop changes already invalidate the rendered record.
+  const previous = renderedInvestigations.get("imageresult");
   syncImageControls();
   const form = new FormData();
   form.append("file", file); form.append("lang", lang);
@@ -6310,8 +6341,19 @@ async function runImageAnalysis() {
     const cancelled = e && e.name === "AbortError";
     const message = cancelled ? t("image_cancelled")
       : `${runCancellationMessage(null, e) || e.message} ${t("image_analysis_failed_retry")}`;
-    if ($("imageresult")) {
-      $("imageresult").innerHTML = `<p class="error">${esc(message)}</p>`;
+    const box = $("imageresult");
+    if (box && previous && renderedInvestigations.get(box.id) === previous) {
+      box.querySelector("[data-retry-error]")?.remove();
+      const notice = document.createElement("p");
+      notice.dataset.retryError = "1";
+      notice.className = "error";
+      notice.setAttribute("role", "alert");
+      notice.textContent = message + (lang === "el"
+        ? " Εμφανίζεται η τελευταία επιτυχής ανάλυση της ίδιας εικόνας."
+        : " Showing the last successful analysis of this image.");
+      box.prepend(notice);
+    } else if (box) {
+      box.innerHTML = `<p class="error">${esc(message)}</p>`;
     }
     setImageStatus(cancelled ? "image_cancelled" : "image_preserved");
     return false;

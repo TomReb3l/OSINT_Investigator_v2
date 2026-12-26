@@ -1,5 +1,11 @@
 # Changelog — OSINT Investigator
 
+## 2.31.24 — Privacy & Reliability Corrections
+
+- Shared protected clipboard processing, conflict rejection, strict dossier
+  selection and final HTML/PDF checks. Retain the previous successful
+  image result on retry and clarify profile-dependent social availability.
+
 ## 2.31.23 — Privacy, data integrity & reporting
 
 - Centralized field-aware export protection: Standard / Partial redaction / Strict redaction across HTML/PDF/JSON/TXT/dossier/ZIP/STIX/CSV/map, final validation blocking unsafe protected exports, legacy `redacted=true` maps to strict.

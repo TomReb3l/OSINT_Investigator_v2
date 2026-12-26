@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator badge" width="180"></p>
 
-**Version 2.31.23** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 2.31.24** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It

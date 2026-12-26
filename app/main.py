@@ -227,7 +227,7 @@ def _export_mode(protection, redacted) -> tuple[str, str]:
         mode, _legacy = redaction.resolve_protection(protection, redacted)
     except redaction.InvalidProtectionError:
         raise HTTPException(
-            400, "Protection: standard, partial ή strict.")
+            400, "Invalid or conflicting protection settings (standard, partial, strict).")
     if mode == "standard":
         return mode, ""
     if protection:
@@ -962,6 +962,7 @@ def me(request: Request):
         "auth_enabled": auth.auth_enabled(),
         "needs_setup": auth.auth_enabled() and auth.user_count() == 0,
         "user": user,
+        "social_enabled": modules.is_enabled("username_probes") if user else None,
         "version": VERSION,
         "guide_should_show": bool(user) and monitoring.guide_should_show(
             user["username"], VERSION),
@@ -3052,6 +3053,20 @@ def get_investigation(inv_id: int, request: Request, write: bool = False):
             "SELECT * FROM watch_checks WHERE investigation_id=? ORDER BY id DESC",
             (inv_id,)).fetchall()]
     return inv
+
+
+@app.post("/api/investigations/protected-summary")
+def protected_summary(body: EphemeralExportIn, request: Request):
+    user = require_user(request)
+    mode, _ = _export_mode(body.protection, body.redacted)
+    if mode == "standard":
+        raise HTTPException(400, "Protected mode required")
+    if len(json.dumps(body.investigation, ensure_ascii=False)) > 2_000_000:
+        raise HTTPException(413, "Summary too large")
+    cleaned, _ = _guard_export(lambda: redaction.redact_value(
+        body.investigation, mode, known_usernames=[user["username"]]))
+    return Response(content=json.dumps({"mode": mode, "record": cleaned}),
+                    media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/investigations/ephemeral/export")

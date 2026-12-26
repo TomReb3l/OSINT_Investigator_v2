@@ -66,10 +66,12 @@ class RedactionValidationError(RuntimeError):
 def resolve_protection(protection=None, redacted=None) -> tuple[str, bool]:
     """Return ``(mode, legacy_redacted)``.
 
-    Explicit ``protection`` wins; legacy ``redacted=true`` -> ``strict``.
+    Reject standard with redacted=true; legacy ``redacted=true`` -> ``strict``.
     """
     if protection is not None and str(protection).strip() != "":
         mode = str(protection).strip().lower()
+        if redacted and mode == "standard":
+            raise InvalidProtectionError("Conflicting export protection settings.")
         if mode not in PROTECTION_MODES:
             raise InvalidProtectionError(
                 "Protection must be one of: standard, partial, strict.")

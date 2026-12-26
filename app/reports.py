@@ -319,6 +319,70 @@ def _demo_banner(trace, lang: str) -> str:
             "ΕΞΑΓΩΓΗ DEMO — δεδομένα επίδειξης/εφήμερα, όχι πραγματική υπόθεση.")
 
 
+def _validate_rendered(document, redactor):
+    """Check user-visible output and link destinations before delivery."""
+    if not is_redacted(redactor.mode):
+        return document
+    from urllib.parse import unquote
+
+    def check(value):
+        text = str(value)
+        for _ in range(4):
+            redactor.validate(text)
+            decoded = unquote(text)
+            if decoded == text:
+                return
+            text = decoded
+        raise RedactionValidationError(["encoding"])
+
+    try:
+        if isinstance(document, bytes):
+            from pypdf import PdfReader
+            reader = PdfReader(io.BytesIO(document), strict=True)
+            if not reader.pages:
+                raise ValueError("empty PDF")
+            for key, value in (reader.metadata or {}).items():
+                if key not in ("/CreationDate", "/ModDate"):
+                    check(value)
+            for page in reader.pages:
+                check(page.extract_text())
+                for ref in page.get("/Annots", []):
+                    annotation = ref.get_object()
+                    check(annotation.get("/Contents", ""))
+                    action = annotation.get("/A")
+                    if action:
+                        check(action.get_object().get("/URI", ""))
+        else:
+            from html.parser import HTMLParser
+
+            class Inspect(HTMLParser):
+                style = False
+
+                def handle_endtag(self, tag):
+                    if tag == "style":
+                        self.style = False
+                def handle_starttag(self, tag, attrs):
+                    self.style = tag == "style"
+                    for key, value in attrs:
+                        if value and not (key == "src" and value.startswith("data:image/")):
+                            check(value)
+
+                def handle_data(self, data):
+                    if not self.style:
+                        check(data)
+
+                handle_comment = handle_data
+
+            parser = Inspect()
+            parser.feed(document)
+            parser.close()
+    except RedactionValidationError:
+        raise
+    except Exception as exc:
+        raise RedactionValidationError(["rendered-output"]) from exc
+    return document
+
+
 def report_txt(case: dict, investigations: list, notes: list, audit: list,
                evidence: list | None = None, lang: str = "el",
                redacted: bool = False, protection: str | None = None,
@@ -496,7 +560,7 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
     audit_html = "".join(
         f"<tr><td>{e(format_utc(a.get('ts')))}</td><td>{e(a.get('actor') or '—')}</td><td>{e(a['action'])}</td><td>{e(_t(a.get('details', ''), lang))}</td></tr>"
         for a in audit)
-    return f"""<!DOCTYPE html>
+    document = f"""<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <title>{e(_t('Αναφορά υπόθεσης', lang))} — {e(case['title'])}</title>
 <style>
@@ -533,6 +597,7 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
 <h2>{e(_t('Σύνοψη audit log', lang))} ({len(audit)} {e(_t('εγγραφές', lang))})</h2>
 <table><tr><th>{e(_t('Χρόνος (UTC)', lang))}</th><th>{e(_t('Χρήστης', lang))}</th><th>{e(_t('Ενέργεια', lang))}</th><th>{e(_t('Λεπτομέρειες', lang))}</th></tr>{audit_html}</table>
 </body></html>"""
+    return _validate_rendered(document, _redactor)
 
 
 def _pdf_clean(text) -> str:
@@ -894,7 +959,7 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
         keywords=f"osint-investigator {VERSION} "
                  f"{redaction['protection']}",
     ).build(story, canvasmaker=_NumberedCanvas)
-    return buf.getvalue()
+    return _validate_rendered(buf.getvalue(), _redactor)
 
 
 # ------------------------------------------------------- redaction
@@ -1166,7 +1231,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
         "Audit log", "Μεθοδολογία & περιορισμοί", "Δήλωση ερευνητή",
     ]
     toc_html = "<ol>" + "".join(f"<li>{e(_t(item, lang))}</li>" for item in toc) + "</ol>"
-    return f"""<!DOCTYPE html>
+    document = f"""<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <title>{e(_t('Φάκελος υπόθεσης', lang))} — {R(case['title'])}</title>
 <style>
@@ -1238,3 +1303,4 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
 {e(_t('Υπηρεσία/μονάδα', lang))}: {R(case.get('investigator_unit') or '________________________')}<br>
 {e(_t('Ημερομηνία', lang))}: ________________________ &nbsp; {e(_t('Υπογραφή', lang))}: ________________________</p>
 </body></html>"""
+    return _validate_rendered(document, _redactor)

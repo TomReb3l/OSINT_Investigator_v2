@@ -35,9 +35,9 @@ class TestCleanHome(unittest.TestCase):
   for k in ('nav_home','nav_activity','nav_tools','activity_intro'):
    self.assertEqual(JS.count(f'    {k}:'),2,k)
   from app.paths import VERSION
-  self.assertEqual(VERSION,"2.31.23")
-  self.assertIn("Version 2.31.23",(ROOT/"README.md").read_text(encoding="utf-8"))
-  self.assertIn("## 2.31.23",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+  self.assertEqual(VERSION,"2.31.24")
+  self.assertIn("Version 2.31.24",(ROOT/"README.md").read_text(encoding="utf-8"))
+  self.assertIn("## 2.31.24",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
   wf=(ROOT/".github/workflows/build-local.yml").read_text(encoding="utf-8")
   self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
   self.assertIn("tools/release_tools.py smoke", wf)  # BUILD-002 strict smoke
