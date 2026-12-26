@@ -29,7 +29,7 @@ class ApiTests(unittest.TestCase):
     def test_health_and_connectivity_and_iban_flow(self):
         health = self.client.get("/api/health")
         self.assertEqual(health.status_code, 200)
-        self.assertEqual(health.json()["version"], "2.31.15")
+        self.assertEqual(health.json()["version"], "2.31.16")
 
         async def fake_connectivity(force=False, lang="el"):
             return {"online": False, "checked_at": "2026-12-18T00:00:00Z",

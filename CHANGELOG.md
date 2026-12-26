@@ -1,5 +1,17 @@
 # Changelog — OSINT Investigator
 
+## 2.31.16 — 2026-12-26
+
+- Full OSINT safety guide (EL/EN) for non-technical investigators, placed
+  before First steps: neutral research mail/social/API accounts (never
+  personal/official), separate browser profile, 2FA and unique passwords,
+  platform terms, no false identity/contact/monitoring without a legal
+  basis and approval, device/network/VPN limits, metadata/EXIF, downloads
+  and malware, screenshots, reverse image, dark web, crypto and phone/e-mail
+  pivots, correlation is not identity, bias and false positives, evidence
+  hash and chain of custody, privacy/GDPR, retention and sharing, a
+  before/during/after checklist and incident steps if exposed.
+
 ## 2.31.15 — 2026-12-26
 
 - Username false positives fixed: soft-200 platforms (Bluesky, Reddit, X,
