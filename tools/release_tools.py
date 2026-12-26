@@ -379,7 +379,8 @@ def wait_health(port: int, version: str, proc: subprocess.Popen | None = None,
                 "before becoming healthy")
         try:
             status, _headers, body = fetch()
-        except OSError as exc:  # connection refused/reset while starting
+        except (OSError, http.client.HTTPException) as exc:
+            # connection refused/reset while starting
             last_error = exc
         else:
             payload = validate_health(status, body, version)
@@ -396,7 +397,7 @@ def wait_health(port: int, version: str, proc: subprocess.Popen | None = None,
 
 
 def launch(binary: Path, port: int, data_dir: Path,
-           log_path: Path) -> subprocess.Popen:
+           log_path: Path, platform: str | None = None) -> subprocess.Popen:
     if not port_is_free(port):
         raise ReleaseError(f"port {port} is already occupied; refusing to "
                            "smoke-test against an unknown instance")
@@ -404,20 +405,38 @@ def launch(binary: Path, port: int, data_dir: Path,
                MONITORING_SCHEDULER="false", PYTHONUTF8="1",
                PYTHONIOENCODING="utf-8")
     log = open(log_path, "ab")  # noqa: SIM115 - kept for process lifetime
+    kwargs: dict = {}
+    if (platform or os.name) == "nt":
+        # Own process group so stop() can kill the whole tree: a
+        # PyInstaller onefile .exe is a bootloader parent + app child,
+        # and terminate() alone orphans the child on Windows (it keeps
+        # the DB/log locked and TemporaryDirectory cleanup then fails
+        # with PermissionError, masking a successful smoke test).
+        kwargs["creationflags"] = getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     proc = subprocess.Popen(
         [str(binary), "--port", str(port), "--no-browser", "--lang", "en"],
         stdout=log, stderr=subprocess.STDOUT, env=env,
-        cwd=str(binary.parent))
+        cwd=str(binary.parent), **kwargs)
     proc._log_file = log  # type: ignore[attr-defined]
     return proc
 
 
-def stop(proc: subprocess.Popen | None) -> None:
+def stop(proc: subprocess.Popen | None,
+         platform: str | None = None) -> None:
     if proc is None:
         return
     try:
         if proc.poll() is None:
-            proc.terminate()
+            if (platform or os.name) == "nt":
+                # Kill the whole tree (bootloader + app child); plain
+                # terminate() orphans the PyInstaller child on Windows.
+                subprocess.run(
+                    ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    check=False)
+            else:
+                proc.terminate()
             try:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
@@ -429,6 +448,23 @@ def stop(proc: subprocess.Popen | None) -> None:
             log.close()
 
 
+def _tempdir(prefix: str) -> tempfile.TemporaryDirectory:
+    # Cleanup must never mask the smoke/acceptance result: on Windows a
+    # just-killed process can briefly hold DB/log handles, and a
+    # PermissionError from rmtree would fail an otherwise green run.
+    return tempfile.TemporaryDirectory(prefix=prefix,
+                                       ignore_cleanup_errors=True)
+
+
+def _annotate(message: str) -> None:
+    """Surface the real failure as a GitHub annotation (visible via the
+    annotations API without admin log access)."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        escaped = (message.replace("%", "%25")
+                   .replace("\r", "%0D").replace("\n", "%0A"))
+        print(f"::error::{escaped}")
+
+
 def smoke(binary: Path, version: str, port: int | None = None,
           timeout: float = 60.0) -> dict:
     """Launch the built executable isolated and strict-check health."""
@@ -437,7 +473,7 @@ def smoke(binary: Path, version: str, port: int | None = None,
         raise ReleaseError(f"missing/empty binary: {binary}")
     port = port or free_port()
     proc = None
-    with tempfile.TemporaryDirectory(prefix="osint-smoke-") as tmp:
+    with _tempdir("osint-smoke-") as tmp:
         log_path = Path(tmp) / "smoke.log"
         try:
             proc = launch(binary, port, Path(tmp) / "data", log_path)
@@ -450,6 +486,7 @@ def smoke(binary: Path, version: str, port: int | None = None,
                 tail = log_path.read_text(encoding="utf-8",
                                           errors="replace")[-2000:]
                 print(f"--- smoke log tail ---\n{tail}", file=sys.stderr)
+                _annotate(f"smoke log tail: {tail[-1000:]}")
             raise
         finally:
             stop(proc)
@@ -553,7 +590,7 @@ def acceptance(archive: Path, key: str, version: str) -> None:
     """Extract the final archive clean, launch, verify, restart with
     the same data directory (BUILD-003). macOS: standalone + bundle."""
     validate_archive(archive, key)
-    with tempfile.TemporaryDirectory(prefix="osint-accept-") as tmp:
+    with _tempdir("osint-accept-") as tmp:
         root = Path(tmp)
         _extract(archive, key, root / "extracted")
         if key == "windows":
@@ -622,6 +659,12 @@ def main(argv: list[str] | None = None) -> int:
             release_sums(Path(args.directory), version)
     except ReleaseError as exc:
         print(f"RELEASE CHECK FAILED: {exc}", file=sys.stderr)
+        _annotate(f"RELEASE CHECK FAILED: {exc}")
+        return 1
+    except Exception as exc:  # never a bare traceback/exit-1 annotation
+        import traceback
+        traceback.print_exc()
+        _annotate(f"RELEASE CHECK ERROR: {type(exc).__name__}: {exc}")
         return 1
     return 0
 

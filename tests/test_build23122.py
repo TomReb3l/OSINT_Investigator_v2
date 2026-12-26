@@ -287,5 +287,52 @@ class TestWiring(unittest.TestCase):
             run_local.webbrowser.open = original_open
 
 
+class TestWindowsSmokeLifecycle(unittest.TestCase):
+    """Run 51968220365: Windows smoke failed in 4s after tests/build
+    passed. PyInstaller onefile = bootloader parent + app child;
+    terminate() orphans the child on Windows, which keeps DB/log
+    locked, and TemporaryDirectory cleanup then raises
+    PermissionError, masking the result."""
+
+    def test_windows_stop_kills_process_tree(self):
+        calls = []
+        proc = subprocess.Popen([sys.executable, "-c",
+                                 "import time; time.sleep(30)"])
+        original_run = rt.subprocess.run
+        rt.subprocess.run = lambda cmd, **kw: calls.append(cmd)
+        try:
+            rt.stop(proc, platform="nt")
+        finally:
+            rt.subprocess.run = original_run
+            if proc.poll() is None:
+                proc.kill(); proc.wait()
+        self.assertEqual(calls, [["taskkill", "/PID", str(proc.pid),
+                                  "/T", "/F"]])
+
+    def test_cleanup_never_masks_result(self):
+        src = (ROOT / "tools/release_tools.py").read_text(encoding="utf-8")
+        self.assertIn("ignore_cleanup_errors=True", src)
+        self.assertIn('_tempdir("osint-smoke-")', src)
+        self.assertIn('_tempdir("osint-accept-")', src)
+        self.assertIn("CREATE_NEW_PROCESS_GROUP", src)
+
+    def test_failure_becomes_github_annotation(self):
+        import contextlib, io
+        out = io.StringIO()
+        old = os.environ.get("GITHUB_ACTIONS")
+        os.environ["GITHUB_ACTIONS"] = "true"
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = rt.main(["smoke", "--binary",
+                              "/nonexistent/OSINT-Investigator.exe"])
+        finally:
+            if old is None:
+                os.environ.pop("GITHUB_ACTIONS", None)
+            else:
+                os.environ["GITHUB_ACTIONS"] = old
+        self.assertEqual(rc, 1)
+        self.assertIn("::error::RELEASE CHECK FAILED:", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
