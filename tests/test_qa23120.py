@@ -18,12 +18,12 @@ WF = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
 
 class Qa23120WorkflowTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(VERSION, "2.31.22")
+        self.assertEqual(VERSION, "2.31.23")
         # Archive names are derived from VERSION at runtime: no hardcoded
         # version in the workflow, so tagging main can never race a
         # manual workflow upload (root cause of the v2.31.20 run failure).
-        self.assertNotIn("OSINT-Investigator-v2.31.22-", WF)
-        # v2.31.22 BUILD-004: dynamic naming lives in the shared
+        self.assertNotIn("OSINT-Investigator-v2.31.23-", WF)
+        # v2.31.23 BUILD-004: dynamic naming lives in the shared
         # tools/release_tools.py used by build.py and Actions alike.
         rt = (ROOT / "tools/release_tools.py").read_text(encoding="utf-8")
         self.assertIn('f"OSINT-Investigator-v{version}-{key}.{ext}"', rt)
@@ -32,7 +32,7 @@ class Qa23120WorkflowTests(unittest.TestCase):
     def test_setup_python_before_preflight_and_utf8(self):
         self.assertLess(WF.index("actions/setup-python@v5"),
                         WF.index("Check version consistency"))
-        # v2.31.22: preflight moved to tools/release_tools.py, which
+        # v2.31.23: preflight moved to tools/release_tools.py, which
         # reads app/paths.py with explicit UTF-8; workflow sets UTF-8 env.
         rt = (ROOT / "tools/release_tools.py").read_text(encoding="utf-8")
         self.assertIn('read_text(encoding="utf-8")', rt)
@@ -64,7 +64,7 @@ class Qa23120WorkflowTests(unittest.TestCase):
         self.assertNotIn('archive = "$ARCHIVE"', WF)
         self.assertNotIn('Path("$ARCHIVE")', WF)
         self.assertNotIn("ZipFile('$ARCHIVE'", WF)
-        # v2.31.22 BUILD-004: packaging moved to tools/release_tools.py;
+        # v2.31.23 BUILD-004: packaging moved to tools/release_tools.py;
         # no inline Python heredocs remain in the workflow at all.
         self.assertNotIn("<<'EOF'", WF)
         self.assertIn("tools/release_tools.py package", WF)

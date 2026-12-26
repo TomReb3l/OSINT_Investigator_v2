@@ -334,6 +334,11 @@ EN: dict[str, str] = {
     'Η έρευνα βασίστηκε αποκλειστικά σε δημόσια διαθέσιμες πηγές (OSINT): δημόσιες σελίδες προφίλ, DNS/RDAP, certificate transparency, δημόσιες υπηρεσίες γεωεντοπισμού IP, Wayback Machine, urlscan.io, Shodan InternetDB, RIPEstat, δημόσια on-chain δεδομένα wallet και ανάλυση μορφής τηλεφωνικών αριθμών/IBAN. Δεν έγινε πρόσβαση σε μη δημόσια δεδομένα, δεν ταυτοποιείται κάτοχος τηλεφώνου/email/IBAN/wallet/πινακίδας οχήματος και δεν εμφανίζονται κωδικοί ή δεδομένα διαρροών. Όταν μια πηγή δεν απάντησε, αυτό δηλώνεται ρητά ως «άγνωστο» και όχι ως απουσία ευρήματος. Κάθε εύρημα φέρει βαθμό βεβαιότητας (επιβεβαιωμένο / πιθανό / ανεπιβεβαίωτο) και hash SHA-256 του αποθηκευμένου αποτελέσματος για έλεγχο ακεραιότητας (chain of custody). Οι καταγραφές web διατηρούν HTML, κείμενο και screenshot της σελίδας όπως εμφανίστηκε τη στιγμή της καταγραφής (UTC), το καθένα με δικό του SHA-256 και manifest hash.': 'The investigation relied exclusively on publicly available sources (OSINT): public profile pages, DNS/RDAP, certificate transparency, public IP geolocation services, the Wayback Machine, urlscan.io, Shodan InternetDB, RIPEstat, public on-chain wallet data, and format analysis of phone numbers/IBANs. No non-public data was accessed, no holder of a phone number/email/IBAN/wallet/vehicle plate is identified, and no passwords or breach data are shown. When a source did not respond, this is stated explicitly as "unknown" rather than as an absence of findings. Each finding carries a confidence level (confirmed / probable / unverified) and a SHA-256 hash of the stored result for integrity verification (chain of custody). Web captures preserve the HTML, text and screenshot of the page as it appeared at the time of capture (UTC), each with its own SHA-256 and a manifest hash.',
     'Η έρευνα δεν βρέθηκε.': 'Investigation not found.',
     'Η ανάλυση αριθμού γίνεται τοπικά· οι σύνδεσμοι αναζήτησης απαιτούν διαδίκτυο.': 'Number analysis is performed locally; the search links require internet access.',
+    'χειροκίνητοι σύνδεσμοι': 'manual links',
+    'Δημόσιες αναζητήσεις τηλεφώνου': 'Public phone searches',
+    'μορφή/χώρα/τύπος/αρχική εκχώρηση χωρίς δίκτυο': 'format/country/type/original allocation, no network',
+    'χειροκίνητοι σύνδεσμοι + foritotita.gr (CAPTCHA)': 'manual links + foritotita.gr (CAPTCHA)',
+    'χειροκίνητοι σύνδεσμοι αναφορών': 'manual mention links',
     'Η ανάλυση γίνεται τοπικά χωρίς διαδίκτυο· οι σύνδεσμοι αναζήτησης το απαιτούν.': 'The analysis is performed locally without internet access; the search links require it.',
     'Η απάντηση της πηγής ξεπερνά το όριο μεγέθους.': 'The source response exceeds the size limit.',
     'Η αρχική ρύθμιση δεν είναι διαθέσιμη.': 'Initial setup is not available.',
@@ -406,6 +411,7 @@ EN: dict[str, str] = {
     'Μήκος': 'Length',
     'Μαρκόπουλο/Μεσόγεια': 'Markopoulo/Mesogeia',
     'Μεθοδολογία': 'Methodology',
+    'Ιχνηλασιμότητα': 'Traceability',
     'Μεσολόγγι': 'Messolonghi',
     'Μεταδεδομένα EXIF': 'EXIF metadata',
     'Μεταδεδομένα αρχείου (EXIF)': 'File metadata (EXIF)',
@@ -1540,9 +1546,21 @@ def translate_result(result: dict, lang: str = DEFAULT_LANG) -> dict:
             link["label"] = translate_text(link.get("label", ""), lang)
     result["caveats"] = [translate_text(c, lang) for c in result.get("caveats", [])]
     result["sources"] = [translate_text(s, lang) for s in result.get("sources", [])]
+    def _translate_provider_entries(obj):
+        if isinstance(obj, dict):
+            for key in ("provider_status", "source_status"):
+                for src in obj.get(key, []) or []:
+                    if isinstance(src, dict):
+                        if src.get("name"): src["name"] = translate_text(src["name"], lang)
+                        if src.get("detail"): src["detail"] = translate_text(src["detail"], lang)
+            for v in obj.values(): _translate_provider_entries(v)
+        elif isinstance(obj, list):
+            for v in obj: _translate_provider_entries(v)
+    _translate_provider_entries(result)
     for src in result.get("source_status", []) or []:
         if isinstance(src, dict) and src.get("name"):
             src["name"] = translate_text(src["name"], lang)
+            if src.get("detail"): src["detail"] = translate_text(src["detail"], lang)
     for step in result.get("next_steps", []) or []:
         if isinstance(step, dict):
             for key in ("label", "detail"):

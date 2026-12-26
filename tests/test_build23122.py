@@ -1,4 +1,4 @@
-"""BUILD-001..005 v2.31.22: shared packaging, archive integrity,
+"""BUILD-001..005 v2.31.23: shared packaging, archive integrity,
 strict smoke JSON + negatives, post-packaging acceptance wiring,
 browser readiness. Synthetic fixtures only; no native build claimed."""
 import json
@@ -209,7 +209,7 @@ class TestStrictSmoke(unittest.TestCase):
                     rt.validate_health(status, body, VERSION)
 
     def test_regex_wildcard_version_not_accepted(self):
-        # Old grep -E accepted "2x31y22" for 2.31.22 ('.' wildcard).
+        # Old grep -E accepted "2x31y22" for 2.31.23 ('.' wildcard).
         wildcard = VERSION.replace(".", "x", 1)
         with self.assertRaises(rt.ReleaseError):
             rt.validate_health(200, self._body(version=wildcard), VERSION)

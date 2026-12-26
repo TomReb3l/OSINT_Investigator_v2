@@ -48,31 +48,48 @@ MAX_BYTES = 1024 * 1024
 
 
 def _unknown(provider: str, status: int | None = None,
-             body: str = "", exc: Exception | None = None) -> dict:
-    if status == 429:
-        value = ("Άγνωστο — όριο ρυθμού παρόχου (HTTP 429)· περίμενε και "
-                 "ξαναδοκίμασε αργότερα (backoff), δεν είναι «δεν βρέθηκε»")
-    elif status == 422:
-        value = ("Άγνωστο — εξαντλήθηκαν τα δωρεάν credits του παρόχου "
-                 "(HTTP 422)· δεν είναι «δεν βρέθηκε»")
-    elif status in (401, 403):
+             body: str = "", exc: Exception | None = None,
+             provider_status_override: str | None = None) -> dict:
+    classified = provider_status_override or (
+        "quota-exceeded" if provider == "AbstractAPI" and status == 422 else
+        provider_status.classify_http_status(status, body) if status else
+        provider_status.classify_exception(exc) if exc is not None
+        else "failed")
+    if classified == "quota-exceeded":
+        value = (f"Άγνωστο — εξαντλήθηκαν τα credits/όριο ρυθμού του "
+                 f"παρόχου (HTTP {status})· περίμενε και ξαναδοκίμασε "
+                 "αργότερα (backoff), δεν είναι «δεν βρέθηκε»")
+    elif classified == "authentication-error":
         value = (f"Άγνωστο — το API key απορρίφθηκε (HTTP {status})· "
                  "έλεγξε το κλειδί στις ρυθμίσεις")
+    elif status == 403:
+        # A bare 403 is not evidence the key was rejected (QA-011).
+        value = ("Άγνωστο — ο πάροχος αρνήθηκε την πρόσβαση (HTTP 403) "
+                 "χωρίς τεκμηριωμένη αιτία κλειδιού/quota· δεν είναι "
+                 "«δεν βρέθηκε»")
     elif status:
         value = f"Άγνωστο — η πηγή δεν απάντησε (HTTP {status})"
-    elif exc is not None and provider_status.classify_exception(exc) == "timeout":
+    elif classified == "timeout":
         value = "Άγνωστο — η πηγή δεν απάντησε εγκαίρως (timeout)"
     else:
         value = "Άγνωστο — η πηγή δεν απάντησε (δίκτυο/timeout)"
     item = {"label": provider, "value": value, "status": "unknown",
-            "provider_status": (provider_status.classify_http_status(status, body)
-                                if status else
-                                provider_status.classify_exception(exc)
-                                if exc is not None else "failed")}
+            "provider": provider, "provider_status": classified}
     if status:
         item["http_status"] = status
     return item
 
+
+def _tag(items: list[dict], provider: str, status: str) -> list[dict]:
+    for item in items:
+        item.setdefault("provider", provider)
+        item.setdefault("provider_status", status)
+    return items
+
+
+def _no_result(provider: str, value: str) -> list[dict]:
+    return [{"label": provider, "value": value, "status": "not-found",
+             "provider": provider, "provider_status": "no-result"}]
 
 MODULE_PROVIDER = {
     "shodan_api": "shodan", "virustotal": "virustotal", "hibp": "hibp",
@@ -113,7 +130,8 @@ def requires_key_item(provider_name: str) -> dict:
     return {"label": provider_name,
             "value": "Απαιτείται API key (ρυθμίσεις διαχειριστή) — "
                      "χωρίς αυτό η πηγή μένει σύνδεσμος χειροκίνητου ελέγχου",
-            "status": "unknown", "provider_status": "skipped"}
+            "status": "unknown", "provider": provider_name,
+            "provider_status": "skipped"}
 
 
 # ------------------------------------------------------------------- Shodan
@@ -182,9 +200,10 @@ async def shodan_items(kind: str, value: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [{"label": "Shodan",
-                 "value": "Δεν υπάρχουν δεδομένα Shodan για αυτόν τον στόχο"}]
-    return parser(data if isinstance(data, dict) else {})
+        return _no_result("Shodan",
+                          "Δεν υπάρχουν δεδομένα Shodan για αυτόν τον στόχο")
+    return _tag(parser(data if isinstance(data, dict) else {}),
+                "Shodan", "success")
 
 
 # --------------------------------------------------------------- VirusTotal
@@ -243,9 +262,11 @@ async def virustotal_items(kind: str, value: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [{"label": "VirusTotal",
-                 "value": "Δεν βρέθηκε στο VirusTotal (καμία καταγραφή)"}]
-    return parse_virustotal(data if isinstance(data, dict) else {})
+        return _no_result("VirusTotal",
+                          "Δεν βρέθηκε στο VirusTotal (καμία καταγραφή)")
+    items = parse_virustotal(data if isinstance(data, dict) else {})
+    empty = len(items) == 1 and items[0]["value"] == "Δεν υπάρχουν στοιχεία ανάλυσης"
+    return _tag(items, "VirusTotal", "no-result" if empty else "success")
 
 
 # --------------------------------------------------------------------- HIBP
@@ -274,11 +295,12 @@ async def hibp_items(email: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [{"label": "Have I Been Pwned",
-                 "value": "Δεν βρέθηκε σε γνωστές παραβιάσεις"}]
+        return _no_result("Have I Been Pwned",
+                          "Δεν βρέθηκε σε γνωστές παραβιάσεις")
     items = parse_hibp(data)
-    return items or [{"label": "Have I Been Pwned",
-                      "value": "Δεν βρέθηκε σε γνωστές παραβιάσεις"}]
+    return (_tag(items, "Have I Been Pwned", "success") if items else
+            _no_result("Have I Been Pwned",
+                       "Δεν βρέθηκε σε γνωστές παραβιάσεις"))
 
 
 # ---------------------------------------------------------------- AbuseIPDB
@@ -314,9 +336,10 @@ async def abuseipdb_items(ip: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [{"label": "AbuseIPDB",
-                 "value": "Δεν υπάρχουν αναφορές για αυτή την IP"}]
-    return parse_abuseipdb(data if isinstance(data, dict) else {})
+        return _no_result("AbuseIPDB",
+                          "Δεν υπάρχουν αναφορές για αυτή την IP")
+    return _tag(parse_abuseipdb(data if isinstance(data, dict) else {}),
+                "AbuseIPDB", "success")
 
 
 # ------------------------------------------------------------ SecurityTrails
@@ -338,9 +361,12 @@ async def securitytrails_items(domain: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [{"label": "SecurityTrails",
-                 "value": "Δεν βρέθηκαν δεδομένα για αυτό το domain"}]
-    return parse_securitytrails(data if isinstance(data, dict) else {})
+        return _no_result("SecurityTrails",
+                          "Δεν βρέθηκαν δεδομένα για αυτό το domain")
+    items = parse_securitytrails(data if isinstance(data, dict) else {})
+    empty = items[0]["value"] == "—" if items else True
+    return _tag(items, "SecurityTrails",
+                "no-result" if empty else "success")
 
 
 
@@ -416,17 +442,28 @@ async def otx_items(kind: str, value: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [{"label": "AlienVault OTX",
-                 "value": "Δεν βρέθηκε indicator στο OTX"}]
-    items = parse_otx_general(data if isinstance(data, dict) else {}, target=value)
+        return _no_result("AlienVault OTX",
+                          "Δεν βρέθηκε indicator στο OTX")
+    items = _tag(parse_otx_general(data if isinstance(data, dict) else {},
+                                   target=value),
+                 "AlienVault OTX", "success")
     if kind in ("domain", "ip"):
         pdns, pdns_unknown = await _request(
             "GET", base + "/passive_dns", "AlienVault OTX", "otx",
             headers=headers)
         if pdns_unknown:
+            # General answered + passive DNS failed = partial (QA-011),
+            # via merge of success + failure item statuses.
             items.append(pdns_unknown)
-        elif isinstance(pdns, dict) and pdns.get("__status__") != 404:
-            items += parse_otx_passive_dns(pdns)
+        elif isinstance(pdns, dict) and pdns.get("__status__") == 404:
+            items += _no_result("AlienVault OTX",
+                                "Δεν βρέθηκε passive DNS στο OTX")
+        elif isinstance(pdns, dict):
+            pdns_items = parse_otx_passive_dns(pdns)
+            items += (_tag(pdns_items, "AlienVault OTX", "success")
+                      if pdns_items else
+                      _no_result("AlienVault OTX",
+                                 "Δεν βρέθηκε passive DNS στο OTX"))
     return items
 
 
@@ -474,9 +511,12 @@ async def pulsedive_items(value: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [{"label": "Pulsedive",
-                 "value": "Δεν βρέθηκε indicator στο Pulsedive"}]
-    return parse_pulsedive(data if isinstance(data, dict) else {})
+        return _no_result("Pulsedive",
+                          "Δεν βρέθηκε indicator στο Pulsedive")
+    items = parse_pulsedive(data if isinstance(data, dict) else {})
+    empty = len(items) == 1 and "Δεν βρέθηκε" in items[0]["value"] or \
+        len(items) == 1 and "Δεν υπάρχουν" in items[0]["value"]
+    return _tag(items, "Pulsedive", "no-result" if empty else "success")
 
 
 # ------------------------------------------------- phone validation (free)
@@ -493,7 +533,7 @@ def _abstractapi_401_item(product: str) -> dict:
     name = modules.ABSTRACTAPI_PRODUCTS[product]["name"]
     other = "validation" if product == "intelligence" else "intelligence"
     other_name = modules.ABSTRACTAPI_PRODUCTS[other]["name"]
-    return {"label": "AbstractAPI",
+    return {"label": "AbstractAPI", "provider": "AbstractAPI",
             "provider_status": "authentication-error", "http_status": 401,
             "value": (f"Άγνωστο — το API key απορρίφθηκε (HTTP 401) από το "
                       f"{name}. Πιθανότατα είναι κλειδί του άλλου προϊόντος "
@@ -628,16 +668,22 @@ async def abstractapi_phone_items(e164: str, region: str = "") -> list[dict]:
     data, unknown = await _request(
         "GET", endpoint, "AbstractAPI", "abstractapi_phone", **kw)
     if unknown:
-        if "HTTP 401" in unknown.get("value", "") or \
-                "HTTP 403" in unknown.get("value", ""):
+        if unknown.get("provider_status") == "authentication-error":
             return [_abstractapi_401_item(product)]
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [_unknown("AbstractAPI", 404)]
+        # Undocumented 404 here is a failure, not a phone no-result.
+        return [_unknown("AbstractAPI", 404,
+                         provider_status_override="failed")]
     if isinstance(data, dict) and data.get("error"):
-        return [_abstractapi_401_item(product)]
-    return parse_abstractapi_phone(
-        data if isinstance(data, dict) else {}, product, e164)
+        err = str(data.get("error") or "")
+        classified = provider_status.classify_http_status(403, err)
+        if classified == "authentication-error":
+            return [_abstractapi_401_item(product)]
+        return [_unknown("AbstractAPI", 403, body=err)]
+    return _tag(parse_abstractapi_phone(
+        data if isinstance(data, dict) else {}, product, e164),
+        "AbstractAPI", "success")
 
 
 def parse_ipqs_phone(data: dict) -> list[dict]:
@@ -648,7 +694,7 @@ def parse_ipqs_phone(data: dict) -> list[dict]:
             k in message for k in ("insufficient credits", "credits",
                                    "quota", "limit exceeded",
                                    "out of credits")):
-        return [{"label": "IPQualityScore",
+        return [{"label": "IPQualityScore", "provider": "IPQualityScore",
                  "provider_status": "quota-exceeded",
                  "value": "Άγνωστο — εξαντλήθηκαν τα δωρεάν credits "
                           "(insufficient credits)· δεν είναι «δεν βρέθηκε». "
@@ -661,24 +707,29 @@ def parse_ipqs_phone(data: dict) -> list[dict]:
                                    "invalid phone number",
                                    "nonexistent phone")):
         return [{"label": "IPQualityScore — εγκυρότητα",
-                 "value": "Μη έγκυρος/ανύπαρκτος σύμφωνα με την πηγή"}]
+                 "value": "Μη έγκυρος/ανύπαρκτος σύμφωνα με την πηγή",
+                 "provider": "IPQualityScore",
+                 "provider_status": "success"}]
     if data.get("success") is False:
         # Any provider-side failure (credits/quota/auth/rate/message)
         # is unknown, never a negative phone finding.
         if any(k in message for k in ("invalid key", "api key", "unauthorized",
                                       "authentication")):
-            return [{"label": "IPQualityScore",
+            return [{"label": "IPQualityScore", "provider": "IPQualityScore",
+                     "provider_status": "authentication-error",
                      "value": "Άγνωστο — το API key απορρίφθηκε από την "
                               "IPQualityScore· έλεγξε το κλειδί στις "
                               "ρυθμίσεις. Δεν είναι «δεν βρέθηκε».",
                      "status": "unknown"}]
         if any(k in message for k in ("rate", "too many", "throttle")):
-            return [{"label": "IPQualityScore",
+            return [{"label": "IPQualityScore", "provider": "IPQualityScore",
+                     "provider_status": "quota-exceeded",
                      "value": "Άγνωστο — όριο ρυθμού IPQualityScore· "
                               "περίμενε και ξαναδοκίμασε αργότερα. "
                               "Δεν είναι «δεν βρέθηκε».",
                      "status": "unknown"}]
-        return [{"label": "IPQualityScore",
+        return [{"label": "IPQualityScore", "provider": "IPQualityScore",
+                 "provider_status": "failed",
                  "value": "Άγνωστο — η IPQualityScore δεν έδωσε "
                           "αποτέλεσμα (σφάλμα παρόχου/credits). "
                           "Δεν είναι «δεν βρέθηκε».",
@@ -734,8 +785,10 @@ async def ipqs_phone_items(e164: str, region: str = "") -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [_unknown("IPQualityScore", 404)]
-    return parse_ipqs_phone(data if isinstance(data, dict) else {})
+        return [_unknown("IPQualityScore", 404,
+                         provider_status_override="failed")]
+    return _tag(parse_ipqs_phone(data if isinstance(data, dict) else {}),
+                "IPQualityScore", "success")
 
 
 def reported_carrier(items: list[dict]) -> str:
@@ -880,7 +933,11 @@ async def zerion_wallet_items(address: str) -> list[dict]:
                           "διεύθυνση δεν παρακολουθείται από τη Zerion· "
                           "δεν έγινε κλήση και δεν είναι «δεν βρέθηκαν "
                           "περιουσιακά στοιχεία».",
-                 "status": "unknown"}]
+                 "status": "unknown", "provider": "Zerion",
+                 "provider_status": "skipped",
+                 "check": {"kind": "local", "network_request": False,
+                           "provider_answered": False,
+                           "method": "zero-address-not-applicable"}}]
     # Official auth: HTTP Basic, API key as username, empty password.
     auth = base64.b64encode(f"{key}:".encode()).decode()
     data, unknown = await _request(
@@ -894,14 +951,17 @@ async def zerion_wallet_items(address: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [_unknown("Zerion", 404)]
+        return [_unknown("Zerion", 404, provider_status_override="failed")]
     if not isinstance(data, dict) or data.get("errors"):
         return [{"label": "Zerion — portfolio",
                  "value": "Άγνωστο — η Zerion δεν επέστρεψε "
                           "παρακολουθήσιμο portfolio για αυτή τη "
                           "διεύθυνση (όχι «δεν βρέθηκε»).",
-                 "status": "unknown"}]
-    return parse_zerion_positions(data, _checked_now())
+                 "status": "unknown", "provider": "Zerion",
+                 "provider_status": "failed"}]
+    items = parse_zerion_positions(data, _checked_now())
+    empty = bool(items) and "Δεν αναφέρθηκαν" in items[0]["value"]
+    return _tag(items, "Zerion", "no-result" if empty else "success")
 
 
 def parse_alchemy_tokens(data: dict, checked_at: str = "") -> list[dict]:
@@ -1000,7 +1060,8 @@ def parse_alchemy_tokens(data: dict, checked_at: str = "") -> list[dict]:
                      + " — η Alchemy ανέφερε partial errors· το portfolio "
                        "παραπάνω μπορεί να είναι ελλιπές, δεν είναι "
                        "«δεν βρέθηκε».",
-            "status": "unknown"})
+            "status": "unknown", "provider": "Alchemy",
+            "provider_status": "partial"})
     return items
 
 
@@ -1022,10 +1083,12 @@ async def alchemy_wallet_items(address: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [_unknown("Alchemy", 404)]
+        return [_unknown("Alchemy", 404, provider_status_override="failed")]
     if not isinstance(data, dict):
         return [_unknown("Alchemy")]
-    return parse_alchemy_tokens(data, _checked_now())
+    items = parse_alchemy_tokens(data, _checked_now())
+    empty = bool(items) and items[0]["label"] == "Alchemy — tokens"
+    return _tag(items, "Alchemy", "no-result" if empty else "success")
 
 
 def parse_etherscan_txlist(data: dict, address: str,
@@ -1040,15 +1103,19 @@ def parse_etherscan_txlist(data: dict, address: str,
             return [{"label": "Etherscan — συναλλαγές Ethereum",
                      "value": "Δεν αναφέρθηκαν συναλλαγές Ethereum από "
                               "την Etherscan για αυτή τη διεύθυνση "
-                              "(άλλες chains δεν ελέγχθηκαν εδώ)."}]
+                              "(άλλες chains δεν ελέγχθηκαν εδώ).",
+                     "status": "not-found", "provider": "Etherscan",
+                     "provider_status": "no-result"}]
         if "invalid api key" in blob or "invalid apikey" in blob:
-            return [{"label": "Etherscan",
+            return [{"label": "Etherscan", "provider": "Etherscan",
+                     "provider_status": "authentication-error",
                      "value": "Άγνωστο — το API key απορρίφθηκε από την "
                               "Etherscan· έλεγξε το κλειδί στις ρυθμίσεις",
                      "status": "unknown"}]
         if "rate limit" in blob:
             return [_unknown("Etherscan", 429)]
-        return [{"label": "Etherscan",
+        return [{"label": "Etherscan", "provider": "Etherscan",
+                 "provider_status": "failed",
                  "value": "Άγνωστο — η Etherscan δεν έδωσε συναλλαγές "
                           "(πιθανό όριο free πλάνου/chain)· δεν είναι "
                           "«δεν βρέθηκε»",
@@ -1082,7 +1149,9 @@ def parse_etherscan_txlist(data: dict, address: str,
     if not lines:
         return [{"label": "Etherscan — συναλλαγές Ethereum",
                  "value": "Δεν αναφέρθηκαν συναλλαγές Ethereum από την "
-                          "Etherscan για αυτή τη διεύθυνση."}]
+                          "Etherscan για αυτή τη διεύθυνση.",
+                 "status": "not-found", "provider": "Etherscan",
+                 "provider_status": "no-result"}]
     return [{"label": "Etherscan — πρόσφατες συναλλαγές Ethereum",
              "value": "; ".join(lines)
                       + " (Ethereum μόνο· free πλάνο επιλεγμένες chains, "
@@ -1104,10 +1173,12 @@ async def etherscan_wallet_items(address: str) -> list[dict]:
     if unknown:
         return [unknown]
     if isinstance(data, dict) and data.get("__status__") == 404:
-        return [_unknown("Etherscan", 404)]
+        return [_unknown("Etherscan", 404,
+                         provider_status_override="failed")]
     if not isinstance(data, dict):
         return [_unknown("Etherscan")]
-    return parse_etherscan_txlist(data, address, _checked_now())
+    return _tag(parse_etherscan_txlist(data, address, _checked_now()),
+                "Etherscan", "success")
 
 
 # ------------------------------------------------------------- key test calls

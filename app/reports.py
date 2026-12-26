@@ -1,18 +1,82 @@
 """Case report export: printable HTML, PDF (Greek via embedded DejaVu),
 JSON and TXT. Reports are the court-facing artefact, so they include case
 metadata, methodology, findings with confidence, sources, UTC timestamps,
-evidence SHA-256 hashes and an audit summary."""
+evidence SHA-256 hashes and an audit summary.
+
+Protection modes (v2.31.23, see app/redaction.py): ``standard`` full,
+``partial`` partially masked, ``strict`` identifiers removed.  The legacy
+boolean ``redacted=true`` is treated as ``strict`` (documented in the
+redaction summary); an explicit ``protection`` value takes precedence and
+an unknown value is rejected.  Every format carries traceability: app
+version, case creation time, generation time (UTC), protection mode and
+DEMO status."""
 from __future__ import annotations
 
 import base64
 import html
 import io
 import json
+import re
 from pathlib import Path
 
 from . import i18n
 from .db import utcnow
-from .paths import resource_base
+from .paths import VERSION, resource_base
+from .redaction import (InvalidProtectionError, RedactionValidationError,
+                        Redactor, is_redacted, resolve_protection)
+
+__all__ = ["report_txt", "report_json", "report_html", "report_pdf",
+           "dossier_html", "mask_identifiers", "safe_href", "format_utc",
+           "InvalidProtectionError", "RedactionValidationError"]
+
+
+def format_utc(value) -> str:
+    """Normalize a stored timestamp to ``YYYY-MM-DD HH:MM:SS UTC``."""
+    text = str(value or "").strip()
+    if not text:
+        return "—"
+    if text.endswith(" UTC"):
+        return text
+    m = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)Z?$",
+                 text)
+    if m:
+        time = m.group(2)
+        if len(time) == 5:
+            time += ":00"
+        return f"{m.group(1)} {time} UTC"
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return f"{text} UTC"
+    return text
+
+
+def _traceability(case, info, demo, generated_at) -> dict:
+    return {
+        "app": "OSINT Investigator",
+        "app_version": VERSION,
+        "case_created_at_utc": format_utc(case.get("created_at")),
+        "generated_at_utc": format_utc(generated_at),
+        "generated_at_iso": str(generated_at),
+        "protection": info["protection"],
+        "demo": bool(demo or case.get("is_demo")),
+    }
+
+
+def _traceability_lines(trace, info, lang) -> list:
+    labels = {
+        "el": ("Ιχνηλασιμότητα", "Έκδοση εφαρμογής", "Δημιουργία υπόθεσης",
+               "Δημιουργία αναφοράς", "Προστασία εξαγωγής", "DEMO"),
+        "en": ("Traceability", "App version", "Case created",
+               "Report generated", "Export protection", "DEMO"),
+    }[lang if lang in ("el", "en") else "el"]
+    yes = "Ναι" if lang == "el" else "Yes"
+    no = "Όχι" if lang == "el" else "No"
+    return [
+        (labels[1], trace["app_version"]),
+        (labels[2], trace["case_created_at_utc"]),
+        (labels[3], trace["generated_at_utc"]),
+        (labels[4], trace["protection"]),
+        (labels[5], yes if trace["demo"] else no),
+    ]
 
 METHODOLOGY = (
     "Η έρευνα βασίστηκε αποκλειστικά σε δημόσια διαθέσιμες πηγές (OSINT): δημόσιες σελίδες "
@@ -78,14 +142,14 @@ def _inv_lines(inv: dict, lang: str = "el") -> list[str]:
     result = inv["result"]
     lines = [
         f"[{inv['id']}] {inv['type'].upper()} — {inv['target']}",
-        f"    {_t('Χρόνος (UTC)', lang)}: {inv['created_at']} · "
+        f"    {_t('Χρόνος (UTC)', lang)}: {format_utc(inv.get('created_at'))} · "
         f"{_t('Ερευνητής', lang)}: {inv['created_by']} · "
         f"{_t('Βεβαιότητα', lang)}: {i18n.display_confidence(inv['confidence'], lang)}",
         f"    SHA-256: {inv['sha256']}",
         _t("    Περίληψη:", lang) + f" {result.get('summary', '')}",
     ]
     for section in result.get("sections", []):
-        lines.append(f"    ## {section['title']}")
+        lines.append(f"    [{section['title']}]")
         if section.get("kind") == "darkweb" and section.get("warning"):
             lines.append(f"      ! {section['warning']}")
         for item in section.get("items", []):
@@ -159,7 +223,7 @@ def _evidence_lines(ev: dict, lang: str = "el") -> list[str]:
         f"[{ev['id']}] {_t('ΚΑΤΑΓΡΑΦΗ WEB', lang)} — {ev['final_url']}",
         f"    {_t('Τίτλος', lang)}: {ev.get('title') or '—'}",
         f"    {_t('Ζητήθηκε', lang)}: {ev['url']} · HTTP {ev.get('status_code')} · "
-        f"{_t('Καταγραφή', lang)}: {ev['captured_at']} (UTC) "
+        f"{_t('Καταγραφή', lang)}: {format_utc(ev.get('captured_at'))} "
         f"{_t('από', lang)} {ev['captured_by']}",
         f"    SHA-256 HTML: {ev.get('html_sha256') or '—'}",
         f"    SHA-256 screenshot: {ev.get('screenshot_sha256') or _t('— (μη διαθέσιμο)', lang)}",
@@ -196,79 +260,90 @@ def _note_label(n: dict, lang: str) -> str:
     return " · ".join(parts)
 
 
-def _masked_copy(value):
-    if isinstance(value, str):
-        return mask_identifiers(value)
-    if isinstance(value, list):
-        return [_masked_copy(v) for v in value]
-    if isinstance(value, dict):
-        return {k: _masked_copy(v) for k, v in value.items()}
-    return value
+def _prepare(case, investigations, notes, audit, evidence,
+             protection=None, redacted=False, extra=None):
+    """Field-aware redaction + validation for one export.
 
-
-def _count_changed(before, after) -> int:
-    if isinstance(before, str) and isinstance(after, str):
-        return 1 if before != after else 0
-    if isinstance(before, (list, tuple)) and isinstance(after, (list, tuple)):
-        return sum(_count_changed(a, b) for a, b in zip(before, after))
-    if isinstance(before, dict) and isinstance(after, dict):
-        return sum(_count_changed(before.get(k), after.get(k))
-                   for k in before)
-    return 0
-
-
-def _redacted_inputs(case, investigations, notes, audit, evidence, redacted):
-    inputs, _info = _redacted_inputs_info(
-        case, investigations, notes, audit, evidence, redacted)
-    return inputs
-
-
-def _redacted_inputs_info(case, investigations, notes, audit, evidence,
-                          redacted):
-    if not redacted:
-        return (case, investigations, notes, audit, evidence), None
+    Returns (case, investigations, notes, audit, evidence, extra, info,
+    redactor).  Raises InvalidProtectionError for an unknown mode and
+    RedactionValidationError when a full identifier would survive a
+    partial/strict export (the export is then blocked)."""
+    mode, legacy = resolve_protection(protection, redacted)
+    redactor = Redactor(mode)
+    extra = extra or {}
+    for value in (case, investigations, notes, audit, evidence,
+                  *extra.values()):
+        redactor.collect_context(value)
     ev = []
     for item in evidence or []:
-        item = dict(item); item["_screenshot_path"] = ""; item["has_screenshot"] = False
+        item = dict(item)
+        if is_redacted(mode):
+            item["_screenshot_path"] = ""
+            item["has_screenshot"] = False
         ev.append(item)
-    masked = (_masked_copy(case), _masked_copy(investigations),
-              _masked_copy(notes), _masked_copy(audit), _masked_copy(ev))
-    original = (case, investigations, notes, audit, ev)
-    info = {"redacted": True,
-            "masked_fields": _count_changed(original, masked),
-            "screenshots_excluded": True,
-            "note": "Identifiers masked; stored data unchanged."}
-    return masked, info
+    prepared = [redactor.redact_structure(v) for v in
+                (case, investigations, notes, audit, ev)]
+    prepared_extra = {k: redactor.redact_structure(v)
+                      for k, v in extra.items()}
+    for value in (*prepared, *prepared_extra.values()):
+        redactor.validate(value)
+    info = redactor.summary(legacy_redacted=legacy)
+    return (*prepared, prepared_extra, info, redactor)
 
 
 def _redaction_banner(info, lang: str) -> str:
-    if not info:
+    if not info or not info.get("redacted"):
         return ""
+    categories = ", ".join(f"{k}:{v}" for k, v in
+                           info.get("categories", {}).items())
     if lang == "en":
-        return (f"REDACTED EXPORT — {info['masked_fields']} field(s) masked; "
-                "screenshots excluded; stored data unchanged.")
-    return (f"ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΗ ΕΞΑΓΩΓΗ — καλύφθηκαν "
-            f"{info['masked_fields']} πεδία· screenshots εκτός· "
-            "τα αποθηκευμένα δεδομένα δεν άλλαξαν.")
+        head = ("PARTIALLY REDACTED EXPORT (partial)"
+                if info["protection"] == "partial"
+                else "REDACTED EXPORT (strict)")
+        return (f"{head} — {info['masked_fields']} field(s) masked"
+                + (f" ({categories})" if categories else "")
+                + "; screenshots excluded; stored data unchanged.")
+    head = ("ΜΕΡΙΚΩΣ ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΗ ΕΞΑΓΩΓΗ (partial)"
+            if info["protection"] == "partial"
+            else "ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΗ ΕΞΑΓΩΓΗ (strict)")
+    return (f"{head} — καλύφθηκαν {info['masked_fields']} πεδία"
+            + (f" ({categories})" if categories else "")
+            + "· screenshots εκτός· τα αποθηκευμένα δεδομένα δεν άλλαξαν.")
+
+
+def _demo_banner(trace, lang: str) -> str:
+    if not trace.get("demo"):
+        return ""
+    return ("DEMO EXPORT — demo/ephemeral data, not a real case."
+            if lang == "en" else
+            "ΕΞΑΓΩΓΗ DEMO — δεδομένα επίδειξης/εφήμερα, όχι πραγματική υπόθεση.")
 
 
 def report_txt(case: dict, investigations: list, notes: list, audit: list,
                evidence: list | None = None, lang: str = "el",
-               redacted: bool = False) -> str:
+               redacted: bool = False, protection: str | None = None,
+               demo: bool = False, generated_at: str | None = None) -> str:
     lang = i18n.normalize_lang(lang)
-    (case, investigations, notes, audit, evidence), redaction = \
-        _redacted_inputs_info(case, investigations, notes, audit, evidence,
-                              redacted)
+    generated_at = generated_at or utcnow()
+    (case, investigations, notes, audit, evidence, _extra, redaction,
+     _redactor) = _prepare(case, investigations, notes, audit, evidence,
+                           protection=protection, redacted=redacted)
+    trace = _traceability(case, redaction, demo, generated_at)
     out = [
         _t("OSINT INVESTIGATOR — ΑΝΑΦΟΡΑ ΥΠΟΘΕΣΗΣ", lang),
-        *([_redaction_banner(redaction, lang)] if redaction else []),
+        *([_demo_banner(trace, lang)] if trace["demo"] else []),
+        *([_redaction_banner(redaction, lang)]
+          if redaction["redacted"] else []),
         "=" * 60,
         f"{_t('Υπόθεση', lang)}: {case['title']}",
         f"{_t('Αριθμός αναφοράς', lang)}: {case.get('reference') or '—'}",
-        f"{_t('Κατάσταση', lang)}: {_t(case['status'], lang)} · {_t('Δημιουργία', lang)}: {case['created_at']} (UTC) {_t('από', lang)} {case['created_by']}",
+        f"{_t('Κατάσταση', lang)}: {_t(case['status'], lang)} · {_t('Δημιουργία', lang)}: {format_utc(case.get('created_at'))} {_t('από', lang)} {case.get('created_by') or '—'}",
         f"{_t('Νομική βάση / εξουσιοδότηση', lang)}: {case.get('legal_basis') or '—'}",
         f"{_t('Περιγραφή', lang)}: {case.get('description') or '—'}",
-        f"{_t('Εξαγωγή αναφοράς', lang)}: {utcnow()} (UTC)",
+        "",
+        _t("ΙΧΝΗΛΑΣΙΜΟΤΗΤΑ", lang) if lang == "el" else "TRACEABILITY",
+        *[f"{label}: {value}"
+          for label, value in _traceability_lines(trace, redaction, lang)],
         "",
         _t("ΜΕΘΟΔΟΛΟΓΙΑ", lang),
         _methodology(lang),
@@ -286,37 +361,50 @@ def report_txt(case: dict, investigations: list, notes: list, audit: list,
     out.append(_t("Περιεχόμενο ερευνητή — οι σημειώσεις είναι δικές του καταγραφές, όχι ευρήματα πηγών.", lang))
     for n in notes:
         label = _note_label(n, lang)
-        out.append(f"- [{n['created_at']}] {n['author']}"
+        out.append(f"- [{format_utc(n.get('created_at'))}] {n.get('author') or '—'}"
                    + (f" · {label}" if label else "") + f": {n['body']}")
     out += ["", f"{_t('ΣΥΝΟΨΗ AUDIT LOG', lang)} ({len(audit)} {_t('εγγραφές', lang)})", "-" * 60]
     for a in audit:
-        out.append(f"- [{a['ts']}] {a['actor']} · {a['action']} · {_t(a.get('details', ''), lang)}")
-    return "\n".join(out) + "\n"
+        out.append(f"- [{format_utc(a.get('ts'))}] {a.get('actor') or '—'} · {a['action']} · {_t(a.get('details', ''), lang)}")
+    text = "\n".join(out) + "\n"
+    _redactor.validate(text)
+    return text
 
 
 def report_json(case: dict, investigations: list, notes: list, audit: list,
                 evidence: list | None = None, lang: str = "el",
-                redacted: bool = False) -> str:
+                redacted: bool = False, protection: str | None = None,
+               demo: bool = False, generated_at: str | None = None) -> str:
     lang = i18n.normalize_lang(lang)
-    (case, investigations, notes, audit, evidence), redaction = \
-        _redacted_inputs_info(case, investigations, notes, audit, evidence,
-                              redacted)
-    return json.dumps(
-        {"case": case, "lang": lang, "methodology": _methodology(lang), "exported_at_utc": utcnow(),
-         "redaction": redaction or {"redacted": False, "masked_fields": 0},
-         "investigations": investigations, "web_evidence": _public_evidence(evidence),
-         "notes": notes, "audit_log": audit},
-        ensure_ascii=False, indent=2,
-    )
+    generated_at = generated_at or utcnow()
+    (case, investigations, notes, audit, evidence, _extra, redaction,
+     _redactor) = _prepare(case, investigations, notes, audit, evidence,
+                           protection=protection, redacted=redacted)
+    trace = _traceability(case, redaction, demo, generated_at)
+    payload = {
+        "case": case, "lang": lang, "methodology": _methodology(lang),
+        "exported_at_utc": trace["generated_at_utc"],
+        "exported_at_iso": trace["generated_at_iso"],
+        "traceability": trace, "protection": redaction["protection"],
+        "demo": trace["demo"], "redaction": redaction,
+        "investigations": investigations,
+        "web_evidence": _public_evidence(evidence),
+        "notes": notes, "audit_log": audit}
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    _redactor.validate(text)
+    return text
 
 
 def report_html(case: dict, investigations: list, notes: list, audit: list,
                 evidence: list | None = None, lang: str = "el",
-                redacted: bool = False) -> str:
+                redacted: bool = False, protection: str | None = None,
+               demo: bool = False, generated_at: str | None = None) -> str:
     lang = i18n.normalize_lang(lang)
-    (case, investigations, notes, audit, evidence), redaction = \
-        _redacted_inputs_info(case, investigations, notes, audit, evidence,
-                              redacted)
+    generated_at = generated_at or utcnow()
+    (case, investigations, notes, audit, evidence, _extra, redaction,
+     _redactor) = _prepare(case, investigations, notes, audit, evidence,
+                           protection=protection, redacted=redacted)
+    trace = _traceability(case, redaction, demo, generated_at)
     e = html.escape
     inv_html = ""
     for inv in investigations:
@@ -368,12 +456,13 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
         inv_html += f"""
         <section class="inv">
           <h3>[{inv['id']}] {e(inv['type'].upper())} — {e(inv['target'])}</h3>
-          <p class="meta">{e(_t('Χρόνος (UTC)', lang))}: {e(inv['created_at'])} · {e(_t('Ερευνητής', lang))}: {e(inv['created_by'])}
+          <p class="meta">{e(_t('Χρόνος (UTC)', lang))}: {e(format_utc(inv.get('created_at')))} · {e(_t('Ερευνητής', lang))}: {e(inv.get('created_by') or '—')}
              · {e(_t('Βεβαιότητα', lang))}: <b>{e(i18n.display_confidence(inv['confidence'], lang))}</b><br>SHA-256: <code>{e(inv['sha256'])}</code></p>
           <p>{e(result.get('summary', ''))}</p>
           {sections}
           {f'<p><b>{e(_t("Επιφυλάξεις", lang))}:</b></p><ul>{caveats}</ul>' if caveats else ''}
           <p class="meta">{e(_t('Πηγές', lang))}: {e(', '.join(inv.get('sources', [])))}<br>
+          {e(' · '.join(line.strip() for line in _source_status_lines(inv, lang)))}<br>
           {e(' · '.join(line.strip() for line in _scan_lines(inv, lang)))}</p>
         </section>"""
     evidence = evidence or []
@@ -401,11 +490,11 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
           <p class="meta">{e(_t('Απόσπασμα κειμένου', lang))}: {e((ev.get('text_excerpt') or '')[:600])}</p>
         </section>"""
     notes_html = "".join(
-        f"<li>[{e(n['created_at'])}] <b>{e(n['author'])}</b>"
+        f"<li>[{e(format_utc(n.get('created_at')))}] <b>{e(n.get('author') or '—')}</b>"
         + (f" · {e(_note_label(n, lang))}" if _note_label(n, lang) else "")
         + f": {e(n['body'])}</li>" for n in notes)
     audit_html = "".join(
-        f"<tr><td>{e(a['ts'])}</td><td>{e(a['actor'])}</td><td>{e(a['action'])}</td><td>{e(_t(a.get('details', ''), lang))}</td></tr>"
+        f"<tr><td>{e(format_utc(a.get('ts')))}</td><td>{e(a.get('actor') or '—')}</td><td>{e(a['action'])}</td><td>{e(_t(a.get('details', ''), lang))}</td></tr>"
         for a in audit)
     return f"""<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8">
@@ -423,16 +512,18 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
  @media print {{ body {{ margin: 1cm; }} a {{ color: #111; text-decoration: none; }} }}
 </style></head><body>
 <h1>{_logo_img(64)} OSINT Investigator — {e(_t('Αναφορά υπόθεσης', lang))}</h1>
-{f'<p class="redacted-banner" style="border:2px solid #b45309;background:#fffbeb;padding:.7rem;font-weight:700">{e(_redaction_banner(redaction, lang))}</p>' if redaction else ''}
+{f'<p class="demo-banner" style="border:2px solid #1d4ed8;background:#eff6ff;padding:.7rem;font-weight:700">{e(_demo_banner(trace, lang))}</p>' if trace["demo"] else ''}
+{f'<p class="redacted-banner" style="border:2px solid #b45309;background:#fffbeb;padding:.7rem;font-weight:700">{e(_redaction_banner(redaction, lang))}</p>' if redaction["redacted"] else ''}
 <table>
  <tr><td>{e(_t('Υπόθεση', lang))}</td><td>{e(case['title'])}</td></tr>
  <tr><td>{e(_t('Αριθμός αναφοράς', lang))}</td><td>{e(case.get('reference') or '—')}</td></tr>
  <tr><td>{e(_t('Κατάσταση', lang))}</td><td>{e(_t(case['status'], lang))}</td></tr>
- <tr><td>{e(_t('Δημιουργία', lang))}</td><td>{e(case['created_at'])} (UTC) {e(_t('από', lang))} {e(case['created_by'])}</td></tr>
+ <tr><td>{e(_t('Δημιουργία', lang))}</td><td>{e(format_utc(case.get('created_at')))} {e(_t('από', lang))} {e(case.get('created_by') or '—')}</td></tr>
  <tr><td>{e(_t('Νομική βάση / εξουσιοδότηση', lang))}</td><td>{e(case.get('legal_basis') or '—')}</td></tr>
  <tr><td>{e(_t('Περιγραφή', lang))}</td><td>{e(case.get('description') or '—')}</td></tr>
- <tr><td>{e(_t('Εξαγωγή αναφοράς', lang))}</td><td>{utcnow()} (UTC)</td></tr>
 </table>
+<h2>{e(_t('Ιχνηλασιμότητα', lang))}</h2>
+<table>{''.join(f"<tr><td>{e(label)}</td><td>{e(value)}</td></tr>" for label, value in _traceability_lines(trace, redaction, lang))}</table>
 <h2>{e(_t('Μεθοδολογία', lang))}</h2><p>{e(_methodology(lang))}</p>
 <h2>{e(_t('Έρευνες / αποδεικτικό υλικό', lang))} ({len(investigations)})</h2>
 {inv_html or f'<p>{e(_t("Καμία έρευνα.", lang))}</p>'}
@@ -444,20 +535,44 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
 </body></html>"""
 
 
+def _pdf_clean(text) -> str:
+    """Plain text for PDF: no markdown, no emoji/missing-glyph symbols."""
+    out = str(text if text is not None else "")
+    out = out.replace("📌", "[pinned]").replace("✓", "[done]") \
+        .replace("☐", "[ ]").replace("⚠", "!").replace("★", "*") \
+        .replace("☆", "*")
+    out = re.sub(r"[\U0001F000-\U0001FAFF☀-➿]", "", out)
+    out = re.sub(r"\*\*(.+?)\*\*", r"\1", out, flags=re.DOTALL)
+    out = re.sub(r"__(.+?)__", r"\1", out, flags=re.DOTALL)
+    out = out.replace("`", "")
+    out = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", out)
+    return out.strip()
+
+
 def report_pdf(case: dict, investigations: list, notes: list, audit: list,
                evidence: list | None = None, lang: str = "el",
-               redacted: bool = False) -> bytes:
+               redacted: bool = False, protection: str | None = None,
+               demo: bool = False,
+               generated_at: str | None = None) -> bytes:
+    """Professional PDF: headings, tables, header/footer, page numbers,
+    wrapped long URLs, embedded DejaVu Sans so Greek renders anywhere."""
     lang = i18n.normalize_lang(lang)
-    (case, investigations, notes, audit, evidence), redaction = \
-        _redacted_inputs_info(case, investigations, notes, audit, evidence,
-                              redacted)
-    """PDF with embedded DejaVu Sans so Greek renders correctly anywhere."""
+    generated_at = generated_at or utcnow()
+    (case, investigations, notes, audit, evidence, _extra, redaction,
+     _redactor) = _prepare(case, investigations, notes, audit, evidence,
+                           protection=protection, redacted=redacted)
+    trace = _traceability(case, redaction, demo, generated_at)
+    from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Image as RLImage, Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.pdfgen import canvas as pdf_canvas
+    from reportlab.platypus import (HRFlowable, Image as RLImage,
+                                    KeepTogether, ListFlowable, ListItem,
+                                    Paragraph, SimpleDocTemplate, Spacer,
+                                    Table, TableStyle)
 
     # Font lookup: FONT_DIR override, bundled assets, system DejaVu
     # (Docker image installs fonts-dejavu-core), then Windows Arial —
@@ -492,50 +607,192 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
         )
     pdfmetrics.registerFont(TTFont("DejaVu", str(found[0])))
     pdfmetrics.registerFont(TTFont("DejaVu-Bold", str(found[1])))
-    pdfmetrics.registerFontFamily("DejaVu", normal="DejaVu", bold="DejaVu-Bold")
+    pdfmetrics.registerFontFamily("DejaVu", normal="DejaVu",
+                                  bold="DejaVu-Bold")
 
-    def style(name, size, leading=None, bold=False, space_after=6):
-        return ParagraphStyle(name, fontName="DejaVu-Bold" if bold else "DejaVu",
-                              fontSize=size, leading=leading or size * 1.45, spaceAfter=space_after)
+    def style(name, size, bold=False, space_after=6, space_before=0,
+              wrap="CJK"):
+        # CJK wrap breaks long URLs/hashes anywhere; labels/headers use
+        # normal word wrap so words are not split mid-word.
+        return ParagraphStyle(
+            name, fontName="DejaVu-Bold" if bold else "DejaVu",
+            fontSize=size, leading=size * 1.45, spaceAfter=space_after,
+            spaceBefore=space_before, wordWrap=wrap)
 
-    h1, h2, h3 = style("h1", 17, bold=True, space_after=10), style("h2", 13, bold=True), style("h3", 11, bold=True)
-    body, small = style("body", 9.5), style("small", 8.5)
-    e = lambda s: html.escape(str(s))
+    h1 = style("h1", 17, bold=True, space_after=4)
+    h2 = style("h2", 13, bold=True, space_before=14, space_after=6)
+    h3 = style("h3", 11, bold=True, space_before=10, space_after=4)
+    h4 = style("h4", 10, bold=True, space_before=8, space_after=3)
+    body = style("body", 9.5)
+    small = style("small", 8.5)
+    cell = style("cell", 8.5, space_after=0)
+    cell_label = style("celllabel", 8.5, space_after=0, wrap="LTR")
+    cell_bold = style("cellb", 8.5, bold=True, space_after=0, wrap="LTR")
+    e = lambda s: html.escape(_pdf_clean(s))
+
+    usable = A4[0] - 3.6 * cm
+
+    def kv_table(rows, label_w=4.6 * cm):
+        data = [[Paragraph(f"<b>{e(label)}</b>", cell_label),
+                 Paragraph(e(value), cell)] for label, value in rows]
+        table = Table(data, colWidths=[label_w, usable - label_w],
+                      repeatRows=0)
+        table.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#bbbbbb")),
+            ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f4f4f4")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        return table
+
+    def grid_table(headers, rows, widths):
+        data = [[Paragraph(f"<b>{e(h)}</b>", cell_bold) for h in headers]]
+        data += [[Paragraph(e(v), cell) for v in row] for row in rows]
+        table = Table(data, colWidths=widths, repeatRows=1)
+        table.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#bbbbbb")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        return table
 
     story = []
     _logo_path = resource_base() / "static" / "logo-osint-128.png"
     if _logo_path.exists():
         try:
-            story.append(RLImage(str(_logo_path), width=64, height=64))
+            story.append(RLImage(str(_logo_path), width=56, height=56))
         except Exception:
             pass
-    story.append(Paragraph(f"OSINT Investigator — {_t('Αναφορά υπόθεσης', lang)}", h1))
-    if redaction:
-        story.append(Paragraph(e(_redaction_banner(redaction, lang)), body))
-    for label, value in [
-        ("Υπόθεση", case["title"]), ("Αριθμός αναφοράς", case.get("reference") or "—"),
-        ("Κατάσταση", _t(case["status"], lang)),
-        ("Δημιουργία", f"{case['created_at']} (UTC) {_t('από', lang)} {case['created_by']}"),
-        ("Νομική βάση / εξουσιοδότηση", case.get("legal_basis") or "—"),
-        ("Περιγραφή", case.get("description") or "—"),
-        ("Εξαγωγή αναφοράς", f"{utcnow()} (UTC)"),
-    ]:
-        story.append(Paragraph(f"<b>{e(_t(label, lang))}:</b> {e(value)}", body))
-    story += [Spacer(1, 8), Paragraph(_t("Μεθοδολογία", lang), h2),
-              Paragraph(e(_methodology(lang)), body),
-              Spacer(1, 8),
-              Paragraph(f"{_t('Έρευνες / αποδεικτικό υλικό', lang)} ({len(investigations)})", h2)]
+    story.append(Paragraph(
+        f"OSINT Investigator — {e(_t('Αναφορά υπόθεσης', lang))}", h1))
+    story.append(HRFlowable(width="100%", thickness=1.2,
+                            color=colors.HexColor("#333333"),
+                            spaceAfter=8))
+    if trace["demo"]:
+        story.append(Paragraph(f"<b>{e(_demo_banner(trace, lang))}</b>",
+                               body))
+    if redaction["redacted"]:
+        story.append(Paragraph(
+            f"<b>{e(_redaction_banner(redaction, lang))}</b>", body))
+    story.append(kv_table([
+        (_t("Υπόθεση", lang), case.get("title") or "—"),
+        (_t("Αριθμός αναφοράς", lang), case.get("reference") or "—"),
+        (_t("Κατάσταση", lang), _t(case.get("status") or "", lang)),
+        (_t("Δημιουργία", lang),
+         f"{format_utc(case.get('created_at'))} {_t('από', lang)} "
+         f"{case.get('created_by') or '—'}"),
+        (_t("Νομική βάση / εξουσιοδότηση", lang),
+         case.get("legal_basis") or "—"),
+        (_t("Περιγραφή", lang), case.get("description") or "—"),
+    ]))
+    story.append(Paragraph(e(_t("Ιχνηλασιμότητα", lang)), h2))
+    story.append(kv_table(_traceability_lines(trace, redaction, lang)))
+    story.append(Paragraph(e(_t("Μεθοδολογία", lang)), h2))
+    story.append(Paragraph(e(_methodology(lang)), body))
+
+    story.append(Paragraph(
+        f"{e(_t('Έρευνες / αποδεικτικό υλικό', lang))} "
+        f"({len(investigations)})", h2))
+    if not investigations:
+        story.append(Paragraph(e(_t("Καμία έρευνα.", lang)), body))
     for inv in investigations:
-        story.append(Paragraph(f"[{inv['id']}] {e(inv['type'].upper())} — {e(inv['target'])}", h3))
-        for line in _inv_lines(inv, lang)[1:]:
-            story.append(Paragraph(e(line.strip()), small))
+        result = inv.get("result") or {}
+        story.append(KeepTogether([
+            Paragraph(f"[{inv.get('id')}] "
+                      f"{e(str(inv.get('type') or '').upper())} — "
+                      f"{e(inv.get('target') or '')}", h3),
+            kv_table([
+                (_t("Χρόνος (UTC)", lang),
+                 format_utc(inv.get("created_at"))),
+                (_t("Ερευνητής", lang), inv.get("created_by") or "—"),
+                (_t("Βεβαιότητα", lang),
+                 i18n.display_confidence(inv.get("confidence") or "", lang)),
+                ("SHA-256", inv.get("sha256") or "—"),
+            ]),
+        ]))
+        if result.get("summary"):
+            story.append(Spacer(1, 4))
+            story.append(Paragraph(e(result["summary"]), body))
+        for section in result.get("sections", []):
+            story.append(Paragraph(e(section.get("title") or ""), h4))
+            if section.get("kind") == "darkweb" and section.get("warning"):
+                story.append(Paragraph(
+                    f"<b>{e(section['warning'])}</b>", body))
+            rows = []
+            for item in section.get("items", []):
+                value = str(item.get("value") or "")
+                if item.get("url"):
+                    value += f" ({item['url']})"
+                rows.append([item.get("label") or "", value])
+            if rows:
+                story.append(kv_table(rows))
+            link_rows = [[link.get("label") or "", link.get("url") or ""]
+                         for link in section.get("links", [])]
+            link_rows += [[link.get("label") or "", link.get("url") or ""]
+                          for link in section.get("tor_links", [])]
+            if link_rows:
+                story.append(grid_table(
+                    [_t("Σύνδεσμος", lang), "URL"], link_rows,
+                    [5 * cm, usable - 5 * cm]))
+            queries = [str(q) for q in section.get("ready_queries", [])]
+            if queries:
+                story.append(ListFlowable(
+                    [ListItem(Paragraph(e(q), small)) for q in queries],
+                    bulletType="bullet", leftIndent=14))
+            timeline = section.get("timeline", [])
+            if timeline:
+                story.append(grid_table(
+                    [_t("Ημερομηνία", lang), _t("Πηγή", lang),
+                     _t("Εύρημα", lang)],
+                    [[row.get("date") or "", row.get("source") or "",
+                      " · ".join(str(row.get(k) or "") for k in
+                                 ("label", "confidence", "caveat")
+                                 if row.get(k))]
+                     for row in timeline],
+                    [3 * cm, 3.5 * cm, usable - 6.5 * cm]))
+        caveats = result.get("caveats", [])
+        if caveats:
+            story.append(Paragraph(e(_t("Επιφυλάξεις", lang)), h4))
+            story.append(ListFlowable(
+                [ListItem(Paragraph(e(c), body)) for c in caveats],
+                bulletType="bullet", leftIndent=14))
+        meta_rows = []
+        if inv.get("sources"):
+            meta_rows.append((_t("Πηγές", lang),
+                              ", ".join(inv["sources"])))
+        for line in _source_status_lines(inv, lang)[1:]:
+            meta_rows.append((_t("Κατάσταση πηγής", lang)
+                              if lang == "el" else "Source status",
+                              line.strip().lstrip("- ")))
+        for line in _scan_lines(inv, lang):
+            label, _, value = line.strip().partition(":")
+            meta_rows.append((label, value.strip()))
+        if meta_rows:
+            story.append(Spacer(1, 4))
+            story.append(kv_table(meta_rows))
         story.append(Spacer(1, 8))
+
     evidence = evidence or []
-    story.append(Paragraph(f"{_t('Αποδεικτικό υλικό web', lang)} ({len(evidence)})", h2))
+    story.append(Paragraph(
+        f"{e(_t('Αποδεικτικό υλικό web', lang))} ({len(evidence)})", h2))
+    if not evidence:
+        story.append(Paragraph(e(_t("Καμία καταγραφή web.", lang)), body))
     for ev in evidence:
-        story.append(Paragraph(f"[{ev['id']}] {_t('Καταγραφή web', lang)} — {e(ev['final_url'])}", h3))
+        story.append(Paragraph(
+            f"[{ev.get('id')}] {e(_t('Καταγραφή web', lang))} — "
+            f"{e(ev.get('final_url') or '')}", h3))
+        rows = []
         for line in _evidence_lines(ev, lang)[1:]:
-            story.append(Paragraph(e(line.strip()), small))
+            label, _, value = line.strip().partition(":")
+            rows.append((label, value.strip()))
+        story.append(kv_table(rows))
         shot_path = ev.get("_screenshot_path") or ""
         if shot_path and Path(shot_path).exists():
             try:
@@ -548,95 +805,118 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
                 story.append(RLImage(shot_path, width=width_px * scale,
                                      height=height_px * scale))
                 story.append(Paragraph(
-                    f"Screenshot #{ev['id']} · {e(ev['captured_at'])} (UTC) · "
-                    f"SHA-256: {e(ev.get('screenshot_sha256') or '—')}", small))
+                    f"Screenshot #{ev.get('id')} · "
+                    f"{e(format_utc(ev.get('captured_at')))} · "
+                    f"SHA-256: {e(ev.get('screenshot_sha256') or '—')}",
+                    small))
             except Exception:
-                story.append(Paragraph(_t("Screenshot: δεν ήταν δυνατή η ενσωμάτωση στο PDF.", lang), small))
+                story.append(Paragraph(
+                    e(_t("Screenshot: δεν ήταν δυνατή η ενσωμάτωση στο PDF.",
+                         lang)), small))
         story.append(Spacer(1, 8))
-    story.append(Paragraph(f"{_t('Σημειώσεις', lang)} ({len(notes)})", h2))
-    for n in notes:
-        label = _note_label(n, lang)
-        story.append(Paragraph(
-            f"[{e(n['created_at'])}] <b>{e(n['author'])}</b>"
-            + (f" · {e(label)}" if label else "") + f": {e(n['body'])}", body))
-    story += [Spacer(1, 8), Paragraph(f"{_t('Σύνοψη audit log', lang)} ({len(audit)} {_t('εγγραφές', lang)})", h2)]
-    for a in audit:
-        story.append(Paragraph(f"[{e(a['ts'])}] {e(a['actor'])} · {e(a['action'])} · {e(_t(a.get('details', ''), lang))}", small))
+
+    story.append(Paragraph(
+        f"{e(_t('Σημειώσεις', lang))} ({len(notes)})", h2))
+    if notes:
+        story.append(grid_table(
+            [_t("Χρόνος (UTC)", lang), _t("Χρήστης", lang),
+             _t("Σημείωση", lang)],
+            [[format_utc(n.get("created_at")), n.get("author") or "—",
+              ((_note_label(n, lang) + ": ") if _note_label(n, lang) else "")
+              + str(n.get("body") or "")] for n in notes],
+            [3.4 * cm, 3 * cm, usable - 6.4 * cm]))
+    else:
+        story.append(Paragraph("—", body))
+
+    story.append(Paragraph(
+        f"{e(_t('Σύνοψη audit log', lang))} ({len(audit)} "
+        f"{e(_t('εγγραφές', lang))})", h2))
+    if audit:
+        story.append(grid_table(
+            [_t("Χρόνος (UTC)", lang), _t("Χρήστης", lang),
+             _t("Ενέργεια", lang), _t("Λεπτομέρειες", lang)],
+            [[format_utc(a.get("ts")), a.get("actor") or "—",
+              a.get("action") or "",
+              _t(a.get("details", ""), lang)] for a in audit],
+            [3.4 * cm, 2.8 * cm, 3.6 * cm, usable - 9.8 * cm]))
+    else:
+        story.append(Paragraph("—", body))
+
+    header_text = (f"OSINT Investigator — {_t('Αναφορά υπόθεσης', lang)}"
+                   f" · protection: {redaction['protection']}"
+                   + (" · DEMO" if trace["demo"] else ""))
+    footer_left = (f"v{VERSION} · {trace['generated_at_utc']}")
+
+    class _NumberedCanvas(pdf_canvas.Canvas):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._saved = []
+
+        def showPage(self):
+            self._saved.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            total = len(self._saved)
+            for state in self._saved:
+                self.__dict__.update(state)
+                self._draw_chrome(total)
+                super().showPage()
+            super().save()
+
+        def _draw_chrome(self, total):
+            self.saveState()
+            self.setFont("DejaVu", 7.5)
+            self.setFillColor(colors.HexColor("#555555"))
+            self.drawString(1.8 * cm, A4[1] - 1.15 * cm,
+                            _pdf_clean(header_text))
+            self.setStrokeColor(colors.HexColor("#bbbbbb"))
+            self.line(1.8 * cm, A4[1] - 1.3 * cm,
+                      A4[0] - 1.8 * cm, A4[1] - 1.3 * cm)
+            self.line(1.8 * cm, 1.35 * cm, A4[0] - 1.8 * cm, 1.35 * cm)
+            self.drawString(1.8 * cm, 1.05 * cm, footer_left)
+            page_label = ("Σελίδα" if lang == "el" else "Page")
+            of_label = ("από" if lang == "el" else "of")
+            self.drawRightString(
+                A4[0] - 1.8 * cm, 1.05 * cm,
+                f"{page_label} {self._pageNumber} {of_label} {total}")
+            self.restoreState()
 
     buf = io.BytesIO()
-    SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm,
-                      topMargin=1.8 * cm, bottomMargin=1.8 * cm,
-                      title=f"{_t('Αναφορά υπόθεσης', lang)} — {case['title']}").build(story)
+    SimpleDocTemplate(
+        buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm,
+        topMargin=1.8 * cm, bottomMargin=1.8 * cm,
+        title=_pdf_clean(f"{_t('Αναφορά υπόθεσης', lang)} — "
+                         f"{case.get('title') or ''}"),
+        author="OSINT Investigator",
+        subject=f"protection={redaction['protection']}"
+                + (" demo" if trace["demo"] else ""),
+        keywords=f"osint-investigator {VERSION} "
+                 f"{redaction['protection']}",
+    ).build(story, canvasmaker=_NumberedCanvas)
     return buf.getvalue()
 
 
-# ------------------------------------------------------- redaction (Sprint 6)
-import re as _re
+# ------------------------------------------------------- redaction
+def mask_identifiers(text: str, mode: str = "partial",
+                     known_usernames=(), known_names=()) -> str:
+    """Mask personal identifiers in free text (see app/redaction.py).
 
-_MASK_PATTERNS = [
-    # .onion v3/v2 address (redacted exports never carry a usable address)
-    (_re.compile(r"[a-z2-7]{16,56}(?:\.|%2E)onion\b", _re.IGNORECASE),
-     lambda m: m.group(0)[:6] + "…onion"),
-    # IBAN
-    (_re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b"),
-     lambda m: m.group(0)[:4] + " **** **** **** " + m.group(0)[-4:]),
-    # ETH wallet
-    (_re.compile(r"\b0x[0-9a-fA-F]{40}\b"),
-     lambda m: m.group(0)[:6] + "…" + m.group(0)[-4:]),
-    # BTC wallet
-    (_re.compile(r"\b(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b",
-                 _re.IGNORECASE),
-     lambda m: m.group(0)[:6] + "…" + m.group(0)[-4:]),
-    # Email
-    (_re.compile(r"\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b"),
-     lambda m: m.group(1) + "***@" + m.group(2)),
-    # Greek/international phone (10-15 digits with optional +30 / separators)
-    (_re.compile(r"(?<!\d)(?:\+30[\s-]?)?(?:69\d|2\d{2})[\s-]?\d{3}[\s-]?\d{4}(?!\d)"),
-     lambda m: m.group(0)[:4] + " *** **" + m.group(0)[-2:]),
-    # ΑΦΜ / EU VAT (EL/GR + 9, or bare 9-digit in tax context handled below)
-    (_re.compile(r"\b(?:EL|GR)\d{9}\b"),
-     lambda m: m.group(0)[:4] + "*****" + m.group(0)[-2:]),
-    (_re.compile(r"\b(?:DE|FR|IT|ES|NL|BE|AT|CY|BG|RO|PL|GB)\d{8,12}\b"),
-     lambda m: m.group(0)[:4] + "*****" + m.group(0)[-2:]),
-    # Vehicle plate (canonical CC:PLATE and Greek XXX-0000 / XXX0000)
-    (_re.compile(r"\b[A-Z]{2}:[A-Z0-9]{4,10}\b"),
-     lambda m: m.group(0)[:5] + "***" + m.group(0)[-2:]),
-    (_re.compile(r"\b[ABEHIKMNOPTXYZ]{3}[\s\-]?\d{4}\b"),
-     lambda m: m.group(0)[:3] + "-***" + m.group(0)[-2:]),
-    # Social handle @username (keep first char)
-    (_re.compile(r"(?<![A-Za-z0-9._%+-])@([A-Za-z0-9._]{2,64})\b"),
-     lambda m: "@" + m.group(1)[:1] + "***"),
-    # VIN
-    (_re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b"),
-     lambda m: m.group(0)[:3] + "************" + m.group(0)[-2:]),
-]
-
-
-def mask_identifiers(text: str) -> str:
-    """Mask personal identifiers for a redacted export. SHA-256 hashes
-    (64 hex) and dates are deliberately left untouched."""
+    Default ``partial`` preserves the historic masking shape; legacy
+    redacted exports pass ``strict``.  SHA-256 hashes, dates and Wayback
+    timestamps are deliberately left untouched."""
+    from .redaction import mask_text
     if not isinstance(text, str):
         return text
-    out = text
-    for pattern, repl in _MASK_PATTERNS:
-        out = pattern.sub(repl, out)
-    # Phone numbers embedded in URLs (wa.me/30697..., %2B30697..., %22697...%22)
-    # and any remaining long digit run (10-15 digits) that is not part of a
-    # hex hash. Dates/timestamps use separators and are unaffected.
-    out = _re.sub(r"%2B(\d{10,15})",
-                  lambda m: "%2B" + m.group(1)[:3] + " *** **" + m.group(1)[-2:],
-                  out, flags=_re.IGNORECASE)
-    # IBANs inside search URLs (%22GR16...%22) or spaced groups, which
-    # word-boundary patterns miss because %22 ends in a digit.
-    out = _re.sub(r"(?:(?<![A-Za-z0-9])|(?<=%22))[A-Z]{2}\d{2}(?:(?: |%20)?[A-Z0-9]{4}){2,7}(?:(?: |%20)?[A-Z0-9]{1,3})?(?![A-Za-z0-9])",
-                  lambda m: m.group(0).replace(" ", "").replace("%20", "")[:4] + " **** **** **** " + m.group(0).replace(" ", "").replace("%20", "")[-4:], out)
-    out = _re.sub(r"(?<![0-9a-fA-F])\d{10,15}(?![0-9a-fA-F])",
-                  lambda m: m.group(0)[:3] + " *** **" + m.group(0)[-2:], out)
-    return out
+    return mask_text(text, mode, known_usernames, known_names)
 
 
-def _redact_text(text, redacted: bool):
-    return mask_identifiers(text) if redacted and isinstance(text, str) else text
+def _redact_text(text, mode):
+    """Already-prepared structures need no second pass; this only guards
+    strings built during rendering (e.g. dossier summary text)."""
+    if isinstance(text, str) and mode in ("partial", "strict"):
+        return mask_identifiers(text, mode)
+    return text
 
 
 def dossier_html(case: dict, investigations: list, notes: list, audit: list,
@@ -649,18 +929,38 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
                  manual_links: list | None = None,
                  central: list | None = None,
                  map_points: list | None = None,
-                 timeline_events: list | None = None) -> str:
+                 timeline_events: list | None = None,
+                 protection: str | None = None, demo: bool = False,
+                 generated_at: str | None = None) -> str:
     """Print-ready case dossier (Sprint 6): cover, contents, executive
     summary, key findings, entities, timeline, annexes, evidence inventory,
     watch history, integrity, audit, methodology, declaration."""
     lang = i18n.normalize_lang(lang)
-    (case, investigations, notes, audit, evidence), redaction = \
-        _redacted_inputs_info(case, investigations, notes, audit, evidence,
-                              redacted)
+    generated_at = generated_at or utcnow()
+    (case, investigations, notes, audit, evidence, _extra, redaction,
+     _redactor) = _prepare(
+        case, investigations, notes, audit, evidence,
+        protection=protection, redacted=redacted,
+        extra={"integrity": integrity, "checklist": checklist,
+               "watch_checks": watch_checks, "entities": entities,
+               "correlations": correlations, "manual_links": manual_links,
+               "central": central, "map_points": map_points,
+               "timeline_events": timeline_events})
+    integrity = _extra["integrity"]
+    checklist = _extra["checklist"]
+    watch_checks = _extra["watch_checks"]
+    entities = _extra["entities"]
+    correlations = _extra["correlations"]
+    manual_links = _extra["manual_links"]
+    central = _extra["central"]
+    map_points = _extra["map_points"]
+    timeline_events = _extra["timeline_events"]
+    mode = redaction["protection"]
+    trace = _traceability(case, redaction, demo, generated_at)
     e = html.escape
 
     def R(text):
-        return e(_redact_text(str(text), redacted))
+        return e(_redact_text(str(text), mode))
 
     evidence = evidence or []
     watch_checks = watch_checks or []
@@ -685,8 +985,13 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
                 "web. Συμπλήρωσε την εκτελεστική σύνοψη από την εφαρμογή "
                 "πριν την παράδοση.")
     watermark = ""
-    if redacted:
-        watermark = (f'<div class="watermark">{e(_t("ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΟ", lang))} / REDACTED</div>'
+    if trace["demo"]:
+        watermark = (f'<p class="redacted-note">{e(_demo_banner(trace, lang))}</p>')
+    if redaction["redacted"]:
+        mark = ("ΜΕΡΙΚΩΣ ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΟ" if mode == "partial"
+                else "ΑΝΩΝΥΜΟΠΟΙΗΜΕΝΟ")
+        watermark += (f'<div class="watermark">{e(_t(mark, lang))} / '
+                      f'{"PARTIALLY REDACTED" if mode == "partial" else "REDACTED"}</div>'
                      f'<p class="redacted-note">{e(_redaction_banner(redaction, lang))} '
                      f'{e(_t("Αντίγραφο με κάλυψη προσωπικών αναγνωριστικών (τηλέφωνο/email/IBAN/wallet/ΑΦΜ-VAT/πινακίδα/VIN). Τα αποθηκευμένα δεδομένα δεν άλλαξαν.", lang))}</p>')
     findings_rows = "".join(
@@ -716,7 +1021,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
                          + (f" — {ev.get('note', '')}" if ev.get("note") else "")))
     timeline.sort()
     timeline_rows = "".join(
-        f"<tr><td>{e(ts)} UTC</td><td>{R(title)}</td></tr>"
+        f"<tr><td>{e(format_utc(ts))}</td><td>{R(title)}</td></tr>"
         for ts, title in timeline)
     annexes = ""
     for inv in investigations:
@@ -735,7 +1040,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
             f"<td>{R(ev['final_url'])}</td>"
             f"<td><code>{e(ev.get('manifest_sha256') or '—')}</code></td></tr>")
     watch_rows = "".join(
-        f"<tr><td>{e(w.get('checked_at', ''))} UTC</td>"
+        f"<tr><td>{e(format_utc(w.get('checked_at')))}</td>"
         f"<td>#{w.get('investigation_id')}</td>"
         f"<td>{e(_t('Αλλαγές', lang) if w.get('changed') else _t('Χωρίς αλλαγές', lang))}</td>"
         f"<td>{R(w.get('summary', ''))}</td></tr>"
@@ -752,7 +1057,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
             f"<p>{e(_t('Έλεγχος ακεραιότητας', lang))}: "
             f"<b>{e(_t('ΕΠΙΤΥΧΗΣ', lang) if integrity.get('match') else _t('ΜΕ ΠΡΟΒΛΗΜΑΤΑ', lang))}</b> "
             f"({integrity.get('passed', 0)}/{integrity.get('total', 0)}) · "
-            f"{e(integrity.get('checked_at', ''))} UTC</p>"
+            f"{e(format_utc(integrity.get('checked_at')))}</p>"
             f"<table>{rows}</table>")
     else:
         integrity_html = f"<p>{e(_t('Δεν έχει εκτελεστεί έλεγχος ακεραιότητας για αυτόν τον φάκελο.', lang))}</p>"
@@ -787,11 +1092,11 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
         f"<td>{R(c.get('note', ''))}</td></tr>"
         for inv, c in manual)
     audit_rows = "".join(
-        f"<tr><td>{e(a['ts'])}</td><td>{R(a['actor'])}</td>"
+        f"<tr><td>{e(format_utc(a.get('ts')))}</td><td>{R(a.get('actor') or '—')}</td>"
         f"<td>{e(a['action'])}</td><td>{R(_t(a.get('details', ''), lang))}</td></tr>"
         for a in audit)
     notes_html = "".join(
-        f"<li>[{e(n['created_at'])}] <b>{R(n['author'])}</b>"
+        f"<li>[{e(format_utc(n.get('created_at')))}] <b>{R(n.get('author') or '—')}</b>"
         + (f" · {R(_note_label(n, lang))}" if _note_label(n, lang) else "")
         + f": {R(n['body'])}</li>"
         for n in notes) or "<li>—</li>"
@@ -812,7 +1117,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
         f"<td>{R(l.get('target_entity', ''))}</td>"
         f"<td>{e(i18n.display_confidence(l.get('confidence', ''), lang))}</td>"
         f"<td>{R(l.get('note', ''))}</td>"
-        f"<td>{R(l.get('created_by', ''))} · {e(l.get('created_at', ''))} UTC</td></tr>"
+        f"<td>{R(l.get('created_by', ''))} · {e(format_utc(l.get('created_at')))}</td></tr>"
         for l in manual_links or [])
     central_rows = "".join(
         f"<tr><td>{R(c.get('type', ''))}: {R(c.get('value', ''))}</td>"
@@ -837,15 +1142,16 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
         if pt.get("lat") is None:
             return pt.get("place") or "—"
         lat, lon = float(pt["lat"]), float(pt["lon"])
-        if redacted:
-            lat, lon = round(lat, 1), round(lon, 1)
-        approx = _t("κατά προσέγγιση", lang) if (pt.get("approximate") or redacted) else ""
-        return f"{lat:.5f}, {lon:.5f}" + (f" ({approx})" if approx else "")
+        places = {"standard": 5, "partial": 2, "strict": 1}[mode]
+        approx = _t("κατά προσέγγιση", lang) if (
+            pt.get("approximate") or mode != "standard") else ""
+        return (f"{lat:.{places}f}, {lon:.{places}f}"
+                + (f" ({approx})" if approx else ""))
     map_rows = "".join(
         f"<tr><td>{R(pt.get('kind', ''))}</td><td>{R(pt.get('title', ''))}</td>"
         f"<td>{R(_coords(pt))}</td><td>{R(pt.get('place', ''))}</td>"
         f"<td>{R(pt.get('note', ''))}</td>"
-        f"<td>{R(pt.get('created_by', ''))} · {e(pt.get('created_at', ''))} UTC</td></tr>"
+        f"<td>{R(pt.get('created_by', ''))} · {e(format_utc(pt.get('created_at')))}</td></tr>"
         for pt in map_points or [])
     map_html = (
         f"<h2>{e(_t('Χάρτης — σημεία', lang))} ({len(map_points or [])})</h2>"
@@ -894,8 +1200,9 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
  {e(_t('Προτεραιότητα', lang))}: {e(_t(case.get('priority') or 'κανονική', lang))}<br>
  {e(_t('Ερευνητής', lang))}: {R(case.get('investigator_name') or case['created_by'])}
  {('· ' + R(case.get('investigator_unit'))) if case.get('investigator_unit') else ''}<br>
- {e(_t('Δημιουργία', lang))}: {e(case['created_at'])} (UTC)<br>
- {e(_t('Εξαγωγή φακέλου', lang))}: {utcnow()} (UTC)</p>
+ {e(_t('Δημιουργία', lang))}: {e(format_utc(case.get('created_at')))}<br>
+ {e(_t('Εξαγωγή φακέλου', lang))}: {e(trace['generated_at_utc'])}</p>
+ <p class="meta">{'<br>'.join(f"{e(label)}: {e(value)}" for label, value in _traceability_lines(trace, redaction, lang))}</p>
  <p class="meta">{e(_t('Νομική βάση / εξουσιοδότηση', lang))}: {R(case.get('legal_basis') or '—')}</p>
 </div>
 <h2>{e(_t('Περιεχόμενα', lang))}</h2>{toc_html}

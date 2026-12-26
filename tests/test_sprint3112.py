@@ -20,18 +20,17 @@ CSS = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
 
 class RemainingDemo3112(unittest.TestCase):
     def test_version_and_guide(self):
-        self.assertEqual(VERSION, "2.31.22")
+        self.assertEqual(VERSION, "2.31.23")
         for lang in ("el", "en"):
-            self.assertIn("v2.31.22", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.23", str(guide.guide_view(lang)))
 
     def test_image_button_reenabled_after_sample(self):
         # Re-enabled right after render, before follow-up reloads, and
         # in finally; selecting/cropping also enables it.
-        self.assertIn('await runImageAnalysis();', JS)
+        self.assertIn('return runImageAnalysis();', JS)
         self.assertGreaterEqual(
-            JS.count('removeAttribute("disabled")'), 2)
-        self.assertIn('runBtn.disabled = false; '
-                      'runBtn.removeAttribute("disabled")', JS)
+            JS.count('aria-disabled'), 2)
+        self.assertIn('runBtn.disabled = !hasFile || imageState.running', JS)
 
     def test_redacted_checkbox_exactly_18px(self):
         self.assertIn('label.export-redacted>input[type="checkbox"]'

@@ -1,4 +1,4 @@
-"""v2.31.22 DEMO bug fixes."""
+"""v2.31.23 DEMO bug fixes."""
 import asyncio, unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -9,7 +9,7 @@ JS=(ROOT/'static/app.js').read_text(encoding='utf-8')
 CSS=(ROOT/'static/styles.css').read_text(encoding='utf-8')
 class Demo3117Tests(unittest.TestCase):
     def test_version_counts_classification(self):
-        self.assertEqual(VERSION,'2.31.22')
+        self.assertEqual(VERSION,'2.31.23')
         self.assertEqual(len(lookups.PLATFORMS),13)
         self.assertEqual(len(lookups.MANUAL_PROFILE_LINKS),33)
         self.assertIn('Roblox',[p[0] for p in lookups.PLATFORMS])
@@ -43,8 +43,8 @@ class Demo3117Tests(unittest.TestCase):
         ip=lookups._next_steps({'type':'ip','summary':'192.0.2.1 · τεκμηρίωσης TEST-NET-1','sections':[],'entities':[]})
         self.assertIn('ειδική IP',ip[0]['label'])
     def test_ui_fixes(self):
-        for tok in ['async function runImageAnalysis()','await runImageAnalysis();',
-                    'btn.setAttribute("aria-disabled", "false")',
+        for tok in ['async function runImageAnalysis()','return runImageAnalysis();',
+                    'runBtn.setAttribute("aria-disabled", runBtn.disabled ? "true" : "false")',
                     'hasTools: tools.length > 0','flow.hasTools) ? "4. " : "3. "',
                     'c.id !== activeSearchCard && !opts.keepResult',
                     'changedView && !opts.keepResults','settings_back_${returnView}',

@@ -567,9 +567,18 @@ def _pattern(ent):
     return None
 
 
-def export_stix(case: dict, actor: str, redacted: bool = False):
-    from .reports import mask_identifiers
+def export_stix(case: dict, actor: str, redacted: bool = False,
+                protection: str | None = None):
+    """STIX 2.1 bundle. Protection standard/partial/strict; legacy
+    redacted=true means strict (see app/redaction.py)."""
+    from .redaction import Redactor, is_redacted, resolve_protection
+    mode, _legacy = resolve_protection(protection, redacted)
+    redacted = is_redacted(mode)
+    redactor = Redactor(mode, known_usernames={actor})
+    redactor.collect_context(case)
     ents, links = case_entities(case["id"])
+    redactor.collect_context(ents)
+    redactor.collect_context(links)
     now = _stix_ts(db.utcnow())
     created = _stix_ts(case.get("created_at") or "")
     identity_id = _stix_id("identity", "osint-investigator:" + actor)
@@ -578,16 +587,28 @@ def export_stix(case: dict, actor: str, redacted: bool = False):
         "type": "identity", "spec_version": "2.1", "id": identity_id,
         "created": now, "modified": now,
         "name": "OSINT Investigator", "identity_class": "organization",
-        "description": f"Exported by {actor}" + (" (REDACTED)" if redacted else ""),
+        "description": "Exported by " + (
+            redactor.redact_structure({"created_by": actor})["created_by"]
+            if redacted else actor)
+        + (f" (protection={mode})" if redacted else ""),
         "x_osint_redacted": bool(redacted),
+        "x_osint_protection": mode,
     }]
     refs, by_ref = [], {}
     for ent in ents:
-        value = mask_identifiers(ent["value"]) if redacted else ent["value"]
+        value = redactor.redact_typed(
+            ent["value"],
+            {"email": "email", "phone": "phone", "iban": "iban",
+             "plate": "plate", "vin": "vin", "ip": "ip",
+             "username": "username", "person": "name", "domain": "domain",
+             "url": "url", "wallet": "wallet", "onion": "onion",
+             "taxid": "taxid", "hash": "hash"}.get(ent["type"], "value")
+        ) if redacted else ent["value"]
         pattern = _pattern({**ent, "value": value})
         key = f"case:{case['id']}:{ent['type']}:{'redacted:' if redacted else ''}"
         key += entities.normalize_target(ent["type"], ent["value"]) \
             if ent["type"] in ENTITY_TYPES else ent["value"].casefold()
+        # key only feeds a uuid5 hash; the raw value never leaves
         if pattern:
             oid = _stix_id("indicator", key)
             objects.append({
@@ -633,7 +654,7 @@ def export_stix(case: dict, actor: str, redacted: bool = False):
                 "modified": now, "created_by_ref": identity_id,
                 "relationship_type": "related-to",
                 "source_ref": src, "target_ref": dst,
-                "description": (mask_identifiers(
+                "description": (redactor.redact_text(
                     f"{link['relation']}: {link.get('note') or ''}")
                     if redacted else
                     f"{link['relation']}: {link.get('note') or ''}"),
@@ -649,28 +670,32 @@ def export_stix(case: dict, actor: str, redacted: bool = False):
             "id": _stix_id("note", f"case:{case['id']}:note:{i}:{n['created_at']}"),
             "created": _stix_ts(n["created_at"]), "modified": now,
             "created_by_ref": identity_id,
-            "content": mask_identifiers(content) if redacted else content,
+            "content": redactor.redact_text(content) if redacted else content,
             "object_refs": [report_id],
-            "authors": [n["author"]],
+            "authors": [redactor.redact_structure(
+                {"author": n["author"]})["author"] if redacted
+                else n["author"]],
         })
-    title = mask_identifiers(case["title"]) if redacted else case["title"]
+    title = redactor.redact_text(case["title"]) if redacted else case["title"]
     objects.insert(1, {
         "type": "report", "spec_version": "2.1", "id": report_id,
         "created": created, "modified": now,
         "created_by_ref": identity_id, "name": title,
-        "description": mask_identifiers(case.get("description") or "")
+        "description": redactor.redact_text(case.get("description") or "")
         if redacted else (case.get("description") or ""),
         "published": now, "report_types": ["threat-report"],
         "object_refs": refs or [identity_id],
         "labels": ["osint-investigator"] + (["redacted"] if redacted else []),
         "x_osint_redacted": bool(redacted),
-        "x_osint_masked_fields": sum(
-            1 for ent in ents
-            if redacted and mask_identifiers(ent["value"]) != ent["value"]),
+        "x_osint_protection": mode,
+        "x_osint_redaction": redactor.summary(legacy_redacted=_legacy),
+        "x_osint_masked_fields": redactor.masked_fields,
     })
-    return {"type": "bundle",
-            "id": _stix_id("bundle", f"case:{case['id']}:{now}"),
-            "objects": objects}
+    bundle = {"type": "bundle",
+              "id": _stix_id("bundle", f"case:{case['id']}:{now}"),
+              "objects": objects}
+    redactor.validate(bundle)
+    return bundle
 
 
 def _canon_ref(ref: str) -> str:
@@ -786,21 +811,38 @@ def parse_stix(bundle) -> dict:
             "relationships": relationships, "errors": errors}
 
 
-def export_csv(case: dict, redacted: bool = False) -> str:
-    from .reports import mask_identifiers
+def export_csv(case: dict, redacted: bool = False,
+               protection: str | None = None) -> str:
+    """Entity CSV. Protection standard/partial/strict; legacy
+    redacted=true means strict (see app/redaction.py)."""
+    from .redaction import Redactor, is_redacted, resolve_protection
+    mode, _legacy = resolve_protection(protection, redacted)
+    redacted = is_redacted(mode)
+    redactor = Redactor(mode)
+    redactor.collect_context(case)
     ents, _links = case_entities(case["id"])
+    redactor.collect_context(ents)
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["type", "value", "relation", "confidence", "note",
-                     "redacted"])
+                     "redacted", "protection"])
     for e in ents:
-        value = mask_identifiers(e["value"]) if redacted else e["value"]
-        note = mask_identifiers(e["note"]) if redacted else e["note"]
+        value = redactor.redact_typed(
+            e["value"],
+            {"email": "email", "phone": "phone", "iban": "iban",
+             "plate": "plate", "vin": "vin", "ip": "ip",
+             "username": "username", "person": "name", "domain": "domain",
+             "url": "url", "wallet": "wallet", "onion": "onion",
+             "taxid": "taxid", "hash": "hash"}.get(e["type"], "value")
+        ) if redacted else e["value"]
+        note = redactor.redact_text(e["note"]) if redacted else e["note"]
         writer.writerow([_csv_safe(e["type"]), _csv_safe(value),
                          _csv_safe(e["relation"]),
                          _csv_safe(e["confidence"]), _csv_safe(note),
-                         "yes" if redacted else "no"])
-    return buf.getvalue()
+                         "yes" if redacted else "no", mode])
+    text = buf.getvalue()
+    redactor.validate(text)
+    return text
 
 
 def parse_csv(text: str) -> dict:

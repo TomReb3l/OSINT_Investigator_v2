@@ -408,23 +408,32 @@ async def _wayback_items(client: httpx.AsyncClient, target_url: str,
     if not modules.allowed("wayback"):
         return []
     items = []
+
+    def tag(item, status):
+        item.update({"provider": "Wayback Machine", "module": "wayback",
+                     "provider_status": status})
+        return item
+
     try:
         data = await _get_json(
             client, "https://archive.org/wayback/available",
             params={"url": target_url})
         closest = ((data or {}).get("archived_snapshots") or {}).get("closest") or {}
         if closest.get("available"):
-            items.append({
+            items.append(tag({
                 "label": "Wayback — πλησιέστερη καταγραφή",
                 "value": f"{_fmt_ts14(str(closest.get('timestamp', '')))} · HTTP {closest.get('status', '?')}",
                 "url": closest.get("url", ""),
-            })
+            }, "success"))
         else:
-            items.append({"label": "Wayback — πλησιέστερη καταγραφή",
-                          "value": "Δεν βρέθηκε καταγραφή στο Wayback Machine"})
-    except Exception:
-        items.append({"label": "Wayback Machine",
-                      "value": "Άγνωστο — η πηγή δεν απάντησε"})
+            items.append(tag({"label": "Wayback — πλησιέστερη καταγραφή",
+                              "value": "Δεν βρέθηκε καταγραφή στο Wayback Machine",
+                              "status": "not-found"}, "no-result"))
+    except Exception as exc:
+        items.append(tag({"label": "Wayback Machine",
+                          "value": "Άγνωστο — η πηγή δεν απάντησε",
+                          "status": "unknown"},
+                         _provider_error_status(exc)))
         caveats.append(_source_failed_caveat("Wayback Machine (availability)"))
     try:
         rows = await _get_json(
@@ -436,6 +445,7 @@ async def _wayback_items(client: httpx.AsyncClient, target_url: str,
             count_text = ("≥1001 (όριο ελέγχου)" if summary["count"] > 1000
                           else str(summary["count"]))
             last = summary["last"]
+            cdx_status = "success"
             if summary["count"] > 1000:
                 # First page was capped; ask CDX for the very last capture.
                 try:
@@ -448,18 +458,44 @@ async def _wayback_items(client: httpx.AsyncClient, target_url: str,
                     if last_summary["last"]:
                         last = last_summary["last"]
                 except Exception:
-                    pass
-            items.append({"label": "Wayback — καταγραφές (CDX)",
-                          "value": f"Πλήθος: {count_text} · πρώτη: {_fmt_ts14(summary['first'])}"
-                                   f" · τελευταία: {_fmt_ts14(last)}"})
+                    # Count/first are known, last capture is not: partial,
+                    # never silently presented as complete (QA-011).
+                    cdx_status = "partial"
+                    caveats.append(_source_failed_caveat(
+                        "Wayback Machine (CDX τελευταία καταγραφή)"))
+            items.append(tag({"label": "Wayback — καταγραφές (CDX)",
+                              "value": f"Πλήθος: {count_text} · πρώτη: {_fmt_ts14(summary['first'])}"
+                                       f" · τελευταία: {_fmt_ts14(last)}"},
+                             cdx_status))
         else:
-            items.append({"label": "Wayback — καταγραφές (CDX)",
-                          "value": "Καμία καταγραφή"})
-    except Exception:
-        items.append({"label": "Wayback — καταγραφές (CDX)",
-                      "value": "Άγνωστο — η πηγή δεν απάντησε"})
+            items.append(tag({"label": "Wayback — καταγραφές (CDX)",
+                              "value": "Καμία καταγραφή",
+                              "status": "not-found"}, "no-result"))
+    except Exception as exc:
+        items.append(tag({"label": "Wayback — καταγραφές (CDX)",
+                          "value": "Άγνωστο — η πηγή δεν απάντησε",
+                          "status": "unknown"},
+                         _provider_error_status(exc)))
         caveats.append(_source_failed_caveat("Wayback Machine (CDX)"))
     return items
+
+
+def _items_status_entry(name: str, items: list[dict], module: str = "",
+                        detail: str = "") -> dict:
+    """One authoritative entry aggregated from tagged sub-check items."""
+    statuses = [i.get("provider_status") for i in items or []
+                if i.get("provider_status")]
+    entry = {"name": name,
+             "status": (provider_status.aggregate_status(statuses)
+                        if statuses else "skipped")}
+    if module:
+        entry["module"] = module
+    parts = [detail] if detail else []
+    if statuses:
+        parts.append(", ".join(statuses))
+    if parts:
+        entry["detail"] = "; ".join(parts)
+    return entry
 
 
 async def _urlscan_items(client: httpx.AsyncClient, query: str,
@@ -486,14 +522,18 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
         data = _r.json()
     except Exception as e:
         caveats.append(_source_failed_caveat("urlscan.io"))
+        status = _provider_error_status(e)
         return ([{"label": "urlscan.io (δημόσια αναζήτηση)",
                   "value": "Άγνωστο — η πηγή δεν απάντησε",
-                  "status": "unknown"}],
-                _provider_error_status(e))
+                  "status": "unknown", "provider": "urlscan.io",
+                  "module": "urlscan", "provider_status": status}],
+                status)
     summary = parse_urlscan(data)
     if not summary["total"]:
         return ([{"label": "urlscan.io (δημόσια αναζήτηση)",
-                  "value": "Δεν βρέθηκαν δημόσιες σαρώσεις"}],
+                  "value": "Δεν βρέθηκαν δημόσιες σαρώσεις",
+                  "status": "not-found", "provider": "urlscan.io",
+                  "module": "urlscan", "provider_status": "no-result"}],
                 "no-result")
     value = f"{summary['total']} δημόσιες σαρώσεις"
     if summary["latest_time"]:
@@ -502,7 +542,9 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
         value += f" · IP τότε: {summary['latest_ip']}"
     if summary["latest_title"]:
         value += f" · τίτλος: {summary['latest_title'][:80]}"
-    item = {"label": "urlscan.io (δημόσια αναζήτηση)", "value": value}
+    item = {"label": "urlscan.io (δημόσια αναζήτηση)", "value": value,
+            "provider": "urlscan.io", "module": "urlscan",
+            "provider_status": "success"}
     if summary["latest_uuid"]:
         item["url"] = f"https://urlscan.io/result/{summary['latest_uuid']}/"
     items = [item]
@@ -521,6 +563,8 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
                           for res in (data.get("results") or [])} - {""})
         if servers:
             items.append({"label": "urlscan.io — servers (με API key)",
+                          "provider": "urlscan.io", "module": "urlscan",
+                          "provider_status": "success",
                           "value": ", ".join(servers[:6])})
     return items, "success"
 
@@ -535,20 +579,10 @@ def _provider_error_status(exc: Exception) -> str:
     return provider_status.classify_exception(exc)
 
 def _aggregate_provider_status(statuses: list[str]) -> str:
-    """One honest aggregate: any records = success (partial failures stay
-    in detail), otherwise the most specific non-success evidence wins."""
-    vals = [x for x in statuses if x in PROVIDER_STATUSES]
-    if not vals:
-        return "failed"
-    if "success" in vals:
-        return "success"
-    if all(x == "skipped" for x in vals):
-        return "skipped"
-    for status in ("authentication-error", "quota-exceeded", "timeout",
-                   "unavailable", "failed", "no-result", "skipped"):
-        if status in vals:
-            return status
-    return "failed"
+    """QA-011 aggregate: data + failure/skip = partial (see
+    provider_status.aggregate_status for the full rule)."""
+    return provider_status.aggregate_status(statuses)
+
 
 async def dns_records_provider_status(domain: str, rtype: str) -> tuple[list[str], str]:
     """(records, status). NXDOMAIN/no-answer is no-result; resolver or
@@ -764,6 +798,11 @@ async def lookup_phone(target: str) -> dict:
             fam_r, fam_p = _carrier_family(reported), _carrier_family(prefix_carrier)
             if reported.casefold() not in prefix_carrier.casefold() and (not fam_r or not fam_p or fam_r != fam_p):
                 prov_items.append({
+                    "provider": "Σύγκριση παρόχου (τοπικά)",
+                    "provider_status": "local",
+                    "check": {"kind": "local", "network_request": False,
+                              "provider_answered": False,
+                              "method": "prefix-carrier-compare"},
                     "label": f"{label} — σύγκριση με αρχική εκχώρηση",
                     "value": f"Ο πάροχος όπως αναφέρεται ({reported}) διαφέρει "
                              f"από την αρχική εκχώρηση προθέματος "
@@ -772,6 +811,11 @@ async def lookup_phone(target: str) -> dict:
                              "μόνο μέσω foritotita.gr."})
             elif fam_r and fam_p:
                 prov_items.append({
+                    "provider": "Σύγκριση παρόχου (τοπικά)",
+                    "provider_status": "local",
+                    "check": {"kind": "local", "network_request": False,
+                              "provider_answered": False,
+                              "method": "prefix-carrier-compare"},
                     "label": f"{label} — σύγκριση με αρχική εκχώρηση",
                     "value": "Συμφωνεί με την αρχική εκχώρηση προθέματος — "
                              "αυτό δεν αποδεικνύει τον τρέχοντα πάροχο· "
@@ -829,6 +873,15 @@ async def lookup_phone(target: str) -> dict:
             "Το άνοιγμα WhatsApp/Telegram/Viber/Signal μπορεί να δείξει αν ο αριθμός είναι εγγεγραμμένος εκεί — η ύπαρξη λογαριασμού δεν επιβεβαιώνεται χωρίς άνοιγμα της εφαρμογής· χρησιμοποίησέ το υπεύθυνα και τεκμηριωμένα.",
             "Η ανάλυση αριθμού γίνεται τοπικά· οι σύνδεσμοι αναζήτησης απαιτούν διαδίκτυο.",
         ],
+        "provider_status": [
+            provider_status.local_entry(
+                "phonenumbers (Google libphonenumber data)",
+                detail="μορφή/χώρα/τύπος/αρχική εκχώρηση χωρίς δίκτυο",
+                module="local_analysis", method="libphonenumber"),
+            provider_status.manual_entry(
+                "Δημόσιες αναζητήσεις τηλεφώνου", count=len(links),
+                detail="χειροκίνητοι σύνδεσμοι"
+                       + (" + foritotita.gr (CAPTCHA)" if foritotita else ""))],
         "sources": ["phonenumbers (Google libphonenumber data)",
                     "Δημόσιες μηχανές αναζήτησης (σύνδεσμοι)"] + phone_sources,
         "entities": [{"type": "phone", "value": e164}],
@@ -903,6 +956,47 @@ MANUAL_PROFILE_LINKS = [
     ("Behance (χειροκίνητος έλεγχος)", "https://www.behance.net/{u}"),
 ]
 STATUS_EL = {"found": "Βρέθηκε", "possible": "Πιθανό", "unknown": "Άγνωστο", "not-found": "Δεν βρέθηκε"}
+
+
+def _manual_platform_name(label: str) -> str:
+    return re.sub(r"\s*\(χειροκίνητος έλεγχος.*\)$", "", label).strip()
+
+
+def social_platform_config(username: str = "",
+                           auto_items: list[dict] | None = None) -> dict:
+    """QA-018 authoritative social platform config/status data.
+
+    Single backend source for auto vs manual platforms and their counts;
+    the UI must not hard-code its own list/counts.  Manual platforms are
+    status ``manual`` (never found/possible/answered); auto platforms
+    carry the actual check outcome when items are supplied, else
+    ``skipped`` (not run yet / module off).
+    """
+    by_label = {i.get("label"): i for i in (auto_items or [])}
+    outcome = {"found": "success", "not-found": "no-result",
+               "unknown": "failed", "possible": "partial"}
+    auto = []
+    for name, tpl, _reliable in PLATFORMS:
+        item = by_label.get(name) or {}
+        auto.append({
+            "name": name, "mode": "auto",
+            "url": tpl.format(u=quote(username)) if username else tpl,
+            "check_status": item.get("status", "skipped"),
+            "provider_status": item.get("provider_status") or
+                               outcome.get(item.get("status"), "skipped")})
+    manual = [{"name": _manual_platform_name(label), "mode": "manual",
+               "url": tpl.format(u=quote(username)) if username else tpl,
+               "check_status": "manual", "provider_status": "manual"}
+              for label, tpl in MANUAL_PROFILE_LINKS]
+    return {"auto": auto, "manual": manual,
+            "counts": {"auto": len(auto), "manual": len(manual),
+                       "total": len(auto) + len(manual),
+                       "found": sum(1 for x in auto
+                                    if x["check_status"] == "found"),
+                       "not_found": sum(1 for x in auto
+                                        if x["check_status"] == "not-found"),
+                       "unknown": sum(1 for x in auto
+                                      if x["check_status"] == "unknown")}}
 
 
 _SOFT_NOT_FOUND_MARKERS = (
@@ -1049,7 +1143,7 @@ async def _check_profile(client, name, url, reliable):
         if name == "WordPress.com" and "/typo/" in str(r.url):
             # Nonexistent subdomain redirected to the typo page (HTTP 200).
             return {"label": name, "value": "Δεν βρέθηκε", "status": "not-found",
-                    "url": url}
+                    "url": url, "provider_status": "no-result"}
         final_path = urlparse(str(r.url)).path.rstrip("/").lower()
         original_path = urlparse(url).path.rstrip("/").lower()
         if reliable and original_path and final_path in ("", "/login", "/signin", "/sign-in",
@@ -1066,9 +1160,20 @@ async def _check_profile(client, name, url, reliable):
             status, note = "unknown", f"Άγνωστο (η πλατφόρμα μπλόκαρε τον έλεγχο: HTTP {r.status_code})"
         else:
             status, note = "unknown", f"Άγνωστο (HTTP {r.status_code})"
-    except Exception:
-        status, note = "unknown", "Άγνωστο (timeout/σφάλμα δικτύου)"
-    return {"label": name, "value": note, "status": status, "url": url}
+        provider_status_value = (
+            "success" if status == "found" else
+            "no-result" if status == "not-found" else
+            provider_status.classify_http_status(
+                r.status_code, (getattr(r, "text", "") or "")[:2000]))
+        return {"label": name, "value": note, "status": status, "url": url,
+                "provider_status": provider_status_value,
+                **({"http_status": r.status_code}
+                   if status == "unknown" else {})}
+    except Exception as exc:
+        return {"label": name,
+                "value": "Άγνωστο (timeout/σφάλμα δικτύου)",
+                "status": "unknown", "url": url,
+                "provider_status": _provider_error_status(exc)}
 
 
 def parse_github_profile(data: dict) -> list[dict]:
@@ -1113,6 +1218,16 @@ async def lookup_username(target: str) -> dict:
                 _check_profile(client, name, tpl.format(u=quote(username)), reliable)
                 for name, tpl, reliable in PLATFORMS
             ])
+            for item in items:
+                item["provider"] = "Αυτόματοι έλεγχοι πλατφορμών"
+                item["module"] = "username_probes"
+                if not item.get("provider_status"):
+                    item["provider_status"] = (
+                        provider_status.classify_item_text(
+                            str(item.get("value", "")))
+                        if item.get("status") == "unknown" else None) or {
+                        "found": "success", "not-found": "no-result",
+                        "unknown": "failed"}.get(item.get("status"), "failed")
         github = next((i for i in items if i["label"] == "GitHub"), None)
         if github and github["status"] == "found" and modules.allowed("profile_apis"):
             try:
@@ -1121,6 +1236,9 @@ async def lookup_username(target: str) -> dict:
                         client, f"https://api.github.com/users/{quote(username)}",
                         headers={"Accept": "application/vnd.github+json"})
                 github_items = parse_github_profile(data)
+                for item in github_items:
+                    item.update({"provider": "GitHub API",
+                                 "provider_status": "success"})
                 sources.append("GitHub API (δημόσια στοιχεία προφίλ)")
                 blog = (data.get("blog") or "").strip()
                 if blog:
@@ -1130,14 +1248,19 @@ async def lookup_username(target: str) -> dict:
                             "type": "domain", "value": host.lower(),
                             "reason": "δηλωμένος ιστότοπος στο επιβεβαιωμένο GitHub προφίλ",
                             "source": "GitHub profile blog"})
-            except Exception:
+            except Exception as exc:
+                github_items = [{
+                    "label": "GitHub API",
+                    "value": "Άγνωστο — η πηγή δεν απάντησε",
+                    "status": "unknown", "provider": "GitHub API",
+                    "provider_status": _provider_error_status(exc)}]
                 caveats.append(_source_failed_caveat("GitHub API"))
     order = {"found": 0, "possible": 1, "unknown": 2, "not-found": 3}
     items = sorted(items, key=lambda i: order[i["status"]])
     if items and all(i["status"] == "unknown" for i in items):
         caveats.append(_source_failed_caveat("πλατφόρμες προφίλ (όλες)"))
     if items:
-        sources.append(f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} αυτόματων πλατφορμών")
+        sources.append("Αυτόματοι έλεγχοι πλατφορμών")
     found_labels = [i["label"] for i in items if i["status"] == "found"]
     hits = len(found_labels)
     links = _links_search(f'"{username}"') + [
@@ -1190,6 +1313,16 @@ async def lookup_username(target: str) -> dict:
                     "Έλεγχος πλατφορμών παραλείφθηκε (προφίλ/module) — χειροκίνητοι σύνδεσμοι"),
         "sections": sections,
         "caveats": caveats,
+        "provider_status": [
+            _items_status_entry(
+                "Αυτόματοι έλεγχοι πλατφορμών", items,
+                module="username_probes",
+                detail=f"{len(items)}/{len(PLATFORMS)} πλατφόρμες"),
+            provider_status.manual_entry(
+                "Χειροκίνητοι έλεγχοι πλατφορμών",
+                count=len(MANUAL_PROFILE_LINKS),
+                detail="soft-200/sign-in/CAPTCHA πλατφόρμες, μόνο σύνδεσμοι")],
+        "social_platforms": social_platform_config(username, items),
         "sources": sources,
         "entities": entities,
     }
@@ -1251,18 +1384,30 @@ async def lookup_email(target: str) -> dict:
     ]
     if dns_failed:
         caveats.append(_source_failed_caveat("DNS"))
+    gravatar_status = "skipped"
     if modules.allowed("gravatar"):
         async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
             try:
                 r = await client.get(f"https://gravatar.com/avatar/{md5}?d=404")
-                gravatar = "Υπάρχει avatar/προφίλ" if r.status_code == 200 else "Δεν βρέθηκε"
-            except Exception:
+                if r.status_code == 200:
+                    gravatar, gravatar_status = "Υπάρχει avatar/προφίλ", "success"
+                elif r.status_code == 404:
+                    gravatar, gravatar_status = "Δεν βρέθηκε", "no-result"
+                else:
+                    gravatar = "Άγνωστο — η πηγή δεν απάντησε"
+                    gravatar_status = provider_status.classify_http_status(
+                        r.status_code, (r.text or "")[:2000])
+                    caveats.append(_source_failed_caveat("Gravatar"))
+            except Exception as exc:
+                gravatar_status = _provider_error_status(exc)
                 caveats.append(_source_failed_caveat("Gravatar"))
             if gravatar.startswith("Υπάρχει"):
                 try:
                     data = await _get_json(client, f"https://gravatar.com/{md5}.json")
                     gravatar_items, gravatar_entities = social.parse_gravatar_social(data)
                 except Exception:
+                    # Avatar answered, profile JSON did not: partial.
+                    gravatar_status = "partial"
                     caveats.append(_source_failed_caveat("Gravatar (προφίλ JSON)"))
     else:
         gravatar = "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)"
@@ -1281,7 +1426,9 @@ async def lookup_email(target: str) -> dict:
          "Άγνωστο — η DNS πηγή δεν απάντησε" if txt_failed else "Δεν βρέθηκε"},
         {"label": "DMARC", "value": dmarc[0] if dmarc else
          "Άγνωστο — η DNS πηγή δεν απάντησε" if dmarc_failed else "Δεν βρέθηκε"},
-        {"label": "Gravatar", "value": gravatar, "url": f"https://gravatar.com/{md5}"},
+        {"label": "Gravatar", "value": gravatar, "url": f"https://gravatar.com/{md5}",
+         "provider": "Gravatar", "module": "gravatar",
+         "provider_status": gravatar_status},
     ] + gravatar_items
     provider_name = deep.mx_provider(mx)
     if provider_name:
@@ -1331,7 +1478,16 @@ async def lookup_email(target: str) -> dict:
             "status": _aggregate_provider_status(
                 [mx_status, txt_status, dmarc_status]),
             "detail": f"MX={mx_status}, TXT={txt_status}, DMARC={dmarc_status}",
-            "module": "dns"}],
+            "module": "dns"},
+            {"name": "Gravatar", "status": gravatar_status,
+             "module": "gravatar"},
+            provider_status.local_entry(
+                "Τοπική ανάλυση email",
+                detail="μορφή/πάροχος/role-based χωρίς δίκτυο",
+                module="local_analysis", method="email-format"),
+            provider_status.manual_entry(
+                "Αναζητήσεις email (χειροκίνητα)", count=len(links),
+                detail="έτοιμοι σύνδεσμοι αναζήτησης")],
         "sources": (["DNS (MX/TXT/DMARC)"] if "dns" in modules.current().used else [])
                    + (["Gravatar"] if "gravatar" in modules.current().used else [])
                    + social_sources
@@ -1345,42 +1501,184 @@ async def lookup_email(target: str) -> dict:
     }
 
 
-def parse_crtsh(data) -> list[dict]:
-    """crt.sh JSON -> subdomains, issuers, expiry window, wildcards."""
+def _crtsh_dns_name(value: str) -> str:
+    """Normalised DNS name from a SAN/common-name, or "" if not DNS.
+
+    Emails, URIs, IPs and free text in name_value are NOT DNS names and
+    must never be counted/reported as subdomains (QA-019).
+    """
+    name = (value or "").strip().lower().rstrip(".")
+    if not name or "@" in name or "://" in name or "/" in name or " " in name:
+        return ""
+    bare = name[2:] if name.startswith("*.") else name
+    if not DOMAIN_RE.match(bare):
+        return ""
+    try:
+        ipaddress.ip_address(bare)
+        return ""
+    except ValueError:
+        return name
+
+
+def parse_crtsh_details(data) -> dict:
+    """crt.sh JSON -> separated DNS/email/other SANs + cert metadata.
+
+    QA-019: DNS names, wildcard names, email SANs and other SAN values
+    are kept apart; issuers, common names, validity window and the
+    certificate references (crt.sh id + serial) are metadata of their
+    own, never mixed into the subdomain list.
+    """
     entries = data if isinstance(data, list) else []
-    subs, issuers, expiries = set(), set(), []
+    dns_names, wildcards, emails, other_sans = set(), set(), set(), set()
+    issuers, common_names, certificates = set(), set(), []
+    seen_certs = set()
+    not_befores, not_afters = [], []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
-        for name in str(entry.get("name_value", "")).split("\n"):
-            name = name.strip().lower()
-            if name:
-                subs.add(name)
+        cert_dns, cert_emails = set(), set()
+        raw_names = str(entry.get("name_value", "")).split("\n")
+        common = str(entry.get("common_name", "")).strip()
+        if common:
+            common_names.add(common.lower().rstrip("."))
+            raw_names.append(common)
+        for raw in raw_names:
+            value = raw.strip()
+            if not value:
+                continue
+            dns_name = _crtsh_dns_name(value)
+            if dns_name:
+                dns_names.add(dns_name)
+                cert_dns.add(dns_name)
+                if dns_name.startswith("*."):
+                    wildcards.add(dns_name)
+            elif EMAIL_RE.match(value.lower()):
+                emails.add(value.lower())
+                cert_emails.add(value.lower())
+            else:
+                other_sans.add(value[:160])
         issuer = str(entry.get("issuer_name", "")).strip()
         if issuer:
             issuers.add(issuer)
+        not_before = str(entry.get("not_before", ""))[:10]
         not_after = str(entry.get("not_after", ""))[:10]
-        if not_after:
-            expiries.append(not_after)
-    if not subs:
-        return [{"label": "Υποτομείς", "value": "Δεν βρέθηκαν πιστοποιητικά"}]
-    subs_sorted = sorted(subs)
-    items = [{"label": f"Υποτομείς από πιστοποιητικά ({len(subs_sorted)})",
-              "value": ", ".join(subs_sorted[:50])
-                       + (" …" if len(subs_sorted) > 50 else "")}]
-    wildcards = [x for x in subs_sorted if x.startswith("*.")]
-    if wildcards:
-        items.append({"label": "Wildcard πιστοποιητικά",
-                      "value": ", ".join(wildcards[:10])})
-    if issuers:
-        items.append({"label": "Εκδότες πιστοποιητικών (CA)",
-                      "value": "; ".join(sorted(issuers)[:6])})
-    if expiries:
-        items.append({"label": "Λήξεις πιστοποιητικών",
-                      "value": f"πλησιέστερη: {min(expiries)} · "
-                               f"απώτερη: {max(expiries)}"})
-    items.append({"label": "Πλήθος εγγραφών CT",
-                  "value": str(len(entries))})
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", not_before):
+            not_befores.append(not_before)
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", not_after):
+            not_afters.append(not_after)
+        cert_id = entry.get("id")
+        serial = str(entry.get("serial_number", "")).strip()
+        key = (str(cert_id), serial, issuer, not_before, not_after)
+        if key in seen_certs:
+            continue
+        seen_certs.add(key)
+        ref = {"id": cert_id, "serial_number": serial,
+               "issuer": issuer, "common_name": common,
+               "not_before": not_before, "not_after": not_after,
+               "entry_timestamp": str(entry.get("entry_timestamp", ""))[:19],
+               "dns_names": sorted(cert_dns),
+               "emails": sorted(cert_emails)}
+        if cert_id is not None and str(cert_id).isdigit():
+            ref["url"] = f"https://crt.sh/?id={cert_id}"
+        certificates.append(ref)
+    return {
+        "dns_names": sorted(dns_names), "wildcards": sorted(wildcards),
+        "emails": sorted(emails), "other_sans": sorted(other_sans),
+        "issuers": sorted(issuers), "common_names": sorted(common_names),
+        "certificates": certificates,
+        "validity": {"earliest_not_before": min(not_befores) if not_befores else "",
+                     "latest_not_after": max(not_afters) if not_afters else "",
+                     "nearest_not_after": min(not_afters) if not_afters else ""},
+        "counts": {"ct_records": len(entries),
+                   "certificates": len(certificates),
+                   "dns_names": len(dns_names),
+                   "wildcards": len(wildcards), "emails": len(emails),
+                   "other_sans": len(other_sans),
+                   "issuers": len(issuers)},
+    }
+
+
+def parse_crtsh(data) -> list[dict]:
+    """crt.sh JSON -> separated display items (QA-019).
+
+    Every item carries provider metadata; a malformed payload is a
+    failure, an empty list is no-result — never the same thing.
+    """
+    def tag(item, status):
+        item.update({"provider": "crt.sh", "module": "crtsh",
+                     "provider_status": status})
+        return item
+
+    if not isinstance(data, list):
+        return [tag({"label": "crt.sh",
+                     "value": "Άγνωστο — μη αναμενόμενη απάντηση crt.sh",
+                     "status": "unknown"}, "failed")]
+    details = parse_crtsh_details(data)
+    counts = details["counts"]
+    if not counts["certificates"]:
+        return [tag({"label": "Υποτομείς",
+                     "value": "Δεν βρέθηκαν πιστοποιητικά",
+                     "status": "not-found"}, "no-result")]
+    dns_names = details["dns_names"]
+    items = [tag({
+        "label": f"DNS ονόματα από πιστοποιητικά ({len(dns_names)})",
+        "value": (", ".join(dns_names[:50])
+                  + (" …" if len(dns_names) > 50 else "")) or "—",
+        "dns_names": dns_names[:50],
+        "shown": min(len(dns_names), 50), "total": len(dns_names),
+        "truncated": len(dns_names) > 50}, "success")]
+    if details["wildcards"]:
+        items.append(tag({
+            "label": f"Wildcard DNS ονόματα ({len(details['wildcards'])})",
+            "value": ", ".join(details["wildcards"][:10]),
+            "dns_names": details["wildcards"][:10]}, "success"))
+    if details["emails"]:
+        items.append(tag({
+            "label": f"Email σε πιστοποιητικά (SAN) ({len(details['emails'])})",
+            "value": ", ".join(details["emails"][:20]),
+            "emails": details["emails"][:20],
+            "shown": min(len(details["emails"]), 20),
+            "total": len(details["emails"]),
+            "truncated": len(details["emails"]) > 20}, "success"))
+    if details["other_sans"]:
+        items.append(tag({
+            "label": f"Άλλα SAN (όχι DNS ονόματα) ({len(details['other_sans'])})",
+            "value": ", ".join(details["other_sans"][:10])}, "success"))
+    if details["common_names"]:
+        items.append(tag({
+            "label": "Common names πιστοποιητικών",
+            "value": ", ".join(details["common_names"][:10])}, "success"))
+    if details["issuers"]:
+        items.append(tag({
+            "label": "Εκδότες πιστοποιητικών (CA)",
+            "value": "; ".join(details["issuers"][:6])}, "success"))
+    validity = details["validity"]
+    if validity["nearest_not_after"] or validity["earliest_not_before"]:
+        items.append(tag({
+            "label": "Ισχύς πιστοποιητικών",
+            "value": (f"έναρξη από: {validity['earliest_not_before'] or '—'} · "
+                      f"πλησιέστερη λήξη: {validity['nearest_not_after'] or '—'} · "
+                      f"απώτερη λήξη: {validity['latest_not_after'] or '—'}")},
+            "success"))
+    refs = details["certificates"][:20]
+    ref_text = "; ".join(
+        (f"crt.sh #{r['id']}" if r.get("id") is not None else "crt.sh")
+        + (f" serial {r['serial_number']}" if r.get("serial_number") else "")
+        for r in refs)
+    items.append(tag({
+        "label": "Αναφορές πιστοποιητικών (crt.sh ID / serial)",
+        "value": ref_text or "—",
+        "url": refs[0].get("url", "") if refs else "",
+        "references": refs, "shown": len(refs),
+        "total": counts["certificates"],
+        "truncated": counts["certificates"] > len(refs)}, "success"))
+    items.append(tag({
+        "label": "Πλήθος εγγραφών CT",
+        "value": (f"{counts['ct_records']} εγγραφές · "
+                  f"{counts['certificates']} πιστοποιητικά · "
+                  f"{counts['dns_names']} DNS ονόματα · "
+                  f"{counts['emails']} email SAN"),
+        "counts": counts}, "success"))
     return items
 
 
@@ -1398,8 +1696,8 @@ async def lookup_domain(target: str) -> dict:
     dns_failed = any(status not in ("success", "no-result")
                      for status in dns_statuses)
     dns_items = []
-    for t, (vals, provider_status) in zip(types, status_results):
-        failed = provider_status not in ("success", "no-result")
+    for t, (vals, dns_status) in zip(types, status_results):
+        failed = dns_status not in ("success", "no-result")
         if t == "MX":
             vals = [v for v in vals if not re.fullmatch(r"0(?:\s+\.?)?", v.strip())]
             value = "; ".join(vals[:10]) if vals else (
@@ -1457,7 +1755,8 @@ async def lookup_domain(target: str) -> dict:
             rdap_provider_status = "skipped"
             rdap_items = [{"label": "RDAP",
                            "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
-                           "status": "unknown"}]
+                           "status": "unknown", "provider": "RDAP (rdap.org)",
+                           "module": "rdap", "provider_status": "skipped"}]
         except Exception as e:
             rdap_provider_status = _provider_error_status(e)
             sources.append("RDAP (rdap.org)")
@@ -1465,28 +1764,48 @@ async def lookup_domain(target: str) -> dict:
                      if rdap_provider_status == "no-result" else
                      f"Άγνωστο — η πηγή δεν απάντησε ({type(e).__name__}) — έλεγξε χειροκίνητα από τους συνδέσμους.")
             rdap_items = [{"label": "RDAP", "value": value,
-                           "status": rdap_provider_status}]
+                           "status": "unknown" if rdap_provider_status != "no-result" else "not-found",
+                           "provider": "RDAP (rdap.org)", "module": "rdap",
+                           "provider_status": rdap_provider_status}]
             if rdap_provider_status != "no-result":
                 caveats.append(_source_failed_caveat("RDAP"))
+        crtsh_status = "failed"
         try:
             if not modules.allowed("crtsh"):
                 raise _ModuleSkipped
             data = await _get_json(client, "https://crt.sh/", params={"q": f"%.{domain}", "output": "json"})
             sub_items = parse_crtsh(data)
+            crtsh_status = _items_status_entry("crt.sh", sub_items)["status"]
             sources.append("crt.sh (πιστοποιητικά)")
-            for item in sub_items:
-                if item["label"].startswith("Υποτομείς από"):
-                    for sub in item["value"].replace(" …", "").split(", ")[:10]:
-                        if DOMAIN_RE.match(sub) and sub != domain:
-                            entities.append({"type": "domain", "value": sub})
+            # QA-019: entities from structured details, never by parsing
+            # the display string (emails are email pivots, wildcards and
+            # other SANs are not subdomain pivots).
+            details = parse_crtsh_details(data)
+            for sub in details["dns_names"][:10]:
+                if not sub.startswith("*.") and sub != domain:
+                    entities.append({"type": "domain", "value": sub,
+                                     "source": "crt.sh DNS SAN"})
+            for addr in details["emails"][:5]:
+                entities.append({"type": "email", "value": addr,
+                                 "source": "crt.sh email SAN"})
         except _ModuleSkipped:
+            crtsh_status = "skipped"
             sub_items = [{"label": "crt.sh",
                           "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
-                          "status": "unknown"}]
-        except Exception:
-            sub_items = [{"label": "crt.sh", "value": "Άγνωστο — η υπηρεσία δεν απάντησε (συχνό φαινόμενο) — δοκίμασε τον σύνδεσμο χειροκίνητα."}]
+                          "status": "unknown", "provider": "crt.sh",
+                          "module": "crtsh", "provider_status": "skipped"}]
+        except Exception as exc:
+            crtsh_status = _provider_error_status(exc)
+            sub_items = [{"label": "crt.sh",
+                          "value": "Άγνωστο — η υπηρεσία δεν απάντησε (συχνό φαινόμενο) — δοκίμασε τον σύνδεσμο χειροκίνητα.",
+                          "status": "unknown", "provider": "crt.sh",
+                          "module": "crtsh",
+                          "provider_status": crtsh_status}]
+            sources.append("crt.sh (πιστοποιητικά)")
             caveats.append(_source_failed_caveat("crt.sh"))
         history_items = await _wayback_items(client, domain, caveats)
+        wayback_entry = _items_status_entry(
+            "Wayback Machine", history_items, module="wayback")
         if "wayback" in modules.current().used:
             sources.append("Wayback Machine")
         _urlscan, urlscan_provider_status = await _urlscan_items(
@@ -1567,7 +1886,12 @@ async def lookup_domain(target: str) -> dict:
                                 "passive DNS παραπάνω· αλλιώς έλεγξε "
                                 "χειροκίνητα από τους συνδέσμους "
                                 "(ιστορικό A/NS/MX εγγραφών)",
-                       "status": "unknown"}],
+                       "status": "unknown", "provider": "Passive DNS",
+                       "module": "passive_dns",
+                       "provider_status": "manual",
+                       "check": {"kind": "manual",
+                                 "network_request": False,
+                                 "provider_answered": False}}],
             "links": [
                 {"label": "Robtex — passive DNS",
                  "url": f"https://www.robtex.com/dns-lookup/{quote(domain)}"},
@@ -1589,8 +1913,14 @@ async def lookup_domain(target: str) -> dict:
              "module": "dns"},
             {"name": "RDAP (rdap.org)", "status": rdap_provider_status,
              "module": "rdap"},
+            {"name": "crt.sh", "status": crtsh_status, "module": "crtsh"},
+            wayback_entry,
             {"name": "urlscan.io (δημόσια αναζήτηση)",
-             "status": urlscan_provider_status, "module": "urlscan"}],
+             "status": urlscan_provider_status, "module": "urlscan"}]
+            + ([provider_status.manual_entry(
+                    "Passive DNS", count=3, module="passive_dns",
+                    detail="link-only ιστορικό DNS")]
+               if modules.allowed("passive_dns") else []),
         "sources": sources,
         "entities": entities,
     }
@@ -1701,6 +2031,9 @@ async def lookup_ip(target: str) -> dict:
                 {"label": "Τύπος", "value": kind},
             ], "links": []}],
             "caveats": ["Για διευθύνσεις ειδικού σκοπού δεν υπάρχουν δημόσια στοιχεία γεωεντοπισμού/παρόχου· η ταξινόμηση είναι τοπική IANA, χωρίς εξωτερική κλήση."],
+            "provider_status": [provider_status.local_entry(
+                "Ταξινόμηση IANA", detail=kind,
+                module="local_analysis", method="iana-special-ranges")],
             "sources": ["Ταξινόμηση IANA (τοπικά)"],
             "entities": [{"type": "ip", "value": str(ip)}],
         }
@@ -1712,13 +2045,19 @@ async def lookup_ip(target: str) -> dict:
     internetdb_items: list[dict] = []
     ripestat_items: list[dict] = []
     hostname = ""
+    reverse_dns_status = "skipped"
     if modules.allowed("reverse_dns"):
         sources.append("Reverse DNS")
         try:
             import socket
             hostname = await asyncio.to_thread(lambda: socket.gethostbyaddr(str(ip))[0])
-        except Exception:
+            reverse_dns_status = "success" if hostname else "no-result"
+        except Exception as exc:
             hostname = ""
+            reverse_dns_status = _provider_error_status(exc)
+    ipwho_status = "skipped"
+    internetdb_status = "skipped"
+    ripestat_status = "skipped"
     async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
         try:
             if not modules.allowed("ip_geo"):
@@ -1726,6 +2065,7 @@ async def lookup_ip(target: str) -> dict:
             sources.append("ipwho.is")
             data = await _get_json(client, f"https://ipwho.is/{quote(str(ip))}")
             if data.get("success"):
+                ipwho_status = "success"
                 conn = data.get("connection", {})
                 tz = data.get("timezone", {})
                 items = [
@@ -1739,13 +2079,21 @@ async def lookup_ip(target: str) -> dict:
                     {"label": "Ζώνη ώρας", "value": tz.get("id", "—")},
                 ]
             else:
-                items = [{"label": "ipwho.is", "value": data.get("message", "Δεν βρέθηκαν στοιχεία")}]
+                ipwho_status = "no-result"
+                items = [{"label": "ipwho.is", "value": data.get("message", "Δεν βρέθηκαν στοιχεία"),
+                          "status": "not-found", "provider": "ipwho.is",
+                          "provider_status": "no-result"}]
         except _ModuleSkipped:
             items = [{"label": "Γεωεντοπισμός",
                       "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
-                      "status": "unknown"}]
-        except Exception:
-            items = [{"label": "Γεωεντοπισμός", "value": "Άγνωστο — η υπηρεσία ipwho.is δεν απάντησε· έλεγξε χειροκίνητα."}]
+                      "status": "unknown", "provider": "ipwho.is",
+                      "provider_status": "skipped"}]
+        except Exception as exc:
+            ipwho_status = _provider_error_status(exc)
+            sources.append("ipwho.is") if "ipwho.is" not in sources else None
+            items = [{"label": "Γεωεντοπισμός", "value": "Άγνωστο — η υπηρεσία ipwho.is δεν απάντησε· έλεγξε χειροκίνητα.",
+                      "status": "unknown", "provider": "ipwho.is",
+                      "provider_status": ipwho_status}]
             caveats.append(_source_failed_caveat("ipwho.is"))
         # Shodan InternetDB: free, no API key (distinct from Shodan API below).
         try:
@@ -1754,42 +2102,93 @@ async def lookup_ip(target: str) -> dict:
             sources.append("Shodan InternetDB (δωρεάν, χωρίς key)")
             r = await client.get(f"https://internetdb.shodan.io/{quote(str(ip))}")
             if r.status_code == 404:
+                internetdb_status = "no-result"
                 internetdb_items = [{"label": "Shodan InternetDB",
-                                     "value": "Δεν υπάρχουν δημόσια δεδομένα για αυτή την IP"}]
+                                     "value": "Δεν υπάρχουν δημόσια δεδομένα για αυτή την IP",
+                                     "status": "not-found",
+                                     "provider": "Shodan InternetDB",
+                                     "module": "internetdb",
+                                     "provider_status": "no-result"}]
             else:
                 r.raise_for_status()
                 if len(r.content) > MAX_JSON_BYTES:
                     raise ValueError("oversized response")
+                internetdb_status = "success"
                 internetdb_items = parse_internetdb(r.json())
+                for item in internetdb_items:
+                    item.update({"provider": "Shodan InternetDB",
+                                 "module": "internetdb",
+                                 "provider_status": "success"})
         except _ModuleSkipped:
             internetdb_items = [{"label": "Shodan InternetDB",
                                  "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
-                                 "status": "unknown"}]
-        except Exception:
+                                 "status": "unknown",
+                                 "provider": "Shodan InternetDB",
+                                 "module": "internetdb",
+                                 "provider_status": "skipped"}]
+        except Exception as exc:
+            internetdb_status = _provider_error_status(exc)
             internetdb_items = [{"label": "Shodan InternetDB",
-                                 "value": "Άγνωστο — η πηγή δεν απάντησε"}]
+                                 "value": "Άγνωστο — η πηγή δεν απάντησε",
+                                 "status": "unknown",
+                                 "provider": "Shodan InternetDB",
+                                 "module": "internetdb",
+                                 "provider_status": internetdb_status}]
             caveats.append(_source_failed_caveat("Shodan InternetDB"))
         # RIPEstat network + abuse contact (no key).
         try:
             if not modules.allowed("ripestat"):
                 raise _ModuleSkipped
             sources.append("RIPEstat")
-            network_data = await _get_json(
-                client, "https://stat.ripe.net/data/network-info/data.json",
-                params={"resource": str(ip)})
-            abuse_data = await _get_json(
-                client, "https://stat.ripe.net/data/abuse-contact-finder/data.json",
-                params={"resource": str(ip)})
-            ripestat_items = parse_ripestat(network_data, abuse_data) or [
-                {"label": "RIPEstat", "value": "Δεν βρέθηκαν στοιχεία δικτύου/abuse"}]
+            sub_statuses = []
+            network_data, abuse_data = {}, {}
+            for key, url in (
+                    ("network", "https://stat.ripe.net/data/network-info/data.json"),
+                    ("abuse", "https://stat.ripe.net/data/abuse-contact-finder/data.json")):
+                try:
+                    payload = await _get_json(
+                        client, url, params={"resource": str(ip)})
+                    if key == "network":
+                        network_data = payload
+                    else:
+                        abuse_data = payload
+                    sub_statuses.append("success")
+                except Exception as exc:
+                    sub_statuses.append(_provider_error_status(exc))
+            ripestat_items = parse_ripestat(network_data, abuse_data)
+            if ripestat_items:
+                ripestat_status = _aggregate_provider_status(sub_statuses)
+                for item in ripestat_items:
+                    item.update({"provider": "RIPEstat",
+                                 "module": "ripestat",
+                                 "provider_status": ripestat_status})
+            elif "success" in sub_statuses:
+                ripestat_status = _aggregate_provider_status(
+                    ["no-result" if x == "success" else x
+                     for x in sub_statuses])
+                ripestat_items = [{"label": "RIPEstat",
+                                   "value": "Δεν βρέθηκαν στοιχεία δικτύου/abuse",
+                                   "status": "not-found",
+                                   "provider": "RIPEstat",
+                                   "module": "ripestat",
+                                   "provider_status": ripestat_status}]
+            else:
+                ripestat_status = _aggregate_provider_status(sub_statuses)
+                ripestat_items = [{"label": "RIPEstat",
+                                   "value": "Άγνωστο — η πηγή δεν απάντησε",
+                                   "status": "unknown",
+                                   "provider": "RIPEstat",
+                                   "module": "ripestat",
+                                   "provider_status": ripestat_status}]
+                caveats.append(_source_failed_caveat("RIPEstat"))
+            if ripestat_status == "partial":
+                caveats.append(_source_failed_caveat("RIPEstat (μέρος)"))
         except _ModuleSkipped:
             ripestat_items = [{"label": "RIPEstat",
                                "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
-                               "status": "unknown"}]
-        except Exception:
-            ripestat_items = [{"label": "RIPEstat",
-                               "value": "Άγνωστο — η πηγή δεν απάντησε"}]
-            caveats.append(_source_failed_caveat("RIPEstat"))
+                               "status": "unknown", "provider": "RIPEstat",
+                               "module": "ripestat",
+                               "provider_status": "skipped"}]
     shodan_items = await _run_keyed(
         "shodan_api", "Shodan",
         lambda: keyed_sources.shodan_items("ip", str(ip)))
@@ -1864,6 +2263,20 @@ async def lookup_ip(target: str) -> dict:
         "summary": next((i["value"] for i in items if i["label"] == "Χώρα"), str(ip)),
         "sections": sections,
         "caveats": caveats,
+        "provider_status": [
+            provider_status.local_entry(
+                "Ταξινόμηση IP", detail="δημόσια διεύθυνση (IANA)",
+                module="local_analysis", method="iana-special-ranges"),
+            {"name": "Reverse DNS", "status": reverse_dns_status,
+             "module": "reverse_dns"},
+            {"name": "ipwho.is", "status": ipwho_status, "module": "ip_geo"},
+            {"name": "Shodan InternetDB", "status": internetdb_status,
+             "module": "internetdb"},
+            {"name": "RIPEstat", "status": ripestat_status,
+             "module": "ripestat"},
+            provider_status.manual_entry(
+                "Σύνδεσμοι επαλήθευσης IP", count=len(links),
+                detail="χειροκίνητος έλεγχος σε τρίτες υπηρεσίες")],
         "sources": sources,
         "entities": entities,
     }
@@ -1930,7 +2343,8 @@ async def lookup_url(target: str) -> dict:
     async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
                                  headers=UA,
                                  **http_client_kwargs()) as client:
-        history_items += await _wayback_items(client, clean_url, caveats)
+        wayback_items = await _wayback_items(client, clean_url, caveats)
+        history_items += wayback_items
         _urlscan, urlscan_provider_status = await _urlscan_items(
             client, f'page.url:"{clean_url}"', caveats)
         history_items += _urlscan
@@ -1969,8 +2383,17 @@ async def lookup_url(target: str) -> dict:
         ],
         "caveats": caveats,
         "provider_status": [
+            provider_status.local_entry(
+                "Ανάλυση δομής URL",
+                detail="σχήμα/host/path/query χωρίς επίσκεψη",
+                module="local_analysis", method="url-parse"),
+            _items_status_entry("Wayback Machine", wayback_items,
+                                module="wayback"),
             {"name": "urlscan.io (δημόσια αναζήτηση)",
-             "status": urlscan_provider_status, "module": "urlscan"}],
+             "status": urlscan_provider_status, "module": "urlscan"},
+            provider_status.manual_entry(
+                "Καταγραφή ως αποδεικτικό", count=len(links),
+                detail="χειροκίνητη καταγραφή/επαλήθευση από ερευνητή")],
         "sources": ["Ανάλυση δομής URL (τοπικά)"]
                    + (["Ζωντανή λήψη SSRF-guarded"]
                       if "url_fetch" in modules.current().used else [])
@@ -2157,21 +2580,40 @@ async def _lookup_generic_wallet(kind: str, addr: str,
              {"label": "Checksum", "value": "Έγκυρο" if kind != "sol"
               else "Δεν υπάρχει checksum στη Solana — επαλήθευσε χαρακτήρα-χαρακτήρα"}]
     sources = ["Επικύρωση μορφής/checksum (τοπικά)"]
+    chain_entry = {"name": f"On-chain πηγή {unit}", "status": "skipped",
+                   "module": "wallet_chain"}
     if not modules.allowed("wallet_chain"):
         chain_items = [{"label": "On-chain στοιχεία",
                         "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ) "
                                  "— άνοιξε explorer παρακάτω",
-                        "status": "unknown"}]
+                        "status": "unknown",
+                        "provider": f"On-chain πηγή {unit}",
+                        "module": "wallet_chain",
+                        "provider_status": "skipped"}]
     else:
         try:
             chain_items, source = await _generic_wallet_items(kind, addr)
             sources.append(source)
-        except Exception:
+            chain_status = ("no-result" if chain_items and
+                            chain_items[0].get("status") == "unknown"
+                            else "success")
+            chain_entry = {"name": source, "status": chain_status,
+                           "module": "wallet_chain"}
+            for item in chain_items:
+                item.update({"provider": source, "module": "wallet_chain",
+                             "provider_status": chain_status})
+        except Exception as exc:
+            chain_entry = {"name": f"On-chain πηγή {unit}",
+                           "status": _provider_error_status(exc),
+                           "module": "wallet_chain"}
             chain_items = [{"label": "On-chain στοιχεία",
                             "value": "Άγνωστο — η δημόσια πηγή δεν απάντησε· "
                                      "το wallet αναγνωρίστηκε, έλεγξε υπόλοιπο/"
                                      "συναλλαγές χειροκίνητα από τους explorers",
-                            "status": "unknown"}]
+                            "status": "unknown",
+                            "provider": chain_entry["name"],
+                            "module": "wallet_chain",
+                            "provider_status": chain_entry["status"]}]
             caveats.append(_source_failed_caveat(name))
     links = [{"label": label, "url": tpl.format(a=quote(addr))}
              for label, tpl in explorers] + _links_search(f'"{addr}"')
@@ -2184,7 +2626,17 @@ async def _lookup_generic_wallet(kind: str, addr: str,
              "links": []},
             {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
         ],
-        "caveats": caveats, "sources": sources,
+        "caveats": caveats,
+        "provider_status": [
+            provider_status.local_entry(
+                "Επικύρωση μορφής/checksum wallet",
+                detail=f"{name} μορφή/checksum χωρίς δίκτυο",
+                module="local_analysis", method="wallet-checksum"),
+            chain_entry,
+            provider_status.manual_entry(
+                "Explorers wallet (χειροκίνητα)", count=len(links),
+                detail="χειροκίνητος έλεγχος explorer")],
+        "sources": sources,
         "entities": [{"type": "wallet", "value": addr}],
     }
 
@@ -2217,6 +2669,14 @@ async def lookup_wallet(target: str) -> dict:
                      "status": "unknown"}], "links": []},
             ],
             "caveats": ["Μια διεύθυνση wallet δεν ταυτοποιεί πρόσωπο."],
+            "provider_status": [
+                provider_status.local_entry(
+                    "Επικύρωση μορφής/checksum wallet",
+                    detail="BTC DEMO burn/inert, καμία εξωτερική κλήση",
+                    module="local_analysis", method="wallet-checksum"),
+                {"name": "On-chain πηγή BTC", "status": "skipped",
+                 "module": "wallet_chain",
+                 "detail": "DEMO παράδειγμα, δεν ελέγχθηκε εξωτερικά"}],
             "sources": ["Επικύρωση μορφής/checksum (τοπικά)"],
             "entities": [{"type": "wallet", "value": address}],
         }
@@ -2237,11 +2697,17 @@ async def lookup_wallet(target: str) -> dict:
                  {"label": "Checksum", "value": "Έγκυρο"}]
         sources = ["Επικύρωση μορφής/checksum (τοπικά)"]
         chain_items: list[dict] = []
+        chain_entry = {"name": "mempool.space / Blockstream",
+                       "status": "skipped", "module": "wallet_chain"}
         if not modules.allowed("wallet_chain"):
             chain_items = [{"label": "On-chain στοιχεία",
                             "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
-                            "status": "unknown"}]
+                            "status": "unknown",
+                            "provider": "mempool.space / Blockstream",
+                            "module": "wallet_chain",
+                            "provider_status": "skipped"}]
         else:
+            attempts = []
             async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
                 for name, base in (("mempool.space", "https://mempool.space/api/address/"),
                                    ("Blockstream", "https://blockstream.info/api/address/")):
@@ -2249,12 +2715,35 @@ async def lookup_wallet(target: str) -> dict:
                         data = await _get_json(client, base + quote(addr))
                         chain_items = parse_btc_address(data)
                         sources.append(f"{name} API (δημόσιο)")
+                        attempts.append((name, "success"))
                         break
-                    except Exception:
+                    except Exception as exc:
+                        attempts.append((name, _provider_error_status(exc)))
                         continue
-                if not chain_items:
+                if chain_items:
+                    status = _aggregate_provider_status(
+                        [x[1] for x in attempts])
+                    chain_entry = {
+                        "name": attempts[-1][0], "status": status,
+                        "module": "wallet_chain",
+                        "detail": ", ".join(f"{n}={x}" for n, x in attempts)}
+                    for item in chain_items:
+                        item.update({"provider": attempts[-1][0],
+                                     "module": "wallet_chain",
+                                     "provider_status": status})
+                else:
+                    status = _aggregate_provider_status(
+                        [x[1] for x in attempts])
+                    chain_entry = {
+                        "name": "mempool.space / Blockstream",
+                        "status": status, "module": "wallet_chain",
+                        "detail": ", ".join(f"{n}={x}" for n, x in attempts)}
                     chain_items = [{"label": "On-chain στοιχεία",
-                                    "value": "Άγνωστο — καμία πηγή δεν απάντησε"}]
+                                    "value": "Άγνωστο — καμία πηγή δεν απάντησε",
+                                    "status": "unknown",
+                                    "provider": chain_entry["name"],
+                                    "module": "wallet_chain",
+                                    "provider_status": status}]
                     caveats.append(_source_failed_caveat("mempool.space / Blockstream"))
         tx_items, counterparties = await deep.wallet_tx_items("btc", addr, caveats)
         chain_items += tx_items
@@ -2272,7 +2761,17 @@ async def lookup_wallet(target: str) -> dict:
                 {"title": "On-chain στοιχεία (δημόσια)", "items": chain_items, "links": []},
                 {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
             ],
-            "caveats": caveats, "sources": sources,
+            "caveats": caveats,
+            "provider_status": [
+                provider_status.local_entry(
+                    "Επικύρωση μορφής/checksum wallet",
+                    detail="BTC μορφή/checksum χωρίς δίκτυο",
+                    module="local_analysis", method="wallet-checksum"),
+                chain_entry,
+                provider_status.manual_entry(
+                    "Explorers wallet (χειροκίνητα)", count=len(links),
+                    detail="χειροκίνητος έλεγχος explorer")],
+            "sources": sources,
             "entities": [{"type": "wallet", "value": addr}] +
                         [{"type": "wallet", "value": c} for c in counterparties],
         }
@@ -2282,24 +2781,39 @@ async def lookup_wallet(target: str) -> dict:
              {"label": "Μορφή", "value": "Ethereum (0x + 40 hex)"}]
     sources = ["Επικύρωση μορφής (τοπικά)"]
     chain_items = []
+    chain_entry = {"name": "Blockscout", "status": "skipped",
+                   "module": "wallet_chain"}
     if not modules.allowed("wallet_chain"):
         chain_items = [{"label": "On-chain στοιχεία",
                         "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
-                        "status": "unknown"}]
+                        "status": "unknown", "provider": "Blockscout",
+                        "module": "wallet_chain",
+                        "provider_status": "skipped"}]
     else:
         async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
             try:
                 data = await _get_json(
                     client, f"https://eth.blockscout.com/api/v2/addresses/{addr}")
                 counters = None
+                counters_status = "success"
                 try:
                     counters = await _get_json(
                         client, f"https://eth.blockscout.com/api/v2/addresses/{addr}/counters")
-                except Exception:
+                except Exception as exc:
                     counters = None
+                    counters_status = _provider_error_status(exc)
                 chain_items = parse_eth_address(data, counters)
+                chain_status = _aggregate_provider_status(
+                    ["success", counters_status])
+                chain_entry = {"name": "Blockscout", "status": chain_status,
+                               "module": "wallet_chain",
+                               "detail": f"address=success, counters={counters_status}"}
+                for item in chain_items:
+                    item.update({"provider": "Blockscout",
+                                 "module": "wallet_chain",
+                                 "provider_status": chain_status})
                 sources.append("Blockscout API (eth.blockscout.com, δημόσιο)")
-            except Exception:
+            except Exception as blockscout_exc:
                 # Blockscout often Cloudflare-blocks datacenter IPs (403);
                 # fall back to a public JSON-RPC for balance/nonce.
                 try:
@@ -2324,13 +2838,33 @@ async def lookup_wallet(target: str) -> dict:
                          "value": f"{wei / 1e18:.6f} ETH"},
                         {"label": "Συναλλαγές από τη διεύθυνση (nonce)",
                          "value": str(nonce)}]
+                    # Fallback answered after Blockscout failed: partial.
+                    chain_entry = {
+                        "name": "Ethereum public RPC", "status": "partial",
+                        "module": "wallet_chain",
+                        "detail": "Blockscout="
+                                  + _provider_error_status(blockscout_exc)
+                                  + ", RPC=success"}
+                    for item in chain_items:
+                        item.update({"provider": "Ethereum public RPC",
+                                     "module": "wallet_chain",
+                                     "provider_status": "partial"})
                     sources.append("Ethereum public RPC (fallback, Blockscout "
                                    "δεν απάντησε)")
-                except Exception:
+                except Exception as rpc_exc:
+                    status = _aggregate_provider_status([
+                        _provider_error_status(blockscout_exc),
+                        _provider_error_status(rpc_exc)])
+                    chain_entry = {"name": "Blockscout / ETH RPC",
+                                   "status": status,
+                                   "module": "wallet_chain"}
                     chain_items = [{"label": "On-chain στοιχεία",
                                     "value": "Άγνωστο — καμία πηγή δεν απάντησε· "
                                              "έλεγξε χειροκίνητα από τους explorers",
-                                    "status": "unknown"}]
+                                    "status": "unknown",
+                                    "provider": "Blockscout / ETH RPC",
+                                    "module": "wallet_chain",
+                                    "provider_status": status}]
                     caveats.append(_source_failed_caveat("Blockscout / ETH RPC"))
     tx_items, counterparties = await deep.wallet_tx_items("eth", addr, caveats)
     chain_items += tx_items
@@ -2371,7 +2905,17 @@ async def lookup_wallet(target: str) -> dict:
         ] + ([{"title": "Crypto bonus πηγές (με API key)",
                "items": bonus_items, "links": []}] if bonus_items else [])
         + [{"title": "Explorers & αναζητήσεις", "items": [], "links": links}],
-        "caveats": caveats, "sources": sources,
+        "caveats": caveats,
+        "provider_status": [
+            provider_status.local_entry(
+                "Επικύρωση μορφής wallet",
+                detail="ETH μορφή χωρίς δίκτυο (χωρίς checksum έλεγχο)",
+                module="local_analysis", method="wallet-format"),
+            chain_entry,
+            provider_status.manual_entry(
+                "Explorers wallet (χειροκίνητα)", count=len(links),
+                detail="χειροκίνητος έλεγχος explorer")],
+        "sources": sources,
         "entities": [{"type": "wallet", "value": addr}] +
                     [{"type": "wallet", "value": c} for c in counterparties],
     }
@@ -2428,6 +2972,15 @@ async def lookup_iban(target: str) -> dict:
             "η τρέχουσα επωνυμία μπορεί να διαφέρει.",
             "Η ανάλυση γίνεται τοπικά χωρίς διαδίκτυο· οι σύνδεσμοι αναζήτησης το απαιτούν.",
         ],
+        "provider_status": [
+            provider_status.local_entry(
+                "Επικύρωση ISO 13616 mod-97",
+                detail="μορφή/μήκος/mod-97/κωδικός τράπεζας χωρίς δίκτυο· "
+                       "δεν αποδεικνύει ύπαρξη λογαριασμού/κάτοχο",
+                module="local_analysis", method="iban-mod97"),
+            provider_status.manual_entry(
+                "Αναζητήσεις IBAN (χειροκίνητα)", count=len(links),
+                detail="χειροκίνητοι σύνδεσμοι")],
         "sources": ["Επικύρωση ISO 13616 mod-97 (τοπικά)"],
         "entities": [{"type": "iban", "value": iban}],
     }
@@ -2508,6 +3061,10 @@ async def lookup_onion(target: str) -> dict:
         "caveats": ["Καμία σύνδεση σε .onion από αυτό το εργαλείο. Τυχόν "
                     "επίσκεψη μόνο με Tor Browser σε απομονωμένο "
                     "περιβάλλον, με νομική βάση."],
+        "provider_status": [provider_status.local_entry(
+            "Offline Tor v3 checksum",
+            detail="μορφή/checksum/version χωρίς καμία σύνδεση",
+            module="local_analysis", method="onion-v3-checksum")],
         "sources": ["Τοπικά (offline Tor v3 checksum)"],
         "entities": [{"type": "onion", "value": host}],
     }
@@ -2556,6 +3113,10 @@ async def lookup_darkweb(target: str, lang: str = "el") -> dict:
             "links": darkweb.manual_links(target, selector_type, lang),
             "ready_queries": darkweb.ready_queries(target, selector_type),
             "timeline": []})
+        result["provider_status"] = [provider_status.manual_entry(
+            "Ahmia/Intelligence X/ransomware.live",
+            detail="χειροκίνητοι σύνδεσμοι αναφορών",
+            module="darkweb_mentions")]
     return result
 
 
@@ -2581,7 +3142,15 @@ async def _darkweb_section(result: dict, target: str, type_: str,
                     **http_client_kwargs()) as client:
                 parsed = await darkweb.hudsonrock_lookup(
                     client, result.get("target", target), type_)
-            items += darkweb.hudsonrock_items(parsed, lang)
+            hudson_items = darkweb.hudsonrock_items(parsed, lang)
+            hudson_status = ("no-result" if hudson_items and all(
+                i.get("status") in ("not-found", "unknown")
+                for i in hudson_items) else "success")
+            for item in hudson_items:
+                item.update({"provider": "Hudson Rock Cavalier",
+                             "module": "hudsonrock_infostealer",
+                             "provider_status": hudson_status})
+            items += hudson_items
         except Exception as exc:
             status = getattr(getattr(exc, "response", None),
                              "status_code", None)
@@ -2591,7 +3160,9 @@ async def _darkweb_section(result: dict, target: str, type_: str,
                 "label": "Hudson Rock Cavalier (infostealer logs)",
                 "value": f"Άγνωστο — η Hudson Rock δεν απάντησε "
                          f"({detail}). Όχι «δεν βρέθηκε».",
-                "status": "unknown"})
+                "status": "unknown", "provider": "Hudson Rock Cavalier",
+                "module": "hudsonrock_infostealer",
+                "provider_status": _provider_error_status(exc)})
             result.setdefault("caveats", []).append(
                 _source_failed_caveat("Hudson Rock Cavalier"))
     if modules.allowed("darkweb_mentions"):
@@ -2611,10 +3182,15 @@ async def _darkweb_section(result: dict, target: str, type_: str,
             items.append({
                 "label": "Intelligence X",
                 "value": guidance,
-                "status": "unknown"})
+                "status": "unknown",
+                "provider": "Ahmia/Intelligence X/ransomware.live",
+                "module": "darkweb_mentions",
+                "provider_status": "manual"})
         sources.append("Ahmia/Intelligence X/ransomware.live "
                        "(χειροκίνητοι σύνδεσμοι)")
         items.append({
+            "provider": "Ahmia/Intelligence X/ransomware.live",
+            "module": "darkweb_mentions", "provider_status": "manual",
             "label": "Χειροκίνητοι έλεγχοι αναφορών",
             "value": "Ahmia/Intelligence X/ransomware.live μόνο με κλικ "
                      "ερευνητή (χωρίς API/scraping κατά τους όρους τους)· "
@@ -2746,6 +3322,8 @@ async def investigate(target: str, type_: str | None = None,
         ],
         "links": []})
     result["source_status"] = _source_status(result, ctx, lang)
+    result["source_status_counts"] = provider_status.status_counts(
+        result["source_status"])
     result["next_steps"] = _next_steps(result)
     # QA-005: both display variants from the canonical result, so the UI
     # can re-render in EL/EN without repeating any external request.
@@ -2765,68 +3343,101 @@ async def investigate(target: str, type_: str | None = None,
     return translated
 
 
+def _source_name_key(name: str) -> str:
+    key = re.sub(r"\s+", " ", str(name or "")).strip().casefold()
+    key = re.sub(r"\s+(api|\(.*\))$", "", key).strip()
+    return key
+
+
 def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
-    """Per-source badges: answered / failed / link-only / local, plus
-    honest skipped badges (disabled / profile / requires-key)."""
+    """Authoritative per-source statuses (QA-011): no duplicates, no
+    missing provider, partial/local/manual kept distinct.
+
+    Explicit provider_status entries win; tagged items fold into them
+    (aggregating to partial when sub-checks disagree); remaining
+    ``sources`` strings are classified local/manual/failed/success —
+    never the legacy answered/link-only spellings.  Skipped modules
+    keep their precise reason unless the provider already appears.
+    """
     caveats = " ".join(result.get("caveats", []))
-    out = []
     explicit = [dict(x) for x in result.get("provider_status", [])
-                if x.get("status") in PROVIDER_STATUSES]
-    # QA-008: keyed/deep items carry their own structured provider_status
-    # (e.g. Pulsedive HTTP 401 -> authentication-error).  Legacy stored
-    # items without it are classified from their HTTP evidence text.
-    seen_item_providers = {str(x.get("name", "")).casefold() for x in explicit}
+                if provider_status.normalize_status(x.get("status"))]
+    for entry in explicit:
+        entry["status"] = provider_status.normalize_status(entry["status"])
+    entries = list(explicit)
     for sec in result.get("sections", []):
         for item in sec.get("items", []):
-            status = item.get("provider_status")
-            if status not in PROVIDER_STATUSES:
+            status = provider_status.normalize_status(
+                item.get("provider_status"))
+            if status is None and item.get("status") == "unknown":
                 status = provider_status.classify_item_text(
-                    str(item.get("value", ""))) \
-                    if item.get("status") == "unknown" else None
-            if status not in PROVIDER_STATUSES:
+                    str(item.get("value", "")))
+            if status is None:
                 continue
-            name = str(item.get("label", "")).split(" — ")[0].strip()
-            core = re.sub(r"\s*\(.*\)$", "", name).strip().casefold()
-            match = next((x for x in explicit if core and (
-                core in str(x.get("name", "")).casefold()
-                or str(x.get("name", "")).casefold().split(" (")[0] in core)), None)
-            if match is not None:
-                # More specific evidence (401/429) wins over generic failed.
-                if status in ("authentication-error", "quota-exceeded"):
-                    match["status"] = status
-                    if item.get("http_status"):
-                        match["http_status"] = item["http_status"]
+            name = str(item.get("provider") or
+                       str(item.get("label", "")).split(" — ")[0]).strip()
+            if not name:
                 continue
-            if not name or name.casefold() in seen_item_providers:
-                continue
-            seen_item_providers.add(name.casefold())
             entry = {"name": name, "status": status}
+            if item.get("module"):
+                entry["module"] = item["module"]
             if item.get("http_status"):
                 entry["http_status"] = item["http_status"]
-            explicit.append(entry)
-    out.extend(explicit)
-    explicit_names = {str(x.get("name", "")).casefold() for x in explicit}
-    explicit_modules = {x.get("module") for x in explicit if x.get("module")}
+            if item.get("check"):
+                entry["check"] = item["check"]
+            entries.append(entry)
+    merged = provider_status.merge_entries(entries)
+    known_keys = {_source_name_key(x["name"]) for x in merged}
+    known_modules = {x.get("module") for x in merged if x.get("module")}
     for source in result.get("sources", []):
-        core_name = re.sub(r"\s+(API|\(.*\))$", "", source).strip().casefold()
-        if source.casefold() in explicit_names or core_name in explicit_names:
+        key = _source_name_key(source)
+        if not key or key in known_keys:
             continue
+        # A source string naming an already-listed provider (e.g.
+        # "crt.sh (πιστοποιητικά)" vs "crt.sh") is the same provider.
+        if any(key.startswith(k) or k.startswith(key)
+               for k in known_keys if len(k) >= 4):
+            continue
+        # Enumerated source ("Public APIs (GitLab/Keybase/...)") whose
+        # providers are already listed individually is not a new source.
+        paren = re.search(r"\(([^)]+)\)", source)
+        if paren:
+            parts = [_source_name_key(x) for x in
+                     re.split(r"[/,]", paren.group(1)) if x.strip()]
+            if len(parts) >= 2 and all(
+                    any(part == k or part.startswith(k) or k.startswith(part)
+                        for k in known_keys if len(k) >= 4)
+                    for part in parts):
+                continue
+        low = source.casefold()
         core = source.split("(")[0].strip()
-        if "σύνδεσμ" in source or "χειροκίνητ" in source:
-            status = "link-only"
-        elif "τοπικά" in source:
-            status = "local"
+        if any(m in low for m in ("σύνδεσμ", "χειροκίνητ", "link-only",
+                                  "manual")):
+            entry = provider_status.manual_entry(source)
+        elif any(m in low for m in ("τοπικά", "local", "offline",
+                                    "checksum", "mod-97", "phonenumbers",
+                                    "transliteration")):
+            entry = provider_status.local_entry(source)
         elif core and core in caveats and "δεν απάντησε" in caveats:
-            status = "failed"
-        elif any((item.get("status") == "unknown" or "Άγνωστο" in str(item.get("value", "")) or "Unknown" in str(item.get("value", "")))
-                 and core and (core.casefold() in (str(item.get("label", "")) + " " + str(sec.get("title", ""))).casefold()
-                               or any(tok.casefold() in (str(item.get("label", "")) + " " + str(sec.get("title", ""))).casefold()
-                                      for tok in re.findall(r"[A-Za-z][A-Za-z0-9]{2,}", core)))
-                 for sec in result.get("sections", []) for item in sec.get("items", [])):
-            status = "failed"
+            entry = {"name": source, "status": "failed"}
+        elif any((item.get("status") == "unknown"
+                  or "Άγνωστο" in str(item.get("value", ""))
+                  or "Unknown" in str(item.get("value", "")))
+                 and core and (core.casefold() in
+                               (str(item.get("label", "")) + " "
+                                + str(sec.get("title", ""))).casefold()
+                               or any(tok.casefold() in
+                                      (str(item.get("label", "")) + " "
+                                       + str(sec.get("title", ""))).casefold()
+                                      for tok in re.findall(
+                                          r"[A-Za-z][A-Za-z0-9]{2,}", core)))
+                 for sec in result.get("sections", [])
+                 for item in sec.get("items", [])):
+            entry = {"name": source, "status": "failed"}
         else:
-            status = "answered"
-        out.append({"name": source, "status": status})
+            entry = {"name": source, "status": "success"}
+        merged.append(entry)
+        known_keys.add(key)
     if ctx is not None:
         names = {m["id"]: (m["name_en"] if lang == "en" else m["name_el"])
                  for m in modules.MODULES}
@@ -2835,13 +3446,13 @@ def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
                             "profile_fast": "skipped-profile",
                             "requires_key": "requires-key"}
         for module_id, reason in ctx.skipped.items():
-            if module_id in explicit_modules:
+            if module_id in known_modules:
                 continue
-            out.append({"name": names.get(module_id, module_id),
-                        "status": status_by_reason.get(reason, "skipped-profile"),
-                        "module": module_id, "reason": reason})
-    return out
-
+            merged.append({"name": names.get(module_id, module_id),
+                           "status": status_by_reason.get(
+                               reason, "skipped-profile"),
+                           "module": module_id, "reason": reason})
+    return provider_status.merge_entries(merged)
 
 _NEXT_STEP_TEXT = {
     "phone": ("Έλεγξε τον τρέχοντα πάροχο (foritotita.gr)",

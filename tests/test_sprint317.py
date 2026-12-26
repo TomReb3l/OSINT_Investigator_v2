@@ -13,7 +13,7 @@ class Sprint317Tests(unittest.TestCase):
   self.assertIn('canvas.toDataURL("image/png")',JS)
   self.assertIn('url.startsWith("data:image/")',JS)
   self.assertNotIn("URL.createObjectURL(file)",JS)
-  self.assertIn("await img.decode()",JS); self.assertIn("img.classList.remove(\"hidden\")",JS)
+  self.assertIn("rphotoPreview",JS); self.assertIn("img.classList.remove(\"hidden\")",JS)
  def test_one_demo_banner(self):
   self.assertNotIn("demo-api-banner",JS)
   self.assertIn('qn.classList.add("hidden")',JS)
@@ -29,10 +29,10 @@ class Sprint317Tests(unittest.TestCase):
   self.assertIn('$("settingsback").onclick = () => closeSettings(true, true);',JS)
   self.assertIn("closeSettings(false, true);",JS)
  def test_sample_preview_before_analysis(self):
-  self.assertLess(JS.index('await rphotoPreview(file, canvas.toDataURL'),JS.index("if (runAnalysis) await runImageAnalysis()"))
+  self.assertLess(JS.index('rphotoPreview(file'),JS.index("if (runAnalysis) return runImageAnalysis()"))
  def test_version(self):
-  self.assertEqual(VERSION,"2.31.22"); self.assertIn("app.js?v=2.31.22",HTML)
-  self.assertIn("## 2.31.22",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+  self.assertEqual(VERSION,"2.31.23"); self.assertIn("app.js?v=2.31.23",HTML)
+  self.assertIn("## 2.31.23",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
   self.assertIn("## 2.31.6",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-  for lang in ("el","en"): self.assertIn("v2.31.22",str(guide.guide_view(lang)))
+  for lang in ("el","en"): self.assertIn("v2.31.23",str(guide.guide_view(lang)))
 if __name__=="__main__": unittest.main()

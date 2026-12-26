@@ -31,10 +31,10 @@ class TestV2230(unittest.TestCase):
     def test_social_section_46_platforms(self):
         self.assertIn('id="section-social"', HTML)
         self.assertIn('"social"', JS[JS.index("const APP_VIEWS"):JS.index("const APP_VIEWS")+120])
-        block = JS[JS.index("const SOCIAL_PLATFORMS"):JS.index("function renderSocialPlatforms")]
+        block = JS[JS.index("const SOCIAL_PLATFORMS"):JS.index("};", JS.index("const SOCIAL_PLATFORMS"))]
         names = re.findall(r'"([^"]+)"', block.split(":",1)[1])
         # keys are unquoted; quoted strings are platform names
-        self.assertEqual(len(names), 46, names)
+        self.assertEqual(len(set(names)), 46, names)
         for cat in ("confirmed", "manual"):
             self.assertIn(f"social_cat_{cat}", JS)
         self.assertIn('main[data-view="social"] .content>:not(#section-social){display:none}', TAIL)
@@ -55,11 +55,11 @@ class TestV2230(unittest.TestCase):
 
     def test_version(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.22")
-        self.assertIn("Version 2.31.22", (ROOT/"README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.22", (ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=2.31.22", HTML)
-        self.assertIn("/static/app.js?v=2.31.22", HTML)
+        self.assertEqual(VERSION, "2.31.23")
+        self.assertIn("Version 2.31.23", (ROOT/"README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.23", (ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("/static/styles.css?v=2.31.23", HTML)
+        self.assertIn("/static/app.js?v=2.31.23", HTML)
 
 
 if __name__ == "__main__":

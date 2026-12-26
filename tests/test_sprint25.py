@@ -360,23 +360,23 @@ class RegistryTests(Base):
                                      "admin25")
         self.assertEqual(status["masked"], "…7777")
         self.assertNotIn("zerion-secret", str(status))
-        self.assertEqual(VERSION, "2.31.22")
+        self.assertEqual(VERSION, "2.31.23")
         for lang in ("el", "en"):
             blob = str(guide.guide_view(lang))
             for name in ("Zerion", "Alchemy", "Etherscan", "44 modules",
                          "v2.26.0"):
                 self.assertIn(name, blob)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.22", readme)
+        self.assertIn("Version 2.31.23", readme)
         self.assertIn("Zerion Wallet", readme)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 2.31.22", changelog)
+        self.assertIn("## 2.31.23", changelog)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
         self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
         self.assertIn("tools/release_tools.py smoke", wf)  # BUILD-002 strict smoke
         html = (ROOT / "static/index.html").read_text(encoding="utf-8")
-        self.assertIn("/static/app.js?v=2.31.22", html)
+        self.assertIn("/static/app.js?v=2.31.23", html)
         js = (ROOT / "static/app.js").read_text(encoding="utf-8")
         self.assertIn("zerion|alchemy|etherscan", js)
 

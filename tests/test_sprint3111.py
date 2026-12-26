@@ -23,9 +23,9 @@ CSS = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
 
 class FullDemo3111(unittest.TestCase):
     def test_version_and_guide(self):
-        self.assertEqual(VERSION, "2.31.22")
+        self.assertEqual(VERSION, "2.31.23")
         for lang in ("el", "en"):
-            self.assertIn("v2.31.22", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.23", str(guide.guide_view(lang)))
 
     def test_demo_notifications_shape(self):
         old = os.environ.get("DATA_DIR")
@@ -80,12 +80,12 @@ class FullDemo3111(unittest.TestCase):
         self.assertNotIn("RFC1918", result["summary"])
 
     def test_stale_results_and_reverse_sample(self):
-        for token in ('clearStaleResults("darkweb_result")',
+        for token in ('clearAllStaleResults()',
                       '"fileresult", "imageresult"',
-                      "clearToasts(); clearStaleResults();",
-                      'runBtn.disabled = false',
+                      "clearToasts(); clearAllStaleResults();",
+                      'runBtn.disabled = !hasFile || imageState.running',
                       'rphoto_sample_ready',
-                      'btn.disabled = false;\n      btn.removeAttribute("disabled");'):
+                      'runBtn.disabled = !hasFile || imageState.running'):
             self.assertIn(token, JS)
 
     def test_synthetic_placeholders_btc_phone(self):
@@ -107,9 +107,9 @@ class FullDemo3111(unittest.TestCase):
         self.assertGreaterEqual(JS.count('class="cap-loading"'), 2)
         self.assertIn('aria-busy", "true"', JS)
         self.assertIn("cap_loading", JS)
-        self.assertIn("export-redacted", JS)
-        self.assertIn('label.export-redacted>input[type="checkbox"]', CSS)
-        self.assertIn("width:18px!important", CSS)
+        self.assertIn("export-protection", JS)
+        self.assertIn('.export-protection-option input[type="radio"]', CSS)
+        self.assertIn("width:20px!important", CSS)
 
     def test_abstract_invalid_synthetic_caveat(self):
         items = keyed_sources.parse_abstractapi_phone(

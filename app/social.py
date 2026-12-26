@@ -18,11 +18,38 @@ from urllib.parse import quote
 
 import httpx
 
-from . import modules
+from . import modules, provider_status
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 TIMEOUT = httpx.Timeout(8.0, connect=5.0)
+
+
+def _provider_item(provider: str, status: str, item: dict) -> dict:
+    """Attach authoritative provider metadata (QA-011/QA-018)."""
+    item = dict(item)
+    item["provider"] = provider
+    item["provider_status"] = status
+    return item
+
+
+def _http_unknown(provider: str, label: str, response) -> dict:
+    code = getattr(response, "status_code", None)
+    body = (getattr(response, "text", "") or "")[:2000]
+    status = provider_status.classify_http_status(code, body)
+    item = {"label": label,
+            "value": f"Άγνωστο — η πηγή δεν απάντησε (HTTP {code})",
+            "status": "unknown"}
+    if code:
+        item["http_status"] = code
+    return _provider_item(provider, status, item)
+
+
+def _exc_unknown(provider: str, label: str, exc: Exception) -> dict:
+    return _provider_item(provider, provider_status.classify_exception(exc),
+                          {"label": label,
+                           "value": "Άγνωστο — η πηγή δεν απάντησε",
+                           "status": "unknown"})
 
 
 class SocialError(ValueError):
@@ -306,7 +333,8 @@ async def lookup_person(target: str) -> dict:
     # Diavgeia live (public decisions may mention the person).
     modules.allowed("person_search")
     dia_items = []
-    if modules.allowed("diavgeia"):
+    diavgeia_allowed = modules.allowed("diavgeia")
+    if diavgeia_allowed:
         from .registry import diavgeia_items
         async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
                                      headers=UA, **http_client_kwargs()) as client:
@@ -337,9 +365,27 @@ async def lookup_person(target: str) -> dict:
             {"title": "Ελληνικές πηγές", "items": [], "links": greek_links},
         ],
         "caveats": caveats,
-        "sources": ["Διαύγεια (ζωντανή αναζήτηση)",
-                    "Αναζητήσεις πλατφορμών/social (σύνδεσμοι)",
-                    "Transliteration ονόματος (τοπικά)"],
+        # QA-011/QA-012: local transliteration and manual platform
+        # searches are neither provider answers nor failures; Diavgeia
+        # is explicit even when skipped/failed/empty (never missing).
+        "provider_status": [
+            provider_status.local_entry(
+                "Transliteration ονόματος",
+                detail="παραλλαγές ονόματος/usernames χωρίς δίκτυο",
+                module="local_analysis", method="transliteration"),
+            provider_status.manual_entry(
+                "Αναζητήσεις πλατφορμών/social",
+                count=len(platform_links) + len(dorks) + len(greek_links),
+                detail="χειροκίνητοι σύνδεσμοι αναζήτησης"),
+            {"name": "Διαύγεια", "module": "diavgeia",
+             "status": ("skipped" if not diavgeia_allowed else
+                        "failed" if any(i.get("status") == "unknown"
+                                        for i in dia_items) else
+                        "success" if len(dia_items) > 1 else "no-result")}],
+        "sources": ((["Διαύγεια (ζωντανή αναζήτηση)"]
+                     if diavgeia_allowed else [])
+                    + ["Αναζητήσεις πλατφορμών/social (σύνδεσμοι)",
+                       "Transliteration ονόματος (τοπικά)"]),
         "entities": entities,
     }
 
@@ -381,6 +427,7 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
     async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
                                  **http_client_kwargs()) as client:
         async def mastodon():
+            label = "Mastodon (mastodon.social) — δημόσια στοιχεία"
             try:
                 r = await client.get(
                     "https://mastodon.social/api/v1/accounts/lookup",
@@ -392,18 +439,25 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
                     bits = [d.get("display_name"), _clean_text(d.get("note"), 160),
                             f"ακόλουθοι {d.get('followers_count')}" if d.get("followers_count") is not None else "",
                             f"από {(d.get('created_at') or '')[:10]}" if d.get("created_at") else ""]
-                    items.append({"label": "Mastodon (mastodon.social) — δημόσια στοιχεία",
-                                  "value": " · ".join(b for b in bits if b) or "—",
-                                  "url": d.get("url") or f"https://mastodon.social/@{u}",
-                                  "status": "found"})
+                    items.append(_provider_item("Mastodon API", "success", {
+                        "label": label,
+                        "value": " · ".join(b for b in bits if b) or "—",
+                        "url": d.get("url") or f"https://mastodon.social/@{u}",
+                        "status": "found"}))
                     add_entities_from((d.get("note") or "") + " " + fields)
                 elif r.status_code == 404:
-                    items.append({"label": "Mastodon (mastodon.social) — δημόσια στοιχεία",
-                                  "value": "Δεν βρέθηκε", "status": "not-found"})
-            except Exception:
+                    items.append(_provider_item("Mastodon API", "no-result", {
+                        "label": label, "value": "Δεν βρέθηκε",
+                        "status": "not-found"}))
+                else:
+                    items.append(_http_unknown("Mastodon API", label, r))
+                    caveats.append("Η πηγή «Mastodon API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
+            except Exception as exc:
+                items.append(_exc_unknown("Mastodon API", label, exc))
                 caveats.append("Η πηγή «Mastodon API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
 
         async def chess():
+            label = "Chess.com — δημόσια στοιχεία"
             try:
                 r = await client.get(f"https://api.chess.com/pub/player/{u}")
                 if r.status_code == 200:
@@ -413,14 +467,20 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
                     bits = [d.get("name"), d.get("location"),
                             f"ακόλουθοι {d.get('followers')}" if d.get("followers") is not None else "",
                             f"από {joined}" if joined else ""]
-                    items.append({"label": "Chess.com — δημόσια στοιχεία",
-                                  "value": " · ".join(b for b in bits if b) or "—",
-                                  "url": d.get("url") or f"https://www.chess.com/member/{u}",
-                                  "status": "found"})
+                    items.append(_provider_item("Chess.com API", "success", {
+                        "label": label,
+                        "value": " · ".join(b for b in bits if b) or "—",
+                        "url": d.get("url") or f"https://www.chess.com/member/{u}",
+                        "status": "found"}))
                 elif r.status_code == 404:
-                    items.append({"label": "Chess.com — δημόσια στοιχεία",
-                                  "value": "Δεν βρέθηκε", "status": "not-found"})
-            except Exception:
+                    items.append(_provider_item("Chess.com API", "no-result", {
+                        "label": label, "value": "Δεν βρέθηκε",
+                        "status": "not-found"}))
+                else:
+                    items.append(_http_unknown("Chess.com API", label, r))
+                    caveats.append("Η πηγή «Chess.com API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
+            except Exception as exc:
+                items.append(_exc_unknown("Chess.com API", label, exc))
                 caveats.append("Η πηγή «Chess.com API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
 
         await asyncio.gather(mastodon(), chess())
@@ -505,7 +565,7 @@ def parse_gravatar_social(data: dict) -> tuple[list[dict], list[dict]]:
                                  "pivot": False,
                                  "reason": "σύνδεσμος σε δημόσιο προφίλ — όχι τεκμηριωμένο pivot",
                                  "source": "public profile"})
-    return items, entities
+    return [_provider_item("Gravatar", "success", i) for i in items], entities
 
 
 def gmail_variants(email: str) -> list[str]:
@@ -551,22 +611,23 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
                     "https://api.github.com/search/users",
                     params={"q": f"{email} in:email", "per_page": 5},
                     headers={"Accept": "application/vnd.github+json"})
-                if r.status_code == 403:
-                    items.append({"label": "GitHub — αναζήτηση με email",
-                                  "value": "Άγνωστο — όριο ρυθμού GitHub API",
-                                  "status": "unknown"})
-                    return
                 if r.status_code != 200:
-                    items.append({"label": "GitHub — αναζήτηση με email",
-                                  "value": f"Άγνωστο (HTTP {r.status_code})",
-                                  "status": "unknown"})
+                    # 403 is quota/auth only with body evidence (QA-011).
+                    item = _http_unknown(
+                        "GitHub API", "GitHub — αναζήτηση με email", r)
+                    if item["provider_status"] == "quota-exceeded":
+                        item["value"] = ("Άγνωστο — όριο ρυθμού GitHub API "
+                                         f"(HTTP {r.status_code})")
+                    items.append(item)
+                    sources.append("GitHub API (αναζήτηση email)")
                     return
                 sources.append("GitHub API (αναζήτηση email)")
                 candidates = (r.json() or {}).get("items") or []
                 if not candidates:
-                    items.append({"label": "GitHub — αναζήτηση με email",
-                                  "value": "Δεν βρέθηκε δημόσιο προφίλ με αυτό το email",
-                                  "status": "not-found"})
+                    items.append(_provider_item("GitHub API", "no-result", {
+                        "label": "GitHub — αναζήτηση με email",
+                        "value": "Δεν βρέθηκε δημόσιο προφίλ με αυτό το email",
+                        "status": "not-found"}))
                     return
                 for cand in candidates[:5]:
                     login = cand.get("login") or ""
@@ -583,7 +644,7 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
                                         == email.lower())
                     except Exception:
                         pass
-                    items.append({
+                    items.append(_provider_item("GitHub API", "success", {
                         "label": "Συνδεδεμένο social — GitHub",
                         "value": (f"@{login} · βεβαιότητα: "
                                   + ("ισχυρή ένδειξη — το δημόσιο email του προφίλ ταυτίζεται"
@@ -592,9 +653,12 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
                         "url": cand.get("html_url")
                                or f"https://github.com/{login}",
                         "status": "found" if verified else "possible",
-                    })
+                    }))
                     entities.append({"type": "username", "value": login})
-            except Exception:
+            except Exception as exc:
+                items.append(_exc_unknown(
+                    "GitHub API", "GitHub — αναζήτηση με email", exc))
+                sources.append("GitHub API (αναζήτηση email)")
                 caveats.append("Η πηγή «GitHub API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
 
         async def keybase_domain():
@@ -605,14 +669,18 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
                     "https://keybase.io/_/api/1.0/user/lookup.json",
                     params={"domain": domain,
                             "fields": "basics,proofs_summary"})
-                if r.status_code != 200:
-                    return
                 sources.append("Keybase API (απόδειξη domain)")
+                if r.status_code != 200:
+                    items.append(_http_unknown(
+                        "Keybase API", "Keybase — απόδειξη domain", r))
+                    caveats.append("Η πηγή «Keybase API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
+                    return
                 them = [t for t in ((r.json() or {}).get("them") or []) if t]
                 if not them:
-                    items.append({"label": "Keybase — απόδειξη domain",
-                                  "value": "Δεν βρέθηκε λογαριασμός με απόδειξη για αυτό το domain",
-                                  "status": "not-found"})
+                    items.append(_provider_item("Keybase API", "no-result", {
+                        "label": "Keybase — απόδειξη domain",
+                        "value": "Δεν βρέθηκε λογαριασμός με απόδειξη για αυτό το domain",
+                        "status": "not-found"}))
                     return
                 for user in them[:3]:
                     username = ((user.get("basics") or {}).get("username")
@@ -624,7 +692,7 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
                     proof_names = ", ".join(
                         sorted({p.get("proof_type", "") for p in proofs
                                 if p.get("proof_type")}))[:160]
-                    items.append({
+                    items.append(_provider_item("Keybase API", "success", {
                         "label": "Συνδεδεμένο social — Keybase",
                         "value": (f"@{username} · βεβαιότητα: πιθανό — "
                                   "απόδειξη ιδιοκτησίας domain, όχι του mailbox"
@@ -632,9 +700,12 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
                                      if proof_names else "")),
                         "url": f"https://keybase.io/{username}",
                         "status": "possible",
-                    })
+                    }))
                     entities.append({"type": "username", "value": username})
-            except Exception:
+            except Exception as exc:
+                items.append(_exc_unknown(
+                    "Keybase API", "Keybase — απόδειξη domain", exc))
+                sources.append("Keybase API (απόδειξη domain)")
                 caveats.append("Η πηγή «Keybase API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
 
         await asyncio.gather(github(), keybase_domain())
@@ -645,7 +716,10 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
             "value": ("; ".join(variants)
                       + " · οι τελείες και το +tag αγνοούνται από το Gmail — "
                         "ίδιο mailbox, χρήσιμο για αναζητήσεις"),
-            "status": "info",
+            "status": "info", "provider": "Τοπική ανάλυση email",
+            "provider_status": "local",
+            "check": {"kind": "local", "network_request": False,
+                      "provider_answered": False, "method": "gmail-variants"},
         })
     items.append({
         "label": "Έλεγχοι εγγραφής σε υπηρεσίες",
@@ -653,7 +727,10 @@ async def email_social_items(email: str, domain: str, is_free_domain: bool,
                   "εγγραφής/ανάκτησης κωδικού, είναι συχνά αναξιόπιστοι "
                   "και μπορεί να ειδοποιήσουν τον κάτοχο. Μόνο δημόσια "
                   "API και έτοιμες αναζητήσεις."),
-        "status": "info",
+        "status": "info", "provider": "Έλεγχοι εγγραφής σε υπηρεσίες",
+        "provider_status": "manual",
+        "check": {"kind": "manual", "network_request": False,
+                  "provider_answered": False},
     })
     seen, unique = set(), []
     for e in entities:

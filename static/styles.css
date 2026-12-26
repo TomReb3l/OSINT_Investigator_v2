@@ -1545,3 +1545,18 @@ label.export-redacted{display:inline-flex;align-items:center;gap:.45rem;width:au
 .spinner{width:18px;height:18px;flex:0 0 18px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--accent);animation:cap-spin .8s linear infinite}
 @keyframes cap-spin{to{transform:rotate(360deg)}}
 .demo-empty-state{padding:1rem;border:1px dashed var(--border);border-radius:var(--radius-s)}
+
+
+/* v2.31.23 QA frontend: export protection + social transparency */
+.export-protection{border:1px solid var(--border);border-radius:var(--radius-s);padding:.65rem;margin:.6rem 0;min-width:0}
+.export-protection legend{font-weight:700;padding:0 .35rem}
+.export-protection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.export-protection-option{display:flex;gap:.5rem;align-items:flex-start;border:1px solid var(--border);border-radius:var(--radius-s);padding:.6rem;cursor:pointer;min-width:0;background:var(--surface,transparent)}
+.export-protection-option.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.export-protection-option input[type="radio"]{width:20px!important;height:20px!important;min-height:20px!important;flex:0 0 20px!important;margin-top:.1rem}
+.export-protection-option span,.export-protection-option small{display:block;min-width:0;overflow-wrap:anywhere}
+.export-protection-option small{color:var(--muted);margin-top:.25rem;line-height:1.35}
+.social-config-transparency{border:1px solid var(--border);border-radius:var(--radius-s);padding:.7rem;margin:.7rem 0}
+.social-config-transparency h3{margin:.1rem 0 .45rem}
+.social-config-transparency details{margin-top:.45rem}
+@media(max-width:760px){.export-protection-grid{grid-template-columns:1fr}}

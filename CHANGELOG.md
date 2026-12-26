@@ -1,5 +1,11 @@
 # Changelog — OSINT Investigator
 
+## 2.31.23 — Privacy, data integrity & reporting
+
+- Centralized field-aware export protection: Standard / Partial redaction / Strict redaction across HTML/PDF/JSON/TXT/dossier/ZIP/STIX/CSV/map, final validation blocking unsafe protected exports, legacy `redacted=true` maps to strict.
+- Image analysis recovery, crt.sh classification, authoritative source statuses (partial/local/manual), social transparency, stale-result prevention, cancellation feedback.
+- Professional PDF, localization completeness, local-check counters, report traceability and normalized UTC timestamps.
+
 ## 2.31.22 — 2026-12-26
 
 - Build/release hardening (BUILD-001..005): one shared packaging

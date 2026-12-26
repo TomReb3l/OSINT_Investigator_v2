@@ -1,4 +1,4 @@
-"""ARGOS QA001-003 remediation regression tests (v2.31.22)."""
+"""ARGOS QA001-003 remediation regression tests (v2.31.23)."""
 import asyncio
 import pathlib
 import shutil
@@ -29,7 +29,7 @@ const t = (k, vars={}) => k === 'error_status' ? `Error ${vars.status}` : k;
 const esc = (s) => String(s ?? '');
 eval(extract('function normalizeApiError', 'async function api('));
 check('string detail', normalizeApiError({detail:'Nope'},400)==='Nope');
-check('array detail', normalizeApiError({detail:[{loc:['body','target'],msg:'Field required'}]},422)==='target: Field required');
+check('array detail', normalizeApiError({detail:[{loc:['body','target'],msg:'Field required'}]},422)==='invalid_target');
 check('object detail', normalizeApiError({detail:{msg:'Bad input'}},422)==='Bad input');
 check('nested errors', normalizeApiError({errors:[{message:'A'},{detail:{msg:'B'}}]},422)==='A; B');
 check('object fallback no raw', normalizeApiError({detail:{x:1}},500)==='Error 500');
@@ -65,6 +65,7 @@ const cardInputs={};
 let toasts=[];
 function showToast(m){toasts.push(m)}
 function clearToasts(){toasts=[]}
+function clearAllStaleResults(){clearStaleResults()}
 function clearStaleResults(except=''){['result','social_result','darkweb_result'].forEach(id=>{if(id!==except)byId[id].innerHTML='';});}
 function clearRunMessages(){['runerror','social_error','darkweb_error'].forEach(id=>byId[id].textContent='');
  ['duplicatebox','social_duplicatebox','darkweb_duplicatebox'].forEach(id=>byId[id].innerHTML='');}
@@ -130,7 +131,7 @@ function deferred(){let resolve,reject;const promise=new Promise((res,rej)=>{res
 
 class Qa23118Tests(unittest.TestCase):
     def test_version_and_js_wiring(self):
-        self.assertEqual(VERSION, "2.31.22")
+        self.assertEqual(VERSION, "2.31.23")
         for token in ("const RESULT_ROUTES", "function beginRun", "function isCurrentRun",
                       "function invalidateRun", "normalizeApiError(data, res.status)",
                       "validateRunTarget(ctx, value)"):

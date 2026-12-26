@@ -117,21 +117,42 @@ def all_points(case_id: int, investigations: list[dict]) -> list[dict]:
     return derived_points(investigations) + manual_points(case_id)
 
 
-def redact_point(point: dict) -> dict:
-    """Redacted copy: coordinates rounded to ~11 km grid (1 decimal)
-    and titles/notes/place left to the caller's identifier masking."""
-    p = dict(point)
+def redact_point(point: dict, mode: str = "strict") -> dict:
+    """Protected copy (app/redaction.py): partial rounds coordinates to
+    2 decimals and masks identifiers/investigator; strict rounds to
+    1 decimal (~11 km grid) and removes them."""
+    from .redaction import Redactor
+    redactor = Redactor(mode)
+    redactor.collect_context(point)
+    p = redactor.redact_structure(dict(point))
     if p.get("lat") is not None:
-        p["lat"] = round(float(p["lat"]), 1)
-        p["lon"] = round(float(p["lon"]), 1)
         p["approximate"] = True
+    redactor.validate(p)
     return p
 
 
-def points_geojson(points: list[dict], redacted: bool = False) -> dict:
-    features = []
+def _protected_points(points, redacted, protection):
+    from .redaction import Redactor, is_redacted, resolve_protection
+    mode, _legacy = resolve_protection(protection, redacted)
+    if not is_redacted(mode):
+        return points, mode
+    redactor = Redactor(mode)
+    redactor.collect_context(points)
+    out = []
     for raw in points:
-        p = redact_point(raw) if redacted else raw
+        p = redactor.redact_structure(dict(raw))
+        if p.get("lat") is not None:
+            p["approximate"] = True
+        out.append(p)
+    redactor.validate(out)
+    return out, mode
+
+
+def points_geojson(points: list[dict], redacted: bool = False,
+                   protection: str | None = None) -> dict:
+    points, mode = _protected_points(points, redacted, protection)
+    features = []
+    for p in points:
         if p.get("lat") is None:
             continue
         features.append({
@@ -142,21 +163,23 @@ def points_geojson(points: list[dict], redacted: bool = False) -> dict:
                 "id", "kind", "title", "note", "place", "approximate",
                 "investigation_id", "entity_ref", "created_at",
                 "created_by")}})
-    return {"type": "FeatureCollection", "features": features}
+    return {"type": "FeatureCollection", "features": features,
+            "protection": mode}
 
 
-def points_csv(points: list[dict], redacted: bool = False) -> str:
+def points_csv(points: list[dict], redacted: bool = False,
+               protection: str | None = None) -> str:
+    points, mode = _protected_points(points, redacted, protection)
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["id", "kind", "title", "note", "place", "lat", "lon",
                      "approximate", "investigation_id", "entity_ref",
-                     "created_at", "created_by"])
-    for raw in points:
-        p = redact_point(raw) if redacted else raw
+                     "created_at", "created_by", "protection"])
+    for p in points:
         writer.writerow([_csv_safe(p.get(k, "")) for k in (
             "id", "kind", "title", "note", "place", "lat", "lon",
             "approximate", "investigation_id", "entity_ref",
-            "created_at", "created_by")])
+            "created_at", "created_by")] + [mode])
     return buf.getvalue()
 
 

@@ -35,9 +35,27 @@ def _failed(source: str) -> str:
             "Οι έρευνες απαιτούν σύνδεση στο διαδίκτυο.")
 
 
-def _unknown(label: str) -> dict:
-    return {"label": label, "value": "Άγνωστο — η πηγή δεν απάντησε",
-            "status": "unknown"}
+def _unknown(label: str, provider: str = "", status: str = "failed",
+             exc: Exception | None = None,
+             http_status: int | None = None, body: str = "") -> dict:
+    if exc is not None:
+        status = provider_status.classify_exception(exc)
+    elif http_status is not None:
+        status = provider_status.classify_http_status(http_status, body)
+    item = {"label": label, "value": "Άγνωστο — η πηγή δεν απάντησε",
+            "status": "unknown", "provider_status": status}
+    if provider:
+        item["provider"] = provider
+    if http_status:
+        item["http_status"] = http_status
+    return item
+
+
+def _tag(items: list[dict], provider: str, status: str) -> list[dict]:
+    for item in items:
+        item.setdefault("provider", provider)
+        item.setdefault("provider_status", status)
+    return items
 
 def provider_error_status(exc: Exception) -> str:
     return provider_status.classify_exception(exc)
@@ -68,7 +86,12 @@ def takeover_hints(cname_values: list[str], a_values: list[str]) -> list[dict]:
                              "δεν διεκδικείται πλέον, το subdomain μπορεί να "
                              "καταληφθεί. Απαιτείται χειροκίνητη επαλήθευση, "
                              "δεν είναι απόδειξη ευπάθειας.",
-                    "status": "possible"})
+                    "status": "possible",
+                    "provider": "Ένδειξη subdomain takeover",
+                    "provider_status": "local",
+                    "check": {"kind": "local", "network_request": False,
+                              "provider_answered": False,
+                              "method": "cname-suffix-match"}})
     return items
 
 
@@ -113,7 +136,8 @@ async def domain_deep_items(domain: str, cname_values: list[str],
         elif not await capture._host_is_public(domain):
             items.append({"label": "TLS πιστοποιητικό",
                           "value": "Άγνωστο — το host δεν επιλύεται σε δημόσια διεύθυνση",
-                          "status": "unknown"})
+                          "status": "unknown", "provider": "TLS πιστοποιητικό",
+                          "provider_status": "skipped"})
         else:
             data = await _tls_cert(domain)
             cert = data["cert"]
@@ -127,8 +151,10 @@ async def domain_deep_items(domain: str, cname_values: list[str],
             if sans:
                 items.append({"label": "TLS — SAN ονόματα",
                               "value": ", ".join(sans[:20])})
-    except Exception:
-        items.append(_unknown("TLS πιστοποιητικό"))
+            _tag(items, "TLS πιστοποιητικό", "success")
+    except Exception as exc:
+        items.append(_unknown("TLS πιστοποιητικό", "TLS πιστοποιητικό",
+                              exc=exc))
         caveats.append(_failed("TLS (σύνδεση 443)"))
     # Security headers + technology hints from the homepage (SSRF-guarded).
     try:
@@ -160,8 +186,16 @@ async def domain_deep_items(domain: str, cname_values: list[str],
         if tech:
             items.append({"label": "Ενδείξεις τεχνολογίας (headers)",
                           "value": "; ".join(tech)})
-    except Exception:
-        items.append(_unknown("Αρχική σελίδα / security headers"))
+        for item in items:
+            if item["label"].startswith(("Αρχική σελίδα", "Security headers",
+                                         "Ενδείξεις τεχνολογίας")):
+                item.setdefault("provider", "Αρχική σελίδα/headers")
+                item.setdefault("provider_status", "success")
+                if payload.get("status_code"):
+                    item.setdefault("http_status", payload["status_code"])
+    except Exception as exc:
+        items.append(_unknown("Αρχική σελίδα / security headers",
+                              "Αρχική σελίδα/headers", exc=exc))
         caveats.append(_failed("Αρχική σελίδα domain (HTTPS)"))
     # robots.txt / sitemap presence.
     for path, label in (("/robots.txt", "robots.txt"),
@@ -173,12 +207,19 @@ async def domain_deep_items(domain: str, cname_values: list[str],
                 excerpt = " ".join((payload.get("text") or "").split())[:160]
                 items.append({"label": label,
                               "value": "Υπάρχει (HTTP 200)"
-                                       + (f" · {excerpt}" if excerpt else "")})
+                                       + (f" · {excerpt}" if excerpt else ""),
+                              "provider": "robots.txt/sitemap.xml",
+                              "provider_status": "success",
+                              "http_status": status})
             else:
                 items.append({"label": label,
-                              "value": f"Δεν βρέθηκε (HTTP {status})"})
-        except Exception:
-            items.append(_unknown(label))
+                              "value": f"Δεν βρέθηκε (HTTP {status})",
+                              "provider": "robots.txt/sitemap.xml",
+                              "provider_status": ("no-result" if status == 404
+                                                  else "failed"),
+                              "http_status": status or None})
+        except Exception as exc:
+            items.append(_unknown(label, "robots.txt/sitemap.xml", exc=exc))
     items += takeover_hints(cname_values, a_values)
     return items
 
@@ -214,16 +255,21 @@ async def ip_deep_items(ip: str, caveats: list[str]) -> list[dict]:
                     flags.append("κινητή σύνδεση (ένδειξη)")
                 items.append({"label": "Ενδείξεις δικτύου (ip-api)",
                               "value": ", ".join(flags) or
-                              "Καμία ένδειξη proxy/hosting/mobile"})
+                              "Καμία ένδειξη proxy/hosting/mobile",
+                              "provider": "ip-api",
+                              "provider_status": "success"})
                 if data.get("as"):
                     items.append({"label": "ASN/οργανισμός (ip-api)",
-                                  "value": str(data["as"])})
+                                  "value": str(data["as"]), "provider": "ip-api",
+                                  "provider_status": "success"})
             else:
-                items.append(_unknown("Ενδείξεις δικτύου (ip-api)"))
+                items.append(_unknown("Ενδείξεις δικτύου (ip-api)", "ip-api",
+                                      status="no-result"))
         except _SkipModule:
             pass
-        except Exception:
-            items.append(_unknown("Ενδείξεις δικτύου (ip-api)"))
+        except Exception as exc:
+            items.append(_unknown("Ενδείξεις δικτύου (ip-api)", "ip-api",
+                                  exc=exc))
             caveats.append(_failed("ip-api"))
         # Tor exit-node list (cached 1h in-process).
         try:
@@ -242,11 +288,13 @@ async def ip_deep_items(ip: str, caveats: list[str]) -> list[dict]:
                           "value": "Ναι — βρίσκεται στη δημόσια λίστα Tor exit nodes"
                                    if is_exit else
                                    "Όχι στη δημόσια λίστα Tor exit nodes",
-                          "status": "possible" if is_exit else "not-found"})
+                          "status": "possible" if is_exit else "not-found",
+                          "provider": "Tor exit list",
+                          "provider_status": "success" if is_exit else "no-result"})
         except _SkipModule:
             pass
-        except Exception:
-            items.append(_unknown("Tor exit node"))
+        except Exception as exc:
+            items.append(_unknown("Tor exit node", "Tor exit list", exc=exc))
             caveats.append(_failed("Tor exit list"))
     return items
 
@@ -294,18 +342,18 @@ async def domain_age_items(domain: str, caveats: list[str]) -> list[dict]:
         if not registered:
             return [{"label": "Ηλικία domain (RDAP)",
                      "value": "Άγνωστο — δεν δηλώνεται ημερομηνία καταχώρησης",
-                     "status": "unknown", "provider_status": "no-result"}]
+                     "status": "unknown", "provider": "RDAP (ηλικία domain)", "provider_status": "no-result"}]
         days = (datetime.now(timezone.utc).date()
                 - datetime.strptime(registered, "%Y-%m-%d").date()).days
         years = days / 365.25
         return [{"label": "Καταχώρηση domain (RDAP)",
                  "value": f"{registered} · ηλικία ~{years:.1f} έτη ({days} ημέρες)",
-                 "provider_status": "success"}]
+                 "provider": "RDAP (ηλικία domain)", "provider_status": "success"}]
     except Exception as exc:
         status = provider_error_status(exc)
         if status != "no-result":
             caveats.append(_failed("RDAP (ηλικία domain)"))
-        item = _unknown("Ηλικία domain (RDAP)")
+        item = _unknown("Ηλικία domain (RDAP)", "RDAP (ηλικία domain)")
         item["provider_status"] = status
         if status == "no-result":
             item["value"] = "Δεν βρέθηκε καταχώρηση RDAP για το domain."
@@ -333,26 +381,54 @@ async def username_metadata_items(username: str,
                         if user.get("created_at") else ""]
                 items.append({"label": "GitLab — δημόσια στοιχεία",
                               "value": " · ".join(b for b in bits if b) or "—",
-                              "url": user.get("web_url", "")})
-        except Exception:
+                              "url": user.get("web_url", ""),
+                              "status": "found", "provider": "GitLab API",
+                              "provider_status": "success"})
+            elif r.status_code == 200:
+                items.append({"label": "GitLab — δημόσια στοιχεία",
+                              "value": "Δεν βρέθηκε", "status": "not-found",
+                              "provider": "GitLab API",
+                              "provider_status": "no-result"})
+            else:
+                items.append(_unknown("GitLab — δημόσια στοιχεία",
+                                      "GitLab API", http_status=r.status_code,
+                                      body=(r.text or "")[:2000]))
+                caveats.append(_failed("GitLab API"))
+        except Exception as exc:
+            items.append(_unknown("GitLab — δημόσια στοιχεία", "GitLab API",
+                                  exc=exc))
             caveats.append(_failed("GitLab API"))
         # Keybase lookup.
         try:
             r = await client.get(
                 "https://keybase.io/_/api/1.0/user/lookup.json",
                 params={"usernames": username})
-            them = ((r.json() or {}).get("them") or [None])[0] \
-                if r.status_code == 200 else None
-            if them:
-                profile = them.get("profile") or {}
-                proofs = [p.get("proof_type") for p in
-                          ((them.get("proofs_summary") or {}).get("all") or [])]
-                bits = [profile.get("full_name"), profile.get("location"),
-                        ("αποδείξεις: " + ", ".join(proofs[:6])) if proofs else ""]
-                items.append({"label": "Keybase — δημόσια στοιχεία",
-                              "value": " · ".join(b for b in bits if b) or "—",
-                              "url": f"https://keybase.io/{u}"})
-        except Exception:
+            if r.status_code != 200:
+                items.append(_unknown("Keybase — δημόσια στοιχεία",
+                                      "Keybase API", http_status=r.status_code,
+                                      body=(r.text or "")[:2000]))
+                caveats.append(_failed("Keybase API"))
+            else:
+                them = ((r.json() or {}).get("them") or [None])[0]
+                if them:
+                    profile = them.get("profile") or {}
+                    proofs = [p.get("proof_type") for p in
+                              ((them.get("proofs_summary") or {}).get("all") or [])]
+                    bits = [profile.get("full_name"), profile.get("location"),
+                            ("αποδείξεις: " + ", ".join(proofs[:6])) if proofs else ""]
+                    items.append({"label": "Keybase — δημόσια στοιχεία",
+                                  "value": " · ".join(b for b in bits if b) or "—",
+                                  "url": f"https://keybase.io/{u}",
+                                  "status": "found", "provider": "Keybase API",
+                                  "provider_status": "success"})
+                else:
+                    items.append({"label": "Keybase — δημόσια στοιχεία",
+                                  "value": "Δεν βρέθηκε", "status": "not-found",
+                                  "provider": "Keybase API",
+                                  "provider_status": "no-result"})
+        except Exception as exc:
+            items.append(_unknown("Keybase — δημόσια στοιχεία", "Keybase API",
+                                  exc=exc))
             caveats.append(_failed("Keybase API"))
         # Hacker News (official Firebase API). Profile HTML returns
         # HTTP 200 "No such user." for missing users, so never use it
@@ -362,9 +438,9 @@ async def username_metadata_items(username: str,
             r = await client.get(
                 f"https://hacker-news.firebaseio.com/v0/user/{u}.json")
             if r.status_code != 200:
-                items.append({"label": "Hacker News — δημόσια στοιχεία",
-                              "value": f"Άγνωστο — Hacker News API HTTP {r.status_code}",
-                              "status": "unknown"})
+                items.append(_unknown(
+                    "Hacker News — δημόσια στοιχεία", "Hacker News API",
+                    http_status=r.status_code, body=(r.text or "")[:2000]))
             else:
                 try:
                     data = r.json()
@@ -373,7 +449,9 @@ async def username_metadata_items(username: str,
                 if data is None:
                     items.append({"label": "Hacker News — δημόσια στοιχεία",
                                   "value": "Δεν βρέθηκε δημόσιος χρήστης",
-                                  "status": "not-found"})
+                                  "status": "not-found",
+                                  "provider": "Hacker News API",
+                                  "provider_status": "no-result"})
                 elif isinstance(data, dict) and data.get("id") == username:
                     created = datetime.fromtimestamp(
                         data.get("created", 0), tz=timezone.utc).strftime("%Y-%m-%d") \
@@ -382,12 +460,15 @@ async def username_metadata_items(username: str,
                                   "value": f"karma {data.get('karma', '—')}"
                                            + (f" · από {created}" if created else ""),
                                   "url": f"https://news.ycombinator.com/user?id={u}",
-                                  "status": "found"})
+                                  "status": "found",
+                                  "provider": "Hacker News API",
+                                  "provider_status": "success"})
                 else:
-                    items.append({"label": "Hacker News — δημόσια στοιχεία",
-                                  "value": "Άγνωστο — μη αναμενόμενη απάντηση API",
-                                  "status": "unknown"})
-        except Exception:
+                    items.append(_unknown(
+                        "Hacker News — δημόσια στοιχεία", "Hacker News API"))
+        except Exception as exc:
+            items.append(_unknown("Hacker News — δημόσια στοιχεία",
+                                  "Hacker News API", exc=exc))
             caveats.append(_failed("Hacker News API"))
     return items
 
@@ -455,16 +536,28 @@ async def wallet_tx_items(kind: str, address: str,
                 r.raise_for_status()
                 if len(r.content) > 2 * 1024 * 1024:
                     raise ValueError("oversized")
-                return parse_btc_txs(r.json(), address)
+                items, top = parse_btc_txs(r.json(), address)
+                return (_tag(items, "mempool.space", "success") or
+                        [{"label": "Πρόσφατες συναλλαγές wallet",
+                          "value": "Δεν βρέθηκαν συναλλαγές στο δείγμα",
+                          "status": "not-found", "provider": "mempool.space",
+                          "provider_status": "no-result"}]), top
             r = await client.get(
                 f"https://eth.blockscout.com/api/v2/addresses/{address}/transactions")
             r.raise_for_status()
             if len(r.content) > 2 * 1024 * 1024:
                 raise ValueError("oversized")
-            return parse_eth_txs(r.json(), address)
-        except Exception:
+                items, top = parse_eth_txs(r.json(), address)
+                return (_tag(items, "Blockscout", "success") or
+                        [{"label": "Πρόσφατες συναλλαγές wallet",
+                          "value": "Δεν βρέθηκαν συναλλαγές στο δείγμα",
+                          "status": "not-found", "provider": "Blockscout",
+                          "provider_status": "no-result"}]), top
+        except Exception as exc:
             caveats.append(_failed("Συναλλαγές wallet"))
-            return [_unknown("Πρόσφατες συναλλαγές wallet")], []
+            provider = "mempool.space" if kind == "btc" else "Blockscout"
+            return [_unknown("Πρόσφατες συναλλαγές wallet", provider,
+                             exc=exc)], []
 
 
 # ---------------------------------------------------------------------- URL
@@ -473,7 +566,8 @@ async def url_fetch_items(url: str, caveats: list[str]) -> list[dict]:
     if not modules.allowed("url_fetch"):
         return [{"label": "Ζωντανή λήψη (SSRF-guarded)",
                  "value": "Παραλείφθηκε — ενεργό module εκτός προφίλ/απενεργοποιημένο",
-                 "status": "unknown"}]
+                 "status": "unknown", "provider": "Ζωντανή λήψη URL",
+                 "provider_status": "skipped", "module": "url_fetch"}]
     from . import capture
     try:
         payload = await capture.fetch_url(url)
@@ -483,9 +577,11 @@ async def url_fetch_items(url: str, caveats: list[str]) -> list[dict]:
             f"({type(e).__name__}) — η τρέχουσα κατάσταση είναι άγνωστη, "
             "όχι «δεν υπάρχει». Ιδιωτικές/internal διευθύνσεις απορρίπτονται "
             "για προστασία SSRF.")
-        return [{"label": "Ζωντανή λήψη (SSRF-guarded)",
-                 "value": "Άγνωστο — δεν ολοκληρώθηκε ή απορρίφθηκε",
-                 "status": "unknown"}]
+        item = _unknown("Ζωντανή λήψη (SSRF-guarded)", "Ζωντανή λήψη URL",
+                        exc=e)
+        item["value"] = "Άγνωστο — δεν ολοκληρώθηκε ή απορρίφθηκε"
+        item["module"] = "url_fetch"
+        return [item]
     chain = payload.get("redirect_chain") or []
     headers = {k.lower(): v for k, v in (payload.get("headers") or {}).items()}
     items = [
@@ -508,9 +604,18 @@ async def url_fetch_items(url: str, caveats: list[str]) -> list[dict]:
     excerpt = " ".join((payload.get("text") or "").split())[:300]
     if excerpt:
         items.append({"label": "Απόσπασμα κειμένου", "value": excerpt})
+    _tag(items, "Ζωντανή λήψη URL", "success")
+    for item in items:
+        item["module"] = "url_fetch"
+        if payload.get("status_code"):
+            item.setdefault("http_status", payload["status_code"])
     # Favicon hash link (Shodan-style pivot, manual).
     items.append({"label": "Favicon (χειροκίνητος έλεγχος hash)",
                   "value": "Υπολόγισε favicon hash και αναζήτησέ το σε Shodan "
                            "για συσχετισμό υποδομής",
-                  "url": "https://www.shodan.io/search?query=http.favicon.hash%3A"})
+                  "url": "https://www.shodan.io/search?query=http.favicon.hash%3A",
+                  "provider": "Favicon hash (Shodan)",
+                  "provider_status": "manual",
+                  "check": {"kind": "manual", "network_request": False,
+                            "provider_answered": False}})
     return items

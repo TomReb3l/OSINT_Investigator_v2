@@ -29,7 +29,7 @@ from . import (admin_users, api_usage, auth, backup as backup_mod, capability,
                capture, collab,
                connectivity, correlation, db, entities, geo_timeline, guide,
                guidance, i18n, keyed_sources, lookups, modules,
-               monitoring, privacy, reports,
+               monitoring, privacy, redaction, reports,
                retention, security, workspace)
 from .paths import VERSION, resource_base
 
@@ -215,6 +215,36 @@ _DEMO_EPHEMERAL_PATHS = {
 
 def is_demo_user(user: dict | None) -> bool:
     return auth.is_demo_user(user)
+
+
+def _export_mode(protection, redacted) -> tuple[str, str]:
+    """Resolve export protection; invalid values are rejected (400).
+
+    Returns (mode, filename_suffix).  Legacy redacted=true maps to
+    strict and keeps the historic ``-redacted`` filename suffix;
+    explicit protection=partial/strict uses ``-partial``/``-strict``."""
+    try:
+        mode, _legacy = redaction.resolve_protection(protection, redacted)
+    except redaction.InvalidProtectionError:
+        raise HTTPException(
+            400, "Protection: standard, partial ή strict.")
+    if mode == "standard":
+        return mode, ""
+    if protection:
+        return mode, f"-{mode}"
+    return mode, "-redacted"
+
+
+def _guard_export(fn):
+    """Block an export whose redaction validation fails (422, generic
+    message with categories only — never the surviving value)."""
+    try:
+        return fn()
+    except redaction.RedactionValidationError as exc:
+        raise HTTPException(
+            422, "Η εξαγωγή μπλοκαρίστηκε: ο έλεγχος ανωνυμοποίησης "
+                 f"απέτυχε ({', '.join(exc.findings)}). "
+                 "Δοκίμασε strict ή έλεγξε τα δεδομένα.")
 
 
 def require_write(request: Request) -> dict:
@@ -562,6 +592,8 @@ class EphemeralExportIn(BaseModel):
     format: str = Field(default="html", max_length=10)
     lang: str = Field(default="el", max_length=5)
     redacted: bool = False
+    # standard | partial | strict; legacy redacted=true means strict.
+    protection: str | None = Field(default=None, max_length=20)
 
 
 class UserExpiryIn(BaseModel):
@@ -2416,32 +2448,36 @@ def add_case_comment(case_id: int, body: CommentIn, request: Request):
 
 @app.get("/api/cases/{case_id}/export/stix")
 def export_case_stix(case_id: int, request: Request,
-                     redacted: bool = False):
+                     redacted: bool = False,
+                     protection: str | None = None):
+    mode, suffix = _export_mode(protection, redacted)
     user = require_not_demo(request)
     case = get_case_for_user(user, case_id)
-    bundle = collab.export_stix(case, user["username"], redacted=redacted)
+    bundle = _guard_export(lambda: collab.export_stix(
+        case, user["username"], protection=mode, redacted=redacted))
     db.audit(user["username"], "stix_exported", case_id=case_id,
-             details=f"objects={len(bundle['objects'])}"
-                     f"{' redacted' if redacted else ''}")
+             details=f"objects={len(bundle['objects'])} protection={mode}")
     return Response(
         json.dumps(bundle, ensure_ascii=False, indent=2),
         media_type="application/stix+json",
         headers={"Content-Disposition":
-                 f'attachment; filename="case-{case_id}-stix{'-redacted' if redacted else ''}.json"'})
+                 f'attachment; filename="case-{case_id}-stix{suffix}.json"'})
 
 
 @app.get("/api/cases/{case_id}/export/csv")
 def export_case_csv(case_id: int, request: Request,
-                    redacted: bool = False):
+                    redacted: bool = False,
+                    protection: str | None = None):
+    mode, suffix = _export_mode(protection, redacted)
     user = require_not_demo(request)
     case = get_case_for_user(user, case_id)
-    text = collab.export_csv(case, redacted=redacted)
+    text = _guard_export(lambda: collab.export_csv(case, protection=mode, redacted=redacted))
     db.audit(user["username"], "csv_exported", case_id=case_id,
-             details="redacted" if redacted else "")
+             details=f"protection={mode}")
     return Response(
         text, media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition":
-                 f'attachment; filename="case-{case_id}-entities{'-redacted' if redacted else ''}.csv"'})
+                 f'attachment; filename="case-{case_id}-entities{suffix}.csv"'})
 
 
 @app.post("/api/cases/{case_id}/import")
@@ -3024,6 +3060,7 @@ def export_ephemeral_investigation(body: EphemeralExportIn, request: Request):
     stored; audit records format/redaction only, never the target."""
     user = require_write(request) if is_demo_user(current_user(request)) \
         else require_user(request)
+    mode, suffix = _export_mode(body.protection, body.redacted)
     lang = request_lang(request, body.lang)
     fmt = body.format.lower()
     if fmt not in ("html", "pdf", "json", "txt"):
@@ -3055,30 +3092,34 @@ def export_ephemeral_investigation(body: EphemeralExportIn, request: Request):
                 "Εξαγωγή τρέχοντος αποτελέσματος συνεδρίας· δεν αποθηκεύτηκε ιστορικό."}
     db.audit(user["username"],
              "demo_export" if is_demo_user(user) else "investigation_exported",
-             details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if body.redacted else ""))
-    filename = f"investigation-ephemeral{'-redacted' if body.redacted else ''}.{fmt}"
+             details=f"μορφή: {fmt} protection={mode}")
+    filename = f"investigation-ephemeral{suffix}.{fmt}"
     headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    demo = is_demo_user(user)
     if fmt == "html":
-        return HTMLResponse(reports.report_html(
-            case, [inv], [], [], [], lang=lang, redacted=body.redacted),
-            headers=headers)
+        return HTMLResponse(_guard_export(lambda: reports.report_html(
+            case, [inv], [], [], [], lang=lang, protection=mode, redacted=body.redacted,
+            demo=demo)), headers=headers)
     if fmt == "txt":
-        return PlainTextResponse(reports.report_txt(
-            case, [inv], [], [], [], lang=lang, redacted=body.redacted),
-            headers=headers)
+        return PlainTextResponse(_guard_export(lambda: reports.report_txt(
+            case, [inv], [], [], [], lang=lang, protection=mode, redacted=body.redacted,
+            demo=demo)), headers=headers)
     if fmt == "json":
-        return Response(reports.report_json(
-            case, [inv], [], [], [], lang=lang, redacted=body.redacted),
-            media_type="application/json", headers=headers)
-    return Response(reports.report_pdf(
-        case, [inv], [], [], [], lang=lang, redacted=body.redacted),
+        return Response(_guard_export(lambda: reports.report_json(
+            case, [inv], [], [], [], lang=lang, protection=mode, redacted=body.redacted,
+            demo=demo)), media_type="application/json", headers=headers)
+    return Response(_guard_export(lambda: reports.report_pdf(
+        case, [inv], [], [], [], lang=lang, protection=mode, redacted=body.redacted, demo=demo)),
         media_type="application/pdf", headers=headers)
 
 
 @app.get("/api/investigations/{inv_id}/export")
 def export_investigation(inv_id: int, request: Request, format: str = "html",
-                         lang: str | None = None, redacted: bool = False):
-    """Single-investigation export (HTML/PDF/JSON/TXT), ACL-checked."""
+                         lang: str | None = None, redacted: bool = False,
+                         protection: str | None = None):
+    """Single-investigation export (HTML/PDF/JSON/TXT), ACL-checked.
+    Protection standard/partial/strict; legacy redacted=true = strict."""
+    mode, suffix = _export_mode(protection, redacted)
     lang = request_lang(request, lang)
     user = require_user(request)
     inv = get_investigation(inv_id, request)
@@ -3098,18 +3139,25 @@ def export_investigation(inv_id: int, request: Request, format: str = "html",
                 "legal_basis": "", "description": ""}
     db.audit(user["username"], "investigation_exported",
              case_id=inv.get("case_id"), investigation_id=inv_id,
-             details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if redacted else ""))
-    filename = f"investigation-{inv_id}{'-redacted' if redacted else ''}.{fmt}"
+             details=f"μορφή: {fmt} protection={mode}")
+    filename = f"investigation-{inv_id}{suffix}.{fmt}"
     headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    demo = bool(case.get("is_demo")) or is_demo_user(user)
     if fmt == "html":
-        return HTMLResponse(reports.report_html(case, [inv], [], [], [], lang=lang, redacted=redacted), headers=headers)
+        return HTMLResponse(_guard_export(lambda: reports.report_html(
+            case, [inv], [], [], [], lang=lang, protection=mode, redacted=redacted,
+            demo=demo)), headers=headers)
     if fmt == "txt":
-        return PlainTextResponse(reports.report_txt(case, [inv], [], [], [], lang=lang, redacted=redacted), headers=headers)
+        return PlainTextResponse(_guard_export(lambda: reports.report_txt(
+            case, [inv], [], [], [], lang=lang, protection=mode, redacted=redacted,
+            demo=demo)), headers=headers)
     if fmt == "json":
-        return Response(reports.report_json(case, [inv], [], [], [], lang=lang, redacted=redacted),
-                        media_type="application/json", headers=headers)
-    return Response(reports.report_pdf(case, [inv], [], [], [], lang=lang, redacted=redacted),
-                    media_type="application/pdf", headers=headers)
+        return Response(_guard_export(lambda: reports.report_json(
+            case, [inv], [], [], [], lang=lang, protection=mode, redacted=redacted,
+            demo=demo)), media_type="application/json", headers=headers)
+    return Response(_guard_export(lambda: reports.report_pdf(
+        case, [inv], [], [], [], lang=lang, protection=mode, redacted=redacted, demo=demo)),
+        media_type="application/pdf", headers=headers)
 
 
 @app.get("/api/investigations/{inv_id}/shares")
@@ -3888,30 +3936,29 @@ def delete_map_point(case_id: int, point_id: int, request: Request):
 
 @app.get("/api/cases/{case_id}/map/export")
 def export_map(case_id: int, request: Request, format: str = "geojson",
-               redacted: bool = False):
+               redacted: bool = False, protection: str | None = None):
+    mode, suffix = _export_mode(protection, redacted)
     user = require_not_demo(request)
     get_case_for_user(user, case_id)
     points = geo_timeline.all_points(case_id, case_investigations(case_id))
     fmt = format.lower()
+    if fmt not in ("csv", "geojson"):
+        raise HTTPException(400, "Μορφή χάρτη: geojson ή csv.")
     db.audit(user["username"], "map_exported", case_id=case_id,
-             details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if redacted else ""))
+             details=f"μορφή: {fmt} protection={mode}")
     if fmt == "csv":
-        text = geo_timeline.points_csv(points, redacted=redacted)
-        if redacted:
-            text = reports.mask_identifiers(text)
+        text = _guard_export(lambda: geo_timeline.points_csv(
+            points, protection=mode, redacted=redacted))
         return PlainTextResponse(
             text, media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition":
-                     f'attachment; filename="case-{case_id}-map-points.csv"'})
-    if fmt != "geojson":
-        raise HTTPException(400, "Μορφή χάρτη: geojson ή csv.")
-    payload = geo_timeline.points_geojson(points, redacted=redacted)
+                     f'attachment; filename="case-{case_id}-map-points{suffix}.csv"'})
+    payload = _guard_export(lambda: geo_timeline.points_geojson(
+        points, protection=mode, redacted=redacted))
     text = json.dumps(payload, ensure_ascii=False, indent=2)
-    if redacted:
-        text = reports.mask_identifiers(text)
     return Response(text, media_type="application/geo+json",
                     headers={"Content-Disposition":
-                             f'attachment; filename="case-{case_id}-map-points.geojson"'})
+                             f'attachment; filename="case-{case_id}-map-points{suffix}.geojson"'})
 
 
 def _event_or_404(case_id: int, event_id: int) -> dict:
@@ -4210,7 +4257,11 @@ def audit_log(request: Request, case_id: int | None = None, limit: int = 200):
 # -------------------------------------------------------------------- report
 @app.get("/api/cases/{case_id}/report")
 def export_report(case_id: int, request: Request, format: str = "html",
-                  lang: str | None = None, redacted: bool = False):
+                  lang: str | None = None, redacted: bool = False,
+                  protection: str | None = None):
+    """Case report/dossier. Protection standard/partial/strict; legacy
+    redacted=true means strict; unknown protection is rejected."""
+    mode, suffix = _export_mode(protection, redacted)
     lang = request_lang(request, lang)
     user = require_not_demo(request)
     case = get_case_for_user(user, case_id)
@@ -4222,8 +4273,9 @@ def export_report(case_id: int, request: Request, format: str = "html",
     db.audit(user["username"],
              "dossier_exported" if fmt == "dossier" else "report_exported",
              case_id=case_id,
-             details=f"μορφή: {fmt}" + (" (ανωνυμοποιημένο)" if redacted else ""))
-    filename = f"case-{case_id}-{'dossier' if fmt == 'dossier' else 'report'}{'-redacted' if redacted else ''}.{'html' if fmt == 'dossier' else fmt}"
+             details=f"μορφή: {fmt} protection={mode}")
+    filename = f"case-{case_id}-{'dossier' if fmt == 'dossier' else 'report'}{suffix}.{'html' if fmt == 'dossier' else fmt}"
+    demo = bool(case.get("is_demo"))
     if fmt == "dossier":
         graph = case_graph(case_id, request)
         with db.connect() as conn:
@@ -4231,30 +4283,39 @@ def export_report(case_id: int, request: Request, format: str = "html",
                 "SELECT * FROM watch_checks WHERE case_id=? ORDER BY id",
                 (case_id,)).fetchall()]
         return HTMLResponse(
-            reports.dossier_html(
+            _guard_export(lambda: reports.dossier_html(
                 case, investigations, notes, audit, evidence, lang=lang,
-                redacted=redacted, integrity=case_integrity(case_id),
+                protection=mode, redacted=redacted, demo=demo,
+                integrity=case_integrity(case_id),
                 checklist=case_checklist(case_id), watch_checks=watch,
                 entities=graph["nodes"],
                 correlations=correlation.find_correlations(
                     case_id, all_investigations(user)),
                 manual_links=graph["links"], central=graph["central"],
                 map_points=geo_timeline.all_points(case_id, investigations),
-                timeline_events=geo_timeline.manual_events(case_id)),
+                timeline_events=geo_timeline.manual_events(case_id))),
             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
     if fmt == "html":
-        return HTMLResponse(reports.report_html(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted),
-                            headers={"Content-Disposition": f'inline; filename="{filename}"'})
+        return HTMLResponse(_guard_export(lambda: reports.report_html(
+            case, investigations, notes, audit, evidence, lang=lang,
+            protection=mode, redacted=redacted, demo=demo)),
+            headers={"Content-Disposition": f'inline; filename="{filename}"'})
     if fmt == "txt":
-        return PlainTextResponse(reports.report_txt(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted),
-                                 headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+        return PlainTextResponse(_guard_export(lambda: reports.report_txt(
+            case, investigations, notes, audit, evidence, lang=lang,
+            protection=mode, redacted=redacted, demo=demo)),
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'})
     if fmt == "json":
-        return Response(reports.report_json(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted),
-                        media_type="application/json",
-                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
-    return Response(reports.report_pdf(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted),
-                    media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+        return Response(_guard_export(lambda: reports.report_json(
+            case, investigations, notes, audit, evidence, lang=lang,
+            protection=mode, redacted=redacted, demo=demo)),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    return Response(_guard_export(lambda: reports.report_pdf(
+        case, investigations, notes, audit, evidence, lang=lang,
+        protection=mode, redacted=redacted, demo=demo)),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 def evidence_for_report(case_id: int) -> list[dict]:
@@ -4267,13 +4328,20 @@ def evidence_for_report(case_id: int) -> list[dict]:
 
 @app.get("/api/cases/{case_id}/export.zip")
 def export_case_zip(case_id: int, request: Request, lang: str | None = None,
-                    redacted: bool = False):
+                    redacted: bool = False,
+                    protection: str | None = None):
+    """Case ZIP. Strict (incl. legacy redacted=true): masked dossier +
+    manifest only. Partial: masked reports, no evidence files.
+    Standard: full package with evidence/map/timeline."""
+    mode, suffix = _export_mode(protection, redacted)
     user = require_not_demo(request)
     lang = request_lang(request, lang)
     case = get_case_for_user(user, case_id)
+    demo = bool(case.get("is_demo"))
     db.audit(user["username"], "case_exported_zip", case_id=case_id,
-             details=f"εξαγωγή ZIP υπόθεσης: {case['title']}"
-                     + (" (ανωνυμοποιημένο)" if redacted else ""))
+             details=(f"εξαγωγή ZIP υπόθεσης: {case['title']}"
+                      if mode == "standard" else "εξαγωγή ZIP υπόθεσης")
+                     + f" protection={mode}")
     investigations, notes, audit = case_investigations(case_id), case_notes(case_id), case_audit(case_id)
     evidence = evidence_for_report(case_id)
     graph = case_graph(case_id, request)
@@ -4281,34 +4349,46 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
         watch_rows = [dict(r) for r in conn.execute(
             "SELECT * FROM watch_checks WHERE case_id=? ORDER BY id",
             (case_id,)).fetchall()]
-    dossier = reports.dossier_html(
+    dossier = _guard_export(lambda: reports.dossier_html(
         case, investigations, notes, audit, evidence, lang=lang,
-        redacted=redacted, integrity=case_integrity(case_id),
+        protection=mode, redacted=redacted, demo=demo, integrity=case_integrity(case_id),
         checklist=case_checklist(case_id), watch_checks=watch_rows,
         entities=graph["nodes"],
         correlations=correlation.find_correlations(
             case_id, all_investigations(user)),
         manual_links=graph["links"], central=graph["central"],
         map_points=geo_timeline.all_points(case_id, investigations),
-        timeline_events=geo_timeline.manual_events(case_id))
-    if redacted:
-        # A redacted package must not leak the unredacted reports/evidence:
+        timeline_events=geo_timeline.manual_events(case_id)))
+    if mode == "strict":
+        # A strict package must not leak unredacted reports/evidence:
         # only the masked dossier + manifest leave the system.
         files: dict[str, bytes] = {"dossier.html": dossier.encode()}
         evidence = []
     else:
         files = {
             "dossier.html": dossier.encode(),
-            "report.html": reports.report_html(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted).encode(),
-            "report.txt": reports.report_txt(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted).encode(),
-            "report.json": reports.report_json(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted).encode(),
+            "report.html": _guard_export(lambda: reports.report_html(
+                case, investigations, notes, audit, evidence, lang=lang,
+                protection=mode, redacted=redacted, demo=demo)).encode(),
+            "report.txt": _guard_export(lambda: reports.report_txt(
+                case, investigations, notes, audit, evidence, lang=lang,
+                protection=mode, redacted=redacted, demo=demo)).encode(),
+            "report.json": _guard_export(lambda: reports.report_json(
+                case, investigations, notes, audit, evidence, lang=lang,
+                protection=mode, redacted=redacted, demo=demo)).encode(),
         }
         try:
-            files["report.pdf"] = reports.report_pdf(case, investigations, notes, audit, evidence, lang=lang, redacted=redacted)
+            files["report.pdf"] = reports.report_pdf(
+                case, investigations, notes, audit, evidence, lang=lang,
+                protection=mode, redacted=redacted, demo=demo)
+        except redaction.RedactionValidationError:
+            raise HTTPException(
+                422, "Η εξαγωγή μπλοκαρίστηκε: ο έλεγχος "
+                     "ανωνυμοποίησης απέτυχε.")
         except Exception as e:  # e.g. missing font — ZIP must still succeed
             files["report-pdf-error.txt"] = i18n.translate_text(
                 f"Η δημιουργία PDF απέτυχε: {e}", lang).encode()
-    if not redacted:
+    if mode == "standard":
         _points = geo_timeline.all_points(case_id, investigations)
         files["map-points.geojson"] = json.dumps(
             geo_timeline.points_geojson(_points),
@@ -4316,18 +4396,31 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
         files["map-points.csv"] = geo_timeline.points_csv(_points).encode()
         files["timeline.csv"] = geo_timeline.events_csv(
             case_timeline(case_id, request)).encode()
-    for ev in evidence:
+    for ev in evidence if mode == "standard" else []:
         folder = db.data_dir() / "evidence" / str(ev["id"])
         for name in ("page.html", "screenshot.png", "text.txt", "metadata.json"):
             path = folder / name
             if path.exists():
                 files[f"evidence/{ev['id']}/{name}"] = path.read_bytes()
+    generated_at = db.utcnow()
     manifest = {
         "case": case,
         "lang": lang,
-        "redacted": redacted,
-        "exported_at_utc": db.utcnow(),
+        "protection": mode,
+        "redacted": mode != "standard",
+        "demo": demo,
+        "app_version": VERSION,
+        "case_created_at_utc": reports.format_utc(case.get("created_at")),
+        "exported_at_utc": reports.format_utc(generated_at),
+        "exported_at_iso": generated_at,
         "exported_by": user["username"],
+        "redaction": {
+            "protection": mode,
+            "screenshots_excluded": mode != "standard",
+            "evidence_files_excluded": mode != "standard",
+            "validation": "passed" if mode != "standard" else "n/a",
+            "note": "Legacy redacted=true is treated as protection=strict.",
+        },
         "investigations": len(investigations),
         "web_evidence": [
             {k: ev.get(k) for k in ("id", "url", "final_url", "title", "status_code",
@@ -4351,13 +4444,18 @@ def export_case_zip(case_id: int, request: Request, lang: str | None = None,
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for path, data in sorted(files.items()):
             zf.writestr(path, data)
+        if mode != "standard":
+            _redactor = redaction.Redactor(
+                mode, known_usernames={user["username"]})
+            for _value in (case, investigations, notes, audit, evidence):
+                _redactor.collect_context(_value)
+            manifest = _redactor.redact_structure(manifest)
+            _redactor.validate(manifest)
         manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2)
-        if redacted:
-            manifest_text = reports.mask_identifiers(manifest_text)
         zf.writestr("manifest.json", manifest_text)
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition":
-                             f'attachment; filename="case-{case_id}-export{'-redacted' if redacted else ''}.zip"'})
+                             f'attachment; filename="case-{case_id}-export{suffix}.zip"'})
 
 
 # --------------------------------------------------------------------- image

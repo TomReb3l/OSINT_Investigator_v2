@@ -108,10 +108,10 @@ class SimpleUiTests(unittest.TestCase):
         cls.css = (ROOT / "static/styles.css").read_text(encoding="utf-8")
 
     def test_version_2190(self):
-        self.assertEqual(VERSION, "2.31.22")
-        self.assertIn("Version 2.31.22",
+        self.assertEqual(VERSION, "2.31.23")
+        self.assertIn("Version 2.31.23",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.22",
+        self.assertIn("## 2.31.23",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")

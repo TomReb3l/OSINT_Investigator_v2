@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <title>OSINT Investigator — Εργαλείο Ερευνών</title>
-<link rel="stylesheet" href="/static/styles.css?v=2.31.22">
+<link rel="stylesheet" href="/static/styles.css?v=2.31.23">
 </head>
 <body>
 <header>
@@ -22,7 +22,7 @@
     <img class="brand-logo" src="/static/logo-osint-128.png" srcset="/static/logo-osint-64.png 64w, /static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="44px" width="44" height="44" alt="Σήμα OSINT Investigator">
     <div class="brand-text">
     <h1>OSINT Investigator</h1>
-    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" title="Έκδοση εφαρμογής">v2.31.22</span></p>
+    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" title="Έκδοση εφαρμογής">v2.31.23</span></p>
     </div>
   </div>
   <div class="header-controls">
@@ -140,6 +140,7 @@
       <button type="button" class="acc-head" data-acc-toggle="export" aria-expanded="false"><span data-i18n="export_title"></span><span class="acc-chevron" aria-hidden="true">▾</span></button>
       <div class="acc-body" id="acc-body-export">
       <p class="muted" data-i18n="export_for_case">Για την επιλεγμένη υπόθεση:</p>
+      <div id="case_export_protection"></div>
       <div class="export-formats">
         <button data-report="html">HTML</button>
         <button data-report="pdf">PDF</button>
@@ -152,7 +153,6 @@
         <button id="dossierredacted" data-i18n="dossier_redacted">Φάκελος ανωνυμοποιημένος</button>
         <button id="exportzipredacted" data-i18n="zip_redacted">ZIP ανωνυμοποιημένο</button>
         <button id="integritybtn" data-i18n="integrity_btn">Έλεγχος ακεραιότητας</button>
-        </label>
         <label><span data-i18n="profile_label">Προφίλ σάρωσης</span>
         <select id="deep_profile">
           <option value="full" selected data-i18n="profile_full">Πλήρες</option>
@@ -164,8 +164,6 @@
       </div>
       <div id="checklistbox"></div>
       <div class="export-actions">
-        <label class="modtoggle"><input type="checkbox" id="export_redacted">
-          <span data-i18n="export_redacted_opt">Ανωνυμοποίηση (redaction)</span></label>
         <button id="exportstix" data-i18n="stix_export">Εξαγωγή STIX 2.1</button>
         <button id="exportcsv" data-i18n="csv_export">Εξαγωγή CSV οντοτήτων</button>
       </div>
@@ -296,6 +294,7 @@
           <li data-i18n="social_warn_same">Ίδιο username σε πολλές πλατφόρμες δεν αποδεικνύει ίδιο πρόσωπο· «πιθανό» θέλει χειροκίνητη επιβεβαίωση.</li>
         </ul>
       </div>
+      <div id="social_config_before"></div>
       <div class="row social-search-row">
         <input id="social_username" enterkeyhint="search" autocapitalize="none" spellcheck="false" autocomplete="off" data-i18n-placeholder="social_username_ph" placeholder="username χωρίς @, π.χ. demo-investigator">
         <button type="button" id="social_run" class="primary" data-i18n="social_run">Αναζήτηση 13 αυτόματα + 33 χειροκίνητα</button>
@@ -600,6 +599,8 @@
       <div class="row">
         <input type="file" id="imagefile" accept="image/*" style="flex:3">
         <button type="button" id="runimage" class="primary" data-i18n="run_image">Ανάλυση εικόνας</button>
+        <button type="button" id="image_retry" class="hidden" data-i18n="image_retry">Επανάληψη ανάλυσης ίδιας εικόνας</button>
+        <button type="button" id="image_cancel" class="hidden" data-i18n="image_cancel">Ακύρωση ανάλυσης εικόνας</button>
       </div>
       <div class="row"><button id="rphoto_demo_sample" type="button" data-i18n="rphoto_sample">🧪 DEMO ασφαλής εικόνα δείγματος (χωρίς πρόσωπο)</button><span class="muted" data-i18n="rphoto_sample_note">Τοπικά παραγόμενη εικόνα για δοκιμή reverse photo· σε DEMO δεν αποθηκεύεται.</span></div>
       <div id="imageresult"></div>
@@ -607,7 +608,7 @@
         <h3 data-i18n="rphoto_title">🔎 Καθοδηγούμενο reverse photo search</h3>
         <p class="muted" data-i18n="rphoto_intro">Ανέβασε φωτό για EXIF/GPS/hash, κάνε τοπικό crop περιοχής αν χρειάζεται, έλεγξε χειροκίνητα Google Lens/Yandex/TinEye/Bing και καταχώρησε πιθανούς υποψηφίους. Καμία αναγνώριση προσώπου/ταυτοποίηση.</p>
         <p class="darkweb-warning" data-i18n="rphoto_caveat">⚠️ Κάθε υποψήφιος social URL/username είναι πιθανός μόνο και θέλει ανθρώπινη επιβεβαίωση με ανεξάρτητα στοιχεία. Η εφαρμογή δεν αναγνωρίζει πρόσωπα.</p>
-        <div class="row"><img id="rphoto_preview" class="thumb hidden" alt="Reverse photo preview"><span id="rphoto_preview_status" class="muted" role="status"></span></div>
+        <div class="row"><img id="rphoto_preview" class="thumb hidden" alt="Προεπισκόπηση εικόνας reverse photo"><span id="rphoto_preview_status" class="muted" role="status" aria-live="polite"></span></div>
         <div class="row rphoto-crop">
           <label><span data-i18n="rphoto_left">Crop αριστερά %</span><input id="rphoto_x" type="range" min="0" max="90" value="0"></label>
           <label><span data-i18n="rphoto_top">Crop πάνω %</span><input id="rphoto_y" type="range" min="0" max="90" value="0"></label>
@@ -635,7 +636,7 @@
           <input id="rphoto_note" data-i18n-placeholder="rphoto_note_ph" placeholder="Σημείωση σύγκρισης">
           <button id="rphoto_add" type="button" class="primary" data-i18n="rphoto_add">Καταχώρηση υποψηφίου (πιθανός)</button>
         </div>
-        <p class="muted" id="rphoto_msg"></p>
+        <p class="muted" id="rphoto_msg" role="status" aria-live="polite"></p>
         <div id="rphoto_candidates"></div>
       </section>
       <h3 data-i18n="file_title">Ανέβασμα αρχείου αποδεικτικού υλικού</h3>
@@ -902,7 +903,7 @@
   </div>
 </div>
 
-<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v2.31.22</span></footer>
-<script src="/static/app.js?v=2.31.22"></script>
+<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v2.31.23</span></footer>
+<script src="/static/app.js?v=2.31.23"></script>
 </body>
 </html>

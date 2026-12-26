@@ -170,7 +170,7 @@ const I18N = {
     footer_text: "Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.",
     error_status: "Σφάλμα {status}",
     need_target: "Γράψε πρώτα στοιχείο για έρευνα.",
-    src_success: "επιτυχία", src_no_result: "χωρίς αποτέλεσμα", src_timeout: "timeout", src_unavailable: "μη διαθέσιμη", src_skipped: "παραλείφθηκε", src_authentication_error: "σφάλμα κλειδιού/πιστοποίησης", src_quota_exceeded: "εξαντλήθηκε όριο/credits",
+    src_success: "επιτυχία", src_partial: "μερική απάντηση", src_local: "τοπικός έλεγχος", src_manual: "χειροκίνητη αναφορά", src_no_result: "χωρίς αποτέλεσμα", src_timeout: "timeout", src_unavailable: "μη διαθέσιμη", src_skipped: "παραλείφθηκε", src_authentication_error: "σφάλμα κλειδιού/πιστοποίησης", src_quota_exceeded: "εξαντλήθηκε όριο/credits",
     no_case: "Χωρίς υπόθεση",
     general_investigations: "Γενικές έρευνες",
     case_investigations_count: "{count} έρευνες",
@@ -800,6 +800,54 @@ const I18N = {
     bulk_demo_count: "Πλήθος επιλεγμένων λογαριασμών",
     bulk_demo_cleanup: "Καθαρισμός παλιού ιστορικού επιλεγμένων DEMO",
     bulk_demo_selected: "Επιλεγμένοι",
+    protection_title: "Επίπεδο προστασίας εξαγωγής",
+    protection_standard: "Κανονική εξαγωγή",
+    protection_standard_desc: "Όλα τα στοιχεία όπως αποθηκεύτηκαν. Μόνο για εσωτερική/εξουσιοδοτημένη χρήση.",
+    protection_partial: "Μερική απόκρυψη",
+    protection_partial_desc: "Email, τηλέφωνα, IBAN, usernames και άλλα αναγνωριστικά καλύπτονται· banner και πλήθος καλυμμένων πεδίων.",
+    protection_strict: "Αυστηρή απόκρυψη",
+    protection_strict_desc: "Ισχυρότερη προστασία για κοινοποίηση: κάλυψη αναγνωριστικών και αφαίρεση στοιχείων ταυτοποίησης υπόθεσης/ερευνητή όπου υποστηρίζεται.",
+    protection_applied: "Προστασία: {protection}",
+    export_started: "Η εξαγωγή {format} ξεκίνησε · {protection}",
+    social_config_before: "Διαφάνεια ρύθμισης πριν την αναζήτηση",
+    social_config_after: "Διαφάνεια ρύθμισης μετά την αναζήτηση",
+    social_config_summary: "{auto} αυτόματοι έλεγχοι + {manual} χειροκίνητοι σύνδεσμοι = {total} πλατφόρμες",
+    social_config_auto_note: "Μόνο οι αυτόματες πλατφόρμες επικοινωνούνται τώρα, για δημόσιο προφίλ με αυτό το username.",
+    social_config_manual_note: "Οι χειροκίνητες πλατφόρμες δεν ελέγχθηκαν και δεν επικοινωνήθηκαν· το username φεύγει μόνο αν ανοίξεις σύνδεσμο.",
+    social_config_no_credentials: "Δεν ζητούνται/αποθηκεύονται κωδικοί social· ίδιο username δεν αποδεικνύει ίδιο πρόσωπο.",
+    social_after_summary: "Αυτόματα: {found} βρέθηκαν · {notfound} δεν βρέθηκαν · {unknown} άγνωστο/παραλείφθηκε · Χειροκίνητα: {manual} δεν ελέγχθηκαν",
+    social_manual_not_checked: "δεν ελέγχθηκε χειροκίνητα",
+    search_cancelled_user: "Ακύρωσες την αναζήτηση. Δεν αποθηκεύτηκε νέο αποτέλεσμα από αυτή την προσπάθεια.",
+    search_superseded: "Η προηγούμενη αναζήτηση αντικαταστάθηκε από νεότερη· το παλιό αποτέλεσμα απορρίφθηκε.",
+    search_cancelled_navigation: "Η αναζήτηση σταμάτησε επειδή άλλαξες οθόνη/κάρτα· δεν εμφανίζεται παλιό αποτέλεσμα.",
+    search_timed_out: "Η αναζήτηση έληξε χρονικά· αυτό είναι άγνωστο, όχι «δεν βρέθηκε». Δοκίμασε ξανά.",
+    search_network_failed: "Αποτυχία δικτύου/σύνδεσης· αυτό είναι άγνωστο, όχι «δεν βρέθηκε».",
+    invalid_target: "Μη έγκυρος στόχος για αυτόν τον τύπο αναζήτησης. Διόρθωσέ τον και δοκίμασε ξανά.",
+    sources_counter_detail: "Πηγές τοπικά: {total} σύνολο · {answered} απάντησαν · {failed} απέτυχαν/timeout · {auth} σφάλμα κλειδιού · {quota} όριο/credits · {skipped} παραλείφθηκαν · {unknown} άγνωστο · {link} μόνο σύνδεσμος",
+    status_found: "βρέθηκε", status_not_found: "δεν βρέθηκε", status_unknown: "άγνωστο",
+    status_possible: "πιθανό", status_confirmed: "επιβεβαιωμένο", status_unverified: "ανεπιβεβαίωτο",
+    sum_id: "ID έρευνας", sum_case: "Υπόθεση", sum_created_utc: "Δημιουργία (UTC)",
+    sum_created_local: "Δημιουργία (τοπική ώρα)", sum_copied_utc: "Αντιγραφή (UTC)",
+    sum_copied_local: "Αντιγραφή (τοπική ώρα)", sum_protection: "Επίπεδο προστασίας",
+    sum_investigator: "Ερευνητής", sum_sha256: "SHA-256 έρευνας",
+    sum_anonymous: "Ανώνυμη σύνοψη", sum_ephemeral: "Εφήμερο αποτέλεσμα — δεν αποθηκεύτηκε",
+    image_retry: "Επανάληψη ανάλυσης ίδιας εικόνας",
+    image_cancel: "Ακύρωση ανάλυσης εικόνας",
+    image_cancelled: "Ακύρωσες την ανάλυση εικόνας· η εικόνα και το crop διατηρήθηκαν για επανάληψη.",
+    image_preserved: "Η προηγούμενη εικόνα/crop διατηρήθηκε· μπορείς να επαναλάβεις χωρίς νέα επιλογή αρχείου.",
+    image_invalid_preserved: "Το νέο αρχείο δεν αποκωδικοποιήθηκε· διατηρήθηκε η προηγούμενη εικόνα/crop.",
+    image_stale_cleared: "Η εικόνα/crop άλλαξε· το προηγούμενο αποτέλεσμα και οι υποψήφιοι καθαρίστηκαν ως μη ισχύοντα.",
+    image_crop_failed: "Το crop απέτυχε· η αρχική εικόνα και οι τιμές crop διατηρήθηκαν.",
+    image_duplicate_candidate: "Αυτός ο υποψήφιος υπάρχει ήδη· δεν προστέθηκε διπλότυπο.",
+    image_analysis_failed_retry: "Η ανάλυση απέτυχε· η ίδια εικόνα/crop είναι έτοιμη για επανάληψη.",
+    rphoto_preview_alt: "Προεπισκόπηση εικόνας reverse photo",
+    type_domain: "Domain", type_email: "Email", type_username: "Username", type_wallet: "Wallet",
+    manual_field_vehicle_status: "Κατάσταση οχήματος", manual_field_insured: "Ασφαλισμένο",
+    manual_field_insurance_from: "Ασφάλιση από", manual_field_insurance_to: "Ασφάλιση έως",
+    manual_field_make: "Μάρκα", manual_field_model: "Μοντέλο", manual_field_color: "Χρώμα",
+    manual_field_vin: "VIN", manual_field_first_registration: "Πρώτη ταξινόμηση",
+    manual_field_kteo_result: "Αποτέλεσμα ΚΤΕΟ", manual_field_kteo_date: "Ημερομηνία ΚΤΕΟ",
+    manual_field_kteo_next: "Επόμενο ΚΤΕΟ", manual_field_mileage: "Χιλιόμετρα",
     export_panel_title: "Εξαγωγή έρευνας",
     export_panel_note: "Το panel μένει ανοιχτό για επόμενη μορφή. Η ανωνυμοποιημένη εξαγωγή φέρει banner και πλήθος καλυμμένων πεδίων.",
     user_history: "Ιστορικό συνδέσεων",
@@ -1315,7 +1363,7 @@ const I18N = {
     footer_text: "Public sources only. Every finding needs verification and documented legal basis before any operational use.",
     error_status: "Error {status}",
     need_target: "Enter an item to investigate first.",
-    src_success: "success", src_no_result: "no result", src_timeout: "timeout", src_unavailable: "unavailable", src_skipped: "skipped", src_authentication_error: "key/authentication error", src_quota_exceeded: "quota/credits exceeded",
+    src_success: "success", src_partial: "partial response", src_local: "local check", src_manual: "manual reference", src_no_result: "no result", src_timeout: "timeout", src_unavailable: "unavailable", src_skipped: "skipped", src_authentication_error: "key/authentication error", src_quota_exceeded: "quota/credits exceeded",
     no_case: "No case",
     general_investigations: "General investigations",
     case_investigations_count: "{count} investigations",
@@ -1945,6 +1993,54 @@ const I18N = {
     bulk_demo_count: "Number of selected accounts",
     bulk_demo_cleanup: "Clean old history of selected DEMO",
     bulk_demo_selected: "Selected",
+    protection_title: "Export protection level",
+    protection_standard: "Standard export",
+    protection_standard_desc: "All details as stored. Internal/authorised use only.",
+    protection_partial: "Partial redaction",
+    protection_partial_desc: "Email addresses, phone numbers, IBANs, usernames and other identifiers are masked; banner and masked-field count included.",
+    protection_strict: "Strict redaction",
+    protection_strict_desc: "Stronger protection for sharing: identifiers masked and case/investigator identifying details removed where supported.",
+    protection_applied: "Protection: {protection}",
+    export_started: "{format} export started · {protection}",
+    social_config_before: "Configuration transparency before search",
+    social_config_after: "Configuration transparency after search",
+    social_config_summary: "{auto} automatic checks + {manual} manual links = {total} platforms",
+    social_config_auto_note: "Only the automatic platforms are contacted now, for a public profile with this username.",
+    social_config_manual_note: "Manual platforms were not checked or contacted; the username leaves only if you open a link.",
+    social_config_no_credentials: "No social passwords are requested/stored; the same username does not prove the same person.",
+    social_after_summary: "Automatic: {found} found · {notfound} not found · {unknown} unknown/skipped · Manual: {manual} not checked",
+    social_manual_not_checked: "not manually checked",
+    search_cancelled_user: "You cancelled the search. No new result from this attempt was stored.",
+    search_superseded: "The previous search was superseded by a newer one; its old result was discarded.",
+    search_cancelled_navigation: "The search stopped because you changed view/card; no stale result is shown.",
+    search_timed_out: "The search timed out; this is unknown, not “not found”. Try again.",
+    search_network_failed: "Network/connection failure; this is unknown, not “not found”.",
+    invalid_target: "Invalid target for this search type. Correct it and try again.",
+    sources_counter_detail: "Local source counters: {total} total · {answered} answered · {failed} failed/timeout · {auth} key error · {quota} quota/credits · {skipped} skipped · {unknown} unknown · {link} link only",
+    status_found: "found", status_not_found: "not found", status_unknown: "unknown",
+    status_possible: "possible", status_confirmed: "confirmed", status_unverified: "unverified",
+    sum_id: "Investigation ID", sum_case: "Case", sum_created_utc: "Created (UTC)",
+    sum_created_local: "Created (local time)", sum_copied_utc: "Copied (UTC)",
+    sum_copied_local: "Copied (local time)", sum_protection: "Protection level",
+    sum_investigator: "Investigator", sum_sha256: "Investigation SHA-256",
+    sum_anonymous: "Anonymous summary", sum_ephemeral: "Ephemeral result — not stored",
+    image_retry: "Retry analysis of the same image",
+    image_cancel: "Cancel image analysis",
+    image_cancelled: "You cancelled image analysis; the image and crop were preserved for retry.",
+    image_preserved: "The previous image/crop was preserved; you can retry without reselecting the file.",
+    image_invalid_preserved: "The new file could not be decoded; the previous image/crop was preserved.",
+    image_stale_cleared: "The image/crop changed; the previous result and candidates were cleared as stale.",
+    image_crop_failed: "Cropping failed; the original image and crop values were preserved.",
+    image_duplicate_candidate: "This candidate already exists; no duplicate was added.",
+    image_analysis_failed_retry: "Analysis failed; the same image/crop is ready to retry.",
+    rphoto_preview_alt: "Reverse-photo image preview",
+    type_domain: "Domain", type_email: "Email", type_username: "Username", type_wallet: "Wallet",
+    manual_field_vehicle_status: "Vehicle status", manual_field_insured: "Insured",
+    manual_field_insurance_from: "Insurance from", manual_field_insurance_to: "Insurance to",
+    manual_field_make: "Make", manual_field_model: "Model", manual_field_color: "Colour",
+    manual_field_vin: "VIN", manual_field_first_registration: "First registration",
+    manual_field_kteo_result: "Inspection result", manual_field_kteo_date: "Inspection date",
+    manual_field_kteo_next: "Next inspection", manual_field_mileage: "Mileage",
     export_panel_title: "Export investigation",
     export_panel_note: "This panel stays open for the next format. Redacted exports carry a banner and masked-field count.",
     user_history: "Login history",
@@ -2345,8 +2441,9 @@ const CONFIDENCE_KEYS = {
   "ανεπιβεβαίωτο": "conf_unverified", "πιθανό": "conf_probable",
   "επιβεβαιωμένο": "conf_confirmed",
   unverified: "conf_unverified",
-  probable: "conf_probable",
-  confirmed: "conf_confirmed",
+  probable: "conf_probable", possible: "status_possible",
+  confirmed: "conf_confirmed", found: "status_found",
+  "not-found": "status_not_found", unknown: "status_unknown",
 };
 const CONFIDENCE_CANONICAL = {
   unverified: "ανεπιβεβαίωτο",
@@ -2360,6 +2457,126 @@ const CASE_STATUS_KEYS = {
   "κλειστή": "status_closed", "αρχειοθετημένη": "status_archived",
 };
 const caseStatusLabel = (v) => (CASE_STATUS_KEYS[v] ? t(CASE_STATUS_KEYS[v]) : v);
+
+/* QA-009/QA-012/export/clipboard shared frontend contracts. */
+const EXPORT_PROTECTIONS = ["standard", "partial", "strict"];
+function normalizeProtection(value, fallback = "standard") {
+  const v = String(value || "").trim().toLowerCase();
+  if (EXPORT_PROTECTIONS.includes(v)) return v;
+  if (["true", "1", "yes"].includes(v)) return "partial";
+  return EXPORT_PROTECTIONS.includes(fallback) ? fallback : "standard";
+}
+function protectionLabel(value) {
+  return t("protection_" + normalizeProtection(value));
+}
+function protectionQuery(value) {
+  const protection = normalizeProtection(value);
+  /* Backend contract: protection=standard|partial|strict. Legacy
+     redacted=true is sent for both protected levels so older backends
+     still mask instead of silently exporting full data. */
+  return `protection=${protection}&redacted=${protection === "standard" ? "false" : "true"}`;
+}
+function protectionBody(value) {
+  const protection = normalizeProtection(value);
+  return { protection, redacted: protection !== "standard" };
+}
+function exportProtectionSelectorHtml(name, selected = "standard", dataName = "") {
+  const current = normalizeProtection(selected);
+  const attr = dataName ? ` data-export-protection="${esc(dataName)}"` : "";
+  return `<fieldset class="export-protection"${attr}>
+    <legend>${esc(t("protection_title"))}</legend>
+    <div class="export-protection-grid">${EXPORT_PROTECTIONS.map((value) => `
+      <label class="export-protection-option${value === current ? " selected" : ""}">
+        <input type="radio" name="${esc(name)}" value="${value}"${value === current ? " checked" : ""}>
+        <span><b>${esc(t("protection_" + value))}</b>
+        <small>${esc(t("protection_" + value + "_desc"))}</small></span>
+      </label>`).join("")}</div></fieldset>`;
+}
+function selectedExportProtection(root, name) {
+  if (!root || !root.querySelector) return "standard";
+  const checked = root.querySelector(
+    `input[type="radio"][name="${name}"]:checked`);
+  return normalizeProtection(checked && checked.value);
+}
+function canonicalStatus(value) {
+  return String(value || "unknown").trim().toLowerCase()
+    .replace(/[\s_]+/g, "-");
+}
+function sourceStatusLabel(value) {
+  const status = canonicalStatus(value);
+  const key = "src_" + status.replace(/-/g, "_");
+  if (I18N[lang] && I18N[lang][key]) return t(key);
+  const generic = { found: "status_found", "not-found": "status_not_found",
+    unknown: "status_unknown", possible: "status_possible",
+    confirmed: "status_confirmed", unverified: "status_unverified" }[status];
+  return generic ? t(generic) : t("status_unknown");
+}
+function localizedConfidence(value) {
+  const v = canonicalStatus(value);
+  if (["possible", "probable", "πιθανό"].includes(v)) return t("status_possible");
+  if (["confirmed", "επιβεβαιωμένο"].includes(v)) return t("status_confirmed");
+  if (["unverified", "ανεπιβεβαίωτο"].includes(v)) return t("status_unverified");
+  if (["found", "βρέθηκε"].includes(v)) return t("status_found");
+  if (["not-found", "δεν-βρέθηκε"].includes(v)) return t("status_not_found");
+  return confidenceLabel(value) || t("status_unknown");
+}
+function roleLabel(role) {
+  const key = "role_" + canonicalStatus(role).replace(/-/g, "_");
+  return (I18N[lang] && I18N[lang][key]) ? t(key) : role;
+}
+function profileLabel(profile) {
+  const key = "profile_" + canonicalStatus(profile).replace(/-/g, "_");
+  return (I18N[lang] && I18N[lang][key]) ? t(key) : profile;
+}
+function manualFieldLabel(key) {
+  const i18nKey = "manual_field_" + key;
+  return (I18N[lang] && I18N[lang][i18nKey]) ? t(i18nKey) : key;
+}
+function sourceCounters(statuses) {
+  const c = { total: 0, answered: 0, failed: 0, auth: 0, quota: 0,
+    skipped: 0, unknown: 0, link: 0 };
+  for (const row of (statuses || [])) {
+    c.total += 1;
+    const status = canonicalStatus(row && row.status);
+    if (["success", "partial", "no-result", "answered", "found", "not-found"].includes(status)) c.answered += 1;
+    else if (["failed", "timeout", "unavailable", "error"].includes(status)) c.failed += 1;
+    else if (status === "authentication-error") c.auth += 1;
+    else if (status === "quota-exceeded") c.quota += 1;
+    else if (["skipped", "disabled", "skipped-profile", "requires-key"].includes(status)) c.skipped += 1;
+    else if (["link-only", "manual"].includes(status)) c.link += 1;
+    else if (status === "local") c.local = (c.local || 0) + 1;
+    else c.unknown += 1;
+  }
+  return c;
+}
+function sourceCounterText(statuses) {
+  return t("sources_counter_detail", sourceCounters(statuses));
+}
+function parseUtcDate(value) {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  let text = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(text)) {
+    text = text.replace(" ", "T") + "Z";
+  }
+  const d = new Date(text);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+function formatUtcDate(value) {
+  const d = parseUtcDate(value);
+  return d ? d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC") : "";
+}
+function formatLocalDate(value) {
+  const d = parseUtcDate(value);
+  if (!d) return "";
+  try {
+    return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "el-GR", {
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: false, timeZoneName: "short",
+    }).format(d);
+  } catch { return d.toLocaleString(); }
+}
 
 function applyStaticI18n() {
   document.documentElement.lang = lang;
@@ -2382,11 +2599,21 @@ function applyStaticI18n() {
     rel.value = t("link_rel_default");
   }
   try { renderSearchCards(); renderSocialPlatforms(); } catch { /* cards not defined yet on first load */ }
+  try { renderDarkwebQueries(); } catch { /* darkweb helpers not defined yet */ }
+  try { renderCaseExportProtection(); } catch { /* export helpers not defined yet */ }
+  try {
+    const dossier = $("dossierbox");
+    if (dossier && dossier.querySelector(".export-protection")) renderDossierTab();
+  } catch { /* dossier not rendered yet */ }
+  try { renderRphotoCandidates(); syncImageControls(); } catch { /* image helpers not defined yet */ }
+  const previewAlt = $("rphoto_preview");
+  if (previewAlt) previewAlt.alt = t("rphoto_preview_alt");
 }
 
 async function setLang(next) {
   lang = next === "en" ? "en" : "el";
   try { localStorage.setItem("osint-lang", lang); } catch { /* storage unavailable */ }
+  clearToasts();
   applyStaticI18n();
   renderAuthState();
   renderUserbox();
@@ -2429,14 +2656,22 @@ function normalizeApiError(data, status) {
         || fromValue(v.detail, depth + 1) || fromValue(v.error, depth + 1)
         || fromValue(v.errors, depth + 1);
       if (!msg) return "";
-      const loc = Array.isArray(v.loc)
+      const rawLoc = Array.isArray(v.loc)
         ? v.loc.filter((x) => x !== "body" && x !== "query").join(".") : clean(v.field);
+      const fieldLabels = { target: t("sum_target"), type: t("sum_type"),
+        username: t("type_username"), value: t("sum_target"),
+        query: t("sum_target"), url: "URL", file: t("file_title") };
+      const loc = fieldLabels[rawLoc] || "";
       return loc && !msg.includes(loc) ? `${loc}: ${msg}` : msg;
     }
     return "";
   };
-  return fromValue(data && data.detail) || fromValue(data && data.error)
+  const message = fromValue(data && data.detail) || fromValue(data && data.error)
     || fromValue(data && data.errors) || clean(data && data.message) || fallback;
+  if (status === 422 && /^(target|type|username|value|query|sum_target|sum_type|type_username)[:.]/i.test(message)) {
+    return t("invalid_target");
+  }
+  return message;
 }
 async function api(path, options = {}) {
   const { headers, ...rest } = options;
@@ -2484,6 +2719,10 @@ function clearStaleResults(exceptId = "") {
   ["result", "social_result", "darkweb_result", "fileresult", "imageresult"]
     .forEach((id) => { if (id !== exceptId && $(id)) { $(id).innerHTML = ""; renderedInvestigations.delete(id); } });
 }
+function clearAllStaleResults() {
+  clearStaleResults("");
+  if (typeof clearRunMessages === "function") clearRunMessages();
+}
 /* QA001: a search owns an immutable routing context captured at start.
    Rendering never reads mutable globals at completion time. Switching
    view/card or starting another search aborts + generation-invalidates
@@ -2526,11 +2765,30 @@ function syncRunButtons() {
   });
 }
 function restoreRunButtons() { if (!activeRun) syncRunButtons(); }
+function cancelRun(ctx, reason = "user") {
+  if (!ctx) return false;
+  ctx.cancelReason = reason;
+  if (ctx.controller && !ctx.controller.signal.aborted) ctx.controller.abort();
+  return true;
+}
+function runCancellationMessage(ctx, error) {
+  const reason = (ctx && ctx.cancelReason) || "";
+  if (reason === "user") return t("search_cancelled_user");
+  if (reason === "superseded") return t("search_superseded");
+  if (reason === "navigation") return t("search_cancelled_navigation");
+  if (error && (error.name === "TimeoutError" || /timed? ?out/i.test(error.message || ""))) {
+    return t("search_timed_out");
+  }
+  if (error && (error.name === "TypeError" || /failed to fetch|network/i.test(error.message || ""))) {
+    return t("search_network_failed");
+  }
+  return "";
+}
 function beginRun(route) {
-  if (activeRun && activeRun.controller) activeRun.controller.abort();
+  if (activeRun) cancelRun(activeRun, "superseded");
   const r = RESULT_ROUTES[route] || RESULT_ROUTES.home;
   const ctx = { id: ++runGeneration, route: r.view, ...r,
-    controller: new AbortController() };
+    controller: new AbortController(), cancelReason: "" };
   activeRun = ctx; runAbort = ctx.controller; setLegacyRunRoute(r.view);
   syncRunButtons();
   return ctx;
@@ -2539,9 +2797,9 @@ function isCurrentRun(ctx) {
   return !!ctx && activeRun === ctx && ctx.id === runGeneration
     && currentView === ctx.view;
 }
-function invalidateRun() {
+function invalidateRun(reason = "navigation") {
   runGeneration += 1;
-  if (activeRun && activeRun.controller) activeRun.controller.abort();
+  if (activeRun) cancelRun(activeRun, reason);
   activeRun = null; runAbort = null;
   syncRunButtons();
 }
@@ -2554,7 +2812,9 @@ function finishRun(ctx) {
 function settleRunButtons(ctx) { return finishRun(ctx); }
 function validateRunTarget(ctx, value) {
   if (String(value ?? "").trim()) return true;
-  clearStaleResults(ctx.resultBoxId); clearRunMessages();
+  /* QA-013: empty/invalid input must not leave the previous result in
+     its own box (the old exceptId preserved exactly that stale result). */
+  clearAllStaleResults();
   if ($(ctx.runErrorId)) $(ctx.runErrorId).textContent = t("need_target");
   showToast(t("need_target"));
   if ($(ctx.inputId)) $(ctx.inputId).focus();
@@ -2720,11 +2980,12 @@ function renderDarkwebQueries() {
 function runDarkwebSearch() {
   const value = ($("darkweb_target").value || "").trim();
   if (!value) {
-    clearRunMessages();
+    invalidateRun("navigation"); clearToasts(); clearAllStaleResults();
+    renderDarkwebQueries();
     if ($("darkweb_error")) $("darkweb_error").textContent = t("darkweb_need_target");
     showToast(t("darkweb_need_target")); $("darkweb_target").focus(); return;
   }
-  clearToasts(); clearStaleResults("darkweb_result");
+  clearToasts(); clearAllStaleResults();
   const ctx = beginRun("darkweb");
   selectSearchCard("darkweb", false, { keepResult: true });
   $("target").value = value;
@@ -3010,7 +3271,7 @@ async function gotoTotpEnrollment() {
 function renderUserbox() {
   if (!me || !me.user) return;
   const u = me.user;
-  $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(u.username)} · ${esc(u.role)}">👤 <span class="username">${esc(u.username)}</span><span class="userrole"> · ${esc(u.role)}</span></span>`
+  $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(u.username)} · ${esc(roleLabel(u.role))}">👤 <span class="username">${esc(u.username)}</span><span class="userrole"> · ${esc(roleLabel(u.role))}</span></span>`
     + (u.is_demo ? ` <span class="badge possible">🧪 ${esc(t("demo_ephemeral_badge"))}</span>` : "");
   if (me.version) {
     if ($("appversion")) $("appversion").textContent = "v" + me.version;
@@ -3164,7 +3425,7 @@ function renderUsers() {
     <button type="button" class="userrow ${u.id === selectedUserId ? "active" : ""}"
             data-select-user="${u.id}">
       <span class="userrow-main"><b>${esc(u.username)}</b>
-        <span class="badge">${esc(u.role)}</span>
+        <span class="badge">${esc(roleLabel(u.role))}</span>
         <span class="badge ${u.status === "active" ? "found" : "not-found"}">${esc(t("user_status_" + u.status))}</span>
         ${u.force_password_change ? '<span class="badge possible">🔑</span>' : ""}
         ${u.totp_enabled ? `<span class="badge found">${esc(t("user_2fa_on"))}</span>` : ""}
@@ -3182,7 +3443,7 @@ function renderUsers() {
     };
   });
   $("user_action_account").innerHTML = users.map((u) =>
-    `<option value="${u.id}" ${u.id === selectedUserId ? "selected" : ""}>${esc(u.username)} · ${esc(u.role)} · ${esc(t("user_status_" + u.status))}</option>`).join("");
+    `<option value="${u.id}" ${u.id === selectedUserId ? "selected" : ""}>${esc(u.username)} · ${esc(roleLabel(u.role))} · ${esc(t("user_status_" + u.status))}</option>`).join("");
   updateUserActionPanel();
   renderBulkDemo();
 }
@@ -3194,7 +3455,7 @@ function renderBulkDemo() {
   box.innerHTML = candidates.length ? candidates.map((u) => `
     <label class="row"><input type="checkbox" data-bulk-demo="${u.id}"
       ${bulkDemoSelected.has(u.id) ? "checked" : ""}>
-      <b>${esc(u.username)}</b> <span class="badge">${esc(u.role)}</span>
+      <b>${esc(u.username)}</b> <span class="badge">${esc(roleLabel(u.role))}</span>
       ${u.is_demo ? `<span class="badge possible">🧪 ${esc(t("demo_ephemeral_badge"))}</span>` : ""}
       <span class="muted">${esc(t("user_cases_invs", { cases: u.case_count, invs: u.investigation_count }))}</span>
     </label>`).join("")
@@ -3405,7 +3666,7 @@ $("security_changepw").onclick = () => openChangePassword(false);
 /* ---------------------------------------------------- settings: modules */
 function scanProfile(id) {
   const el = $(id || "profile");
-  return el ? el.value : "full";
+  return el ? el.value : "standard";
 }
 let settingsCanEdit = false;
 async function loadSettings() {
@@ -3828,27 +4089,49 @@ $("caseform").onsubmit = async (e) => {
   } catch (err) { alert(err.message); }
 };
 
+function renderCaseExportProtection() {
+  const box = $("case_export_protection"); if (!box) return;
+  const selected = selectedExportProtection(box, "case-export-protection");
+  box.innerHTML = exportProtectionSelectorHtml(
+    "case-export-protection", selected, "case");
+}
+function caseExportProtection() {
+  return selectedExportProtection(document, "case-export-protection");
+}
+function setExportProtection(root, name, value) {
+  const protection = normalizeProtection(value);
+  if (!root || !root.querySelectorAll) return protection;
+  root.querySelectorAll(`input[type="radio"][name="${name}"]`).forEach((input) => {
+    input.checked = input.value === protection;
+    const label = input.closest(".export-protection-option");
+    if (label) label.classList.toggle("selected", input.checked);
+  });
+  return protection;
+}
+renderCaseExportProtection();
 document.querySelectorAll("[data-report]").forEach((btn) => {
   btn.onclick = () => {
     if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
     if (activeCaseId === null) { alert(t("select_case_first")); return; }
-    window.open(`/api/cases/${activeCaseId}/report?format=${btn.dataset.report}&lang=${lang}`, "_blank");
+    window.open(`/api/cases/${activeCaseId}/report?format=${btn.dataset.report}&lang=${lang}&${protectionQuery(caseExportProtection())}`, "_blank");
   };
 });
 $("exportzip").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
-  window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}`, "_blank");
+  window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(caseExportProtection())}`, "_blank");
 };
 $("dossierredacted").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
-  window.open(`/api/cases/${activeCaseId}/report?format=dossier&redacted=true&lang=${lang}`, "_blank");
+  const protection = setExportProtection(document, "case-export-protection", "partial");
+  window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}&${protectionQuery(protection)}`, "_blank");
 };
 $("exportzipredacted").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
-  window.open(`/api/cases/${activeCaseId}/export.zip?redacted=true&lang=${lang}`, "_blank");
+  const protection = setExportProtection(document, "case-export-protection", "partial");
+  window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(protection)}`, "_blank");
 };
 $("integritybtn").onclick = async () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
@@ -3963,8 +4246,10 @@ function detectTypeJS(raw) {
 function typeLabel(type) {
   return { taxid: t("type_taxid"), company: t("type_company"), hash: t("type_hash"),
            phone: t("type_phone"), plate: t("type_plate"), person: t("type_person"), onion: t("type_onion"), darkweb: t("type_darkweb"),
-           ip: "IP", iban: "IBAN", wallet: "Wallet", domain: "Domain",
-           email: "Email", username: "Username" }[type] || type.toUpperCase();
+           ip: "IP", iban: "IBAN", wallet: t("type_wallet"), domain: t("type_domain"),
+           email: t("type_email"), username: t("type_username"),
+           url: "URL", file: t("file_title"), image: t("image_title") }[type]
+           || String(type || "").toUpperCase();
 }
 function lockedShownType(explicit, suggested) {
   // Paired cards: Domain/IP, Crypto/IBAN, Name/Company/ΑΦΜ, Dark Web
@@ -4036,7 +4321,54 @@ const SOCIAL_PLATFORMS = {
   confirmed: ["GitHub","GitLab","Codeberg","Dev.to","Hacker News","Keybase","Mastodon (mastodon.social)","Tumblr","WordPress.com","Docker Hub","Patreon","Chess.com","Roblox"],
   manual: ["Bluesky","Reddit","X (Twitter)","Instagram","TikTok","YouTube","Telegram","Twitch","Pinterest","Medium","Steam","Spotify","SoundCloud","Flickr","Gravatar","About.me","Facebook","LinkedIn","Snapchat","Threads","VK","OK.ru","Discord","Strava","Untappd","Linktree","Beacons","OnlyFans","Fansly","Bitbucket","npm","PyPI","Behance"],
 };
+function socialConfigSnapshot() {
+  return { auto: [...SOCIAL_PLATFORMS.confirmed],
+    manual: [...SOCIAL_PLATFORMS.manual],
+    total: SOCIAL_PLATFORMS.confirmed.length + SOCIAL_PLATFORMS.manual.length };
+}
+function socialConfigHtml(phase = "before", inv = null) {
+  const cfg = socialConfigSnapshot();
+  let after = "";
+  if (phase === "after" && inv) {
+    const r = displayResult(inv);
+    const items = (r.sections || []).flatMap((sec) => sec.items || []);
+    const byPlatform = new Map();
+    for (const item of items) {
+      const name = cfg.auto.find((platform) =>
+        String(item.label || "").toLowerCase().startsWith(platform.toLowerCase()));
+      if (!name) continue;
+      const status = canonicalStatus(item.status);
+      const rank = { found: 3, "not-found": 2, unknown: 1 }[status] || 0;
+      if (!byPlatform.has(name) || rank > byPlatform.get(name).rank) {
+        byPlatform.set(name, { status, rank });
+      }
+    }
+    const autoItems = [...byPlatform.values()];
+    const found = autoItems.filter((i) => i.status === "found").length;
+    const notfound = autoItems.filter((i) => i.status === "not-found").length;
+    const unknown = Math.max(0, cfg.auto.length - found - notfound);
+    after = `<p><b>${esc(t("social_after_summary", {
+      found, notfound, unknown, manual: cfg.manual.length }))}</b></p>`;
+  }
+  return `<section class="social-config-transparency" data-social-config="${phase}">
+    <h3>${esc(t(phase === "after" ? "social_config_after" : "social_config_before"))}</h3>
+    <p><b>${esc(t("social_config_summary", {
+      auto: cfg.auto.length, manual: cfg.manual.length, total: cfg.total }))}</b></p>
+    ${after}
+    <p class="muted">${esc(t("social_config_auto_note"))}</p>
+    <p class="muted">${esc(t("social_config_manual_note"))}</p>
+    <p class="muted">${esc(t("social_config_no_credentials"))}</p>
+    <details><summary>${esc(t("social_cat_confirmed"))} (${cfg.auto.length})</summary>
+      <div class="social-platform-grid">${cfg.auto.map((name) =>
+        `<span class="social-platform">${esc(name)}</span>`).join("")}</div></details>
+    <details><summary>${esc(t("social_cat_manual"))} (${cfg.manual.length}) · ${esc(t("social_manual_not_checked"))}</summary>
+      <div class="social-platform-grid">${cfg.manual.map((name) =>
+        `<span class="social-platform">${esc(name)}</span>`).join("")}</div></details>
+  </section>`;
+}
 function renderSocialPlatforms() {
+  const before = $("social_config_before");
+  if (before) before.innerHTML = socialConfigHtml("before");
   const box = $("social_platforms"); if (!box) return;
   const group = (cat) => `<section class="social-group social-${cat}">
     <h3>${esc(t(`social_cat_${cat}`))} (${SOCIAL_PLATFORMS[cat].length})</h3>
@@ -4048,11 +4380,11 @@ function renderSocialPlatforms() {
 async function runSocialSearch() {
   const username = ($("social_username").value || "").trim().replace(/^@/, "");
   if (!username) {
-    clearRunMessages();
+    invalidateRun("navigation"); clearToasts(); clearAllStaleResults();
     if ($("social_error")) $("social_error").textContent = t("social_need_username");
     showToast(t("social_need_username")); $("social_username").focus(); return;
   }
-  clearToasts(); clearStaleResults("social_result");
+  clearToasts(); clearAllStaleResults();
   const ctx = beginRun("social");
   try {
     selectSearchCard("username", false, { keepResult: true });
@@ -4147,7 +4479,7 @@ function clearRunMessages() {
 function selectSearchCard(id, focusInput, opts = {}) {
   const c = SEARCH_CARDS.find((x) => x.id === id) || SEARCH_CARDS[0];
   if (c.id !== activeSearchCard && !opts.keepResult) {
-    invalidateRun(); clearToasts(); clearStaleResults();
+    invalidateRun("navigation"); clearToasts(); clearStaleResults();
     setLegacyRunRoute(RESULT_ROUTES[currentView] ? currentView : "home");
   }
   if ($("target")) cardInputs[activeSearchCard] = $("target").value;
@@ -4251,8 +4583,28 @@ function rerenderResultsForLang() {
     const box = $(id);
     if (!box || !box.innerHTML.trim()) { renderedInvestigations.delete(id); continue; }
     const openStates = [...box.querySelectorAll("details")].map((d) => d.open);
+    /* QA-009: language rerender is local and must not erase manual-check
+       inputs, export protection, share/confidence selections or focus data. */
+    const controls = [...box.querySelectorAll("input, select, textarea")];
+    const saved = controls.map((el) => ({
+      key: el.name || el.id || [...el.attributes]
+        .filter((a) => a.name.startsWith("data-"))
+        .map((a) => `${a.name}=${a.value}`).join("|"),
+      value: el.value, checked: !!el.checked, type: el.type || "",
+    }));
     box.innerHTML = renderInvestigation(inv);
     bindInvestigationActions(box);
+    const fresh = [...box.querySelectorAll("input, select, textarea")];
+    fresh.forEach((el, index) => {
+      const key = el.name || el.id || [...el.attributes]
+        .filter((a) => a.name.startsWith("data-"))
+        .map((a) => `${a.name}=${a.value}`).join("|");
+      const match = saved.find((x) => x.key && x.key === key
+        && (x.type !== "radio" || x.value === el.value)) || saved[index];
+      if (!match) return;
+      if (el.type === "checkbox" || el.type === "radio") el.checked = !!match.checked;
+      else if (match.value !== undefined) el.value = match.value;
+    });
     [...box.querySelectorAll("details")].forEach((d, i) => {
       if (openStates[i] !== undefined) d.open = openStates[i];
     });
@@ -4261,26 +4613,52 @@ function rerenderResultsForLang() {
 /* QA-006: structured clipboard summary from the investigation model,
    never DOM text extraction. No hidden UI, no credentials, no invented
    values; redaction masks target/contact identifiers on request. */
-function maskSensitiveText(text) {
-  return String(text ?? "")
-    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
+function maskSensitiveText(text, protection = "partial") {
+  let out = String(text ?? "")
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")
     .replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g, "[IBAN]")
-    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[phone]");
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[phone]")
+    .replace(/@[A-Za-z0-9_.-]{2,}/g, "@[username]");
+  if (normalizeProtection(protection) === "strict") {
+    out = out.replace(/https?:\/\/[^\s)]+/gi, "[url]")
+      .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi, "[domain]");
+  }
+  return out;
 }
 function buildInvestigationSummary(inv, opts = {}) {
   const r = displayResult(inv);
-  const redacted = !!opts.redacted;
+  const protection = normalizeProtection(opts.protection,
+    opts.redacted ? "partial" : "standard");
+  const protectedMode = protection !== "standard";
   const clean = (v) => {
     const text = String(v ?? "").trim();
-    return redacted ? maskSensitiveText(text) : text;
+    return protectedMode ? maskSensitiveText(text, protection) : text;
   };
+  const identity = (v) => protection === "strict" ? "[anonymous]" : clean(v);
   const secretLabel = /(api.?key|password|passwd|secret|token|credential|authorization)/i;
   const lines = [t("sum_title"), "=".repeat(24)];
-  if (inv.demo_ephemeral || inv.ephemeral) lines.push(t("sum_demo"));
-  if (redacted) lines.push(t("sum_redacted"));
-  lines.push(`${t("sum_target")}: ${clean(inv.target || r.target || "—")}`);
-  lines.push(`${t("sum_type")}: ${clean(inv.type || r.type || "—")}`);
-  if (inv.created_at) lines.push(`${t("sum_time")}: ${inv.created_at} UTC`);
+  if (inv.demo_ephemeral || inv.ephemeral) {
+    lines.push(inv.demo_ephemeral ? t("sum_demo") : t("sum_ephemeral"));
+  }
+  if (protection === "partial") lines.push(t("sum_redacted"));
+  if (protection === "strict") lines.push(t("sum_anonymous"));
+  lines.push(`${t("sum_protection")}: ${protectionLabel(protection)} (${protection})`);
+  if (inv.id) lines.push(`${t("sum_id")}: ${inv.id}`);
+  if (inv.case_id || inv.case_title) {
+    lines.push(`${t("sum_case")}: ${identity(inv.case_title || inv.case_id)}${inv.case_id && protection !== "strict" ? ` (#${inv.case_id})` : ""}`);
+  }
+  lines.push(`${t("sum_target")}: ${identity(inv.target || r.target || "—")}`);
+  lines.push(`${t("sum_type")}: ${clean(typeLabel(inv.type || r.type || "—"))} (${inv.type || r.type || "—"})`);
+  if (inv.created_at) {
+    lines.push(`${t("sum_created_utc")}: ${formatUtcDate(inv.created_at) || inv.created_at + " UTC"}`);
+    const local = formatLocalDate(inv.created_at);
+    if (local) lines.push(`${t("sum_created_local")}: ${local}`);
+  }
+  const copiedAt = opts.copiedAt || new Date();
+  lines.push(`${t("sum_copied_utc")}: ${formatUtcDate(copiedAt)}`);
+  lines.push(`${t("sum_copied_local")}: ${formatLocalDate(copiedAt)}`);
+  if (inv.created_by) lines.push(`${t("sum_investigator")}: ${identity(inv.created_by)}`);
+  if (inv.sha256) lines.push(`${t("sum_sha256")}: ${inv.sha256}`);
   if (me && me.version) lines.push(`${t("sum_version")}: ${me.version}`);
   lines.push("", `${t("sum_findings")}:`);
   lines.push(clean(r.summary || "—"));
@@ -4294,10 +4672,9 @@ function buildInvestigationSummary(inv, opts = {}) {
   }
   if (kv.length) lines.push("", `${t("sum_details")}:`, ...kv.slice(0, 60));
   if ((r.source_status || []).length) {
-    lines.push("", `${t("sum_sources")}:`);
+    lines.push("", `${t("sum_sources")}:`, `- ${sourceCounterText(r.source_status)}`);
     for (const src of r.source_status) {
-      const label = t("src_" + String(src.status || "").replace(/-/g, "_"));
-      lines.push(`- ${clean(src.name)}: ${label}${src.http_status ? ` (HTTP ${src.http_status})` : ""}`);
+      lines.push(`- ${clean(src.name)}: ${sourceStatusLabel(src.status)}${src.http_status ? ` (HTTP ${src.http_status})` : ""}`);
     }
   }
   if ((r.caveats || []).length) {
@@ -4337,7 +4714,7 @@ function renderInvestigation(inv) {
       return `<tr><td>${esc(i.label)}</td><td>
       ${i.status ? `<span class="badge ${esc(i.status)}">${esc(i.value)}</span>` : esc(i.value)}
       ${i.url ? ` <a href="${esc(safeHref(i.url))}" target="_blank" rel="noopener">↗</a>` : ""}
-      ${i.source || i.caveat ? `<div class="meta">${esc(t("darkweb_source"))}: ${esc(i.source || "—")} · ${esc(t("darkweb_confidence"))}: ${esc(i.confidence || i.status || "unknown")} · ${esc(i.caveat || t("darkweb_mention_not_confirmed"))}</div>` : ""}
+      ${i.source || i.caveat ? `<div class="meta">${esc(t("darkweb_source"))}: ${esc(i.source || "—")} · ${esc(t("darkweb_confidence"))}: ${esc(localizedConfidence(i.confidence || i.status || "unknown"))} · ${esc(i.caveat || t("darkweb_mention_not_confirmed"))}</div>` : ""}
       ${inv.id ? `<button data-star="${inv.id}" data-starlabel="${esc(i.label)}" data-starvalue="${esc(i.value)}" title="${esc(starred ? t("unstar_finding") : t("star_finding"))}">${starred ? "⭐" : "☆"}</button>` : ""}
       </td></tr>`;
     }).join("");
@@ -4349,7 +4726,7 @@ function renderInvestigation(inv) {
             `<code>${esc(q)}</code>`).join("")}</div>` : "";
       const timeline = (s.timeline || []).length
         ? `<h4>${esc(t("darkweb_timeline"))}</h4><ol class="darkweb-timeline">${s.timeline.map((row) =>
-            `<li><b>${esc(row.date || "—")}</b> · ${esc(row.source || "—")} · ${esc(row.label || "")}<div class="meta">${esc(t("darkweb_confidence"))}: ${esc(row.confidence || "unknown")} · ${esc(row.caveat || t("darkweb_mention_not_confirmed"))}</div></li>`).join("")}</ol>` : "";
+            `<li><b>${esc(row.date || "—")}</b> · ${esc(row.source || "—")} · ${esc(row.label || "")}<div class="meta">${esc(t("darkweb_confidence"))}: ${esc(localizedConfidence(row.confidence || "unknown"))} · ${esc(row.caveat || t("darkweb_mention_not_confirmed"))}</div></li>`).join("")}</ol>` : "";
       const torLinks = (s.tor_links || []).length
         ? `<div class="row darkweb-tor-links">${s.tor_links.map((l) =>
             `<a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("")}</div>` : "";
@@ -4369,7 +4746,7 @@ function renderInvestigation(inv) {
     </div>` : "";
   const badges = (r.source_status || []).length ? `<div class="row" style="flex-wrap:wrap;margin:.3rem 0">
     <span class="muted">${esc(t("source_badges"))}:</span>
-    ${r.source_status.map((x) => `<span class="badge ${["answered","success","no-result"].includes(x.status) ? "found" : ["failed","timeout","unavailable","authentication-error","quota-exceeded"].includes(x.status) ? "unknown" : ""}">${esc(x.name)} · ${esc(t("src_" + x.status.replace(/-/g, "_")))}${x.http_status ? ` (HTTP ${esc(x.http_status)})` : ""}</span>`).join("")}
+    ${r.source_status.map((x) => `<span class="badge ${["answered","success","no-result"].includes(x.status) ? "found" : ["failed","timeout","unavailable","authentication-error","quota-exceeded"].includes(x.status) ? "unknown" : ""}">${esc(x.name)} · ${esc(sourceStatusLabel(x.status))}${x.http_status ? ` (HTTP ${esc(x.http_status)})` : ""}</span>`).join("")}
     </div>` : "";
   const stepItems = (r.next_steps || []).map((n) => `<b>${esc(n.title || n.label || "")}</b>
       <span class="muted">${esc(n.detail || "")}</span>
@@ -4425,8 +4802,8 @@ function renderInvestigation(inv) {
       ${esc(t("mc_port_provider"))}: <b>${esc(m.portability_provider || "—")}</b> ·
       ${esc(t("mc_orig_provider"))}: ${esc(m.original_provider || "—")} ·
       ${esc(t("mc_ported"))}: ${esc(m.ported === true ? t("mc_yes") : m.ported === false ? t("mc_no") : (m.ported || "—"))} · ${esc(m.checked_date || m.checked_at || "")}
-      ${["vehicle_status","insured","insurance_from","insurance_to","make","model","color","vin","first_registration","kteo_result","kteo_date","kteo_next","mileage"].filter((k) => m[k]).map((k) => `· ${esc(k)}: <b>${esc(m[k])}</b>`).join(" ")}
-      ${m.candidate_username ? `· 👤 <b>${esc(m.candidate_username)}</b> (${esc(m.candidate_confidence || "possible")})` : ""}
+      ${["vehicle_status","insured","insurance_from","insurance_to","make","model","color","vin","first_registration","kteo_result","kteo_date","kteo_next","mileage"].filter((k) => m[k]).map((k) => `· ${esc(manualFieldLabel(k))}: <b>${esc(m[k])}</b>`).join(" ")}
+      ${m.candidate_username ? `· 👤 <b>${esc(m.candidate_username)}</b> (${esc(localizedConfidence(m.candidate_confidence || "possible"))})` : ""}
       ${m.candidate_url ? `· <a href="${esc(safeHref(m.candidate_url))}" target="_blank" rel="noopener">${esc(m.candidate_url)}</a>` : ""}
       ${m.note ? `· ${esc(m.note)}` : ""} <span class="muted">(${esc(m.by || "")} ${esc(m.at || "")})</span></div>`).join("") : "";
   const hashMatches = inv.hash_matches ? `<h3>${esc(t("hash_matches_title"))}</h3>` +
@@ -4453,14 +4830,11 @@ function renderInvestigation(inv) {
         <span data-quicksavemsg></span>
       </div></div>`}` : "";
   const ephemeralStepItems = inv.ephemeral && (inv.pivots || []).length
-    ? inv.pivots.map((p) => `<span class="badge">${esc(p.type)}</span>
+    ? inv.pivots.map((p) => `<span class="badge">${esc(typeLabel(p.type))}</span>
         <b>${esc(p.value)}</b>${p.reason ? ` <span class="muted">— ${esc(p.reason)}</span>` : ""}
         <button data-quickpivot="${esc(p.type)}" data-quickvalue="${esc(p.value)}" class="primary">${esc(t("quick_run"))}</button>`)
     : [];
-  const srcAnswered = (r.source_status || []).filter((x) => ["answered","success","no-result"].includes(x.status)).length;
-  const srcFailed = (r.source_status || []).filter((x) => ["failed","timeout","unavailable"].includes(x.status)).length;
-  const srcAuth = (r.source_status || []).filter((x) => x.status === "authentication-error").length;
-  const srcQuota = (r.source_status || []).filter((x) => x.status === "quota-exceeded").length;
+  const counters = sourceCounters(r.source_status || []);
   const simpleType = ["phone","email","username","domain","ip","wallet","iban","person","company"].includes(inv.type);
   const allItems = simpleType ? (r.sections || []).filter((x) => x.kind !== "darkweb")
     .filter((x) => !/προφίλ σάρωσης|scan profile|modules|dork/i.test(x.title || ""))
@@ -4472,7 +4846,7 @@ function renderInvestigation(inv) {
     <p>${esc(r.summary || "")}</p>
     ${keyItems.length ? `<table class="report-table">${keyItems.map((i) =>
       `<tr><td>${esc(i.label)}</td><td>${esc(i.value)}</td></tr>`).join("")}</table>` : ""}
-    ${(r.source_status || []).length ? `<p class="muted">${esc(t("sources_answered", { answered: srcAnswered, failed: srcFailed }))}${srcAuth ? ` · ${srcAuth} ${esc(t("src_authentication_error"))}` : ""}${srcQuota ? ` · ${srcQuota} ${esc(t("src_quota_exceeded"))}` : ""}</p>` : ""}
+    ${(r.source_status || []).length ? `<p class="muted" data-source-counters="${counters.total}">${esc(sourceCounterText(r.source_status || []))}</p>` : ""}
     ${seen}</div>`;
   const pivotStepItems = inv.id && (inv.pivots || []).length
     ? inv.pivots.map((p) => pivotRow(p)) : [];
@@ -4509,16 +4883,19 @@ function renderInvestigation(inv) {
         <span data-share-msg="${inv.id}"></span>
       </div>
     </details>` : "";
+  const protectionName = `export-protection-${inv.id || "ephemeral"}`;
   const exportPanel = `<details class="export-panel" open>
       <summary>${esc(t("export_panel_title"))}</summary>
       <p class="muted">${esc(t("export_panel_note"))}</p>
+      ${exportProtectionSelectorHtml(protectionName, "standard", inv.id || "ephemeral")}
       <div class="row report-actions">
         ${["html","pdf","json","txt"].map((f) => inv.id
           ? `<button type="button" data-invexport="${inv.id}" data-format="${f}">${f.toUpperCase()}</button>`
           : `<button type="button" data-ephemeral-export data-format="${f}">${f.toUpperCase()}</button>`).join("")}
-        <label class="checkrow export-redacted"><input type="checkbox" ${inv.id ? `data-invexport-redacted="${inv.id}"` : "data-ephemeral-redacted"}> ${esc(t("inv_export_redacted"))}</label>
-        <span data-export-msg></span>
+        <span data-export-msg role="status"></span>
       </div></details>`;
+  const socialAfter = inv.type === "username" && typeof socialConfigHtml === "function"
+    ? socialConfigHtml("after", inv) : "";
   const resultActions = inv.id ? `<div class="result-actions">
       <button type="button" data-result-case="${inv.id}">${esc(t("result_save_case"))}</button>
       <button type="button" data-result-dossier="${inv.id}">${esc(t("result_dossier"))}</button>
@@ -4529,6 +4906,7 @@ function renderInvestigation(inv) {
     <div class="result-target"><b>${inv.ephemeral ? "⚡ " : ""}${esc(inv.target)}</b>
     ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}</div>
     ${whatFound}
+    ${socialAfter}
     ${flowHtml}
     ${((r.scan || {}).api_usage_warnings || []).map((w) => `<div class="usage-warn">⚠️ ${esc(w.name)}: ${w.headline ? esc(t("usage_remaining", { remaining: w.headline.remaining })) + " / " + esc(String(w.headline.limit)) : ""}${w.rate_limited_today ? " · " + esc(t("usage_429", { count: w.rate_limited_today })) : ""}</div>`).join("")}
     ${whatNext}
@@ -4538,7 +4916,7 @@ function renderInvestigation(inv) {
     ${exportPanel}
     ${sharePanel}
     ${resultActions}
-    ${inv.id ? `<details class="more-actions"><summary>${esc(t("more_btn"))} — ${esc(t("tech_details"))}</summary><div class="tech-meta muted">${inv.id ? `#${inv.id} · ` : ""}${esc(inv.type.toUpperCase())} · ${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(confidenceLabel(inv.confidence))}${inv.sha256 ? `<div class="hash">SHA-256: ${esc(inv.sha256)}</div>` : ""}</div><div class="row report-actions" style="margin:.5rem 0">
+    ${inv.id ? `<details class="more-actions"><summary>${esc(t("more_btn"))} — ${esc(t("tech_details"))}</summary><div class="tech-meta muted">${inv.id ? `#${inv.id} · ` : ""}${esc(typeLabel(inv.type))} · ${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(confidenceLabel(inv.confidence))}${inv.sha256 ? `<div class="hash">SHA-256: ${esc(inv.sha256)}</div>` : ""}</div><div class="row report-actions" style="margin:.5rem 0">
       ${inv.type === "url" ? `<button data-capturefill="${esc(inv.target)}" class="primary">${esc(t("capture_as_evidence"))}</button>` : ""}
       <button data-verify="${inv.id}">${esc(t("verify_hash"))}</button>
       <select data-conf="${inv.id}">
@@ -4564,7 +4942,7 @@ function pivotRow(p) {
     : p.status === "investigated" ? `<span class="badge found">${esc(t("pivot_investigated"))}</span>`
     : `<span class="badge not-found">${esc(t("pivot_dismissed"))}</span>`;
   return `<div class="pivotitem" data-pivotrow="${p.id}">
-    <span class="badge">${esc(p.type)}</span> <b>${esc(p.value)}</b> ${statusBadge}
+    <span class="badge">${esc(typeLabel(p.type))}</span> <b>${esc(p.value)}</b> ${statusBadge}
     <span class="muted">${esc(t("pivot_from", { source: p.source_entity || "—" }))}</span>
     ${p.status === "pending" ? `<span class="row" style="display:inline-flex">
       <button data-pivotrun="${p.id}" class="primary">${esc(t("run_btn"))}</button>
@@ -4627,6 +5005,24 @@ async function loadPivots() {
   } catch { /* viewer/auth transitions */ }
 }
 
+if (!window.__exportProtectionWired) {
+  window.__exportProtectionWired = true;
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!input.matches || !input.matches('.export-protection input[type="radio"]')) return;
+    const fieldset = input.closest(".export-protection");
+    if (fieldset) fieldset.querySelectorAll(".export-protection-option")
+      .forEach((label) => label.classList.toggle(
+        "selected", label.contains(input) && input.checked));
+    if (input.name === "case-export-protection" && activeCaseId !== null) {
+      const query = protectionQuery(input.value);
+      if ($("map_geojson")) $("map_geojson").href =
+        `/api/cases/${activeCaseId}/map/export?format=geojson&lang=${lang}&${query}`;
+      if ($("map_csv")) $("map_csv").href =
+        `/api/cases/${activeCaseId}/map/export?format=csv&lang=${lang}&${query}`;
+    }
+  });
+}
 function bindInvestigationActions(container) {
   if (container.id && pendingRenderedInvestigation) {
     renderedInvestigations.set(container.id, pendingRenderedInvestigation);
@@ -4818,12 +5214,15 @@ function bindInvestigationActions(container) {
   container.querySelectorAll("[data-invexport]").forEach((btn) => {
     btn.onclick = () => {
       const id = btn.dataset.invexport;
-      const red = container.querySelector(`[data-invexport-redacted="${id}"]`);
-      window.open(`/api/investigations/${id}/export?format=${btn.dataset.format}&lang=${lang}${red && red.checked ? "&redacted=true" : ""}`, "_blank");
+      const protection = selectedExportProtection(
+        container, `export-protection-${id}`);
+      window.open(`/api/investigations/${id}/export?format=${btn.dataset.format}&lang=${lang}&${protectionQuery(protection)}`, "_blank");
       const panel = btn.closest("details.export-panel");
       if (panel) panel.open = true;
       const msg = container.querySelector("[data-export-msg]");
-      if (msg) msg.textContent = btn.dataset.format.toUpperCase() + " ✓";
+      if (msg) msg.textContent = t("export_started", {
+        format: btn.dataset.format.toUpperCase(),
+        protection: protectionLabel(protection) });
     };
   });
   container.querySelectorAll("[data-ephemeral-export]").forEach((btn) => {
@@ -4831,7 +5230,8 @@ function bindInvestigationActions(container) {
       const panel = btn.closest("details.export-panel");
       if (panel) panel.open = true;
       const msg = container.querySelector("[data-export-msg]");
-      const red = container.querySelector("[data-ephemeral-redacted]");
+      const protection = selectedExportProtection(
+        container, "export-protection-ephemeral");
       try {
         const res = await fetch("/api/investigations/ephemeral/export", {
           method: "POST", credentials: "same-origin",
@@ -4839,7 +5239,7 @@ function bindInvestigationActions(container) {
           body: JSON.stringify({
             investigation: currentEphemeralInvestigation,
             format: btn.dataset.format, lang,
-            redacted: !!(red && red.checked) }) });
+            ...protectionBody(protection) }) });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(normalizeApiError(data, res.status));
@@ -4848,10 +5248,12 @@ function bindInvestigationActions(container) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `investigation-ephemeral${red && red.checked ? "-redacted" : ""}.${btn.dataset.format}`;
+        a.download = `investigation-ephemeral${protection === "standard" ? "" : "-" + protection}.${btn.dataset.format}`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        if (msg) msg.textContent = btn.dataset.format.toUpperCase() + " ✓";
+        if (msg) msg.textContent = t("export_started", {
+          format: btn.dataset.format.toUpperCase(),
+          protection: protectionLabel(protection) });
       } catch (e) { if (msg) msg.textContent = e.message; }
       if (panel) panel.open = true;
     };
@@ -4861,9 +5263,10 @@ function bindInvestigationActions(container) {
       const inv = renderedInvestigations.get(container.id)
         || investigationsCache.find((i) => i.id === Number(btn.dataset.copysummary));
       if (!inv) return;
-      const red = container.querySelector("[data-invexport-redacted], [data-ephemeral-redacted]");
-      copyWithFeedback(btn, buildInvestigationSummary(inv,
-        { redacted: !!(red && red.checked) }), "copy_summary");
+      const protection = selectedExportProtection(container,
+        `export-protection-${inv.id || "ephemeral"}`);
+      copyWithFeedback(btn, buildInvestigationSummary(inv, { protection }),
+        "copy_summary");
     };
   });
   container.querySelectorAll("[data-assignbtn]").forEach((btn) => {
@@ -4912,9 +5315,10 @@ function bindInvestigationActions(container) {
       const inv = renderedInvestigations.get(container.id)
         || currentEphemeralInvestigation;
       if (!inv) return;
-      const red = container.querySelector("[data-invexport-redacted], [data-ephemeral-redacted]");
-      copyWithFeedback(btn, buildInvestigationSummary(inv,
-        { redacted: !!(red && red.checked) }), "quick_copy");
+      const protection = selectedExportProtection(container,
+        `export-protection-${inv.id || "ephemeral"}`);
+      copyWithFeedback(btn, buildInvestigationSummary(inv, { protection }),
+        "quick_copy");
     };
   });
   const collectOpenCar = () => {
@@ -4990,7 +5394,7 @@ function showRunProgress(ctx) {
     else clearInterval(timer);
   }, 500);
   const btn = box.querySelector("[data-run-cancel]");
-  if (btn) btn.onclick = () => { if (isCurrentRun(ctx)) ctx.controller.abort(); };
+  if (btn) btn.onclick = () => { if (isCurrentRun(ctx)) cancelRun(ctx, "user"); };
   return ctx.controller.signal;
 }
 function isAbortError(e) {
@@ -5000,7 +5404,7 @@ async function runQuick(target, type, suppliedCtx = null) {
   const ctx = suppliedCtx || beginRun("home");
   const value = String(target ?? $("target").value ?? "").trim();
   if (!validateRunTarget(ctx, value)) return;
-  clearToasts(); clearStaleResults(ctx.resultBoxId); clearRunMessages();
+  clearToasts(); clearAllStaleResults();
   const signal = showRunProgress(ctx);
   const country = $("plate_country").value || "GR";
   const typeValue = type ?? ($("type").value || null);
@@ -5016,10 +5420,15 @@ async function runQuick(target, type, suppliedCtx = null) {
     bindInvestigationActions($(ctx.resultBoxId));
     scrollToResult();
   } catch (e) {
-    if (!isCurrentRun(ctx)) return;
+    if (!isCurrentRun(ctx)) return; // superseded/navigation: discard silently
     $(ctx.resultBoxId).innerHTML = "";
-    $(ctx.runErrorId).textContent = isAbortError(e) ? t("search_cancelled") : e.message;
-    if (isAbortError(e)) showToast(t("search_cancelled"));
+    renderedInvestigations.delete(ctx.resultBoxId);
+    if ($(ctx.duplicateBoxId)) $(ctx.duplicateBoxId).innerHTML = "";
+    const message = isAbortError(e)
+      ? runCancellationMessage(ctx, e)
+      : (runCancellationMessage(ctx, e) || e.message);
+    $(ctx.runErrorId).textContent = message;
+    if (isAbortError(e) && ctx.cancelReason === "user") showToast(message);
   } finally {
     settleRunButtons(ctx);
   }
@@ -5037,7 +5446,7 @@ function applyHeroMode() {
   syncRunButtons();
 }
 function clearNewInvestigation() {
-  invalidateRun();
+  invalidateRun("navigation");
   setLegacyRunRoute("home");
   Object.keys(cardInputs).forEach((k) => delete cardInputs[k]);
   $("target").value = ""; explicitType = ""; $("type").value = "";
@@ -5049,7 +5458,7 @@ function clearNewInvestigation() {
 }
 $("mode-investigate").onclick = () => { heroMode = "investigate"; applyHeroMode(); clearNewInvestigation(); $("target").focus(); };
 $("mode-quick").onclick = () => {
-  invalidateRun(); clearToasts(); clearStaleResults(); clearRunMessages();
+  invalidateRun("navigation"); clearToasts(); clearStaleResults(); clearRunMessages();
   setLegacyRunRoute("home");
   heroMode = "quick"; applyHeroMode(); $("target").focus();
 };
@@ -5059,8 +5468,7 @@ async function runInvestigation(force = false, suppliedCtx = null) {
   const ctx = suppliedCtx || beginRun("home");
   const value = String($("target").value ?? "").trim();
   if (!validateRunTarget(ctx, value)) return;
-  clearToasts(); clearStaleResults(ctx.resultBoxId);
-  clearRunMessages();
+  clearToasts(); clearAllStaleResults();
   const signal = showRunProgress(ctx);
   const payload = {
     target: value, type: $("type").value || null,
@@ -5075,13 +5483,18 @@ async function runInvestigation(force = false, suppliedCtx = null) {
     bindInvestigationActions($(ctx.resultBoxId));
     await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadRecent();
   } catch (e) {
-    if (!isCurrentRun(ctx)) return;
+    if (!isCurrentRun(ctx)) return; // superseded/navigation: discard silently
     $(ctx.resultBoxId).innerHTML = "";
-    if (isAbortError(e)) { $(ctx.runErrorId).textContent = t("search_cancelled"); showToast(t("search_cancelled")); }
+    renderedInvestigations.delete(ctx.resultBoxId);
+    if (isAbortError(e)) {
+      const message = runCancellationMessage(ctx, e);
+      $(ctx.runErrorId).textContent = message;
+      if (ctx.cancelReason === "user") showToast(message);
+    }
     if (e.status === 409 && e.payload && e.payload.existing) {
       const ex = e.payload.existing;
       $(ctx.duplicateBoxId).innerHTML = `<div class="seenbefore"><b>${esc(t("duplicate_title"))}</b>
-        [${ex.id}] ${esc(ex.type)} — ${esc(ex.target)} <span class="muted">${esc(ex.created_at)} UTC</span>
+        [${ex.id}] ${esc(typeLabel(ex.type))} — ${esc(ex.target)} <span class="muted">${esc(ex.created_at)} UTC</span>
         <div class="row"><button type="button" data-dup-open class="primary">${esc(t("duplicate_open"))}</button>
         <button type="button" data-dup-rerun>${esc(t("duplicate_rerun"))}</button></div></div>`;
       const dupBox = $(ctx.duplicateBoxId);
@@ -5094,7 +5507,11 @@ async function runInvestigation(force = false, suppliedCtx = null) {
         if (currentView !== ctx.view) return;
         runInvestigation(true, beginRun(ctx.route));
       };
-    } else if (!isAbortError(e)) { $(ctx.runErrorId).textContent = e.message; }
+    } else if (!isAbortError(e)) {
+      if ($(ctx.duplicateBoxId)) $(ctx.duplicateBoxId).innerHTML = "";
+      $(ctx.runErrorId).textContent =
+        runCancellationMessage(ctx, e) || e.message;
+    }
   } finally {
     settleRunButtons(ctx);
   }
@@ -5686,7 +6103,7 @@ $("runbulk").onclick = async () => {
       ok += 1;
       const scan = inv.result.scan || {};
       rows.push(`<div class="invitem" style="cursor:default">✓ ${esc(target)}
-        <span class="badge">${esc(inv.type)}</span> <span class="badge">${esc(scan.profile || profile)}</span>
+        <span class="badge">${esc(typeLabel(inv.type))}</span> <span class="badge">${esc(profileLabel(scan.profile || profile))}</span>
         <span class="muted">${esc(inv.result.summary || "")}</span>
         <div class="muted">${esc(t("bulk_modules", {
           used: (scan.modules_used || []).length,
@@ -5708,49 +6125,98 @@ $("runbulk").onclick = async () => {
   $("runbulk").disabled = false;
   $("cancelbulk").classList.add("hidden");
 };
-let imageAnalysisRunning = false;
-async function runImageAnalysis() {
-  const btn = $("runimage");
-  if (imageAnalysisRunning) return false;
-  const file = $("imagefile").files[0];
-  if (!file) { alert(t("select_image")); return false; }
-  imageAnalysisRunning = true;
-  const form = new FormData();
-  form.append("file", file);
-  form.append("lang", lang);
-  if (activeCaseId !== null) form.append("case_id", activeCaseId);
-  if (btn) { btn.disabled = false; btn.removeAttribute("disabled"); btn.setAttribute("aria-disabled", "false"); btn.setAttribute("aria-busy", "true"); }
-  try {
-    const res = await fetch("/api/image", { method: "POST",
-      body: form, credentials: "same-origin", headers: { "X-Lang": lang } });
-    const data = await res.json();
-    if (!res.ok) throw new Error(normalizeApiError(data, res.status));
-    lastImageInvId = data.id || null;
-    $("imageresult").innerHTML = renderInvestigation(data);
-    bindInvestigationActions($("imageresult"));
-    // Follow-up reloads must never keep the button looking disabled.
-    Promise.allSettled([loadInvestigations(), loadCases()]);
-    return true;
-  } catch (e) {
-    $("imageresult").innerHTML = `<p class="error">${esc(e.message)}</p>`;
-    return false;
-  } finally {
-    imageAnalysisRunning = false;
-    if (btn) {
-      btn.disabled = false;
-      btn.removeAttribute("disabled");
-      btn.setAttribute("aria-disabled", "false");
-      btn.setAttribute("aria-busy", "false");
-    }
-  }
-}
-$("runimage").onclick = () => runImageAnalysis();
-
-
-/* ---- v2.31.5 guided reverse photo search (no face recognition) ---- */
+/* QA-017 image recovery state machine. The File object lives in state,
+   not only in the <input>, so the input can be cleared after selection
+   and choosing the exact same file again still fires change/retry. */
 let lastImageInvId = null;
+let imageAnalysisRunning = false; // compatibility alias, synced from imageState
 const rphotoCandidates = [];
 let rphotoPreviewUrl = "";
+const imageState = {
+  file: null, signature: "", previewUrl: "", width: 0, height: 0,
+  crop: { x: 0, y: 0, w: 100, h: 100 }, generation: 0,
+  running: false, controller: null, cancelReason: "", failed: false,
+  statusKey: "", statusVars: {}, suppressCropInvalidation: false,
+};
+function imageSignature(file) {
+  return file ? [file.name || "", file.size || 0, file.lastModified || 0,
+    file.type || ""].join("|") : "";
+}
+function readCropValues() {
+  const val = (id, fallback) => {
+    const n = Number($(id) && $(id).value);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  return { x: val("rphoto_x", 0), y: val("rphoto_y", 0),
+    w: val("rphoto_w", 100), h: val("rphoto_h", 100) };
+}
+function writeCropValues(crop) {
+  imageState.suppressCropInvalidation = true;
+  [["rphoto_x", crop.x], ["rphoto_y", crop.y],
+   ["rphoto_w", crop.w], ["rphoto_h", crop.h]].forEach(([id, value]) => {
+    if ($(id)) $(id).value = value;
+  });
+  imageState.crop = { ...crop };
+  imageState.suppressCropInvalidation = false;
+}
+function setImageStatus(key, vars = {}) {
+  imageState.statusKey = key; imageState.statusVars = vars;
+  const status = $("rphoto_preview_status");
+  if (status) status.textContent = key ? t(key, vars) : "";
+}
+function syncImageControls() {
+  imageAnalysisRunning = imageState.running;
+  const hasFile = !!imageState.file;
+  const runBtn = $("runimage");
+  if (runBtn) {
+    runBtn.disabled = !hasFile || imageState.running;
+    runBtn.setAttribute("aria-disabled", runBtn.disabled ? "true" : "false");
+    if (imageState.running) runBtn.setAttribute("aria-busy", "true");
+    else runBtn.setAttribute("aria-busy", "false");
+    runBtn.textContent = t(imageState.failed ? "image_retry" : "run_image");
+  }
+  const retry = $("image_retry");
+  if (retry) {
+    retry.classList.toggle("hidden", !hasFile || imageState.running || !imageState.failed);
+    retry.disabled = !hasFile || imageState.running;
+    retry.textContent = t("image_retry");
+  }
+  const cancel = $("image_cancel");
+  if (cancel) {
+    cancel.classList.toggle("hidden", !imageState.running);
+    cancel.disabled = !imageState.running;
+    cancel.textContent = t("image_cancel");
+  }
+  ["imagefile", "rphoto_demo_sample", "rphoto_crop_download",
+   "rphoto_crop_use", "rphoto_x", "rphoto_y", "rphoto_w", "rphoto_h"]
+    .forEach((id) => { if ($(id)) $(id).disabled = imageState.running
+      || (id.startsWith("rphoto_") && id !== "rphoto_demo_sample" && !hasFile); });
+  const add = $("rphoto_add");
+  if (add) add.disabled = imageState.running;
+  if (imageState.statusKey) setImageStatus(imageState.statusKey, imageState.statusVars);
+  const img = $("rphoto_preview");
+  if (img) img.alt = t("rphoto_preview_alt");
+}
+function invalidateImageResult(messageKey = "image_stale_cleared") {
+  lastImageInvId = null;
+  rphotoCandidates.length = 0;
+  renderRphotoCandidates();
+  if ($("imageresult")) $("imageresult").innerHTML = "";
+  renderedInvestigations.delete("imageresult");
+  if ($("rphoto_msg")) $("rphoto_msg").textContent = "";
+  imageState.failed = false;
+  if (messageKey) setImageStatus(messageKey);
+}
+function restoreImagePreview() {
+  const img = $("rphoto_preview"); if (!img) return;
+  if (imageState.previewUrl) {
+    img.src = imageState.previewUrl;
+    img.classList.remove("hidden");
+  } else {
+    img.removeAttribute("src"); img.classList.add("hidden");
+  }
+  writeCropValues(imageState.crop);
+}
 function rphotoFileDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -5759,68 +6225,168 @@ function rphotoFileDataUrl(file) {
     reader.readAsDataURL(file);
   });
 }
-async function rphotoPreview(file, suppliedDataUrl = "") {
-  const img = $("rphoto_preview"); if (!img || !file) return false;
-  const status = $("rphoto_preview_status");
+async function decodeImagePreview(url) {
+  const probe = new Image();
+  probe.src = url;
+  if (typeof probe.decode === "function") await probe.decode();
+  else await new Promise((resolve, reject) => {
+    probe.onload = resolve; probe.onerror = reject;
+    if (probe.complete && probe.naturalWidth) resolve();
+  });
+  if (!probe.naturalWidth || !probe.naturalHeight) throw new Error("decode");
+  return { width: probe.naturalWidth, height: probe.naturalHeight };
+}
+async function setImageFile(file, suppliedDataUrl = "", opts = {}) {
+  if (!file || imageState.running) return false;
+  const signature = imageSignature(file);
+  if (imageState.file && signature === imageState.signature && !opts.force) {
+    /* Same image reselected: preserve preview, crop, result, candidates. */
+    restoreImagePreview();
+    setImageStatus(imageState.failed ? "image_preserved" : "rphoto_preview_ready",
+      imageState.failed ? {} : { width: imageState.width, height: imageState.height });
+    syncImageControls();
+    return true;
+  }
+  const generation = ++imageState.generation;
+  const previous = { ...imageState, crop: { ...imageState.crop } };
   try {
-    // Production CSP is img-src 'self' data: (no blob:), so a blob: object
-    // URL is blocked by the browser and the preview stays broken. A data:
-    // URL is explicitly allowed and keeps the photo local to this page.
     const url = suppliedDataUrl || await rphotoFileDataUrl(file);
     if (!url.startsWith("data:image/")) throw new Error("mime");
-    img.classList.add("hidden");
-    img.src = url;
-    if (typeof img.decode === "function") await img.decode();
-    else await new Promise((resolve, reject) => {
-      img.onload = resolve; img.onerror = reject;
-      if (img.complete && img.naturalWidth) resolve();
-    });
-    if (!img.naturalWidth || !img.naturalHeight) throw new Error("decode");
-    rphotoPreviewUrl = url;
-    img.classList.remove("hidden");
-    if (status) status.textContent = t("rphoto_preview_ready",
-      { width: img.naturalWidth, height: img.naturalHeight });
+    const dims = await decodeImagePreview(url);
+    if (generation !== imageState.generation) return false; // stale preview
+    imageState.file = file; imageState.signature = signature;
+    imageState.previewUrl = url; rphotoPreviewUrl = url;
+    imageState.width = dims.width; imageState.height = dims.height;
+    imageState.failed = false;
+    if (!opts.preserveCrop) writeCropValues({ x: 0, y: 0, w: 100, h: 100 });
+    else writeCropValues(previous.crop);
+    restoreImagePreview();
+    invalidateImageResult("");
+    setImageStatus("rphoto_preview_ready", dims);
+    syncImageControls();
     return true;
   } catch {
-    img.removeAttribute("src"); img.classList.add("hidden");
-    if (status) status.textContent = t("rphoto_preview_failed");
+    if (generation !== imageState.generation) return false;
+    /* Invalid new file: previous image/crop/result remain usable. */
+    Object.assign(imageState, previous);
+    restoreImagePreview();
+    setImageStatus(previous.file ? "image_invalid_preserved" : "rphoto_preview_failed");
+    syncImageControls();
     return false;
   }
 }
-if ($("imagefile")) $("imagefile").addEventListener("change", () => {
-  const runBtn = $("runimage");
-  if (runBtn && $("imagefile").files[0]) {
-    runBtn.disabled = false; runBtn.removeAttribute("disabled"); runBtn.setAttribute("aria-disabled", "false"); runBtn.setAttribute("aria-busy", "false");
+async function rphotoPreview(file, suppliedDataUrl = "") {
+  return setImageFile(file, suppliedDataUrl);
+}
+async function runImageAnalysis() {
+  if (imageState.running) return false; // no duplicate analysis
+  const file = imageState.file;
+  if (!file) { alert(t("select_image")); syncImageControls(); return false; }
+  const generation = imageState.generation;
+  const controller = new AbortController();
+  imageState.running = true; imageState.controller = controller;
+  imageState.cancelReason = ""; imageState.failed = false;
+  if ($("imageresult")) $("imageresult").innerHTML = "";
+  renderedInvestigations.delete("imageresult");
+  syncImageControls();
+  const form = new FormData();
+  form.append("file", file); form.append("lang", lang);
+  if (activeCaseId !== null) form.append("case_id", activeCaseId);
+  try {
+    const res = await fetch("/api/image", { method: "POST", body: form,
+      credentials: "same-origin", headers: { "X-Lang": lang },
+      signal: controller.signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(normalizeApiError(data, res.status));
+    if (generation !== imageState.generation) return false; // stale response
+    lastImageInvId = data.id || null;
+    $("imageresult").innerHTML = renderInvestigation(data);
+    bindInvestigationActions($("imageresult"));
+    Promise.allSettled([loadInvestigations(), loadCases()]);
+    return true;
+  } catch (e) {
+    if (generation !== imageState.generation) return false;
+    imageState.failed = true;
+    const cancelled = e && e.name === "AbortError";
+    const message = cancelled ? t("image_cancelled")
+      : `${runCancellationMessage(null, e) || e.message} ${t("image_analysis_failed_retry")}`;
+    if ($("imageresult")) {
+      $("imageresult").innerHTML = `<p class="error">${esc(message)}</p>`;
+    }
+    setImageStatus(cancelled ? "image_cancelled" : "image_preserved");
+    return false;
+  } finally {
+    if (imageState.controller === controller) {
+      imageState.running = false; imageState.controller = null;
+    }
+    syncImageControls();
   }
-  rphotoPreview($("imagefile").files[0]);
+}
+if ($("runimage")) $("runimage").onclick = () => runImageAnalysis();
+if ($("image_retry")) $("image_retry").onclick = () => runImageAnalysis();
+if ($("image_cancel")) $("image_cancel").onclick = () => {
+  if (imageState.controller) {
+    imageState.cancelReason = "user";
+    imageState.controller.abort();
+  }
+};
+if ($("imagefile")) $("imagefile").addEventListener("change", async (event) => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = ""; // same-file reselection must fire again
+  if (!file) { restoreImagePreview(); syncImageControls(); return; }
+  await setImageFile(file);
+});
+["rphoto_x", "rphoto_y", "rphoto_w", "rphoto_h"].forEach((id) => {
+  if (!$(id)) return;
+  $(id).addEventListener("input", () => {
+    if (imageState.suppressCropInvalidation || imageState.running) return;
+    const next = readCropValues();
+    const changed = JSON.stringify(next) !== JSON.stringify(imageState.crop);
+    imageState.crop = next;
+    if (changed && imageState.file) invalidateImageResult();
+    syncImageControls();
+  });
 });
 async function rphotoCropBlob() {
-  const file = $("imagefile").files[0]; if (!file) return null;
+  const file = imageState.file; if (!file) return null;
   const bmp = await createImageBitmap(file);
-  const x = Math.min(90, Number($("rphoto_x").value)) / 100 * bmp.width;
-  const y = Math.min(90, Number($("rphoto_y").value)) / 100 * bmp.height;
-  const w = Math.max(10, Number($("rphoto_w").value)) / 100 * bmp.width;
-  const h = Math.max(10, Number($("rphoto_h").value)) / 100 * bmp.height;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(Math.min(w, bmp.width - x)));
-  canvas.height = Math.max(1, Math.round(Math.min(h, bmp.height - y)));
-  canvas.getContext("2d").drawImage(bmp, x, y, canvas.width, canvas.height,
-    0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  try {
+    const crop = readCropValues();
+    const x = Math.min(90, Math.max(0, crop.x)) / 100 * bmp.width;
+    const y = Math.min(90, Math.max(0, crop.y)) / 100 * bmp.height;
+    const w = Math.max(10, Math.min(100, crop.w)) / 100 * bmp.width;
+    const h = Math.max(10, Math.min(100, crop.h)) / 100 * bmp.height;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(Math.min(w, bmp.width - x)));
+    canvas.height = Math.max(1, Math.round(Math.min(h, bmp.height - y)));
+    canvas.getContext("2d").drawImage(bmp, x, y, canvas.width, canvas.height,
+      0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  } finally { if (bmp.close) bmp.close(); }
 }
 if ($("rphoto_crop_download")) $("rphoto_crop_download").onclick = async () => {
-  const blob = await rphotoCropBlob(); if (!blob) { alert(t("select_image")); return; }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = "reverse-photo-crop.png"; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  if (!imageState.file) { alert(t("select_image")); return; }
+  try {
+    const blob = await rphotoCropBlob();
+    if (!blob) throw new Error("crop");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "reverse-photo-crop.png"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch { setImageStatus("image_crop_failed"); syncImageControls(); }
 };
 if ($("rphoto_crop_use")) $("rphoto_crop_use").onclick = async () => {
-  const blob = await rphotoCropBlob(); if (!blob) { alert(t("select_image")); return; }
-  const file = new File([blob], "reverse-photo-crop.png", { type: "image/png" });
-  const dt = new DataTransfer(); dt.items.add(file);
-  $("imagefile").files = dt.files; await rphotoPreview(file);
-  const runBtn = $("runimage");
-  if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); runBtn.setAttribute("aria-disabled", "false"); runBtn.setAttribute("aria-busy", "false"); }
+  if (!imageState.file || imageState.running) { alert(t("select_image")); return; }
+  const previousCrop = { ...imageState.crop };
+  try {
+    const blob = await rphotoCropBlob();
+    if (!blob) throw new Error("crop");
+    const file = new File([blob], "reverse-photo-crop.png", { type: "image/png" });
+    const ok = await setImageFile(file, "", { force: true });
+    if (!ok) writeCropValues(previousCrop);
+  } catch {
+    writeCropValues(previousCrop);
+    setImageStatus("image_crop_failed"); syncImageControls();
+  }
 };
 function renderRphotoCandidates() {
   const box = $("rphoto_candidates"); if (!box) return;
@@ -5844,7 +6410,7 @@ function renderRphotoCandidates() {
   });
 }
 async function loadDemoSamplePhoto(runAnalysis) {
-  clearToasts(); clearStaleResults();
+  if (imageState.running) return false;
   const canvas = document.createElement("canvas");
   canvas.width = 640; canvas.height = 400;
   const ctx = canvas.getContext("2d");
@@ -5858,44 +6424,60 @@ async function loadDemoSamplePhoto(runAnalysis) {
   ctx.font = "28px sans-serif"; ctx.fillText("Safe sample image — no person", 55, 170);
   ctx.font = "22px sans-serif"; ctx.fillText("Reverse photo test · ephemeral in DEMO", 55, 300);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) { setImageStatus("image_crop_failed"); syncImageControls(); return false; }
   const file = new File([blob], "osint-demo-sample.png", { type: "image/png" });
-  const dt = new DataTransfer(); dt.items.add(file);
-  $("imagefile").files = dt.files; await rphotoPreview(file, canvas.toDataURL("image/png"));
+  const ok = await setImageFile(file, canvas.toDataURL("image/png"), { force: true });
+  if (!ok) return false;
+  clearToasts();
   if (isDemoUser()) showView("tools");
   else activateCaseTab("bulk", true);
   const panel = $("reverse-photo-panel");
   if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
-  const runBtn = $("runimage");
-  if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); runBtn.setAttribute("aria-disabled", "false"); runBtn.setAttribute("aria-busy", "false"); }
-  // No toast here: it covered the candidate form. Preview status and
-  // the analysis result itself are the visible confirmation.
-  if (runAnalysis) await runImageAnalysis();
-  if (runBtn) {
-    runBtn.disabled = false;
-    runBtn.removeAttribute("disabled");
-    runBtn.setAttribute("aria-disabled", "false");
-  }
+  syncImageControls();
+  if (runAnalysis) return runImageAnalysis();
+  return true;
 }
 if ($("rphoto_demo_sample")) $("rphoto_demo_sample").onclick = () => loadDemoSamplePhoto(true);
+let rphotoAddRunning = false;
 if ($("rphoto_add")) $("rphoto_add").onclick = async () => {
+  if (rphotoAddRunning || imageState.running) return;
   const cand = { url: $("rphoto_url").value.trim(),
     username: $("rphoto_username").value.trim().replace(/^@/, ""),
     source: $("rphoto_source").value, note: $("rphoto_note").value.trim(),
     confidence: "possible" };
   if (!cand.url && !cand.username) { showToast(t("rphoto_need")); return; }
-  rphotoCandidates.push(cand); renderRphotoCandidates();
-  if (isDemoUser() || !lastImageInvId) {
-    $("rphoto_msg").textContent = t("rphoto_demo_local"); return;
+  const norm = (v) => String(v || "").trim().toLowerCase().replace(/\/$/, "");
+  const duplicate = rphotoCandidates.some((c) =>
+    norm(c.url) === norm(cand.url)
+    && norm(c.username) === norm(cand.username)
+    && norm(c.source) === norm(cand.source));
+  if (duplicate) {
+    $("rphoto_msg").textContent = t("image_duplicate_candidate");
+    showToast(t("image_duplicate_candidate")); return;
   }
+  rphotoAddRunning = true; syncImageControls();
+  rphotoCandidates.push(cand); renderRphotoCandidates();
   try {
+    if (isDemoUser() || !lastImageInvId) {
+      $("rphoto_msg").textContent = t("rphoto_demo_local"); return;
+    }
     await api(`/api/investigations/${lastImageInvId}/manual-checks`, {
       method: "POST", body: JSON.stringify({
         source: cand.source, note: cand.note,
         candidate_url: cand.url, candidate_username: cand.username,
         candidate_confidence: "possible" }) });
     $("rphoto_msg").textContent = t("rphoto_saved");
-  } catch (e) { $("rphoto_msg").textContent = e.message; }
+  } catch (e) {
+    /* Roll back the optimistic local row so retry cannot duplicate it. */
+    const index = rphotoCandidates.indexOf(cand);
+    if (index >= 0) rphotoCandidates.splice(index, 1);
+    renderRphotoCandidates();
+    $("rphoto_msg").textContent = runCancellationMessage(null, e) || e.message;
+  } finally {
+    rphotoAddRunning = false; syncImageControls();
+  }
 };
+syncImageControls();
 
 /* ------------------------------------------------------------ web evidence */
 function renderEvidence(ev) {
@@ -5903,7 +6485,7 @@ function renderEvidence(ev) {
     ? ""
     : ev.has_screenshot
     ? `<img class="thumb" alt="Screenshot" src="/api/evidence/${ev.id}/files/screenshot.png">`
-    : `<div class="caveat">${esc(t("screenshot_unavailable", { reason: ev.screenshot_status || t("screenshot_unknown_reason") }))}</div>`;
+    : `<div class="caveat">${esc(t("screenshot_unavailable", { reason: ev.screenshot_status ? sourceStatusLabel(ev.screenshot_status) : t("screenshot_unknown_reason") }))}</div>`;
   const chain = (ev.redirect_chain || []).map((h) =>
     `${esc(h.status)} ${esc(h.url)}`).join(" → ");
   return `<div class="invitem" style="cursor:default">
@@ -5968,6 +6550,12 @@ async function loadEvidence() {
 
 $("runcapture").onclick = async () => {
   $("captureerror").textContent = "";
+  if (!$("captureurl").value.trim()) {
+    $("captureresult").innerHTML = "";
+    $("captureerror").textContent = t("invalid_target");
+    $("captureurl").focus(); return;
+  }
+  $("captureresult").innerHTML = "";
   $("runcapture").disabled = true; $("runcapture").textContent = t("capture_running");
   try {
     const ev = await api("/api/capture", { method: "POST",
@@ -5977,7 +6565,10 @@ $("runcapture").onclick = async () => {
     $("captureresult").innerHTML = renderEvidence(ev);
     bindEvidenceActions($("captureresult"));
     loadEvidence(); loadPivots(); loadGraph(); loadTimeline(); loadCases();
-  } catch (e) { $("captureerror").textContent = e.message; }
+  } catch (e) {
+    $("captureresult").innerHTML = "";
+    $("captureerror").textContent = runCancellationMessage(null, e) || e.message;
+  }
   $("runcapture").disabled = false; $("runcapture").textContent = t("capture_btn");
 };
 $("captureurl").addEventListener("keydown", (e) => { if (e.key === "Enter") $("runcapture").click(); });
@@ -6053,7 +6644,7 @@ function renderSettingsTabs() {
   if ($("systembox") && me && me.user) {
     $("systembox").innerHTML =
       `<div>${esc(t("system_version"))}: <b>${esc(me.version || "")}</b></div>
-       <div>${esc(t("system_user"))}: <b>${esc(me.user.username)}</b> · ${esc(me.user.role)}</div>
+       <div>${esc(t("system_user"))}: <b>${esc(me.user.username)}</b> · ${esc(roleLabel(me.user.role))}</div>
        <div id="systemstorage"></div>`;
   }
 }
@@ -6549,7 +7140,10 @@ async function loadSystem() {
 /* ------------------------------------------------------- file + shortcuts */
 $("runfile").onclick = async () => {
   const file = $("evidencefile").files[0];
-  if (!file) { alert(t("select_file")); return; }
+  if (!file) {
+    clearAllStaleResults(); alert(t("select_file")); return;
+  }
+  clearAllStaleResults();
   const form = new FormData();
   form.append("file", file);
   form.append("lang", lang);
@@ -6565,7 +7159,10 @@ $("runfile").onclick = async () => {
     $("fileresult").innerHTML = renderInvestigation(data);
     bindInvestigationActions($("fileresult"));
     await loadInvestigations(); loadCases(); loadRecent();
-  } catch (e) { $("fileresult").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  } catch (e) {
+    renderedInvestigations.delete("fileresult");
+    $("fileresult").innerHTML = `<p class="error">${esc(runCancellationMessage(null, e) || e.message)}</p>`;
+  }
   $("runfile").disabled = false;
 };
 
@@ -7574,18 +8171,23 @@ function renderDossierTab() {
   }
   const c = casesCache.find((x) => x.id === activeCaseId);
   box.innerHTML = `<h3>${esc(c ? c.title : "")}</h3>
+    ${exportProtectionSelectorHtml("dossier-export-protection", caseExportProtection(), "dossier")}
     <div class="exportgrid">
       <button class="primary wide" id="dossier-open">${esc(t("dossier_btn"))}</button>
       <button id="dossier-zip">${esc(t("export_zip"))}</button>
       <button id="dossier-redacted">${esc(t("dossier_redacted"))}</button>
       <button id="dossier-integrity">${esc(t("integrity_btn"))}</button>
     </div><div id="dossier-checklist"></div><p class="muted" id="dossiermsg"></p>`;
+  const dossierProtection = () => selectedExportProtection(
+    box, "dossier-export-protection");
   $("dossier-open").onclick = () =>
-    window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}`, "_blank");
+    window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}&${protectionQuery(dossierProtection())}`, "_blank");
   $("dossier-zip").onclick = () =>
-    window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}`, "_blank");
-  $("dossier-redacted").onclick = () =>
-    window.open(`/api/cases/${activeCaseId}/report?format=dossier&redacted=true&lang=${lang}`, "_blank");
+    window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(dossierProtection())}`, "_blank");
+  $("dossier-redacted").onclick = () => {
+    const protection = setExportProtection(box, "dossier-export-protection", "partial");
+    window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}&${protectionQuery(protection)}`, "_blank");
+  };
   $("dossier-integrity").onclick = async () => {
     const r = await api(`/api/cases/${activeCaseId}/integrity?lang=${lang}`,
       { method: "POST" });
@@ -8053,8 +8655,8 @@ async function loadMap() {
   const data = await api(`/api/cases/${activeCaseId}/map`);
   mapPointsCache = data.points || [];
   setBadge("badge-map", mapPointsCache.length);
-  $("map_geojson").href = `/api/cases/${activeCaseId}/map/export?format=geojson`;
-  $("map_csv").href = `/api/cases/${activeCaseId}/map/export?format=csv`;
+  $("map_geojson").href = `/api/cases/${activeCaseId}/map/export?format=geojson&lang=${lang}&${protectionQuery(caseExportProtection())}`;
+  $("map_csv").href = `/api/cases/${activeCaseId}/map/export?format=csv&lang=${lang}&${protectionQuery(caseExportProtection())}`;
   if (!mapView) fitMap(mapPointsCache);
   drawMap(); renderMapList();
 }
@@ -8400,7 +9002,7 @@ function userOptions(selected, includeNone) {
   return (includeNone
     ? `<option value="">${esc(t("assignee_none"))}</option>` : "") +
     usersLiteCache.map((u) =>
-      `<option value="${esc(u.username)}" ${u.username === selected ? "selected" : ""}>${esc(u.username)} (${esc(u.role)})</option>`).join("");
+      `<option value="${esc(u.username)}" ${u.username === selected ? "selected" : ""}>${esc(u.username)} (${esc(roleLabel(u.role))})</option>`).join("");
 }
 
 async function renderCollab(detail) {
@@ -8450,7 +9052,7 @@ async function renderCollab(detail) {
     <h4>${esc(t("members_title"))}</h4>
     ${(c.members || []).length ? c.members.map((m) => `
       <div class="invitem" style="cursor:default"><b>${esc(m.username)}</b>
-        <span class="badge">${esc(m.role)}</span>
+        <span class="badge">${esc(roleLabel(m.role))}</span>
         <span class="meta">${esc(m.added_by)} · ${esc(m.created_at)}</span>
         ${canWrite ? `<button type="button" data-member-del="${esc(m.username)}">${esc(t("member_remove"))}</button>` : ""}
       </div>`).join("")
@@ -8564,8 +9166,7 @@ async function renderCollab(detail) {
 function exportExchange(kind) {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
-  const redacted = $("export_redacted") && $("export_redacted").checked;
-  window.open(`/api/cases/${activeCaseId}/export/${kind}${redacted ? "?redacted=true" : ""}`, "_blank");
+  window.open(`/api/cases/${activeCaseId}/export/${kind}?lang=${lang}&${protectionQuery(caseExportProtection())}`, "_blank");
 }
 if ($("exportstix")) $("exportstix").onclick = () => exportExchange("stix");
 if ($("exportcsv")) $("exportcsv").onclick = () => exportExchange("csv");
@@ -8583,7 +9184,7 @@ async function runImport(confirm) {
         format: $("import_format").value,
         content: $("import_content").value, confirm }) });
     const lines = (r.entities || []).slice(0, 50).map((e) =>
-      `${esc(e.type)}: ${esc(e.value)} (${esc(e.confidence || "")})`).join("<br>");
+      `${esc(typeLabel(e.type))}: ${esc(e.value)} (${esc(localizedConfidence(e.confidence || "unknown"))})`).join("<br>");
     const errs = (r.errors || []).map((e) => `<div class="error">${esc(e)}</div>`).join("");
     $("import_result").innerHTML =
       `<p>${esc(t("import_preview_result", { count: r.entity_count,
