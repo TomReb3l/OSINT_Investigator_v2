@@ -51,31 +51,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: "utf-8"
-          MATRIX_KEY: ${{ matrix.key }}
-        run: |
-          python - <<'PYEOF'
-          import os, re, sys
-          from pathlib import Path
-          version = re.search(r'VERSION = "([^"]+)"',
-                              Path("app/paths.py").read_text(encoding="utf-8")).group(1)
-          workflow = Path(".github/workflows/build-local.yml").read_text(encoding="utf-8")
-          ref = os.environ.get("GITHUB_REF_NAME", "")
-          problems = []
-          if ref.startswith("v") and ref[1:] != version:
-              problems.append(f"tag {ref} != VERSION {version}; push the code "
-                              "release before tagging (workflow-only upload "
-                              "is not a release)")
-          if problems:
-              print("VERSION MISMATCH: " + "; ".join(problems))
-              sys.exit(1)
-          print(f"Version consistency OK: {version}")
-          key = os.environ["MATRIX_KEY"]
-          ext = "tar.gz" if key == "linux" else "zip"
-          archive = f"OSINT-Investigator-v{version}-{key}.{ext}"
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
-              fh.write(f"APP_VERSION={version}\nARCHIVE={archive}\n")
-          print(f"Archive: {archive}")
-          PYEOF
+        run: python tools/release_tools.py preflight --key ${{ matrix.key }}
 
       - name: Install dependencies
         shell: bash
@@ -130,61 +106,26 @@ jobs:
         shell: bash
         run: python -m PyInstaller --clean --noconfirm osint-investigator.spec
 
-      - name: Smoke test (health endpoint)
+      - name: Smoke test (strict health JSON)
         shell: bash
         env:
-          DATA_DIR: ${{ runner.temp }}/osint-smoke-data
-        run: |
-          "${{ matrix.binary }}" --port 3210 --no-browser &
-          APP_PID=$!
-          for i in $(seq 1 30); do
-            if curl -fs http://127.0.0.1:3210/api/health | tee health.json; then
-              echo
-              grep -Eq "\"version\": ?\"$APP_VERSION\"" health.json
-              echo "Smoke test OK"
-              kill $APP_PID || true
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Application did not answer /api/health"
-          kill $APP_PID || true
-          exit 1
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: python tools/release_tools.py smoke --binary "${{ matrix.binary }}"
 
-      - name: Package archive + checksum
+      - name: Package archive + validate + checksum
         shell: bash
-        run: |
-          cd dist
-          if [ "${{ matrix.key }}" = "windows" ]; then
-            python -c "import os, zipfile; z=zipfile.ZipFile(os.environ['ARCHIVE'],'w',zipfile.ZIP_DEFLATED); z.write('OSINT-Investigator.exe'); z.close()"
-          elif [ "${{ matrix.key }}" = "macos" ]; then
-            python - <<'EOF'
-          import os, zipfile
-          from pathlib import Path
-          # Quoted heredoc: shell vars do NOT expand here; read env.
-          archive = os.environ["ARCHIVE"]
-          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-              app = Path("OSINT-Investigator.app")
-              if app.exists():
-                  for p in sorted(app.rglob("*")):
-                      if p.is_file() or p.is_symlink():
-                          z.write(p, p)
-              if Path("OSINT-Investigator").exists():
-                  z.write("OSINT-Investigator")
-          EOF
-          else
-            tar -czf "$ARCHIVE" OSINT-Investigator
-          fi
-          python - <<'EOF'
-          import hashlib, os
-          from pathlib import Path
-          # Quoted heredoc: shell vars do NOT expand here; read env.
-          archive = Path(os.environ["ARCHIVE"])
-          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-          Path("SHA256SUMS").write_text(f"{digest}  {archive.name}\n")
-          print(digest, archive.name)
-          EOF
-          ls -la
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: python tools/release_tools.py package --key ${{ matrix.key }} --dist dist
+
+      - name: Post-packaging acceptance (extracted archive)
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: python tools/release_tools.py acceptance --key ${{ matrix.key }} --archive "dist/$ARCHIVE"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -204,23 +145,26 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: Combine checksums
+      - name: Validate archives + combine checksums
         shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        # Each archive is re-validated (required members, non-empty,
+        # executable bits, bundle/plist/Mach-O) before any checksum is
+        # written; combined SHA256SUMS covers all three platforms.
         run: |
-          cd release-assets
-          # Each build job uploaded its own SHA256SUMS; merge into one file
-          # (download-artifact with merge-multiple keeps the last one, so
-          # recompute from the archives to be safe and complete).
-          sha256sum OSINT-Investigator-v*-windows.zip \
-                    OSINT-Investigator-v*-macos.zip \
-                    OSINT-Investigator-v*-linux.tar.gz > SHA256SUMS
-          cat SHA256SUMS
-          ls -la
+          python tools/release_tools.py release-sums release-assets
+          ls -la release-assets
 
       - name: Create release
         uses: softprops/action-gh-release@v2
