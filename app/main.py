@@ -451,7 +451,9 @@ def ephemeral_investigation(result: dict, user: dict,
         pivots.append({"type": entity["type"], "value": entity["value"],
                        "ephemeral": True, "reason": entity.get("reason", ""),
                        "source": entity.get("source", "")})
+    variants = result.pop("result_i18n", None) or i18n.result_variants(result)
     return {
+        "result_i18n": variants,
         "id": None, "ephemeral": True, "demo_ephemeral": is_demo_user(user),
         "case_id": None, "target": result["target"], "type": result["type"],
         "confidence": i18n.canonical_confidence(confidence),
@@ -469,6 +471,7 @@ def store_investigation(result: dict, case_id, confidence: str, actor: str,
     if is_demo_user(_user_dict_for_actor(actor)):
         raise HTTPException(
             403, "Λογαριασμός DEMO (εφήμερος): η έρευνα δεν αποθηκεύεται.")
+    variants = result.pop("result_i18n", None) or i18n.result_variants(result)
     payload_hash = db.canonical_hash(result)
     normalized = entities.normalize_target(result["type"], result["target"])
     with db.connect() as conn:
@@ -487,6 +490,7 @@ def store_investigation(result: dict, case_id, confidence: str, actor: str,
     db.audit(actor, "investigation_run", case_id=case_id, investigation_id=inv_id,
              details=f"{result['type']}: {result['target']}")
     inv = db.investigation_to_dict(row)
+    inv["result_i18n"] = variants
     inv["seen_before"] = seen_before(result["type"], result["target"],
                                      exclude_id=inv_id, actor=actor)
     inv["pivots"] = []
@@ -2997,6 +3001,7 @@ def get_investigation(inv_id: int, request: Request, write: bool = False):
         raise HTTPException(
             403, "Έχεις ρόλο μόνο ανάγνωσης σε αυτή την έρευνα.")
     inv = db.investigation_to_dict(row)
+    inv["result_i18n"] = i18n.result_variants(inv["result"])
     inv["my_level"] = level
     inv["can_share"] = privacy.can_manage_investigation_shares(
         user, dict(row))
@@ -4465,7 +4470,10 @@ async def image_metadata(request: Request, file: UploadFile = File(...),
         "sources": ["Μεταδεδομένα αρχείου (EXIF)"],
         "entities": [{"type": "image", "value": file_hash[:16]}],
     }
-    result = i18n.translate_result(result, lang)
+    _variants = i18n.result_variants(result)
+    import copy as _copy
+    result = _copy.deepcopy(_variants[lang if lang in _variants else "el"])
+    result["result_i18n"] = _variants
     if demo:
         db.audit(user["username"], "demo_investigation", details="type=image")
         return ephemeral_investigation(result, user)
@@ -4534,7 +4542,10 @@ async def file_metadata(request: Request, file: UploadFile = File(...),
                         "detail": "Αναζήτησε το SHA-256 σε αποθηκευμένο υλικό και δημόσιες βάσεις.",
                         "priority": 1}],
     }
-    result = i18n.translate_result(result, lang)
+    _variants = i18n.result_variants(result)
+    import copy as _copy
+    result = _copy.deepcopy(_variants[lang if lang in _variants else "el"])
+    result["result_i18n"] = _variants
     if demo:
         db.audit(user["username"], "demo_investigation", details="type=file")
         inv = ephemeral_investigation(result, user)

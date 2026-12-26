@@ -1,5 +1,23 @@
 # Changelog — OSINT Investigator
 
+## 2.31.21 — 2026-12-26
+
+- Independent QA RUN 02 remediation (QA-005..QA-008): language switch
+  re-renders dynamic results locally from EL/EN display variants with no
+  repeated external requests and stored evidence untouched; clipboard
+  summary is generated from the structured investigation model (target,
+  type, UTC time, findings, key/values, source statuses, caveats,
+  version, DEMO/redaction) instead of DOM text; copy button label
+  restores after ~2s with single-timer repeated-click handling and
+  explicit failure feedback; provider statuses now distinguish
+  authentication-error (HTTP 401) and quota-exceeded (429/402/credits)
+  from non-response, with evidence-based HTTP 403 classification,
+  consistent badges/counters/clipboard/exports.
+- Workflow: archive names are dynamic from VERSION (no hardcoded
+  version in the workflow, no manual workflow upload per release);
+  stale tests asserting hardcoded archive names updated, and the
+  email-offline test is isolated from real network (deep/social mocked).
+
 ## 2.31.20 — 2026-12-26
 
 - CI workflow fix (run 51931609837): setup-python now runs before the

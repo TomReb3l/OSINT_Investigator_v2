@@ -18,7 +18,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import modules
+from . import modules, provider_status
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -40,14 +40,7 @@ def _unknown(label: str) -> dict:
             "status": "unknown"}
 
 def provider_error_status(exc: Exception) -> str:
-    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
-        return "timeout"
-    if isinstance(exc, httpx.HTTPStatusError):
-        code = exc.response.status_code if exc.response is not None else 0
-        return "no-result" if code == 404 else "unavailable" if code == 429 or code >= 500 else "failed"
-    if isinstance(exc, (httpx.ConnectError, httpx.NetworkError)):
-        return "unavailable"
-    return "failed"
+    return provider_status.classify_exception(exc)
 
 
 # ------------------------------------------------------------------- domain

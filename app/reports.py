@@ -96,8 +96,44 @@ def _inv_lines(inv: dict, lang: str = "el") -> list[str]:
         lines.append(_t("    ! Επιφύλαξη:", lang) + f" {caveat}")
     if inv.get("sources"):
         lines.append(_t("    Πηγές:", lang) + f" {', '.join(inv['sources'])}")
+    lines += _source_status_lines(inv, lang)
     lines += _scan_lines(inv, lang)
     return lines
+
+
+_STATUS_LABELS = {
+    "el": {"success": "επιτυχία", "no-result": "χωρίς αποτέλεσμα",
+           "timeout": "timeout", "unavailable": "μη διαθέσιμη",
+           "authentication-error": "σφάλμα κλειδιού/πιστοποίησης",
+           "quota-exceeded": "εξαντλήθηκε όριο/credits",
+           "skipped": "παραλείφθηκε", "failed": "δεν απάντησε",
+           "answered": "απάντησε", "link-only": "σύνδεσμος",
+           "local": "τοπικός έλεγχος"},
+    "en": {"success": "success", "no-result": "no result",
+           "timeout": "timeout", "unavailable": "unavailable",
+           "authentication-error": "key/authentication error",
+           "quota-exceeded": "quota/credits exceeded",
+           "skipped": "skipped", "failed": "did not answer",
+           "answered": "answered", "link-only": "link only",
+           "local": "local check"},
+}
+
+
+def _source_status_lines(inv: dict, lang: str = "el") -> list[str]:
+    """QA-008: structured provider statuses in permitted exports."""
+    statuses = (inv.get("result") or {}).get("source_status") or []
+    if not statuses:
+        return []
+    labels = _STATUS_LABELS.get(lang, _STATUS_LABELS["el"])
+    head = "    Source statuses:" if lang == "en" else "    Κατάσταση πηγών:"
+    out = [head]
+    for src in statuses:
+        if not isinstance(src, dict):
+            continue
+        label = labels.get(src.get("status"), src.get("status", ""))
+        http = f" (HTTP {src['http_status']})" if src.get("http_status") else ""
+        out.append(f"      - {src.get('name', '')}: {label}{http}")
+    return out
 
 
 def _scan_lines(inv: dict, lang: str = "el") -> list[str]:

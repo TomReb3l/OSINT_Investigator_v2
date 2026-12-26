@@ -1,4 +1,4 @@
-"""v2.31.20 full OSINT safety guide EL/EN for non-technical investigators."""
+"""v2.31.21 full OSINT safety guide EL/EN for non-technical investigators."""
 import unittest
 from pathlib import Path
 from app import guide
@@ -6,7 +6,7 @@ from app.paths import VERSION
 ROOT=Path(__file__).resolve().parent.parent
 class SafetyGuideTests(unittest.TestCase):
     def test_version_and_placement(self):
-        self.assertEqual(VERSION,"2.31.20")
+        self.assertEqual(VERSION,"2.31.21")
         for lang in ("el","en"):
             ids=[s["id"] for s in guide.guide_view(lang)["sections"]]
             self.assertEqual(ids[:4],["welcome","limits","osint-safety","first-steps"])
@@ -26,7 +26,7 @@ class SafetyGuideTests(unittest.TestCase):
     def test_first_steps_and_whats_new(self):
         self.assertIn("ουδέτερος λογαριασμός έρευνας",str(guide.guide_view("el")))
         self.assertIn("neutral research account",str(guide.guide_view("en")))
-        self.assertIn("v2.31.20",str(guide.guide_view("el")))
-        self.assertIn("## 2.31.20",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("Version 2.31.20",(ROOT/"README.md").read_text(encoding="utf-8"))
+        self.assertIn("v2.31.21",str(guide.guide_view("el")))
+        self.assertIn("## 2.31.21",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("Version 2.31.21",(ROOT/"README.md").read_text(encoding="utf-8"))
 if __name__=="__main__": unittest.main()

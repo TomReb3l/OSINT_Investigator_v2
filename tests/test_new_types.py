@@ -194,7 +194,13 @@ class LookupBehaviourTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_email_offline_dns_is_unknown_not_absent(self):
         async def failed_dns(domain, rtype):
-            return [], True
+            return [], "timeout"
+
+        async def no_age(domain, caveats):
+            return []
+
+        async def no_social(email, domain, free, caveats):
+            return [], [], []
 
         def handler(request):
             return httpx.Response(404)
@@ -208,12 +214,15 @@ class LookupBehaviourTests(unittest.IsolatedAsyncioTestCase):
             kw["transport"] = transport
             return real_client(**kw)
 
-        with mock.patch.object(lookups, "dns_records_status", failed_dns), \
+        with mock.patch.object(lookups, "dns_records_provider_status", failed_dns), \
+                mock.patch.object(lookups.deep, "domain_age_items", no_age), \
+                mock.patch.object(lookups.social, "email_social_items", no_social), \
                 mock.patch.object(lookups.httpx, "AsyncClient", client_factory):
             result = await lookups.lookup_email("someone@example.gr")
         text = str(result)
         self.assertIn("Άγνωστο — η DNS πηγή δεν απάντησε", text)
         self.assertIn("MX: άγνωστο", result["summary"])
+        self.assertEqual(result["provider_status"][0]["status"], "timeout")
 
     async def test_wordpress_typo_redirect_is_not_found(self):
         def handler(request):

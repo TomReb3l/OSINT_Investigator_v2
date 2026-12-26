@@ -31,7 +31,7 @@ import httpx
 import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
-from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, registry, social
+from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -526,25 +526,13 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
 
 
 # ---------------------------------------------------------------- DNS helpers
-PROVIDER_STATUSES = ("success", "no-result", "timeout", "unavailable",
-                     "skipped", "failed")
+PROVIDER_STATUSES = provider_status.PROVIDER_STATUSES
 
 def _provider_error_status(exc: Exception) -> str:
     """Evidence-based provider classification; no timeout/provider change."""
-    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
-        return "timeout"
     if dns is not None and isinstance(exc, dns.exception.Timeout):
         return "timeout"
-    if isinstance(exc, httpx.HTTPStatusError):
-        code = exc.response.status_code if exc.response is not None else 0
-        if code == 404:
-            return "no-result"
-        if code == 429 or code >= 500:
-            return "unavailable"
-        return "failed"
-    if isinstance(exc, (httpx.ConnectError, httpx.NetworkError)):
-        return "unavailable"
-    return "failed"
+    return provider_status.classify_exception(exc)
 
 def _aggregate_provider_status(statuses: list[str]) -> str:
     """One honest aggregate: any records = success (partial failures stay
@@ -556,7 +544,8 @@ def _aggregate_provider_status(statuses: list[str]) -> str:
         return "success"
     if all(x == "skipped" for x in vals):
         return "skipped"
-    for status in ("timeout", "unavailable", "failed", "no-result", "skipped"):
+    for status in ("authentication-error", "quota-exceeded", "timeout",
+                   "unavailable", "failed", "no-result", "skipped"):
         if status in vals:
             return status
     return "failed"
@@ -2758,16 +2747,21 @@ async def investigate(target: str, type_: str | None = None,
         "links": []})
     result["source_status"] = _source_status(result, ctx, lang)
     result["next_steps"] = _next_steps(result)
-    translated = i18n.translate_result(result, lang)
-    # Scan metadata is already in the requested language; keep it exact.
-    translated["scan"] = scan
-    translated["profile"] = scan["profile"]
-    if lang == "en":
-        for step in translated.get("next_steps", []):
-            step["label"] = i18n.translate_text(step.get("label", ""), lang)
-            step["detail"] = i18n.translate_text(step.get("detail", ""), lang)
-        for src in translated.get("source_status", []):
-            src["name"] = i18n.translate_text(src.get("name", ""), lang)
+    # QA-005: both display variants from the canonical result, so the UI
+    # can re-render in EL/EN without repeating any external request.
+    # Scan metadata is language-specific; rebuild it per variant.
+    variants = {}
+    for variant_lang in ("el", "en"):
+        variant = i18n.translate_result(result, variant_lang)
+        variant_scan = ctx.summary(variant_lang)
+        variant_scan["api_usage_warnings"] = scan["api_usage_warnings"]
+        variant_scan["api_key_sources"] = scan["api_key_sources"]
+        variant["scan"] = variant_scan
+        variant["profile"] = variant_scan["profile"]
+        variants[variant_lang] = variant
+    import copy as _copy
+    translated = _copy.deepcopy(variants[lang if lang in variants else "el"])
+    translated["result_i18n"] = variants
     return translated
 
 
@@ -2778,11 +2772,44 @@ def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
     out = []
     explicit = [dict(x) for x in result.get("provider_status", [])
                 if x.get("status") in PROVIDER_STATUSES]
+    # QA-008: keyed/deep items carry their own structured provider_status
+    # (e.g. Pulsedive HTTP 401 -> authentication-error).  Legacy stored
+    # items without it are classified from their HTTP evidence text.
+    seen_item_providers = {str(x.get("name", "")).casefold() for x in explicit}
+    for sec in result.get("sections", []):
+        for item in sec.get("items", []):
+            status = item.get("provider_status")
+            if status not in PROVIDER_STATUSES:
+                status = provider_status.classify_item_text(
+                    str(item.get("value", ""))) \
+                    if item.get("status") == "unknown" else None
+            if status not in PROVIDER_STATUSES:
+                continue
+            name = str(item.get("label", "")).split(" — ")[0].strip()
+            core = re.sub(r"\s*\(.*\)$", "", name).strip().casefold()
+            match = next((x for x in explicit if core and (
+                core in str(x.get("name", "")).casefold()
+                or str(x.get("name", "")).casefold().split(" (")[0] in core)), None)
+            if match is not None:
+                # More specific evidence (401/429) wins over generic failed.
+                if status in ("authentication-error", "quota-exceeded"):
+                    match["status"] = status
+                    if item.get("http_status"):
+                        match["http_status"] = item["http_status"]
+                continue
+            if not name or name.casefold() in seen_item_providers:
+                continue
+            seen_item_providers.add(name.casefold())
+            entry = {"name": name, "status": status}
+            if item.get("http_status"):
+                entry["http_status"] = item["http_status"]
+            explicit.append(entry)
     out.extend(explicit)
     explicit_names = {str(x.get("name", "")).casefold() for x in explicit}
     explicit_modules = {x.get("module") for x in explicit if x.get("module")}
     for source in result.get("sources", []):
-        if source.casefold() in explicit_names:
+        core_name = re.sub(r"\s+(API|\(.*\))$", "", source).strip().casefold()
+        if source.casefold() in explicit_names or core_name in explicit_names:
             continue
         core = source.split("(")[0].strip()
         if "σύνδεσμ" in source or "χειροκίνητ" in source:

@@ -23,6 +23,11 @@ let heroMode = "investigate";
 let resultBoxId = "result", duplicateBoxId = "duplicatebox", runErrorId = "runerror";
 const cardInputs = {};
 let lastQuick = null;
+/* QA-005: rendered investigation model per result container, so a
+   language switch re-renders dynamic chrome + display variant locally
+   with no repeated external request. Stored evidence is untouched. */
+let pendingRenderedInvestigation = null;
+const renderedInvestigations = new Map();
 
 /* ------------------------------------------------------------------ i18n */
 /* UI strings only. Stored investigation/evidence content and user data are
@@ -165,7 +170,7 @@ const I18N = {
     footer_text: "Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.",
     error_status: "Σφάλμα {status}",
     need_target: "Γράψε πρώτα στοιχείο για έρευνα.",
-    src_success: "επιτυχία", src_no_result: "χωρίς αποτέλεσμα", src_timeout: "timeout", src_unavailable: "μη διαθέσιμη", src_skipped: "παραλείφθηκε",
+    src_success: "επιτυχία", src_no_result: "χωρίς αποτέλεσμα", src_timeout: "timeout", src_unavailable: "μη διαθέσιμη", src_skipped: "παραλείφθηκε", src_authentication_error: "σφάλμα κλειδιού/πιστοποίησης", src_quota_exceeded: "εξαντλήθηκε όριο/credits",
     no_case: "Χωρίς υπόθεση",
     general_investigations: "Γενικές έρευνες",
     case_investigations_count: "{count} έρευνες",
@@ -313,7 +318,12 @@ const I18N = {
     deep_cancelled: "Το αίτημα deep pivot ακυρώθηκε από τον χρήστη· ο server μπορεί να ολοκληρώσει το τρέχον pivot.",
     deep_modules: "Deep pivot ({profile}): {done} εκτελέστηκαν, {failed} απέτυχαν.",
     copy_summary: "Αντιγραφή σύνοψης ερευνητή",
-    copied: "Αντιγράφηκε ✓",
+    copied: "Αντιγράφηκε ✓", copy_failed: "Η αντιγραφή απέτυχε",
+    sum_title: "Σύνοψη έρευνας OSINT", sum_target: "Στόχος", sum_type: "Τύπος",
+    sum_time: "Χρόνος (UTC)", sum_findings: "Κύρια ευρήματα",
+    sum_details: "Λεπτομέρειες", sum_sources: "Κατάσταση πηγών",
+    sum_caveats: "Επιφυλάξεις", sum_version: "Έκδοση εφαρμογής",
+    sum_demo: "DEMO εφήμερο — δεν αποθηκεύτηκε", sum_redacted: "Ανωνυμοποιημένη σύνοψη",
     pin: "📌 Κάρφωμα",
     unpin: "Ξεκάρφωμα",
     watch: "👁 Παρακολούθηση",
@@ -1305,7 +1315,7 @@ const I18N = {
     footer_text: "Public sources only. Every finding needs verification and documented legal basis before any operational use.",
     error_status: "Error {status}",
     need_target: "Enter an item to investigate first.",
-    src_success: "success", src_no_result: "no result", src_timeout: "timeout", src_unavailable: "unavailable", src_skipped: "skipped",
+    src_success: "success", src_no_result: "no result", src_timeout: "timeout", src_unavailable: "unavailable", src_skipped: "skipped", src_authentication_error: "key/authentication error", src_quota_exceeded: "quota/credits exceeded",
     no_case: "No case",
     general_investigations: "General investigations",
     case_investigations_count: "{count} investigations",
@@ -1452,7 +1462,12 @@ const I18N = {
     bulk_modules: "modules: {used} used, {skipped} skipped",
     deep_cancelled: "Deep-pivot request cancelled by the user; the server may finish the current pivot.",
     deep_modules: "Deep pivot ({profile}): {done} done, {failed} failed.",
-    copy_summary: "Copy investigator summary",
+    copy_summary: "Copy investigator summary", copy_failed: "Copy failed",
+    sum_title: "OSINT investigation summary", sum_target: "Target", sum_type: "Type",
+    sum_time: "Time (UTC)", sum_findings: "Main findings",
+    sum_details: "Details", sum_sources: "Source statuses",
+    sum_caveats: "Caveats", sum_version: "Application version",
+    sum_demo: "DEMO ephemeral — not stored", sum_redacted: "Redacted summary",
     copied: "Copied ✓",
     pin: "📌 Pin",
     unpin: "Unpin",
@@ -2392,7 +2407,7 @@ async function setLang(next) {
   await Promise.allSettled(jobs);
   if ($("searchresults").innerHTML.trim()
       && $("globalsearch").value.trim().length >= 2) await runGlobalSearch();
-  /* #result (and capture/image/bulk results) stay as-is: stored material. */
+  rerenderResultsForLang();
 }
 
 applyStaticI18n();
@@ -2467,7 +2482,7 @@ function clearToasts() {
 }
 function clearStaleResults(exceptId = "") {
   ["result", "social_result", "darkweb_result", "fileresult", "imageresult"]
-    .forEach((id) => { if (id !== exceptId && $(id)) $(id).innerHTML = ""; });
+    .forEach((id) => { if (id !== exceptId && $(id)) { $(id).innerHTML = ""; renderedInvestigations.delete(id); } });
 }
 /* QA001: a search owns an immutable routing context captured at start.
    Rendering never reads mutable globals at completion time. Switching
@@ -4228,9 +4243,93 @@ function simpleFlowLinks(inv) {
   return { html: searchBox + toolsBox, hasTools: tools.length > 0 };
 }
 
+function displayResult(inv) {
+  return (inv && inv.result_i18n && inv.result_i18n[lang]) || (inv && inv.result) || {};
+}
+function rerenderResultsForLang() {
+  for (const [id, inv] of [...renderedInvestigations.entries()]) {
+    const box = $(id);
+    if (!box || !box.innerHTML.trim()) { renderedInvestigations.delete(id); continue; }
+    const openStates = [...box.querySelectorAll("details")].map((d) => d.open);
+    box.innerHTML = renderInvestigation(inv);
+    bindInvestigationActions(box);
+    [...box.querySelectorAll("details")].forEach((d, i) => {
+      if (openStates[i] !== undefined) d.open = openStates[i];
+    });
+  }
+}
+/* QA-006: structured clipboard summary from the investigation model,
+   never DOM text extraction. No hidden UI, no credentials, no invented
+   values; redaction masks target/contact identifiers on request. */
+function maskSensitiveText(text) {
+  return String(text ?? "")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
+    .replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g, "[IBAN]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[phone]");
+}
+function buildInvestigationSummary(inv, opts = {}) {
+  const r = displayResult(inv);
+  const redacted = !!opts.redacted;
+  const clean = (v) => {
+    const text = String(v ?? "").trim();
+    return redacted ? maskSensitiveText(text) : text;
+  };
+  const secretLabel = /(api.?key|password|passwd|secret|token|credential|authorization)/i;
+  const lines = [t("sum_title"), "=".repeat(24)];
+  if (inv.demo_ephemeral || inv.ephemeral) lines.push(t("sum_demo"));
+  if (redacted) lines.push(t("sum_redacted"));
+  lines.push(`${t("sum_target")}: ${clean(inv.target || r.target || "—")}`);
+  lines.push(`${t("sum_type")}: ${clean(inv.type || r.type || "—")}`);
+  if (inv.created_at) lines.push(`${t("sum_time")}: ${inv.created_at} UTC`);
+  if (me && me.version) lines.push(`${t("sum_version")}: ${me.version}`);
+  lines.push("", `${t("sum_findings")}:`);
+  lines.push(clean(r.summary || "—"));
+  const kv = [];
+  for (const sec of (r.sections || [])) {
+    for (const item of (sec.items || [])) {
+      if (!item.label || item.value === undefined || item.value === "") continue;
+      if (secretLabel.test(item.label)) continue;
+      kv.push(`- ${clean(item.label)}: ${clean(item.value)}`);
+    }
+  }
+  if (kv.length) lines.push("", `${t("sum_details")}:`, ...kv.slice(0, 60));
+  if ((r.source_status || []).length) {
+    lines.push("", `${t("sum_sources")}:`);
+    for (const src of r.source_status) {
+      const label = t("src_" + String(src.status || "").replace(/-/g, "_"));
+      lines.push(`- ${clean(src.name)}: ${label}${src.http_status ? ` (HTTP ${src.http_status})` : ""}`);
+    }
+  }
+  if ((r.caveats || []).length) {
+    lines.push("", `${t("sum_caveats")}:`,
+      ...r.caveats.map((c) => `- ${clean(c)}`));
+  }
+  return lines.join("\n");
+}
+/* QA-007: one copy-feedback lifecycle. Success label only after the
+   clipboard write resolves; original localized label restored ~2s
+   later; repeated clicks reset the single per-button timer. */
+async function copyWithFeedback(btn, text, labelKey) {
+  const original = labelKey ? t(labelKey) : btn.textContent;
+  if (btn._copyTimer) { clearTimeout(btn._copyTimer); btn._copyTimer = null; }
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = t("copied");
+    showToast(t("copied"));
+  } catch {
+    btn.textContent = t("copy_failed");
+    showToast(t("copy_failed"));
+    prompt("", text);
+  }
+  btn._copyTimer = setTimeout(() => {
+    btn.textContent = labelKey ? t(labelKey) : original;
+    btn._copyTimer = null;
+  }, 2000);
+}
 function renderInvestigation(inv) {
   if (inv && inv.ephemeral) currentEphemeralInvestigation = inv;
-  const r = inv.result;
+  pendingRenderedInvestigation = inv;
+  const r = displayResult(inv);
   const renderSection = (s) => {
     const rows = (s.items || []).map((i) => {
       const starred = (inv.starred_findings || []).some(
@@ -4270,7 +4369,7 @@ function renderInvestigation(inv) {
     </div>` : "";
   const badges = (r.source_status || []).length ? `<div class="row" style="flex-wrap:wrap;margin:.3rem 0">
     <span class="muted">${esc(t("source_badges"))}:</span>
-    ${r.source_status.map((x) => `<span class="badge ${["answered","success","no-result"].includes(x.status) ? "found" : ["failed","timeout","unavailable"].includes(x.status) ? "unknown" : ""}">${esc(x.name)} · ${esc(t("src_" + x.status.replace(/-/g, "_")))}</span>`).join("")}
+    ${r.source_status.map((x) => `<span class="badge ${["answered","success","no-result"].includes(x.status) ? "found" : ["failed","timeout","unavailable","authentication-error","quota-exceeded"].includes(x.status) ? "unknown" : ""}">${esc(x.name)} · ${esc(t("src_" + x.status.replace(/-/g, "_")))}${x.http_status ? ` (HTTP ${esc(x.http_status)})` : ""}</span>`).join("")}
     </div>` : "";
   const stepItems = (r.next_steps || []).map((n) => `<b>${esc(n.title || n.label || "")}</b>
       <span class="muted">${esc(n.detail || "")}</span>
@@ -4360,6 +4459,8 @@ function renderInvestigation(inv) {
     : [];
   const srcAnswered = (r.source_status || []).filter((x) => ["answered","success","no-result"].includes(x.status)).length;
   const srcFailed = (r.source_status || []).filter((x) => ["failed","timeout","unavailable"].includes(x.status)).length;
+  const srcAuth = (r.source_status || []).filter((x) => x.status === "authentication-error").length;
+  const srcQuota = (r.source_status || []).filter((x) => x.status === "quota-exceeded").length;
   const simpleType = ["phone","email","username","domain","ip","wallet","iban","person","company"].includes(inv.type);
   const allItems = simpleType ? (r.sections || []).filter((x) => x.kind !== "darkweb")
     .filter((x) => !/προφίλ σάρωσης|scan profile|modules|dork/i.test(x.title || ""))
@@ -4371,14 +4472,14 @@ function renderInvestigation(inv) {
     <p>${esc(r.summary || "")}</p>
     ${keyItems.length ? `<table class="report-table">${keyItems.map((i) =>
       `<tr><td>${esc(i.label)}</td><td>${esc(i.value)}</td></tr>`).join("")}</table>` : ""}
-    ${(r.source_status || []).length ? `<p class="muted">${esc(t("sources_answered", { answered: srcAnswered, failed: srcFailed }))}</p>` : ""}
+    ${(r.source_status || []).length ? `<p class="muted">${esc(t("sources_answered", { answered: srcAnswered, failed: srcFailed }))}${srcAuth ? ` · ${srcAuth} ${esc(t("src_authentication_error"))}` : ""}${srcQuota ? ` · ${srcQuota} ${esc(t("src_quota_exceeded"))}` : ""}</p>` : ""}
     ${seen}</div>`;
   const pivotStepItems = inv.id && (inv.pivots || []).length
     ? inv.pivots.map((p) => pivotRow(p)) : [];
   const allStepItems = [...stepItems, ...ephemeralStepItems, ...pivotStepItems];
   const manualFlow = (foritotita || opencar)
     ? `<details class="manual-flow"><summary>${esc(t("manual_step"))}</summary>${foritotita}${opencar}</details>` : "";
-  const flow = simpleFlowLinks(inv);
+  const flow = simpleFlowLinks({ ...inv, result: r });
   const flowHtml = typeof flow === "string" ? flow : flow.html;
   const nextNumber = simpleType ? ((flow && flow.hasTools) ? "4. " : "3. ") : "";
   const whatNext = (allStepItems.length || manualFlow)
@@ -4527,6 +4628,10 @@ async function loadPivots() {
 }
 
 function bindInvestigationActions(container) {
+  if (container.id && pendingRenderedInvestigation) {
+    renderedInvestigations.set(container.id, pendingRenderedInvestigation);
+    pendingRenderedInvestigation = null;
+  }
   bindPivotActions(container);
   container.querySelectorAll("[data-name-narrow]").forEach((inp) => {
     inp.addEventListener("input", () => {
@@ -4628,10 +4733,7 @@ function bindInvestigationActions(container) {
     if (el) el.textContent = text;
   };
   container.querySelectorAll("[data-copytext]").forEach((btn) => {
-    btn.onclick = async () => {
-      try { await navigator.clipboard.writeText(btn.dataset.copytext); btn.textContent = t("copied"); }
-      catch { prompt("", btn.dataset.copytext); }
-    };
+    btn.onclick = () => copyWithFeedback(btn, btn.dataset.copytext, null);
   });
   container.querySelectorAll("[data-nextpivot]").forEach((btn) => {
     btn.onclick = async () => {
@@ -4755,14 +4857,13 @@ function bindInvestigationActions(container) {
     };
   });
   container.querySelectorAll("[data-copysummary]").forEach((btn) => {
-    btn.onclick = async () => {
-      const inv = investigationsCache.find((i) => i.id === Number(btn.dataset.copysummary));
-      const head = container.querySelector(".reporthead");
-      const text = (head ? head.textContent.trim() + "\n" : "") +
-        [...container.querySelectorAll("table tr")].slice(0, 12)
-          .map((tr) => tr.textContent.trim().replace(/\s+/g, " ")).join("\n");
-      try { await navigator.clipboard.writeText(text); msg(btn.dataset.copysummary, t("copied")); showToast(t("copied")); }
-      catch { prompt("", text); }
+    btn.onclick = () => {
+      const inv = renderedInvestigations.get(container.id)
+        || investigationsCache.find((i) => i.id === Number(btn.dataset.copysummary));
+      if (!inv) return;
+      const red = container.querySelector("[data-invexport-redacted], [data-ephemeral-redacted]");
+      copyWithFeedback(btn, buildInvestigationSummary(inv,
+        { redacted: !!(red && red.checked) }), "copy_summary");
     };
   });
   container.querySelectorAll("[data-assignbtn]").forEach((btn) => {
@@ -4807,13 +4908,13 @@ function bindInvestigationActions(container) {
     btn.onclick = () => runQuick(btn.dataset.quickvalue, btn.dataset.quickpivot);
   });
   container.querySelectorAll("[data-quickcopy]").forEach((btn) => {
-    btn.onclick = async () => {
-      const head = container.querySelector(".reporthead");
-      const text = (head ? head.textContent.trim() + "\n" : "") +
-        [...container.querySelectorAll("table tr")].slice(0, 12)
-          .map((tr) => tr.textContent.trim().replace(/\s+/g, " ")).join("\n");
-      try { await navigator.clipboard.writeText(text); btn.textContent = t("copied"); }
-      catch { prompt("", text); }
+    btn.onclick = () => {
+      const inv = renderedInvestigations.get(container.id)
+        || currentEphemeralInvestigation;
+      if (!inv) return;
+      const red = container.querySelector("[data-invexport-redacted], [data-ephemeral-redacted]");
+      copyWithFeedback(btn, buildInvestigationSummary(inv,
+        { redacted: !!(red && red.checked) }), "quick_copy");
     };
   });
   const collectOpenCar = () => {

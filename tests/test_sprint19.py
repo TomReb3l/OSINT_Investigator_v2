@@ -108,14 +108,14 @@ class SimpleUiTests(unittest.TestCase):
         cls.css = (ROOT / "static/styles.css").read_text(encoding="utf-8")
 
     def test_version_2190(self):
-        self.assertEqual(VERSION, "2.31.20")
-        self.assertIn("Version 2.31.20",
+        self.assertEqual(VERSION, "2.31.21")
+        self.assertIn("Version 2.31.21",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.20",
+        self.assertIn("## 2.31.21",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.20-windows.zip", wf)
+        self.assertIn("OSINT-Investigator-v{version}-{key}", wf)
 
     def test_home_one_screen_structure(self):
         # run button right after target, options/examples collapsed

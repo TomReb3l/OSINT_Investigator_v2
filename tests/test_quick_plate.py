@@ -39,14 +39,14 @@ class PlateUnitTests(unittest.TestCase):
         result = asyncio.run(lookups.investigate("ΙΥΑ-1234", "plate"))
         self.assertEqual(result["target"], "GR:IYA1234")
         self.assertEqual(result["opencar"]["plate"], "IYA1234")
-        text = json.dumps(result, ensure_ascii=False)
+        text = json.dumps({k: v for k, v in result.items() if k != 'result_i18n'}, ensure_ascii=False)
         self.assertIn("opencar.data.gov.gr", text)
         self.assertIn("δεν ταυτοποιεί ιδιοκτήτη", text)
         self.assertIn("χειροκίνητα", text)
 
     def test_gr_lookup_en_no_greek(self):
         result = asyncio.run(lookups.investigate("IYA1234", "plate", lang="en"))
-        text = json.dumps(result, ensure_ascii=False)
+        text = json.dumps({k: v for k, v in result.items() if k != 'result_i18n'}, ensure_ascii=False)
         self.assertIsNone(re.search(r"[Ͱ-Ͽ]", text), text[:600])
 
     def test_nl_rdw_mocked(self):
@@ -60,12 +60,12 @@ class PlateUnitTests(unittest.TestCase):
 
     def test_de_no_public_source_honest(self):
         result = asyncio.run(plate.lookup_plate("MAB1234", "DE"))
-        text = json.dumps(result, ensure_ascii=False)
+        text = json.dumps({k: v for k, v in result.items() if k != 'result_i18n'}, ensure_ascii=False)
         self.assertIn("δεν υπάρχει δημόσια αναζήτηση", text)
 
     def test_gb_link_only_key_note(self):
         result = asyncio.run(plate.lookup_plate("AB12CDE", "GB"))
-        text = json.dumps(result, ensure_ascii=False)
+        text = json.dumps({k: v for k, v in result.items() if k != 'result_i18n'}, ensure_ascii=False)
         self.assertIn("gov.uk", text)
         self.assertIn("κλειδί", text)
 

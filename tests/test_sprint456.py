@@ -85,7 +85,7 @@ class TaxidUnitTests(unittest.TestCase):
         import asyncio
         result = asyncio.run(registry.lookup_taxid("12-3456789"))
         self.assertIn("μορφή", result["summary"])
-        text = json.dumps(result, ensure_ascii=False)
+        text = json.dumps({k: v for k, v in result.items() if k != 'result_i18n'}, ensure_ascii=False)
         self.assertIn("δεν υπάρχει δημόσιο μητρώο", text)
 
 
@@ -96,7 +96,7 @@ class ForitotitaTests(unittest.TestCase):
         self.assertEqual(result["foritotita"]["national"], "6971234567")
         self.assertEqual(result["foritotita"]["url"],
                          "https://www.foritotita.gr/?page_id=362")
-        text = json.dumps(result, ensure_ascii=False)
+        text = json.dumps({k: v for k, v in result.items() if k != 'result_i18n'}, ensure_ascii=False)
         self.assertIn("Αρχική εκχώρηση (ένδειξη από πρόθεμα)", text)
         self.assertIn("CAPTCHA", text)
 
@@ -104,7 +104,7 @@ class ForitotitaTests(unittest.TestCase):
         import asyncio
         import re
         result = asyncio.run(lookups.investigate("6971234567", "phone", lang="en"))
-        text = json.dumps(result, ensure_ascii=False)
+        text = json.dumps({k: v for k, v in result.items() if k != 'result_i18n'}, ensure_ascii=False)
         self.assertIsNone(re.search(r"[Ͱ-Ͽ]", text), text[:400])
 
 

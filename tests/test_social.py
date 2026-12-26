@@ -142,7 +142,7 @@ class MetadataParseTests(unittest.TestCase):
         labels = [i["label"] for i in items]
         self.assertFalse(any("Bluesky" in l or "Telegram" in l for l in labels))
         self.assertTrue(any("Chess" in l for l in labels))
-        self.assertFalse(any("Roblox" in l for l in labels))  # Roblox: auto confirmed only (v2.31.20)
+        self.assertFalse(any("Roblox" in l for l in labels))  # Roblox: auto confirmed only (v2.31.21)
         self.assertTrue(any(e["type"] == "domain" for e in ents))
 
 

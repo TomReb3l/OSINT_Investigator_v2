@@ -1,4 +1,4 @@
-"""v2.31.20: CI workflow run 51931609837 remediation.
+"""v2.31.21: CI workflow run 51931609837 remediation.
 
 Windows failed in the version preflight before setup-python: the inline
 script read app/paths.py / the workflow with the platform default
@@ -18,11 +18,11 @@ WF = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
 
 class Qa23120WorkflowTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(VERSION, "2.31.20")
+        self.assertEqual(VERSION, "2.31.21")
         # Archive names are derived from VERSION at runtime: no hardcoded
         # version in the workflow, so tagging main can never race a
-        # manual workflow upload (root cause of the v2.31.20 run failure).
-        self.assertNotIn("OSINT-Investigator-v2.31.20-", WF)
+        # manual workflow upload (root cause of the v2.31.21 run failure).
+        self.assertNotIn("OSINT-Investigator-v2.31.21-", WF)
         self.assertIn('archive = f"OSINT-Investigator-v{version}-{key}.{ext}"', WF)
         self.assertIn("APP_VERSION", WF)
 

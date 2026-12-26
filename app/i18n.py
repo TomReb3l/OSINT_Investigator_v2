@@ -1540,4 +1540,27 @@ def translate_result(result: dict, lang: str = DEFAULT_LANG) -> dict:
             link["label"] = translate_text(link.get("label", ""), lang)
     result["caveats"] = [translate_text(c, lang) for c in result.get("caveats", [])]
     result["sources"] = [translate_text(s, lang) for s in result.get("sources", [])]
+    for src in result.get("source_status", []) or []:
+        if isinstance(src, dict) and src.get("name"):
+            src["name"] = translate_text(src["name"], lang)
+    for step in result.get("next_steps", []) or []:
+        if isinstance(step, dict):
+            for key in ("label", "detail"):
+                if step.get(key):
+                    step[key] = translate_text(step[key], lang)
     return result
+
+
+def result_variants(result: dict) -> dict:
+    """Display variants {el, en} for QA-005 language switching.
+
+    Greek is canonical: an EL result yields both variants.  A stored EN
+    result cannot be reverse-translated honestly, so only ``en`` is
+    returned and the UI re-renders chrome only for that case.  Variants
+    are display copies; stored evidence is never rewritten.
+    """
+    clean = {k: v for k, v in (result or {}).items() if k != "result_i18n"}
+    if clean.get("lang") == "en":
+        return {"en": translate_result(clean, "en")}
+    return {"el": translate_result(clean, "el"),
+            "en": translate_result(clean, "en")}

@@ -24,7 +24,7 @@ class Sprint315(unittest.TestCase):
     def client(self,u,p):
         c=TestClient(main.app); r=c.post("/api/auth/login",json={"username":u,"password":p}); self.assertEqual(r.status_code,200,r.text); return c
     def test_version_and_sample_photo(self):
-        self.assertEqual(VERSION,"2.31.20"); self.assertIn("v2.31.20",HTML)
+        self.assertEqual(VERSION,"2.31.21"); self.assertIn("v2.31.21",HTML)
         for tok in ["rphoto_demo_sample","loadDemoSamplePhoto","osint-demo-sample.png","Safe sample image — no person","data-card-demo-photo"]:
             self.assertIn(tok,JS+HTML)
         # backend accepts a safe generated PNG ephemerally for demo, stores nothing
@@ -62,8 +62,8 @@ class Sprint315(unittest.TestCase):
         hud=[i for i in dw["items"] if "Hudson Rock" in i["label"]][0]
         self.assertEqual(hud["status"],"unknown"); self.assertIn("HTTP 429",hud["value"]); self.assertIn("Όχι «δεν βρέθηκε»",hud["value"])
         src=[x for x in result["source_status"] if "Hudson" in x["name"]]
-        self.assertTrue(src and src[0]["status"]=="failed",result["source_status"])
+        self.assertTrue(src and src[0]["status"]=="quota-exceeded",result["source_status"])
     def test_guide_whats_new(self):
         for lang in ("el","en"):
-            self.assertIn("v2.31.20",str(guide.guide_view(lang)))
+            self.assertIn("v2.31.21",str(guide.guide_view(lang)))
 if __name__=="__main__": unittest.main()

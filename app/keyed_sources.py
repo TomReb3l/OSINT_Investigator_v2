@@ -40,14 +40,15 @@ from urllib.parse import quote
 
 import httpx
 
-from . import api_usage, modules
+from . import api_usage, modules, provider_status
 from .paths import VERSION, http_client_kwargs
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
 MAX_BYTES = 1024 * 1024
 
 
-def _unknown(provider: str, status: int | None = None) -> dict:
+def _unknown(provider: str, status: int | None = None,
+             body: str = "", exc: Exception | None = None) -> dict:
     if status == 429:
         value = ("Άγνωστο — όριο ρυθμού παρόχου (HTTP 429)· περίμενε και "
                  "ξαναδοκίμασε αργότερα (backoff), δεν είναι «δεν βρέθηκε»")
@@ -59,9 +60,18 @@ def _unknown(provider: str, status: int | None = None) -> dict:
                  "έλεγξε το κλειδί στις ρυθμίσεις")
     elif status:
         value = f"Άγνωστο — η πηγή δεν απάντησε (HTTP {status})"
+    elif exc is not None and provider_status.classify_exception(exc) == "timeout":
+        value = "Άγνωστο — η πηγή δεν απάντησε εγκαίρως (timeout)"
     else:
         value = "Άγνωστο — η πηγή δεν απάντησε (δίκτυο/timeout)"
-    return {"label": provider, "value": value, "status": "unknown"}
+    item = {"label": provider, "value": value, "status": "unknown",
+            "provider_status": (provider_status.classify_http_status(status, body)
+                                if status else
+                                provider_status.classify_exception(exc)
+                                if exc is not None else "failed")}
+    if status:
+        item["http_status"] = status
+    return item
 
 
 MODULE_PROVIDER = {
@@ -88,20 +98,22 @@ async def _request(method: str, url: str, provider: str, module_id: str,
         if r.status_code == 404:
             return {"__status__": 404}, None
         if r.status_code != 200:
-            return None, _unknown(provider, r.status_code)
+            # Body is classification evidence only; never shown/stored.
+            return None, _unknown(provider, r.status_code,
+                                  body=(getattr(r, "text", "") or "")[:2000])
         if len(r.content) > MAX_BYTES:
             return None, _unknown(provider)
         return r.json(), None
-    except Exception:
+    except Exception as exc:
         api_usage.record(MODULE_PROVIDER.get(module_id, ""), None)
-        return None, _unknown(provider)
+        return None, _unknown(provider, exc=exc)
 
 
 def requires_key_item(provider_name: str) -> dict:
     return {"label": provider_name,
             "value": "Απαιτείται API key (ρυθμίσεις διαχειριστή) — "
                      "χωρίς αυτό η πηγή μένει σύνδεσμος χειροκίνητου ελέγχου",
-            "status": "unknown"}
+            "status": "unknown", "provider_status": "skipped"}
 
 
 # ------------------------------------------------------------------- Shodan
@@ -482,6 +494,7 @@ def _abstractapi_401_item(product: str) -> dict:
     other = "validation" if product == "intelligence" else "intelligence"
     other_name = modules.ABSTRACTAPI_PRODUCTS[other]["name"]
     return {"label": "AbstractAPI",
+            "provider_status": "authentication-error", "http_status": 401,
             "value": (f"Άγνωστο — το API key απορρίφθηκε (HTTP 401) από το "
                       f"{name}. Πιθανότατα είναι κλειδί του άλλου προϊόντος "
                       f"({other_name}): κάθε προϊόν AbstractAPI έχει "
@@ -636,6 +649,7 @@ def parse_ipqs_phone(data: dict) -> list[dict]:
                                    "quota", "limit exceeded",
                                    "out of credits")):
         return [{"label": "IPQualityScore",
+                 "provider_status": "quota-exceeded",
                  "value": "Άγνωστο — εξαντλήθηκαν τα δωρεάν credits "
                           "(insufficient credits)· δεν είναι «δεν βρέθηκε». "
                           "Θέμα admin: έλεγχος/ανανέωση credits ή πλάνου "
