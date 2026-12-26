@@ -156,12 +156,13 @@ jobs:
         run: |
           cd dist
           if [ "${{ matrix.key }}" = "windows" ]; then
-            python -c "import zipfile; z=zipfile.ZipFile('$ARCHIVE','w',zipfile.ZIP_DEFLATED); z.write('OSINT-Investigator.exe'); z.close()"
+            python -c "import os, zipfile; z=zipfile.ZipFile(os.environ['ARCHIVE'],'w',zipfile.ZIP_DEFLATED); z.write('OSINT-Investigator.exe'); z.close()"
           elif [ "${{ matrix.key }}" = "macos" ]; then
             python - <<'EOF'
-          import zipfile
+          import os, zipfile
           from pathlib import Path
-          archive = "$ARCHIVE"
+          # Quoted heredoc: shell vars do NOT expand here; read env.
+          archive = os.environ["ARCHIVE"]
           with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
               app = Path("OSINT-Investigator.app")
               if app.exists():
@@ -175,9 +176,10 @@ jobs:
             tar -czf "$ARCHIVE" OSINT-Investigator
           fi
           python - <<'EOF'
-          import hashlib
+          import hashlib, os
           from pathlib import Path
-          archive = Path("$ARCHIVE")
+          # Quoted heredoc: shell vars do NOT expand here; read env.
+          archive = Path(os.environ["ARCHIVE"])
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           Path("SHA256SUMS").write_text(f"{digest}  {archive.name}\n")
           print(digest, archive.name)
