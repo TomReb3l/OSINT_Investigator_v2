@@ -164,6 +164,8 @@ const I18N = {
     audit_refresh: "Ανανέωση",
     footer_text: "Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.",
     error_status: "Σφάλμα {status}",
+    need_target: "Γράψε πρώτα στοιχείο για έρευνα.",
+    src_success: "επιτυχία", src_no_result: "χωρίς αποτέλεσμα", src_timeout: "timeout", src_unavailable: "μη διαθέσιμη", src_skipped: "παραλείφθηκε",
     no_case: "Χωρίς υπόθεση",
     general_investigations: "Γενικές έρευνες",
     case_investigations_count: "{count} έρευνες",
@@ -1302,6 +1304,8 @@ const I18N = {
     audit_refresh: "Refresh",
     footer_text: "Public sources only. Every finding needs verification and documented legal basis before any operational use.",
     error_status: "Error {status}",
+    need_target: "Enter an item to investigate first.",
+    src_success: "success", src_no_result: "no result", src_timeout: "timeout", src_unavailable: "unavailable", src_skipped: "skipped",
     no_case: "No case",
     general_investigations: "General investigations",
     case_investigations_count: "{count} investigations",
@@ -2394,6 +2398,31 @@ async function setLang(next) {
 applyStaticI18n();
 $("langselect").onchange = (e) => setLang(e.target.value);
 
+function normalizeApiError(data, status) {
+  const fallback = t("error_status", { status: status || "" });
+  const clean = (v) => typeof v === "string" && v.trim() && v.trim() !== "[object Object]"
+    ? v.trim() : "";
+  const fromValue = (v, depth = 0) => {
+    if (depth > 4 || v == null) return "";
+    if (typeof v === "string") return clean(v);
+    if (typeof v === "number" || typeof v === "boolean") return String(v);
+    if (Array.isArray(v)) {
+      return [...new Set(v.map((x) => fromValue(x, depth + 1)).filter(Boolean))].join("; ");
+    }
+    if (typeof v === "object") {
+      const msg = clean(v.msg) || clean(v.message) || clean(v.title)
+        || fromValue(v.detail, depth + 1) || fromValue(v.error, depth + 1)
+        || fromValue(v.errors, depth + 1);
+      if (!msg) return "";
+      const loc = Array.isArray(v.loc)
+        ? v.loc.filter((x) => x !== "body" && x !== "query").join(".") : clean(v.field);
+      return loc && !msg.includes(loc) ? `${loc}: ${msg}` : msg;
+    }
+    return "";
+  };
+  return fromValue(data && data.detail) || fromValue(data && data.error)
+    || fromValue(data && data.errors) || clean(data && data.message) || fallback;
+}
 async function api(path, options = {}) {
   const { headers, ...rest } = options;
   const res = await fetch(path, {
@@ -2404,7 +2433,7 @@ async function api(path, options = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* empty */ }
   if (!res.ok) {
-    const err = new Error((data && data.detail) || t("error_status", { status: res.status }));
+    const err = new Error(normalizeApiError(data, res.status));
     err.status = res.status; err.payload = data;
     throw err;
   }
@@ -2439,6 +2468,58 @@ function clearToasts() {
 function clearStaleResults(exceptId = "") {
   ["result", "social_result", "darkweb_result", "fileresult", "imageresult"]
     .forEach((id) => { if (id !== exceptId && $(id)) $(id).innerHTML = ""; });
+}
+/* QA001: a search owns an immutable routing context captured at start.
+   Rendering never reads mutable globals at completion time. Switching
+   view/card or starting another search aborts + generation-invalidates
+   the previous request, so a late response cannot paint a hidden view. */
+const RESULT_ROUTES = {
+  home: { view: "home", resultBoxId: "result",
+    duplicateBoxId: "duplicatebox", runErrorId: "runerror", inputId: "target" },
+  social: { view: "social", resultBoxId: "social_result",
+    duplicateBoxId: "social_duplicatebox", runErrorId: "social_error",
+    inputId: "social_username" },
+  darkweb: { view: "darkweb", resultBoxId: "darkweb_result",
+    duplicateBoxId: "darkweb_duplicatebox", runErrorId: "darkweb_error",
+    inputId: "darkweb_target" },
+};
+let activeRun = null;
+let runGeneration = 0;
+let runAbort = null;
+function setLegacyRunRoute(route) {
+  const r = RESULT_ROUTES[route] || RESULT_ROUTES.home;
+  resultBoxId = r.resultBoxId; duplicateBoxId = r.duplicateBoxId;
+  runErrorId = r.runErrorId;
+}
+function beginRun(route) {
+  if (activeRun && activeRun.controller) activeRun.controller.abort();
+  const r = RESULT_ROUTES[route] || RESULT_ROUTES.home;
+  const ctx = { id: ++runGeneration, route: r.view, ...r,
+    controller: new AbortController() };
+  activeRun = ctx; runAbort = ctx.controller; setLegacyRunRoute(r.view);
+  return ctx;
+}
+function isCurrentRun(ctx) {
+  return !!ctx && activeRun === ctx && ctx.id === runGeneration
+    && currentView === ctx.view;
+}
+function invalidateRun() {
+  runGeneration += 1;
+  if (activeRun && activeRun.controller) activeRun.controller.abort();
+  activeRun = null; runAbort = null;
+}
+function finishRun(ctx) {
+  if (activeRun !== ctx) return false;
+  activeRun = null; runAbort = null; return true;
+}
+function validateRunTarget(ctx, value) {
+  if (String(value ?? "").trim()) return true;
+  clearStaleResults(ctx.resultBoxId); clearRunMessages();
+  if ($(ctx.runErrorId)) $(ctx.runErrorId).textContent = t("need_target");
+  showToast(t("need_target"));
+  if ($(ctx.inputId)) $(ctx.inputId).focus();
+  finishRun(ctx);
+  return false;
 }
 let confirmResolve = null;
 function askConfirm(title, body, yesLabel) {
@@ -2544,9 +2625,11 @@ let currentView = "home";
 function showView(name, opts = {}) {
   if (!APP_VIEWS.includes(name)) name = "home";
   const changedView = name !== currentView;
+  if (changedView && !opts.keepResults) invalidateRun();
   currentView = name;
   if (changedView && !opts.keepResults) {
     clearToasts(); clearStaleResults(); clearRunMessages();
+    setLegacyRunRoute(RESULT_ROUTES[name] ? name : "home");
   }
   closeAllMenus();
   if (typeof closeSettings === "function") closeSettings(false);
@@ -2595,15 +2678,19 @@ function renderDarkwebQueries() {
     <p class="muted">${esc(t("darkweb_mention_not_confirmed"))} · ${esc(typeLabel(type))}</p>`;
 }
 function runDarkwebSearch() {
-  clearToasts(); clearStaleResults("darkweb_result");
   const value = ($("darkweb_target").value || "").trim();
-  if (!value) { showToast(t("darkweb_need_target")); $("darkweb_target").focus(); return; }
-  resultBoxId = "darkweb_result"; duplicateBoxId = "darkweb_duplicatebox"; runErrorId = "darkweb_error";
+  if (!value) {
+    clearRunMessages();
+    if ($("darkweb_error")) $("darkweb_error").textContent = t("darkweb_need_target");
+    showToast(t("darkweb_need_target")); $("darkweb_target").focus(); return;
+  }
+  clearToasts(); clearStaleResults("darkweb_result");
+  const ctx = beginRun("darkweb");
   selectSearchCard("darkweb", false, { keepResult: true });
   $("target").value = value;
   explicitType = "darkweb"; $("type").value = "darkweb";
   $("target").dispatchEvent(new Event("input"));
-  runInvestigation(false);
+  runInvestigation(false, ctx);
 }
 if ($("darkweb_demo")) $("darkweb_demo").onclick = () => {
   $("darkweb_target").value = "demo@example.com";
@@ -3919,25 +4006,25 @@ function renderSocialPlatforms() {
   box.innerHTML = ["confirmed", "manual"].map(group).join("");
 }
 async function runSocialSearch() {
-  clearToasts(); clearStaleResults("social_result");
   const username = ($("social_username").value || "").trim().replace(/^@/, "");
-  if (!username) { showToast(t("social_need_username")); $("social_username").focus(); return; }
+  if (!username) {
+    clearRunMessages();
+    if ($("social_error")) $("social_error").textContent = t("social_need_username");
+    showToast(t("social_need_username")); $("social_username").focus(); return;
+  }
+  clearToasts(); clearStaleResults("social_result");
   const btn = $("social_run");
   if (btn) { btn.disabled = true; btn.textContent = t("social_progress"); }
+  const ctx = beginRun("social");
   try {
-    if ($("social_result")) $("social_result").innerHTML =
-      `<div class="run-progress" role="status"><p><b>${esc(t("social_progress"))}</b></p><div class="progress"><div class="progress-indeterminate"></div></div></div>`;
-    resultBoxId = "social_result"; duplicateBoxId = "social_duplicatebox"; runErrorId = "social_error";
     selectSearchCard("username", false, { keepResult: true });
     $("target").value = username;
     explicitType = "username"; $("type").value = "username";
     $("target").dispatchEvent(new Event("input"));
-    await runInvestigation(false);
+    await runInvestigation(false, ctx);
   } finally {
-    // Always reset, including setup errors, duplicate (409), cancel and
-    // quick-mode paths; otherwise the button stayed on "checking…".
-    if (typeof restoreRunButtons === "function") restoreRunButtons();
-    else if (btn) { btn.disabled = false; btn.textContent = t("social_run"); }
+    if (!activeRun && typeof restoreRunButtons === "function") restoreRunButtons();
+    else if (!activeRun && btn) { btn.disabled = false; btn.textContent = t("social_run"); }
   }
 }
 if ($("social_run")) $("social_run").onclick = runSocialSearch;
@@ -4006,7 +4093,7 @@ function renderSearchCards() {
       const res = await fetch("/api/file", { method: "POST", body: form,
         credentials: "same-origin", headers: { "X-Lang": lang } });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || t("error_status", { status: res.status }));
+      if (!res.ok) throw new Error(normalizeApiError(data, res.status));
       $("result").innerHTML = renderInvestigation(data);
       bindInvestigationActions($("result"));
       showToast("DEMO osint-demo.txt ✓");
@@ -4023,7 +4110,8 @@ function clearRunMessages() {
 function selectSearchCard(id, focusInput, opts = {}) {
   const c = SEARCH_CARDS.find((x) => x.id === id) || SEARCH_CARDS[0];
   if (c.id !== activeSearchCard && !opts.keepResult) {
-    clearToasts(); clearStaleResults();
+    invalidateRun(); clearToasts(); clearStaleResults();
+    setLegacyRunRoute(RESULT_ROUTES[currentView] ? currentView : "home");
   }
   if ($("target")) cardInputs[activeSearchCard] = $("target").value;
   activeSearchCard = c.id;
@@ -4160,7 +4248,7 @@ function renderInvestigation(inv) {
     </div>` : "";
   const badges = (r.source_status || []).length ? `<div class="row" style="flex-wrap:wrap;margin:.3rem 0">
     <span class="muted">${esc(t("source_badges"))}:</span>
-    ${r.source_status.map((x) => `<span class="badge ${x.status === "answered" ? "found" : x.status === "failed" ? "unknown" : ""}">${esc(x.name)} · ${esc(t("src_" + x.status.replace(/-/g, "_")))}</span>`).join("")}
+    ${r.source_status.map((x) => `<span class="badge ${["answered","success","no-result"].includes(x.status) ? "found" : ["failed","timeout","unavailable"].includes(x.status) ? "unknown" : ""}">${esc(x.name)} · ${esc(t("src_" + x.status.replace(/-/g, "_")))}</span>`).join("")}
     </div>` : "";
   const stepItems = (r.next_steps || []).map((n) => `<b>${esc(n.title || n.label || "")}</b>
       <span class="muted">${esc(n.detail || "")}</span>
@@ -4248,8 +4336,8 @@ function renderInvestigation(inv) {
         <b>${esc(p.value)}</b>${p.reason ? ` <span class="muted">— ${esc(p.reason)}</span>` : ""}
         <button data-quickpivot="${esc(p.type)}" data-quickvalue="${esc(p.value)}" class="primary">${esc(t("quick_run"))}</button>`)
     : [];
-  const srcAnswered = (r.source_status || []).filter((x) => x.status === "answered").length;
-  const srcFailed = (r.source_status || []).filter((x) => x.status === "failed").length;
+  const srcAnswered = (r.source_status || []).filter((x) => ["answered","success","no-result"].includes(x.status)).length;
+  const srcFailed = (r.source_status || []).filter((x) => ["failed","timeout","unavailable"].includes(x.status)).length;
   const simpleType = ["phone","email","username","domain","ip","wallet","iban","person","company"].includes(inv.type);
   const allItems = simpleType ? (r.sections || []).filter((x) => x.kind !== "darkweb")
     .filter((x) => !/προφίλ σάρωσης|scan profile|modules|dork/i.test(x.title || ""))
@@ -4630,7 +4718,7 @@ function bindInvestigationActions(container) {
             redacted: !!(red && red.checked) }) });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          throw new Error(data.detail || t("error_status", { status: res.status }));
+          throw new Error(normalizeApiError(data, res.status));
         }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
@@ -4765,57 +4853,66 @@ function bindInvestigationActions(container) {
 }
 
 
-let runAbort = null;
 function restoreRunButtons() {
   const sb = $("social_run");
   if (sb) { sb.disabled = false; sb.textContent = t("social_run"); }
   const db = $("darkweb_run");
   if (db) { db.disabled = false; db.textContent = t("darkweb_run"); }
 }
-function showRunProgress() {
+function showRunProgress(ctx) {
   const started = Date.now();
-  $(resultBoxId || "result").innerHTML = `<div class="run-progress" role="status">
+  const box = $(ctx.resultBoxId);
+  box.innerHTML = `<div class="run-progress" role="status">
     <p><b>${esc(t("checking_sources_simple"))}</b>
     <span class="muted" data-run-elapsed>0s</span></p>
     <div class="progress"><div class="progress-indeterminate"></div></div>
-    <button type="button" id="runcancel">${esc(t("cancel_search"))}</button></div>`;
+    <button type="button" data-run-cancel>${esc(t("cancel_search"))}</button></div>`;
   const timer = setInterval(() => {
-    const el = document.querySelector("[data-run-elapsed]");
-    if (el) el.textContent = Math.round((Date.now() - started) / 1000) + "s";
+    const el = box.querySelector("[data-run-elapsed]");
+    if (el && isCurrentRun(ctx)) el.textContent = Math.round((Date.now() - started) / 1000) + "s";
     else clearInterval(timer);
   }, 500);
-  runAbort = new AbortController();
-  const btn = $("runcancel");
-  if (btn) btn.onclick = () => { if (runAbort) runAbort.abort(); };
-  return runAbort.signal;
+  const btn = box.querySelector("[data-run-cancel]");
+  if (btn) btn.onclick = () => { if (isCurrentRun(ctx)) ctx.controller.abort(); };
+  return ctx.controller.signal;
 }
 function isAbortError(e) {
   return e && (e.name === "AbortError" || /abort/i.test(e.message || ""));
 }
+function settleRunButtons(ctx, labelKey) {
+  if (!finishRun(ctx)) return;
+  restoreRunButtons();
+  $("run").disabled = false; $("run").textContent = t(labelKey);
+}
 
-async function runQuick(target, type) {
-  clearRunMessages();
+async function runQuick(target, type, suppliedCtx = null) {
+  const ctx = suppliedCtx || beginRun("home");
+  const value = String(target ?? $("target").value ?? "").trim();
+  if (!validateRunTarget(ctx, value)) return;
+  clearToasts(); clearStaleResults(ctx.resultBoxId); clearRunMessages();
   $("run").disabled = true; $("run").textContent = t("run_in_progress");
-  const signal = showRunProgress();
+  const signal = showRunProgress(ctx);
   const country = $("plate_country").value || "GR";
+  const typeValue = type ?? ($("type").value || null);
+  const profile = scanProfile();
   try {
     const inv = await api("/api/quick", { method: "POST", signal,
-      body: JSON.stringify({ target: target ?? $("target").value,
-        type: type ?? ($("type").value || null), country, lang,
-        profile: scanProfile() }) });
+      body: JSON.stringify({ target: value, type: typeValue, country, lang,
+        profile }) });
+    if (!isCurrentRun(ctx)) return;
     lastQuick = { target: inv.target, type: inv.type,
-                  country: inv.result.plate_country || country,
-                  profile: scanProfile() };
-    $("result").innerHTML = renderInvestigation(inv);
-    bindInvestigationActions($("result"));
+                  country: inv.result.plate_country || country, profile };
+    $(ctx.resultBoxId).innerHTML = renderInvestigation(inv);
+    bindInvestigationActions($(ctx.resultBoxId));
     scrollToResult();
   } catch (e) {
-    $("result").innerHTML = "";
-    $("runerror").textContent = isAbortError(e) ? t("search_cancelled") : e.message;
+    if (!isCurrentRun(ctx)) return;
+    $(ctx.resultBoxId).innerHTML = "";
+    $(ctx.runErrorId).textContent = isAbortError(e) ? t("search_cancelled") : e.message;
     if (isAbortError(e)) showToast(t("search_cancelled"));
+  } finally {
+    settleRunButtons(ctx, "quick_run");
   }
-  runAbort = null; restoreRunButtons();
-  $("run").disabled = false; $("run").textContent = t("quick_run");
 }
 
 function applyHeroMode() {
@@ -4830,8 +4927,10 @@ function applyHeroMode() {
   $("run").textContent = t(quick ? "quick_run" : "run_btn");
 }
 function clearNewInvestigation() {
+  invalidateRun();
   if (typeof restoreRunButtons === "function") restoreRunButtons();
-  resultBoxId = "result"; duplicateBoxId = "duplicatebox"; runErrorId = "runerror";
+  $("run").disabled = false;
+  setLegacyRunRoute("home");
   Object.keys(cardInputs).forEach((k) => delete cardInputs[k]);
   $("target").value = ""; explicitType = ""; $("type").value = "";
   clearRunMessages();
@@ -4841,42 +4940,57 @@ function clearNewInvestigation() {
   $("target").dispatchEvent(new Event("input"));
 }
 $("mode-investigate").onclick = () => { heroMode = "investigate"; applyHeroMode(); clearNewInvestigation(); $("target").focus(); };
-$("mode-quick").onclick = () => { heroMode = "quick"; applyHeroMode(); $("target").focus(); };
+$("mode-quick").onclick = () => {
+  invalidateRun(); clearToasts(); clearStaleResults(); clearRunMessages();
+  setLegacyRunRoute("home"); restoreRunButtons(); $("run").disabled = false;
+  heroMode = "quick"; applyHeroMode(); $("target").focus();
+};
 
-async function runInvestigation(force = false) {
-  if (heroMode === "quick") { await runQuick(); return; }
-  clearToasts(); clearStaleResults(resultBoxId);
+async function runInvestigation(force = false, suppliedCtx = null) {
+  if (heroMode === "quick" && !suppliedCtx) { await runQuick(); return; }
+  const ctx = suppliedCtx || beginRun("home");
+  const value = String($("target").value ?? "").trim();
+  if (!validateRunTarget(ctx, value)) return;
+  clearToasts(); clearStaleResults(ctx.resultBoxId);
   clearRunMessages();
   $("run").disabled = true; $("run").textContent = t("run_in_progress");
-  const signal = showRunProgress();
+  const signal = showRunProgress(ctx);
+  const payload = {
+    target: value, type: $("type").value || null,
+    case_id: activeCaseId, confidence: $("confidence").value, lang, force,
+    country: $("plate_country").value, profile: scanProfile() };
   try {
     const inv = await api("/api/investigate", { method: "POST", signal,
-    body: JSON.stringify({
-      target: $("target").value, type: $("type").value || null,
-      case_id: activeCaseId, confidence: $("confidence").value, lang, force,
-      country: $("plate_country").value, profile: scanProfile() }) });
+      body: JSON.stringify(payload) });
+    if (!isCurrentRun(ctx)) return;
     saveDraft("target", "");
-    $(resultBoxId).innerHTML = renderInvestigation(inv);
-    bindInvestigationActions($(resultBoxId));
+    $(ctx.resultBoxId).innerHTML = renderInvestigation(inv);
+    bindInvestigationActions($(ctx.resultBoxId));
     await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadRecent();
   } catch (e) {
-    $(resultBoxId).innerHTML = "";
-    if (isAbortError(e)) { $(runErrorId).textContent = t("search_cancelled"); showToast(t("search_cancelled")); }
+    if (!isCurrentRun(ctx)) return;
+    $(ctx.resultBoxId).innerHTML = "";
+    if (isAbortError(e)) { $(ctx.runErrorId).textContent = t("search_cancelled"); showToast(t("search_cancelled")); }
     if (e.status === 409 && e.payload && e.payload.existing) {
       const ex = e.payload.existing;
-      $(duplicateBoxId).innerHTML = `<div class="seenbefore"><b>${esc(t("duplicate_title"))}</b>
+      $(ctx.duplicateBoxId).innerHTML = `<div class="seenbefore"><b>${esc(t("duplicate_title"))}</b>
         [${ex.id}] ${esc(ex.type)} — ${esc(ex.target)} <span class="muted">${esc(ex.created_at)} UTC</span>
-        <div class="row"><button id="dupopen" class="primary">${esc(t("duplicate_open"))}</button>
-        <button id="duprerun">${esc(t("duplicate_rerun"))}</button></div></div>`;
-      $("dupopen").onclick = () => {
-        $(resultBoxId).innerHTML = renderInvestigation(ex);
-        bindInvestigationActions($(resultBoxId));
+        <div class="row"><button type="button" data-dup-open class="primary">${esc(t("duplicate_open"))}</button>
+        <button type="button" data-dup-rerun>${esc(t("duplicate_rerun"))}</button></div></div>`;
+      const dupBox = $(ctx.duplicateBoxId);
+      dupBox.querySelector("[data-dup-open]").onclick = () => {
+        if (currentView !== ctx.view) return;
+        $(ctx.resultBoxId).innerHTML = renderInvestigation(ex);
+        bindInvestigationActions($(ctx.resultBoxId));
       };
-      $("duprerun").onclick = () => runInvestigation(true);
-    } else if (!isAbortError(e)) { $(runErrorId).textContent = e.message; }
+      dupBox.querySelector("[data-dup-rerun]").onclick = () => {
+        if (currentView !== ctx.view) return;
+        runInvestigation(true, beginRun(ctx.route));
+      };
+    } else if (!isAbortError(e)) { $(ctx.runErrorId).textContent = e.message; }
+  } finally {
+    settleRunButtons(ctx, "run_btn");
   }
-  runAbort = null; restoreRunButtons();
-  $("run").disabled = false; $("run").textContent = t("run_btn");
 }
 $("run").onclick = () => runInvestigation(false);
 
@@ -5500,7 +5614,7 @@ async function runImageAnalysis() {
     const res = await fetch("/api/image", { method: "POST",
       body: form, credentials: "same-origin", headers: { "X-Lang": lang } });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || t("error_status", { status: res.status }));
+    if (!res.ok) throw new Error(normalizeApiError(data, res.status));
     lastImageInvId = data.id || null;
     $("imageresult").innerHTML = renderInvestigation(data);
     bindInvestigationActions($("imageresult"));
@@ -6299,7 +6413,7 @@ async function loadSystem() {
         { method: "POST", body: form, credentials: "same-origin",
           headers: { "X-Lang": lang } });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || res.status);
+      if (!res.ok) throw new Error(normalizeApiError(data, res.status));
       $("restore_result").textContent = t("restore_preview_ok", {
         files: data.files, version: data.app_version,
         date: data.created_at });
@@ -6314,7 +6428,7 @@ async function loadSystem() {
         { method: "POST", body: form, credentials: "same-origin",
           headers: { "X-Lang": lang } });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || res.status);
+      if (!res.ok) throw new Error(normalizeApiError(data, res.status));
       location.reload();
     } catch (e) { alert(e.message); }
   };
@@ -6335,7 +6449,7 @@ $("runfile").onclick = async () => {
       credentials: "same-origin",
     headers: { "X-Lang": lang } });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || t("error_status", { status: res.status }));
+    if (!res.ok) throw new Error(normalizeApiError(data, res.status));
     $("fileresult").innerHTML = renderInvestigation(data);
     bindInvestigationActions($("fileresult"));
     await loadInvestigations(); loadCases(); loadRecent();
@@ -7573,7 +7687,7 @@ async function runPaletteItem(item) {
   closePalette();
   if (item.kind === "action") {
     if (item.id === "new") { showView("home"); heroMode = "investigate"; applyHeroMode(); clearNewInvestigation(); $("target").focus(); }
-    if (item.id === "quick") { showView("home"); heroMode = "quick"; applyHeroMode(); $("target").focus(); }
+    if (item.id === "quick") { showView("home"); invalidateRun(); clearStaleResults(); clearRunMessages(); setLegacyRunRoute("home"); heroMode = "quick"; applyHeroMode(); $("target").focus(); }
     if (item.id === "case") { showView("cases"); $("newcasebtn").click(); }
     if (item.id === "demo") { createDemoCase(); }
     if (item.id === "settings") { openSettings(""); }
