@@ -27,15 +27,12 @@ jobs:
         include:
           - os: windows-latest
             key: windows
-            archive: OSINT-Investigator-v2.31.20-windows.zip
             binary: dist/OSINT-Investigator.exe
           - os: macos-latest
             key: macos
-            archive: OSINT-Investigator-v2.31.20-macos.zip
             binary: dist/OSINT-Investigator
           - os: ubuntu-latest
             key: linux
-            archive: OSINT-Investigator-v2.31.20-linux.tar.gz
             binary: dist/OSINT-Investigator
     runs-on: ${{ matrix.os }}
     steps:
@@ -54,6 +51,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: "utf-8"
+          MATRIX_KEY: ${{ matrix.key }}
         run: |
           python - <<'PYEOF'
           import os, re, sys
@@ -61,11 +59,8 @@ jobs:
           version = re.search(r'VERSION = "([^"]+)"',
                               Path("app/paths.py").read_text(encoding="utf-8")).group(1)
           workflow = Path(".github/workflows/build-local.yml").read_text(encoding="utf-8")
-          archives = re.findall(r"OSINT-Investigator-v([0-9.]+)-", workflow)
           ref = os.environ.get("GITHUB_REF_NAME", "")
           problems = []
-          if not archives or set(archives) != {version}:
-              problems.append(f"workflow archives {archives} != VERSION {version}")
           if ref.startswith("v") and ref[1:] != version:
               problems.append(f"tag {ref} != VERSION {version}; push the code "
                               "release before tagging (workflow-only upload "
@@ -74,6 +69,12 @@ jobs:
               print("VERSION MISMATCH: " + "; ".join(problems))
               sys.exit(1)
           print(f"Version consistency OK: {version}")
+          key = os.environ["MATRIX_KEY"]
+          ext = "tar.gz" if key == "linux" else "zip"
+          archive = f"OSINT-Investigator-v{version}-{key}.{ext}"
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write(f"APP_VERSION={version}\nARCHIVE={archive}\n")
+          print(f"Archive: {archive}")
           PYEOF
 
       - name: Install dependencies
@@ -139,7 +140,7 @@ jobs:
           for i in $(seq 1 30); do
             if curl -fs http://127.0.0.1:3210/api/health | tee health.json; then
               echo
-              grep -q '"version":"2.31.20"' health.json || grep -q '"version": "2.27.0"' health.json
+              grep -Eq "\"version\": ?\"$APP_VERSION\"" health.json
               echo "Smoke test OK"
               kill $APP_PID || true
               exit 0
@@ -155,12 +156,12 @@ jobs:
         run: |
           cd dist
           if [ "${{ matrix.key }}" = "windows" ]; then
-            python -c "import zipfile; z=zipfile.ZipFile('${{ matrix.archive }}','w',zipfile.ZIP_DEFLATED); z.write('OSINT-Investigator.exe'); z.close()"
+            python -c "import zipfile; z=zipfile.ZipFile('$ARCHIVE','w',zipfile.ZIP_DEFLATED); z.write('OSINT-Investigator.exe'); z.close()"
           elif [ "${{ matrix.key }}" = "macos" ]; then
             python - <<'EOF'
           import zipfile
           from pathlib import Path
-          archive = "${{ matrix.archive }}"
+          archive = "$ARCHIVE"
           with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
               app = Path("OSINT-Investigator.app")
               if app.exists():
@@ -171,12 +172,12 @@ jobs:
                   z.write("OSINT-Investigator")
           EOF
           else
-            tar -czf "${{ matrix.archive }}" OSINT-Investigator
+            tar -czf "$ARCHIVE" OSINT-Investigator
           fi
           python - <<'EOF'
           import hashlib
           from pathlib import Path
-          archive = Path("${{ matrix.archive }}")
+          archive = Path("$ARCHIVE")
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           Path("SHA256SUMS").write_text(f"{digest}  {archive.name}\n")
           print(digest, archive.name)
@@ -186,9 +187,9 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.archive }}
+          name: ${{ env.ARCHIVE }}
           path: |
-            dist/${{ matrix.archive }}
+            dist/${{ env.ARCHIVE }}
             dist/SHA256SUMS
           if-no-files-found: error
 
