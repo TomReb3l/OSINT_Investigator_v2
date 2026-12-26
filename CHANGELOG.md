@@ -1,5 +1,15 @@
 # Changelog — OSINT Investigator
 
+## 2.31.17 — 2026-12-26
+
+- DEMO fixes: Roblox is now one automatic confirmed-category platform
+  (official username API), never also manual; 13 auto + 33 manual = 46,
+  headline/next step name confirmed profiles. Image sample analysis is
+  awaited and always re-enables its button. Dynamic simple-flow numbering
+  (no missing step for special IPs), invalid/unknown tax-ID next steps,
+  stale results clear on search-card/view switch, Settings back label
+  follows the return view, and toasts no longer block/cover forms.
+
 ## 2.31.16 — 2026-12-26
 
 - Full OSINT safety guide (EL/EN) for non-technical investigators, placed

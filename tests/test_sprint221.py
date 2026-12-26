@@ -27,7 +27,7 @@ class TestCleanHome(unittest.TestCase):
   self.assertIn('closeAllMenus()',body); self.assertIn('app.dataset.view = name',body)
   self.assertIn('loadDashboard()',body); self.assertIn('loadRecent()',body)
  def test_routing(self):
-  self.assertIn('showView("home", { scroll: false });\n  if (window.matchMedia',JS) # result -> home
+  self.assertIn('showView("home", { scroll: false, keepResults: true });\n  if (window.matchMedia',JS) # result -> home
   self.assertIn('if (opts.view !== false) showView("cases"',JS)
   self.assertIn('activateCaseTab(saved, false, { view: false })',JS) # initial stays home
   self.assertIn('showView("tools", { scroll: false });',JS)
@@ -35,10 +35,10 @@ class TestCleanHome(unittest.TestCase):
   for k in ('nav_home','nav_activity','nav_tools','activity_intro'):
    self.assertEqual(JS.count(f'    {k}:'),2,k)
   from app.paths import VERSION
-  self.assertEqual(VERSION,"2.31.16")
-  self.assertIn("Version 2.31.16",(ROOT/"README.md").read_text(encoding="utf-8"))
-  self.assertIn("## 2.31.16",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+  self.assertEqual(VERSION,"2.31.17")
+  self.assertIn("Version 2.31.17",(ROOT/"README.md").read_text(encoding="utf-8"))
+  self.assertIn("## 2.31.17",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
   wf=(ROOT/".github/workflows/build-local.yml").read_text(encoding="utf-8")
-  self.assertIn("OSINT-Investigator-v2.31.16-windows.zip",wf)
-  self.assertIn('"version":"2.31.16"',wf)
+  self.assertIn("OSINT-Investigator-v2.31.17-windows.zip",wf)
+  self.assertIn('"version":"2.31.17"',wf)
 if __name__=="__main__": unittest.main()

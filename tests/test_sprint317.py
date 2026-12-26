@@ -22,17 +22,17 @@ class Sprint317Tests(unittest.TestCase):
   self.assertNotIn('$("banner").classList.add("hidden");\n  $("settingsview")',JS)
  def test_settings_restores_result_context(self):
   self.assertIn("settingsReturnState = { view: currentView, scrollY: window.scrollY }",JS)
-  self.assertIn("showView(state.view, { scroll: false })",JS)
+  self.assertIn("showView(state.view, { scroll: false, keepResults: true })",JS)
   self.assertIn("window.scrollTo({ top: state.scrollY || 0 })",JS)
   self.assertNotIn('showView("home", { focus: "target" })',JS)
  def test_settings_back_wiring(self):
   self.assertIn('$("settingsback").onclick = () => closeSettings(true, true);',JS)
   self.assertIn("closeSettings(false, true);",JS)
  def test_sample_preview_before_analysis(self):
-  self.assertLess(JS.index('await rphotoPreview(file, canvas.toDataURL'),JS.index("if (runAnalysis && runBtn)"))
+  self.assertLess(JS.index('await rphotoPreview(file, canvas.toDataURL'),JS.index("if (runAnalysis) await runImageAnalysis()"))
  def test_version(self):
-  self.assertEqual(VERSION,"2.31.16"); self.assertIn("app.js?v=2.31.16",HTML)
-  self.assertIn("## 2.31.16",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+  self.assertEqual(VERSION,"2.31.17"); self.assertIn("app.js?v=2.31.17",HTML)
+  self.assertIn("## 2.31.17",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
   self.assertIn("## 2.31.6",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-  for lang in ("el","en"): self.assertIn("v2.31.16",str(guide.guide_view(lang)))
+  for lang in ("el","en"): self.assertIn("v2.31.17",str(guide.guide_view(lang)))
 if __name__=="__main__": unittest.main()

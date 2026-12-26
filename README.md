@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator badge" width="180"></p>
 
-**Version 2.31.16** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 2.31.17** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -41,7 +41,7 @@ Screenshots use the built-in DEMO training case with fictitious data only.
   shows **findings only** — "What we found" → numbered "What to do now" →
   closed details, with technical metadata/SHA/manual forms collapsed.
 - One "paste anything" bar with live type detection. Target types: username
-  (46 platforms: 12 automatically confirmed + 34 manual-only; soft-200 platforms such as Bluesky/TikTok/YouTube/Twitch/Steam/Telegram/X never report automatic possible/found), e-mail (incl.
+  (46 platforms: 13 automatically confirmed + 33 manual-only; soft-200 platforms such as Bluesky/TikTok/YouTube/Twitch/Steam/Telegram/X never report automatic possible/found), e-mail (incl.
   connected social accounts via public proofs), domain, IP, phone, URL,
   crypto wallet (BTC/ETH), IBAN, tax ID / VAT (Greek AFM check digit + live
   EU VIES), vehicle plate / VIN (incl. Netherlands RDW open data; Greek

@@ -110,15 +110,15 @@ class TestGuideAndVersion(unittest.TestCase):
 
     def test_version_docs(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.16")
-        self.assertIn("Version 2.31.16",
+        self.assertEqual(VERSION, "2.31.17")
+        self.assertIn("Version 2.31.17",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.16",
+        self.assertIn("## 2.31.17",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github" / "workflows" / "build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.16-windows.zip", wf)
-        self.assertIn('"version":"2.31.16"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.17-windows.zip", wf)
+        self.assertIn('"version":"2.31.17"', wf)
 
     def test_presentation_guide(self):
         guide_path = ROOT.parent / "osint-epe-pack" / "PRESENTATION_GUIDE_EL.md"

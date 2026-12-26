@@ -59,14 +59,14 @@ class NeutralBadgeTests(unittest.TestCase):
         self.assertIn("OSINT Investigator", readme)
 
     def test_version_and_whats_new(self):
-        self.assertEqual(VERSION, "2.31.16")
-        self.assertIn("/static/app.js?v=2.31.16", HTML)
-        self.assertIn("/static/styles.css?v=2.31.16", HTML)
-        self.assertIn("v2.31.16", str(guide.guide_view("el")))
-        self.assertIn("v2.31.16", str(guide.guide_view("en")))
-        self.assertIn("Version 2.31.16",
+        self.assertEqual(VERSION, "2.31.17")
+        self.assertIn("/static/app.js?v=2.31.17", HTML)
+        self.assertIn("/static/styles.css?v=2.31.17", HTML)
+        self.assertIn("v2.31.17", str(guide.guide_view("el")))
+        self.assertIn("v2.31.17", str(guide.guide_view("en")))
+        self.assertIn("Version 2.31.17",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.16",
+        self.assertIn("## 2.31.17",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

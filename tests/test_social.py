@@ -74,7 +74,7 @@ class PersonDetectTests(unittest.TestCase):
 
 class UsernameGroupingTests(unittest.TestCase):
     def test_platform_counts_and_manual(self):
-        self.assertEqual(len(lookups.PLATFORMS), 12)
+        self.assertEqual(len(lookups.PLATFORMS), 13)
         manual = " ".join(label for label, _ in lookups.MANUAL_PROFILE_LINKS)
         for name in ("Facebook", "Threads", "VK", "Linktree", "OnlyFans"):
             self.assertIn(name, manual)
@@ -142,7 +142,7 @@ class MetadataParseTests(unittest.TestCase):
         labels = [i["label"] for i in items]
         self.assertFalse(any("Bluesky" in l or "Telegram" in l for l in labels))
         self.assertTrue(any("Chess" in l for l in labels))
-        self.assertTrue(any("Roblox" in l for l in labels))
+        self.assertFalse(any("Roblox" in l for l in labels))  # Roblox: auto confirmed only (v2.31.17)
         self.assertTrue(any(e["type"] == "domain" for e in ents))
 
 

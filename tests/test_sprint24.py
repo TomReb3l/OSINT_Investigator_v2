@@ -12,7 +12,7 @@ FLOW = JS[JS.index("function simpleFlowLinks"):JS.index("function renderInvestig
 
 class TestV2240(unittest.TestCase):
     def test_numbered_order_visible(self):
-        order = [JS.index(x) for x in ("${whatFound}", "${simpleFlowLinks(inv)}",
+        order = [JS.index(x) for x in ("${whatFound}", "${flowHtml}",
                                        "${whatNext}", "${detailsBox}")]
         self.assertEqual(order, sorted(order))
         for marker in ('"1. "', '"2. ${esc(t("flow_search_elsewhere"))}',
@@ -65,13 +65,13 @@ class TestV2240(unittest.TestCase):
     def test_version_and_guide(self):
         from app import guide
         from app.paths import VERSION
-        self.assertEqual(VERSION, "2.31.16")
-        self.assertIn("Version 2.31.16", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.16", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "2.31.17")
+        self.assertIn("Version 2.31.17", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.17", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         for lang in ("el", "en"):
             blob = str(guide.guide_view(lang))
             self.assertIn("Truecaller", blob)
-            self.assertIn("2.31.16", blob)
+            self.assertIn("2.31.17", blob)
 
 
 if __name__ == "__main__":

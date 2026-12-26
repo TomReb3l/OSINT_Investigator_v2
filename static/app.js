@@ -382,14 +382,14 @@ const I18N = {
     nav_tools: "Εργαλεία",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "Συγκεντρωτική αναζήτηση username: 12 αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + 34 χειροκίνητοι = 46 πλατφόρμες.",
+    social_intro: "Συγκεντρωτική αναζήτηση username: 13 αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + 33 χειροκίνητοι = 46 πλατφόρμες.",
     social_account_title: "Σύσταση: ξεχωριστός λογαριασμός έρευνας",
     social_account_body: "Για περισσότερα ευρήματα, σύνδεσε στον browser σου έναν δικό σου λογαριασμό που έφτιαξες ειδικά για έρευνες — όχι τον προσωπικό σου. Η σύνδεση γίνεται μόνο στον browser σου· μην δίνεις ποτέ κωδικούς social στην εφαρμογή, η οποία δεν αποθηκεύει social credentials.",
     social_warn_terms: "Μην παραβιάζεις τους όρους χρήσης καμίας πλατφόρμας.",
     social_warn_identity: "Μην δημιουργείς ψεύτικη ταυτότητα και μην κάνεις επαφή ή παρακολούθηση χωρίς νόμιμη βάση και εξουσιοδότηση.",
     social_warn_same: "Ίδιο username σε πολλές πλατφόρμες δεν αποδεικνύει ίδιο πρόσωπο· πλατφόρμες με soft-200 ελέγχονται μόνο χειροκίνητα.",
     social_username_ph: "username χωρίς @, π.χ. demo-investigator",
-    social_run: "Αναζήτηση 12 αυτόματα + 34 χειροκίνητα",
+    social_run: "Αναζήτηση 13 αυτόματα + 33 χειροκίνητα",
     social_run_note: "Η αναζήτηση τρέχει ως κανονική έρευνα username και αποθηκεύεται με τα ίδια δικαιώματα ιδιωτικότητας. Οι χειροκίνητοι σύνδεσμοι ανοίγουν στον browser σου, όπου μπορεί να είσαι συνδεδεμένος με τον λογαριασμό έρευνας.",
     social_cat_confirmed: "Επιβεβαιωμένα αυτόματα",
     social_cat_probable: "Πιθανά — χειροκίνητη επιβεβαίωση",
@@ -581,6 +581,13 @@ const I18N = {
     settings_btn_title: "Ρυθμίσεις εφαρμογής",
     settings_page_title: "⚙️ Ρυθμίσεις",
     settings_back: "← Επιστροφή στην έρευνα",
+    settings_back_generic: "← Επιστροφή",
+    settings_back_social: "← Επιστροφή στο Social Media",
+    settings_back_darkweb: "← Επιστροφή στο Dark Web",
+    settings_back_tools: "← Επιστροφή στα Εργαλεία",
+    settings_back_recent: "← Επιστροφή στα Πρόσφατα",
+    settings_back_activity: "← Επιστροφή στη Δραστηριότητα",
+    settings_back_cases: "← Επιστροφή στις Υποθέσεις",
     settings_tab_users: "👥 Χρήστες",
     settings_tab_modules: "🧩 Modules & API keys",
     settings_tab_monitoring: "🔔 Monitoring & ειδοποιήσεις",
@@ -771,7 +778,7 @@ const I18N = {
     demo_no_case: "DEMO εφήμερο — χωρίς υπόθεση, τίποτα δεν αποθηκεύεται",
     demo_locked_action: "Λογαριασμός DEMO: η ενέργεια είναι κλειδωμένη για κοινό test λογαριασμό.",
     type_darkweb: "🧅 Dark Web (αναφορές μόνο)",
-    social_progress: "Έλεγχος 12 αυτόματων πλατφορμών…",
+    social_progress: "Έλεγχος 13 αυτόματων πλατφορμών…",
     demo_cleanup_confirm: "Πληκτρολόγησε ΚΑΘΑΡΙΣΜΟΣ DEMO για διαγραφή του παλιού ιστορικού του demo λογαριασμού:",
     bulk_demo_title: "🧪 Υπάρχοντες test/demo λογαριασμοί (bulk)",
     bulk_demo_note: "Διάλεξε τους υπάρχοντες test λογαριασμούς, σήμανσέ τους DEMO εφήμερους, δες dry-run counts και καθάρισε το παλιό ιστορικό τους. Κανονικοί λογαριασμοί δεν πειράζονται.",
@@ -1112,7 +1119,7 @@ const I18N = {
     card_email_ph: "π.χ. demo@example.com",
     card_username_title: "👤 Username / Social",
     card_username_what: "Όνομα χρήστη (username) όπως εμφανίζεται σε πλατφόρμα, χωρίς @.",
-    card_username_find: "Προφίλ σε 46 πλατφόρμες (12 επιβεβαιωμένα αυτόματα + 34 χειροκίνητα), δημόσια μεταδεδομένα όπου επιτρέπεται.",
+    card_username_find: "Προφίλ σε 46 πλατφόρμες (13 επιβεβαιωμένα αυτόματα + 33 χειροκίνητα), δημόσια μεταδεδομένα όπου επιτρέπεται.",
     card_username_sources: "Δημόσια API/σελίδες πλατφορμών, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Ίδιο username ≠ ίδιο πρόσωπο. «Πιθανό» θέλει χειροκίνητη επιβεβαίωση (φωτό, bio, σύνδεσμοι) πριν συμπέρασμα.",
     card_username_next: "1) Άνοιξε τα πιθανά προφίλ. 2) Σύγκρινε φωτό/bio. 3) Ψάξε email/domain που αναφέρονται.",
@@ -1513,14 +1520,14 @@ const I18N = {
     nav_tools: "Tools",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "One username search across 46 platforms: 12 automatically confirmed + 34 manual.",
+    social_intro: "One username search across 46 platforms: 13 automatically confirmed + 33 manual.",
     social_account_title: "Recommendation: a separate research account",
     social_account_body: "For more findings, sign in in your browser with an account you created specifically for investigations — not your personal account. Sign-in happens only in your browser; never give social passwords to this app, which stores no social credentials.",
     social_warn_terms: "Do not violate any platform's terms of use.",
     social_warn_identity: "Do not create a false identity and do not contact or monitor anyone without a legal basis and authorisation.",
     social_warn_same: "The same username on many platforms does not prove the same person; soft-200 platforms are manual-only.",
     social_username_ph: "username without @, e.g. demo-investigator",
-    social_run: "Search 12 auto + 34 manual",
+    social_run: "Search 13 auto + 33 manual",
     social_run_note: "The search runs as a normal username investigation with the same privacy rights. Manual links open in your browser, where you may be signed in with your research account.",
     social_cat_confirmed: "Automatically confirmed",
     social_cat_probable: "Probable — confirm manually",
@@ -1712,6 +1719,13 @@ const I18N = {
     settings_btn_title: "Application settings",
     settings_page_title: "⚙️ Settings",
     settings_back: "← Back to research",
+    settings_back_generic: "← Back",
+    settings_back_social: "← Back to Social Media",
+    settings_back_darkweb: "← Back to Dark Web",
+    settings_back_tools: "← Back to Tools",
+    settings_back_recent: "← Back to Recent",
+    settings_back_activity: "← Back to Activity",
+    settings_back_cases: "← Back to Cases",
     settings_tab_users: "👥 Users",
     settings_tab_modules: "🧩 Modules & API keys",
     settings_tab_monitoring: "🔔 Monitoring & notifications",
@@ -1902,7 +1916,7 @@ const I18N = {
     demo_no_case: "DEMO ephemeral — no case, nothing is saved",
     demo_locked_action: "DEMO account: this action is locked for a shared test account.",
     type_darkweb: "🧅 Dark Web (mentions only)",
-    social_progress: "Checking 12 automatic platforms…",
+    social_progress: "Checking 13 automatic platforms…",
     demo_cleanup_confirm: "Type ΚΑΘΑΡΙΣΜΟΣ DEMO to delete the demo account's old history:",
     bulk_demo_title: "🧪 Existing test/demo accounts (bulk)",
     bulk_demo_note: "Select the existing test accounts, mark them DEMO ephemeral, view dry-run counts and clean their old history. Normal accounts are untouched.",
@@ -2243,7 +2257,7 @@ const I18N = {
     card_email_ph: "e.g. demo@example.com",
     card_username_title: "👤 Username / Social",
     card_username_what: "A username as shown on a platform, without @.",
-    card_username_find: "Profiles on 46 platforms (12 automatically confirmed + 34 manual), public metadata where allowed.",
+    card_username_find: "Profiles on 46 platforms (13 automatically confirmed + 33 manual), public metadata where allowed.",
     card_username_sources: "Public platform APIs/pages, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Same username ≠ same person. “Probable” needs manual verification (photo, bio, links) before any conclusion.",
     card_username_next: "1) Open the possible profiles. 2) Compare photo/bio. 3) Search any e-mail/domain mentioned.",
@@ -2529,7 +2543,11 @@ const APP_VIEWS = ["home", "cases", "recent", "activity", "social", "darkweb", "
 let currentView = "home";
 function showView(name, opts = {}) {
   if (!APP_VIEWS.includes(name)) name = "home";
+  const changedView = name !== currentView;
   currentView = name;
+  if (changedView && !opts.keepResults) {
+    clearToasts(); clearStaleResults(); clearRunMessages();
+  }
   closeAllMenus();
   if (typeof closeSettings === "function") closeSettings(false);
   const app = $("app");
@@ -2581,7 +2599,7 @@ function runDarkwebSearch() {
   const value = ($("darkweb_target").value || "").trim();
   if (!value) { showToast(t("darkweb_need_target")); $("darkweb_target").focus(); return; }
   resultBoxId = "darkweb_result"; duplicateBoxId = "darkweb_duplicatebox"; runErrorId = "darkweb_error";
-  selectSearchCard("darkweb", false);
+  selectSearchCard("darkweb", false, { keepResult: true });
   $("target").value = value;
   explicitType = "darkweb"; $("type").value = "darkweb";
   $("target").dispatchEvent(new Event("input"));
@@ -3888,8 +3906,8 @@ $("type").addEventListener("change", () => {
 
 /* ---- v2.23.0 dedicated Social Media section (46 platforms) ---- */
 const SOCIAL_PLATFORMS = {
-  confirmed: ["GitHub","GitLab","Codeberg","Dev.to","Hacker News","Keybase","Mastodon (mastodon.social)","Tumblr","WordPress.com","Docker Hub","Patreon","Chess.com"],
-  manual: ["Bluesky","Reddit","X (Twitter)","Instagram","TikTok","YouTube","Telegram","Twitch","Pinterest","Medium","Steam","Spotify","SoundCloud","Flickr","Gravatar","About.me","Facebook","LinkedIn","Snapchat","Threads","VK","OK.ru","Discord","Roblox","Strava","Untappd","Linktree","Beacons","OnlyFans","Fansly","Bitbucket","npm","PyPI","Behance"],
+  confirmed: ["GitHub","GitLab","Codeberg","Dev.to","Hacker News","Keybase","Mastodon (mastodon.social)","Tumblr","WordPress.com","Docker Hub","Patreon","Chess.com","Roblox"],
+  manual: ["Bluesky","Reddit","X (Twitter)","Instagram","TikTok","YouTube","Telegram","Twitch","Pinterest","Medium","Steam","Spotify","SoundCloud","Flickr","Gravatar","About.me","Facebook","LinkedIn","Snapchat","Threads","VK","OK.ru","Discord","Strava","Untappd","Linktree","Beacons","OnlyFans","Fansly","Bitbucket","npm","PyPI","Behance"],
 };
 function renderSocialPlatforms() {
   const box = $("social_platforms"); if (!box) return;
@@ -3910,7 +3928,7 @@ async function runSocialSearch() {
     if ($("social_result")) $("social_result").innerHTML =
       `<div class="run-progress" role="status"><p><b>${esc(t("social_progress"))}</b></p><div class="progress"><div class="progress-indeterminate"></div></div></div>`;
     resultBoxId = "social_result"; duplicateBoxId = "social_duplicatebox"; runErrorId = "social_error";
-    selectSearchCard("username", false);
+    selectSearchCard("username", false, { keepResult: true });
     $("target").value = username;
     explicitType = "username"; $("type").value = "username";
     $("target").dispatchEvent(new Event("input"));
@@ -4002,8 +4020,11 @@ function clearRunMessages() {
   ["runerror","social_error","darkweb_error"].forEach((id) => { if ($(id)) $(id).textContent = ""; });
   ["duplicatebox","social_duplicatebox","darkweb_duplicatebox"].forEach((id) => { if ($(id)) $(id).innerHTML = ""; });
 }
-function selectSearchCard(id, focusInput) {
+function selectSearchCard(id, focusInput, opts = {}) {
   const c = SEARCH_CARDS.find((x) => x.id === id) || SEARCH_CARDS[0];
+  if (c.id !== activeSearchCard && !opts.keepResult) {
+    clearToasts(); clearStaleResults();
+  }
   if ($("target")) cardInputs[activeSearchCard] = $("target").value;
   activeSearchCard = c.id;
   clearRunMessages();
@@ -4020,7 +4041,7 @@ renderSearchCards();
 
 /* On phones the report sits below the hero controls: scroll to it, not top. */
 function scrollToResult() {
-  showView("home", { scroll: false });
+  showView("home", { scroll: false, keepResults: true });
   if (window.matchMedia("(max-width: 900px)").matches) {
     $("result").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -4094,7 +4115,7 @@ function simpleFlowLinks(inv) {
   const toolsBox = tools.length ? `<div class="simple-flow"><h3>3. ${esc(t("flow_tools"))}</h3>
     <p class="muted">${esc(t("flow_tools_note"))}</p>${copyBtn}
     <div class="flow-grid">${tools.map(([n,u,d]) => card(n,u,d)).join("")}</div></div>` : "";
-  return searchBox + toolsBox;
+  return { html: searchBox + toolsBox, hasTools: tools.length > 0 };
 }
 
 function renderInvestigation(inv) {
@@ -4247,8 +4268,11 @@ function renderInvestigation(inv) {
   const allStepItems = [...stepItems, ...ephemeralStepItems, ...pivotStepItems];
   const manualFlow = (foritotita || opencar)
     ? `<details class="manual-flow"><summary>${esc(t("manual_step"))}</summary>${foritotita}${opencar}</details>` : "";
+  const flow = simpleFlowLinks(inv);
+  const flowHtml = typeof flow === "string" ? flow : flow.html;
+  const nextNumber = simpleType ? ((flow && flow.hasTools) ? "4. " : "3. ") : "";
   const whatNext = (allStepItems.length || manualFlow)
-    ? `<div class="what-next"><h3>${simpleType ? "4. " : ""}${esc(t("what_next"))}</h3>
+    ? `<div class="what-next"><h3>${nextNumber}${esc(t("what_next"))}</h3>
       ${allStepItems.length ? `<ol class="next-steps-list">${allStepItems.map((item, i) =>
         `<li class="next-step"><span class="next-step-num" aria-label="${esc(t("step_label", { n: i + 1 }))}">${i + 1}</span><div class="next-step-body">${item}</div></li>`).join("")}</ol>` : ""}
       ${manualFlow}</div>` : "";
@@ -4294,7 +4318,7 @@ function renderInvestigation(inv) {
     <div class="result-target"><b>${inv.ephemeral ? "⚡ " : ""}${esc(inv.target)}</b>
     ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}</div>
     ${whatFound}
-    ${simpleFlowLinks(inv)}
+    ${flowHtml}
     ${((r.scan || {}).api_usage_warnings || []).map((w) => `<div class="usage-warn">⚠️ ${esc(w.name)}: ${w.headline ? esc(t("usage_remaining", { remaining: w.headline.remaining })) + " / " + esc(String(w.headline.limit)) : ""}${w.rate_limited_today ? " · " + esc(t("usage_429", { count: w.rate_limited_today })) : ""}</div>`).join("")}
     ${whatNext}
     ${darkwebSections}
@@ -5463,35 +5487,38 @@ $("runbulk").onclick = async () => {
   $("runbulk").disabled = false;
   $("cancelbulk").classList.add("hidden");
 };
-$("runimage").onclick = async () => {
+async function runImageAnalysis() {
+  const btn = $("runimage");
   const file = $("imagefile").files[0];
-  if (!file) { alert(t("select_image")); return; }
+  if (!file) { alert(t("select_image")); return false; }
   const form = new FormData();
   form.append("file", file);
   form.append("lang", lang);
   if (activeCaseId !== null) form.append("case_id", activeCaseId);
-  $("runimage").disabled = true;
+  if (btn) { btn.disabled = true; btn.setAttribute("aria-disabled", "true"); }
   try {
     const res = await fetch("/api/image", { method: "POST",
-    body: form,
-      credentials: "same-origin",
-    headers: { "X-Lang": lang } });
+      body: form, credentials: "same-origin", headers: { "X-Lang": lang } });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || t("error_status", { status: res.status }));
     lastImageInvId = data.id || null;
     $("imageresult").innerHTML = renderInvestigation(data);
     bindInvestigationActions($("imageresult"));
-    // Re-enable immediately: follow-up reloads must not leave the
-    // button disabled after a DEMO sample analysis completes.
-    $("runimage").disabled = false;
-    $("runimage").removeAttribute("disabled");
-    await loadInvestigations(); loadCases();
-  } catch (e) { $("imageresult").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
-  finally {
-    $("runimage").disabled = false;
-    $("runimage").removeAttribute("disabled");
+    await Promise.allSettled([loadInvestigations(), loadCases()]);
+    return true;
+  } catch (e) {
+    $("imageresult").innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    return false;
+  } finally {
+    // Always really enabled after sample/manual analysis, success or error.
+    if (btn) {
+      btn.disabled = false;
+      btn.removeAttribute("disabled");
+      btn.setAttribute("aria-disabled", "false");
+    }
   }
-};
+}
+$("runimage").onclick = () => runImageAnalysis();
 
 
 /* ---- v2.31.5 guided reverse photo search (no face recognition) ---- */
@@ -5614,8 +5641,14 @@ async function loadDemoSamplePhoto(runAnalysis) {
   if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
   const runBtn = $("runimage");
   if (runBtn) { runBtn.disabled = false; runBtn.removeAttribute("disabled"); }
-  showToast(t("rphoto_sample_ready"));
-  if (runAnalysis && runBtn) runBtn.click();
+  // No toast here: it covered the candidate form. Preview status and
+  // the analysis result itself are the visible confirmation.
+  if (runAnalysis) await runImageAnalysis();
+  if (runBtn) {
+    runBtn.disabled = false;
+    runBtn.removeAttribute("disabled");
+    runBtn.setAttribute("aria-disabled", "false");
+  }
 }
 if ($("rphoto_demo_sample")) $("rphoto_demo_sample").onclick = () => loadDemoSamplePhoto(true);
 if ($("rphoto_add")) $("rphoto_add").onclick = async () => {
@@ -5813,6 +5846,13 @@ function openSettings(tab) {
   closeAllMenus();
   if ($("settingsview").classList.contains("hidden"))
     settingsReturnState = { view: currentView, scrollY: window.scrollY };
+  const backBtn = $("settingsback");
+  if (backBtn) {
+    const returnView = (settingsReturnState && settingsReturnState.view) || "home";
+    backBtn.textContent = t(returnView === "home" ? "settings_back" :
+      ["social","darkweb","tools","recent","activity","cases"].includes(returnView)
+        ? `settings_back_${returnView}` : "settings_back_generic");
+  }
   if (tab && SETTINGS_TABS.includes(tab)) settingsTab = tab;
   else if (!isAdminUser()) settingsTab = "capability";
   $("app").classList.add("hidden");
@@ -5834,7 +5874,7 @@ function closeSettings(updateHash = true, restore = false) {
     // is never cleared by opening Settings.
     const state = settingsReturnState || { view: "home", scrollY: 0 };
     settingsReturnState = null;
-    showView(state.view, { scroll: false });
+    showView(state.view, { scroll: false, keepResults: true });
     requestAnimationFrame(() => window.scrollTo({ top: state.scrollY || 0 }));
   }
 }

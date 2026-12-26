@@ -357,7 +357,7 @@ def _bio_links(text: str) -> list[str]:
 async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list[dict], list[dict]]:
     if not modules.allowed("profile_apis"):
         return [], []
-    """Public-API profile metadata: Mastodon, Chess.com, Roblox.
+    """Public-API profile metadata: Mastodon, Chess.com.
     Bluesky/Telegram are manual-only (v2.31.15). Returns (items, entities)."""
     items: list[dict] = []
     entities: list[dict] = []
@@ -423,28 +423,7 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
             except Exception:
                 caveats.append("Η πηγή «Chess.com API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
 
-        async def roblox():
-            try:
-                r = await client.post(
-                    "https://users.roblox.com/v1/usernames/users",
-                    json={"usernames": [username], "excludeBannedUsers": False})
-                if r.status_code == 200:
-                    data = (r.json() or {}).get("data") or []
-                    if data:
-                        user = data[0]
-                        bits = [user.get("displayName"),
-                                f"ID {user.get('id')}" if user.get("id") else ""]
-                        items.append({"label": "Roblox — δημόσια στοιχεία",
-                                      "value": " · ".join(b for b in bits if b) or "—",
-                                      "url": f"https://www.roblox.com/users/{user.get('id')}/profile",
-                                      "status": "found"})
-                    else:
-                        items.append({"label": "Roblox — δημόσια στοιχεία",
-                                      "value": "Δεν βρέθηκε", "status": "not-found"})
-            except Exception:
-                caveats.append("Η πηγή «Roblox API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
-
-        await asyncio.gather(mastodon(), chess(), roblox())
+        await asyncio.gather(mastodon(), chess())
     # Dedupe entities, cap.
     seen, unique = set(), []
     for e in entities:

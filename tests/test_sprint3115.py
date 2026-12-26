@@ -9,9 +9,9 @@ JS=(ROOT/"static/app.js").read_text(encoding="utf-8")
 HTML=(ROOT/"static/index.html").read_text(encoding="utf-8")
 MANUAL_ONLY=["Bluesky","Reddit","X (Twitter)","Instagram","TikTok","YouTube","Telegram","Twitch","Pinterest","Medium","Steam","Spotify","SoundCloud","Flickr","Gravatar","About.me"]
 class Soft200ManualOnlyTests(unittest.TestCase):
-    def test_counts_12_auto_34_manual_46_total(self):
-        self.assertEqual(len(lookups.PLATFORMS),12)
-        self.assertEqual(len(lookups.MANUAL_PROFILE_LINKS),34)
+    def test_counts_13_auto_33_manual_46_total(self):
+        self.assertEqual(len(lookups.PLATFORMS),13)
+        self.assertEqual(len(lookups.MANUAL_PROFILE_LINKS),33)
         self.assertTrue(all(r for _,_,r in lookups.PLATFORMS))
     def test_named_platforms_manual_with_links_not_auto(self):
         auto=[p[0] for p in lookups.PLATFORMS]
@@ -26,17 +26,17 @@ class Soft200ManualOnlyTests(unittest.TestCase):
              patch("app.deep.username_metadata_items",new=AsyncMock(return_value=[])),\
              patch("app.social.social_metadata_items",new=AsyncMock(return_value=([],[]))):
             r=asyncio.run(lookups.lookup_username("kofas13"))
-        self.assertIn("0 βρέθηκαν",r["summary"]); self.assertIn("12 αυτόματοι",r["summary"])
-        self.assertIn("34 χειροκίνητοι = 46",r["summary"])
+        self.assertIn("0 βρέθηκαν",r["summary"]); self.assertIn("13 αυτόματοι",r["summary"])
+        self.assertIn("33 χειροκίνητοι = 46",r["summary"])
         titles=[s["title"] for s in r["sections"]]
         self.assertFalse(any("Πιθανά" in t for t in titles))
         links=[l for s in r["sections"] for l in s.get("links",[])]
         for frag in ("bsky.app/profile/kofas13","tiktok.com/@kofas13","youtube.com/@kofas13","twitch.tv/kofas13","steamcommunity.com/id/kofas13","t.me/kofas13","x.com/kofas13"):
             self.assertTrue(any(frag in l["url"] for l in links),frag)
     def test_version_ui_guide(self):
-        self.assertEqual(VERSION,"2.31.16")
-        self.assertIn("12 αυτόματα + 34 χειροκίνητα",HTML)
+        self.assertEqual(VERSION,"2.31.17")
+        self.assertIn("13 αυτόματα + 33 χειροκίνητα",HTML)
         self.assertNotIn("  probable: [",JS)
-        self.assertIn("v2.31.16",str(guide.guide_view("el")))
-        self.assertIn("v2.31.16",str(guide.guide_view("en")))
+        self.assertIn("v2.31.17",str(guide.guide_view("el")))
+        self.assertIn("v2.31.17",str(guide.guide_view("en")))
 if __name__=="__main__": unittest.main()

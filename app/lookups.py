@@ -824,6 +824,7 @@ PLATFORMS = [
     ("Docker Hub", "https://hub.docker.com/u/{u}", True),
     ("Patreon", "https://www.patreon.com/{u}", True),
     ("Chess.com", "https://www.chess.com/member/{u}", True),
+    ("Roblox", "https://www.roblox.com/search/users?keyword={u}", True),
 ]
 # Manual-only: soft-200/unreliable auto answers, sign-in walls,
 # CAPTCHA/bot distortion, numeric-ID-only
@@ -853,7 +854,6 @@ MANUAL_PROFILE_LINKS = [
     ("VK (χειροκίνητος έλεγχος)", "https://vk.com/{u}"),
     ("OK.ru (χειροκίνητος έλεγχος)", "https://ok.ru/{u}"),
     ("Discord (χειροκίνητος έλεγχος — θέλει αριθμητικό ID, όχι username)", "https://discord.com/app"),
-    ("Roblox (χειροκίνητος έλεγχος)", "https://www.roblox.com/search/users?keyword={u}"),
     ("Strava (χειροκίνητος έλεγχος — αναζήτηση αθλητή)", "https://www.strava.com/athletes/search?query={u}"),
     ("Untappd (χειροκίνητος έλεγχος)", "https://untappd.com/user/{u}"),
     ("Linktree (χειροκίνητος έλεγχος)", "https://linktr.ee/{u}"),
@@ -934,7 +934,50 @@ async def _check_hacker_news(client, profile_url: str) -> dict:
             "url": profile_url}
 
 
+async def _check_roblox(client, profile_url: str) -> dict:
+    """Official Roblox username API: exact returned name = found.
+
+    Roblox is automatic confirmed-category only; it must never also be
+    listed as a manual platform (v2.31.17 double-classification fix).
+    """
+    username = (parse_qs(urlparse(profile_url).query).get("keyword") or [""])[0]
+    username = unquote(username)
+    if not username:
+        return {"label": "Roblox", "value": "Άγνωστο (λείπει username)",
+                "status": "unknown", "url": profile_url}
+    try:
+        r = await client.post(
+            "https://users.roblox.com/v1/usernames/users",
+            json={"usernames": [username], "excludeBannedUsers": False})
+        if r.status_code != 200:
+            return {"label": "Roblox",
+                    "value": f"Άγνωστο (Roblox API HTTP {r.status_code})",
+                    "status": "unknown", "url": profile_url}
+        data = (r.json() or {}).get("data") or []
+        if not data:
+            return {"label": "Roblox", "value": "Δεν βρέθηκε",
+                    "status": "not-found", "url": profile_url}
+        user = data[0] if isinstance(data[0], dict) else {}
+        returned = str(user.get("name") or "")
+        if returned.casefold() != username.casefold():
+            return {"label": "Roblox",
+                    "value": "Άγνωστο (μη αναμενόμενη απάντηση Roblox API)",
+                    "status": "unknown", "url": profile_url}
+        bits = ["Βρέθηκε", user.get("displayName"),
+                f"ID {user.get('id')}" if user.get("id") else ""]
+        return {"label": "Roblox",
+                "value": " · ".join(str(b) for b in bits if b),
+                "status": "found",
+                "url": f"https://www.roblox.com/users/{user.get('id')}/profile"}
+    except Exception:
+        return {"label": "Roblox",
+                "value": "Άγνωστο (timeout/σφάλμα δικτύου)",
+                "status": "unknown", "url": profile_url}
+
+
 async def _check_profile(client, name, url, reliable):
+    if name == "Roblox":
+        return await _check_roblox(client, url)
     if name == "Hacker News":
         return await _check_hacker_news(client, url)
     try:
@@ -1033,7 +1076,8 @@ async def lookup_username(target: str) -> dict:
         caveats.append(_source_failed_caveat("πλατφόρμες προφίλ (όλες)"))
     if items:
         sources.append(f"Δημόσιες σελίδες προφίλ {len(PLATFORMS)} αυτόματων πλατφορμών")
-    hits = sum(1 for i in items if i["status"] == "found")
+    found_labels = [i["label"] for i in items if i["status"] == "found"]
+    hits = len(found_labels)
     links = _links_search(f'"{username}"') + [
         {"label": "Google — προφίλ (site:)", "url": f"https://www.google.com/search?q={quote(chr(34)+username+chr(34)+' (site:github.com OR site:reddit.com OR site:instagram.com OR site:x.com OR site:tiktok.com)')}"},
     ] + _greek_links(username)
@@ -1046,7 +1090,7 @@ async def lookup_username(target: str) -> dict:
         if ent not in entities:
             entities.append(ent)
     if meta_items:
-        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Chess.com/Roblox)")
+        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Chess.com)")
     # Grouping: confirmed public profiles vs unknown/not-found. No
     # "possible" group: unreliable platforms are manual-only.
     confirmed = [i for i in items if i["status"] == "found"]
@@ -1079,7 +1123,7 @@ async def lookup_username(target: str) -> dict:
     sections.append({"title": "Αναζητήσεις στο web & ελληνικές πηγές", "items": [], "links": links})
     return {
         "target": username, "type": "username",
-        "summary": (f"{hits} βρέθηκαν προφίλ · {len(items)} αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + {len(MANUAL_PROFILE_LINKS)} χειροκίνητοι = {len(items)+len(MANUAL_PROFILE_LINKS)} πλατφόρμες"
+        "summary": (f"{hits} {'βρέθηκε προφίλ' if hits == 1 else 'βρέθηκαν προφίλ'}{': ' + ', '.join(found_labels) if found_labels else ''} · {len(items)} αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + {len(MANUAL_PROFILE_LINKS)} χειροκίνητοι = {len(items)+len(MANUAL_PROFILE_LINKS)} πλατφόρμες"
                     if items else
                     "Έλεγχος πλατφορμών παραλείφθηκε (προφίλ/module) — χειροκίνητοι σύνδεσμοι"),
         "sections": sections,
@@ -2695,6 +2739,34 @@ _NEXT_STEP_TEXT = {
 def _next_steps(result: dict) -> list[dict]:
     steps = []
     text = _NEXT_STEP_TEXT.get(result.get("type", ""))
+    summary = str(result.get("summary") or "")
+    all_items = [i for sec in result.get("sections") or []
+                 for i in sec.get("items") or []]
+    if result.get("type") == "username":
+        found = [i["label"] for i in all_items
+                 if i.get("status") == "found" and i.get("label")]
+        # Metadata rows repeat some confirmed platforms; unique labels only.
+        found = list(dict.fromkeys(
+            label.split(" — ")[0].split(" (")[0] for label in found))
+        if found:
+            text = (f"Άνοιξε τα επιβεβαιωμένα προφίλ ({', '.join(found)})",
+                    "Σύγκρινε φωτογραφία/bio/συνδέσμους και κατέγραψε χειροκίνητα· ίδιο username δεν αποδεικνύει ίδιο πρόσωπο. Μετά έλεγξε τις χειροκίνητες πλατφόρμες.")
+        else:
+            text = ("Έλεγξε χειροκίνητα τις υπόλοιπες πλατφόρμες",
+                    "Κανένα επιβεβαιωμένο αυτόματο προφίλ· άνοιξε τους χειροκίνητους συνδέσμους με ουδέτερο λογαριασμό έρευνας και κατέγραψε μόνο ό,τι δεις.")
+    elif result.get("type") == "taxid":
+        if "μη έγκυρο ψηφίο" in summary or "μη έγκυρος στο VIES" in summary:
+            text = ("Έλεγξε αντιγραφή και πηγή του ΑΦΜ/VAT",
+                    "Το αποτέλεσμα είναι άκυρο, άρα μην ψάχνεις εταιρεία από ανύπαρκτη επωνυμία VIES. Σύγκρινε κάθε ψηφίο με το έγγραφο/πηγή και ζήτα σωστό ΑΦΜ/VAT.")
+        elif "άγνωστο" in summary.casefold() or "παραλείφθηκε" in summary:
+            text = ("Επανάλαβε ή έλεγξε χειροκίνητα στο VIES",
+                    "Άγνωστο/παραλείφθηκε δεν σημαίνει άκυρο. Δοκίμασε ξανά αργότερα ή χειροκίνητα στο VIES πριν συμπεράνεις.")
+    elif result.get("type") == "ip" and any(
+            marker in summary + " " + " ".join(str(i.get("value") or "") for i in all_items)
+            for marker in ("TEST-NET", "τεκμηρίωσης", "ιδιωτική", "loopback",
+                           "link-local", "CGNAT", "benchmarking")):
+        text = ("Μην ψάχνεις πάροχο/abuse για ειδική IP",
+                "Είναι ειδική/μη δημόσια διεύθυνση, όχι πραγματικός host στο internet. Έλεγξε από πού προήλθε στο έγγραφο/log και ζήτα τη δημόσια IP αν υπάρχει.")
     if text:
         steps.append({"label": text[0], "detail": text[1], "priority": 1})
     for entity in [e for e in (result.get("entities") or [])[1:]

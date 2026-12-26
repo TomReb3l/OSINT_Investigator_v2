@@ -23,9 +23,9 @@ CSS = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
 
 class FullDemo3111(unittest.TestCase):
     def test_version_and_guide(self):
-        self.assertEqual(VERSION, "2.31.16")
+        self.assertEqual(VERSION, "2.31.17")
         for lang in ("el", "en"):
-            self.assertIn("v2.31.16", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.17", str(guide.guide_view(lang)))
 
     def test_demo_notifications_shape(self):
         old = os.environ.get("DATA_DIR")
@@ -85,7 +85,7 @@ class FullDemo3111(unittest.TestCase):
                       "clearToasts(); clearStaleResults();",
                       'runBtn.disabled = false',
                       'rphoto_sample_ready',
-                      'finally {\n    $("runimage").disabled = false;'):
+                      'btn.disabled = false;\n      btn.removeAttribute("disabled");'):
             self.assertIn(token, JS)
 
     def test_synthetic_placeholders_btc_phone(self):

@@ -792,9 +792,11 @@ textarea:focus-visible { outline: 3px solid var(--accent, #2f81f7);
   padding: .3rem .8rem; margin-bottom: .5rem; }
 .finding-section summary { cursor: pointer; min-height: 48px; display: flex;
   align-items: center; font-weight: 650; overflow-wrap: anywhere; }
-#toastbox { position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 100;
-  display: flex; flex-direction: column; gap: .5rem; width: min(94vw, 560px); }
+#toastbox { position: fixed; top: calc(76px + env(safe-area-inset-top, 0px));
+  right: max(.75rem, env(safe-area-inset-right, 0px)); z-index: 100;
+  display: flex; flex-direction: column; gap: .5rem;
+  width: min(92vw, 420px); pointer-events: none; }
+.toast button { pointer-events: auto; }
 .toast { display: flex; align-items: center; gap: .6rem; background: #1c2736;
   color: var(--text); border: 1px solid var(--accent); border-radius: 12px;
   padding: .7rem .9rem; box-shadow: var(--shadow); overflow-wrap: anywhere; }
