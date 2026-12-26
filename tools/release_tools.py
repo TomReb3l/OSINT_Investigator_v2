@@ -219,8 +219,16 @@ def validate_archive(path: Path, key: str) -> dict:
     return info
 
 
-def _zip_add(z: zipfile.ZipFile, path: Path, arcname: str) -> None:
-    """Add file/symlink preserving permissions and symlink targets."""
+def _zip_add(z: zipfile.ZipFile, path: Path, arcname: str,
+             executable: bool = False) -> None:
+    """Add file/symlink preserving permissions and symlink targets.
+
+    Known executables always get Unix exec bits in the archive: a
+    Windows host cannot represent them in st_mode (chmod there only
+    toggles read-only, files report 0o666), so trusting the source
+    mode would package a non-executable Linux/macOS binary whenever
+    packaging runs on Windows (CI run 51966183335).
+    """
     if path.is_symlink():
         info = zipfile.ZipInfo(arcname)
         info.create_system = 3  # unix
@@ -229,7 +237,12 @@ def _zip_add(z: zipfile.ZipFile, path: Path, arcname: str) -> None:
         return
     info = zipfile.ZipInfo.from_file(path, arcname)
     info.create_system = 3
-    info.external_attr = (stat.S_IFREG | stat.S_IMODE(path.stat().st_mode)) << 16
+    mode = stat.S_IMODE(path.stat().st_mode)
+    if executable:
+        mode = 0o755
+    elif os.name == "nt":
+        mode = 0o644  # Windows st_mode carries no Unix permission bits
+    info.external_attr = (stat.S_IFREG | mode) << 16
     info.compress_type = zipfile.ZIP_DEFLATED
     z.writestr(info, path.read_bytes())
 
@@ -245,18 +258,26 @@ def package_archive(dist: Path, key: str, version: str) -> Path:
     if key == "linux":
         binary = dist / "OSINT-Investigator"
         with tarfile.open(archive, "w:gz") as tar:
-            tar.add(binary, arcname=binary.name)
+            # Explicit exec bits: see _zip_add (Windows st_mode has none).
+            info = tar.gettarinfo(binary, arcname=binary.name)
+            info.mode = 0o755
+            with open(binary, "rb") as fh:
+                tar.addfile(info, fh)
     elif key == "windows":
         exe = dist / "OSINT-Investigator.exe"
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            _zip_add(z, exe, exe.name)
+            _zip_add(z, exe, exe.name, executable=True)
     else:  # macos: standalone binary + complete .app bundle
         app = dist / "OSINT-Investigator.app"
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            _zip_add(z, dist / "OSINT-Investigator", "OSINT-Investigator")
+            _zip_add(z, dist / "OSINT-Investigator", "OSINT-Investigator",
+                     executable=True)
             for path in sorted(app.rglob("*")):
                 if path.is_symlink() or path.is_file():
-                    _zip_add(z, path, path.relative_to(dist).as_posix())
+                    arcname = path.relative_to(dist).as_posix()
+                    # Everything under Contents/MacOS/ is bundle code.
+                    _zip_add(z, path, arcname,
+                             executable="/Contents/MacOS/" in arcname)
     validate_archive(archive, key)
     write_checksum(archive)
     print(f"Packaged and validated: {archive.name}")

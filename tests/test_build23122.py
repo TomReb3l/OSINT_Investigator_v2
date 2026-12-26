@@ -108,6 +108,41 @@ class TestArchiveIntegrity(unittest.TestCase):
                 link = "OSINT-Investigator.app/Contents/Resources/link.txt"
                 self.assertTrue(stat.S_ISLNK(modes[link]))
 
+    def test_windows_host_packaging_sets_unix_exec_bits(self):
+        # CI run 51966183335: on windows-latest the linux/macos archive
+        # tests ERRORed because Windows st_mode has no Unix exec bits
+        # (files report 0o666), so packaging wrote non-executable
+        # members that validate_archive then rejected. Simulate that
+        # host: fixtures at 0o666, os.name == "nt" during packaging.
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            _write_exe(dist / "OSINT-Investigator", b"\x7fELF" + b"\x00" * 64)
+            (dist / "OSINT-Investigator").chmod(0o666)
+            with mock.patch.object(os, "name", "nt"):
+                archive = rt.package_archive(dist, "linux", VERSION)
+            with tarfile.open(archive, "r:gz") as tar:
+                self.assertTrue(tar.getmember("OSINT-Investigator").mode & 0o111)
+            rt.validate_archive(archive, "linux")
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            _mac_dist(dist)
+            for exe in (dist / "OSINT-Investigator",
+                        dist / "OSINT-Investigator.app/Contents/MacOS"
+                        / "OSINT-Investigator"):
+                exe.chmod(0o666)
+            with mock.patch.object(os, "name", "nt"):
+                archive = rt.package_archive(dist, "macos", VERSION)
+            rt.validate_archive(archive, "macos")
+            with zipfile.ZipFile(archive) as z:
+                modes = {i.filename: i.external_attr >> 16
+                         for i in z.infolist()}
+            self.assertTrue(modes["OSINT-Investigator"] & 0o111)
+            bundle = "OSINT-Investigator.app/Contents/MacOS/OSINT-Investigator"
+            self.assertTrue(modes[bundle] & 0o111)
+            plist = "OSINT-Investigator.app/Contents/Info.plist"
+            self.assertEqual(modes[plist] & 0o777, 0o644)
+
     def test_macos_invalid_plist_and_non_macho_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp)
