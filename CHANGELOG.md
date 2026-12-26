@@ -1,5 +1,17 @@
 # Changelog — OSINT Investigator
 
+## 2.31.18 — 2026-12-26
+
+- Independent QA remediation: search results use an immutable routing
+  context captured at start (Dark Web/Social/Quick/New Investigation);
+  switching view/card or starting another search aborts and
+  generation-invalidates pending work, so late responses cannot render in
+  a hidden container. Empty/whitespace targets are rejected client-side
+  and server-side, and structured API validation errors (string/object/
+  array) are normalized — no raw [object Object]. DNS/RDAP provider
+  statuses are explicit: success / no-result / timeout / unavailable /
+  skipped / failed, without changing providers or timeouts.
+
 ## 2.31.17 — 2026-12-26
 
 - DEMO fixes: Roblox is now one automatic confirmed-category platform

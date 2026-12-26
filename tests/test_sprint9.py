@@ -86,7 +86,7 @@ class GuideTests(Sprint9Base):
         # Greek remains only in examples/names (transliteration, plate).
         self.assertLess(len(GREEK.findall(en_blob)), 120)
         el = guide.guide_view("el")
-        self.assertEqual(el["version"], "2.31.17")
+        self.assertEqual(el["version"], "2.31.18")
         api_section = next(s for s in el["sections"]
                            if s["id"] == "api-keys")
         links = [b for b in api_section["blocks"] if b["type"] == "links"]
@@ -98,7 +98,7 @@ class GuideTests(Sprint9Base):
         c = self.client("inv9", "inv-password-123")
         me = c.get("/api/me").json()
         self.assertTrue(me["guide_should_show"])
-        self.assertEqual(me["version"], "2.31.17")
+        self.assertEqual(me["version"], "2.31.18")
         r = c.get("/api/guide?lang=en")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["lang"], "en")

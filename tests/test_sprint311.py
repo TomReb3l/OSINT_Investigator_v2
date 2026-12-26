@@ -27,8 +27,8 @@ IBAN = "GR1601101250000000012300695"
 class RemainingFixes(unittest.TestCase):
     def test_null_mx_summary_and_table(self):
         async def fake_dns(domain, rtype):
-            return (["0 ."] if rtype == "MX" else []), False
-        with patch.object(lookups, "dns_records_status", fake_dns), \
+            return (["0 ."] if rtype == "MX" else []), "success" if rtype == "MX" else "no-result"
+        with patch.object(lookups, "dns_records_provider_status", fake_dns), \
              patch.object(lookups.modules, "allowed", return_value=False):
             result = asyncio.run(lookups.lookup_email("demo@example.com"))
         self.assertIn("MX: όχι", result["summary"])
@@ -167,9 +167,9 @@ class ExportAudit(unittest.TestCase):
         self.assertEqual(r.json()["type"], "file")
 
     def test_version_whats_new(self):
-        self.assertEqual(VERSION, "2.31.17")
+        self.assertEqual(VERSION, "2.31.18")
         for lang in ("el", "en"):
-            self.assertIn("v2.31.17", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.18", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

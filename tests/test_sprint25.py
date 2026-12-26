@@ -360,23 +360,23 @@ class RegistryTests(Base):
                                      "admin25")
         self.assertEqual(status["masked"], "…7777")
         self.assertNotIn("zerion-secret", str(status))
-        self.assertEqual(VERSION, "2.31.17")
+        self.assertEqual(VERSION, "2.31.18")
         for lang in ("el", "en"):
             blob = str(guide.guide_view(lang))
             for name in ("Zerion", "Alchemy", "Etherscan", "44 modules",
                          "v2.26.0"):
                 self.assertIn(name, blob)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 2.31.17", readme)
+        self.assertIn("Version 2.31.18", readme)
         self.assertIn("Zerion Wallet", readme)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 2.31.17", changelog)
+        self.assertIn("## 2.31.18", changelog)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.17-windows.zip", wf)
-        self.assertIn('"version":"2.31.17"', wf)
+        self.assertIn("OSINT-Investigator-v2.31.18-windows.zip", wf)
+        self.assertIn('"version":"2.31.18"', wf)
         html = (ROOT / "static/index.html").read_text(encoding="utf-8")
-        self.assertIn("/static/app.js?v=2.31.17", html)
+        self.assertIn("/static/app.js?v=2.31.18", html)
         js = (ROOT / "static/app.js").read_text(encoding="utf-8")
         self.assertIn("zerion|alchemy|etherscan", js)
 

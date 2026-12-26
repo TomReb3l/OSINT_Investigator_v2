@@ -39,6 +39,16 @@ def _unknown(label: str) -> dict:
     return {"label": label, "value": "Άγνωστο — η πηγή δεν απάντησε",
             "status": "unknown"}
 
+def provider_error_status(exc: Exception) -> str:
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
+        return "timeout"
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code if exc.response is not None else 0
+        return "no-result" if code == 404 else "unavailable" if code == 429 or code >= 500 else "failed"
+    if isinstance(exc, (httpx.ConnectError, httpx.NetworkError)):
+        return "unavailable"
+    return "failed"
+
 
 # ------------------------------------------------------------------- domain
 TAKEOVER_SERVICES = (
@@ -291,15 +301,22 @@ async def domain_age_items(domain: str, caveats: list[str]) -> list[dict]:
         if not registered:
             return [{"label": "Ηλικία domain (RDAP)",
                      "value": "Άγνωστο — δεν δηλώνεται ημερομηνία καταχώρησης",
-                     "status": "unknown"}]
+                     "status": "unknown", "provider_status": "no-result"}]
         days = (datetime.now(timezone.utc).date()
                 - datetime.strptime(registered, "%Y-%m-%d").date()).days
         years = days / 365.25
         return [{"label": "Καταχώρηση domain (RDAP)",
-                 "value": f"{registered} · ηλικία ~{years:.1f} έτη ({days} ημέρες)"}]
-    except Exception:
-        caveats.append(_failed("RDAP (ηλικία domain)"))
-        return [_unknown("Ηλικία domain (RDAP)")]
+                 "value": f"{registered} · ηλικία ~{years:.1f} έτη ({days} ημέρες)",
+                 "provider_status": "success"}]
+    except Exception as exc:
+        status = provider_error_status(exc)
+        if status != "no-result":
+            caveats.append(_failed("RDAP (ηλικία domain)"))
+        item = _unknown("Ηλικία domain (RDAP)")
+        item["provider_status"] = status
+        if status == "no-result":
+            item["value"] = "Δεν βρέθηκε καταχώρηση RDAP για το domain."
+        return [item]
 
 
 # ----------------------------------------------------------------- username

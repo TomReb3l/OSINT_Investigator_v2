@@ -34,7 +34,7 @@ class LiveDemoFixesTests(unittest.TestCase):
     def test_darkweb_email_not_onion(self):
         src = (ROOT / "app" / "lookups.py").read_text(encoding="utf-8")
         self.assertIn("not darkweb.is_onion_target(target)", src)
-        self.assertIn('resultBoxId = "darkweb_result"', JS)
+        self.assertIn('beginRun("darkweb")', JS)
         self.assertIn('id="darkweb_result"', HTML)
 
     def test_email_null_mx_and_phone_caveats(self):
@@ -58,7 +58,7 @@ class LiveDemoFixesTests(unittest.TestCase):
 
     def test_frontend_clear_stale_social_duplicate_guide_demo(self):
         for token in ("clearNewInvestigation", "clearRunMessages", "cardInputs",
-                      'resultBoxId = "social_result"',
+                      'beginRun("social")',
                       "χωρίς υπόθεση ή στην ίδια υπόθεση",
                       "norm(hay).includes(norm(q))",
                       "osint-demo.txt", "1111111111111111111114oLvT2"):
@@ -67,10 +67,10 @@ class LiveDemoFixesTests(unittest.TestCase):
         self.assertIn('id="social_result"', HTML)
 
     def test_version_whats_new(self):
-        self.assertEqual(VERSION, "2.31.17")
+        self.assertEqual(VERSION, "2.31.18")
         for lang in ("el", "en"):
             text = str(guide.guide_view(lang))
-            self.assertIn("v2.31.17", text)
+            self.assertIn("v2.31.18", text)
             self.assertIn("Hacker News", text)
 
 

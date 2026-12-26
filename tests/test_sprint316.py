@@ -41,23 +41,23 @@ class Sprint316MinorUiTests(unittest.TestCase):
 
     def test_social_button_always_resets(self):
         self.assertIn("async function runSocialSearch()", JS)
-        self.assertIn("await runInvestigation(false);", JS)
+        self.assertIn("await runInvestigation(false, ctx);", JS)
         social = JS[JS.index("async function runSocialSearch()"):JS.index('if ($("social_run"))')]
         self.assertIn("} finally {", social)
         self.assertIn("restoreRunButtons()", social)
         self.assertIn('sb.textContent = t("social_run")', JS)
 
     def test_version_guide_changelog(self):
-        self.assertEqual(VERSION, "2.31.17")
-        self.assertIn("v2.31.17", HTML)
-        self.assertIn("styles.css?v=2.31.17", HTML)
-        self.assertIn("app.js?v=2.31.17", HTML)
-        self.assertIn("Version 2.31.17", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 2.31.17", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "2.31.18")
+        self.assertIn("v2.31.18", HTML)
+        self.assertIn("styles.css?v=2.31.18", HTML)
+        self.assertIn("app.js?v=2.31.18", HTML)
+        self.assertIn("Version 2.31.18", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 2.31.18", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
-        self.assertIn("OSINT-Investigator-v2.31.17-windows.zip", wf)
+        self.assertIn("OSINT-Investigator-v2.31.18-windows.zip", wf)
         for lang in ("el", "en"):
-            self.assertIn("v2.31.17", str(guide.guide_view(lang)))
+            self.assertIn("v2.31.18", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

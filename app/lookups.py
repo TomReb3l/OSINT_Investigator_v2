@@ -519,16 +519,48 @@ async def _urlscan_items(client: httpx.AsyncClient, query: str,
 
 
 # ---------------------------------------------------------------- DNS helpers
-async def dns_records_status(domain: str, rtype: str) -> tuple[list[str], bool]:
-    """(records, source_failed). NXDOMAIN/no-answer is a real empty result;
-    a resolver/network failure is flagged so callers can say "unknown"
-    instead of falsely reporting that no records exist."""
+PROVIDER_STATUSES = ("success", "no-result", "timeout", "unavailable",
+                     "skipped", "failed")
+
+def _provider_error_status(exc: Exception) -> str:
+    """Evidence-based provider classification; no timeout/provider change."""
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
+        return "timeout"
+    if dns is not None and isinstance(exc, dns.exception.Timeout):
+        return "timeout"
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code if exc.response is not None else 0
+        if code == 404:
+            return "no-result"
+        if code == 429 or code >= 500:
+            return "unavailable"
+        return "failed"
+    if isinstance(exc, (httpx.ConnectError, httpx.NetworkError)):
+        return "unavailable"
+    return "failed"
+
+def _aggregate_provider_status(statuses: list[str]) -> str:
+    """One honest aggregate: any records = success (partial failures stay
+    in detail), otherwise the most specific non-success evidence wins."""
+    vals = [x for x in statuses if x in PROVIDER_STATUSES]
+    if not vals:
+        return "failed"
+    if "success" in vals:
+        return "success"
+    if all(x == "skipped" for x in vals):
+        return "skipped"
+    for status in ("timeout", "unavailable", "failed", "no-result", "skipped"):
+        if status in vals:
+            return status
+    return "failed"
+
+async def dns_records_provider_status(domain: str, rtype: str) -> tuple[list[str], str]:
+    """(records, status). NXDOMAIN/no-answer is no-result; resolver or
+    network failure is timeout/unavailable/failed; disabled is skipped.
+    Native resolver first, DNS-over-HTTPS fallback as before."""
     if not modules.allowed("dns"):
-        return [], True
-    no_answer = ()
+        return [], "skipped"
     if dns is not None:
-        no_answer = (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer,
-                     dns.resolver.NoNameservers)
         try:
             resolver = dns.asyncresolver.Resolver()
             resolver.lifetime = 6
@@ -537,20 +569,19 @@ async def dns_records_status(domain: str, rtype: str) -> tuple[list[str], bool]:
             for rdata in answer:
                 if rtype == "MX":
                     exchange = str(rdata.exchange).strip()
-                    # RFC 7505 null MX: preference 0, exchange "." (root).
-                    # Keep the dot so callers can recognise/filter it;
-                    # rstrip(".") turned it into "0 " and summary said MX yes.
                     out.append(f"{rdata.preference} {exchange}" if exchange == "."
                                else f"{rdata.preference} {exchange.rstrip('.')}")
                 elif rtype == "TXT":
-                    out.append("".join(s.decode(errors="ignore") for s in rdata.strings))
+                    out.append("".join(x.decode(errors="ignore") for x in rdata.strings))
                 else:
                     out.append(str(rdata).rstrip("."))
-            return out, False
-        except no_answer:
-            return [], False
+            return out, ("success" if out else "no-result")
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+            return [], "no-result"
+        except dns.resolver.NoNameservers:
+            pass  # unavailable natively; DoH fallback may still answer
         except Exception:
-            pass  # fall through to DNS-over-HTTPS
+            pass  # fall through to DNS-over-HTTPS, as before
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
             data = await _get_json(
@@ -558,16 +589,26 @@ async def dns_records_status(domain: str, rtype: str) -> tuple[list[str], bool]:
                 params={"name": domain, "type": rtype},
                 headers={"Accept": "application/dns-json"},
             )
-        # Status 0 = NOERROR, 3 = NXDOMAIN: both are real answers.
-        if data.get("Status") not in (0, 3):
-            return [], True
-        return [a["data"].strip('"') for a in data.get("Answer", [])], False
-    except Exception:
-        return [], True
+        code = data.get("Status")
+        if code == 3:
+            return [], "no-result"
+        if code in (2, 5):
+            return [], "unavailable"
+        if code != 0:
+            return [], "failed"
+        records = [a["data"].strip('"') for a in data.get("Answer", [])]
+        return records, ("success" if records else "no-result")
+    except Exception as exc:
+        return [], _provider_error_status(exc)
 
+async def dns_records_status(domain: str, rtype: str) -> tuple[list[str], bool]:
+    """Compatibility wrapper: bool means result is unknown (not a real
+    empty answer). Structured callers use dns_records_provider_status."""
+    records, status = await dns_records_provider_status(domain, rtype)
+    return records, status not in ("success", "no-result")
 
 async def dns_records(domain: str, rtype: str) -> list[str]:
-    records, _failed = await dns_records_status(domain, rtype)
+    records, _status = await dns_records_provider_status(domain, rtype)
     return records
 
 
@@ -587,7 +628,7 @@ GR_AREA_CODES = [
     ("2410", "Λάρισα"), ("2411", "Λάρισα"), ("2412", "Λάρισα"), ("24210", "Βόλος"),
     ("26510", "Ιωάννινα"), ("2510", "Καβάλα"), ("25210", "Δράμα"), ("25310", "Κομοτηνή"),
     ("25410", "Ξάνθη"), ("25510", "Αλεξανδρούπολη"), ("23210", "Σέρρες"), ("23310", "Βέροια"),
-    ("23510", "Κατερίνη"), ("24610", "Πόλη"), ("24310", "Τρίκαλα"), ("24410", "Καρδίτσα"),
+    ("23510", "Κατερίνη"), ("24610", "Κοζάνη"), ("24310", "Τρίκαλα"), ("24410", "Καρδίτσα"),
     ("22210", "Χαλκίδα"), ("22310", "Λαμία"), ("22610", "Λιβαδειά"), ("26210", "Πύργος"),
     ("26310", "Μεσολόγγι"), ("26410", "Αγρίνιο"), ("26610", "Κέρκυρα"), ("26710", "Αργοστόλι"),
     ("26950", "Ζάκυνθος"), ("2710", "Τρίπολη"), ("27210", "Καλαμάτα"), ("27310", "Σπάρτη"),
@@ -1167,10 +1208,14 @@ async def lookup_email(target: str) -> dict:
     if not EMAIL_RE.match(email) or len(email) > 254:
         raise LookupError_("Μη έγκυρη μορφή email.")
     local, domain = email.rsplit("@", 1)
-    (mx, mx_failed), (txt, txt_failed), (dmarc, dmarc_failed) = await asyncio.gather(
-        dns_records_status(domain, "MX"), dns_records_status(domain, "TXT"),
-        dns_records_status(f"_dmarc.{domain}", "TXT"),
+    (mx, mx_status), (txt, txt_status), (dmarc, dmarc_status) = await asyncio.gather(
+        dns_records_provider_status(domain, "MX"),
+        dns_records_provider_status(domain, "TXT"),
+        dns_records_provider_status(f"_dmarc.{domain}", "TXT"),
     )
+    mx_failed = mx_status not in ("success", "no-result")
+    txt_failed = txt_status not in ("success", "no-result")
+    dmarc_failed = dmarc_status not in ("success", "no-result")
     # RFC 7505 null MX ("0 .") explicitly means no mail service.
     mx = [r for r in mx if not re.fullmatch(r"0(?:\s+\.?)?", r.strip())]
     dns_failed = mx_failed or txt_failed or dmarc_failed
@@ -1260,6 +1305,12 @@ async def lookup_email(target: str) -> dict:
                    + f" · συνδεδεμένα social: {len(linked)}",
         "sections": sections + [{"title": "Αναζητήσεις & ελληνικές πηγές", "items": [], "links": links}],
         "caveats": caveats,
+        "provider_status": [{
+            "name": "DNS (MX/TXT/DMARC)",
+            "status": _aggregate_provider_status(
+                [mx_status, txt_status, dmarc_status]),
+            "detail": f"MX={mx_status}, TXT={txt_status}, DMARC={dmarc_status}",
+            "module": "dns"}],
         "sources": (["DNS (MX/TXT/DMARC)"] if "dns" in modules.current().used else [])
                    + (["Gravatar"] if "gravatar" in modules.current().used else [])
                    + social_sources
@@ -1319,11 +1370,15 @@ async def lookup_domain(target: str) -> dict:
         raise LookupError_("Μη έγκυρο domain (π.χ. example.com).")
     types = ["A", "AAAA", "MX", "NS", "TXT", "CNAME", "CAA", "DS", "DNSKEY"]
     status_results = await asyncio.gather(
-        *[dns_records_status(domain, t) for t in types])
-    results = [vals for vals, _failed in status_results]
-    dns_failed = any(failed for _vals, failed in status_results)
+        *[dns_records_provider_status(domain, t) for t in types])
+    results = [vals for vals, _status in status_results]
+    dns_statuses = [status for _vals, status in status_results]
+    dns_provider_status = _aggregate_provider_status(dns_statuses)
+    dns_failed = any(status not in ("success", "no-result")
+                     for status in dns_statuses)
     dns_items = []
-    for t, (vals, failed) in zip(types, status_results):
+    for t, (vals, provider_status) in zip(types, status_results):
+        failed = provider_status not in ("success", "no-result")
         if t == "MX":
             vals = [v for v in vals if not re.fullmatch(r"0(?:\s+\.?)?", v.strip())]
             value = "; ".join(vals[:10]) if vals else (
@@ -1353,14 +1408,15 @@ async def lookup_domain(target: str) -> dict:
             pass
 
     rdap_items, sub_items, history_items = [], [], []
+    rdap_provider_status = "failed"
     sources = []
-    if "dns" in modules.current().used:
-        sources.append("DNS")
+    sources.append("DNS")
     async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), headers=UA, **http_client_kwargs()) as client:
         try:
             if not modules.allowed("rdap"):
                 raise _ModuleSkipped
             data = await _get_json(client, f"https://rdap.org/domain/{quote(domain)}")
+            rdap_provider_status = "success" if data else "no-result"
             sources.append("RDAP (rdap.org)")
             events = {e.get("eventAction"): e.get("eventDate", "")[:10] for e in data.get("events", [])}
             registrar = ""
@@ -1377,12 +1433,20 @@ async def lookup_domain(target: str) -> dict:
                 {"label": "Καταστάσεις", "value": ", ".join(data.get("status", [])) or "—"},
             ]
         except _ModuleSkipped:
+            rdap_provider_status = "skipped"
             rdap_items = [{"label": "RDAP",
                            "value": "Παραλείφθηκε (module απενεργοποιημένο/εκτός προφίλ)",
                            "status": "unknown"}]
         except Exception as e:
-            rdap_items = [{"label": "RDAP", "value": f"Άγνωστο — η πηγή δεν απάντησε ({type(e).__name__}) — έλεγξε χειροκίνητα από τους συνδέσμους."}]
-            caveats.append(_source_failed_caveat("RDAP"))
+            rdap_provider_status = _provider_error_status(e)
+            sources.append("RDAP (rdap.org)")
+            value = ("Δεν βρέθηκε καταχώρηση RDAP για το domain."
+                     if rdap_provider_status == "no-result" else
+                     f"Άγνωστο — η πηγή δεν απάντησε ({type(e).__name__}) — έλεγξε χειροκίνητα από τους συνδέσμους.")
+            rdap_items = [{"label": "RDAP", "value": value,
+                           "status": rdap_provider_status}]
+            if rdap_provider_status != "no-result":
+                caveats.append(_source_failed_caveat("RDAP"))
         try:
             if not modules.allowed("crtsh"):
                 raise _ModuleSkipped
@@ -1495,6 +1559,13 @@ async def lookup_domain(target: str) -> dict:
         "summary": f"A: {', '.join(results[0][:3]) or '—'} · NS: {len(results[3])}",
         "sections": sections,
         "caveats": caveats,
+        "provider_status": [
+            {"name": "DNS", "status": dns_provider_status,
+             "detail": ", ".join(f"{t}={status}" for t, status
+                                  in zip(types, dns_statuses)),
+             "module": "dns"},
+            {"name": "RDAP (rdap.org)", "status": rdap_provider_status,
+             "module": "rdap"}],
         "sources": sources,
         "entities": entities,
     }
@@ -2665,7 +2736,14 @@ def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
     honest skipped badges (disabled / profile / requires-key)."""
     caveats = " ".join(result.get("caveats", []))
     out = []
+    explicit = [dict(x) for x in result.get("provider_status", [])
+                if x.get("status") in PROVIDER_STATUSES]
+    out.extend(explicit)
+    explicit_names = {str(x.get("name", "")).casefold() for x in explicit}
+    explicit_modules = {x.get("module") for x in explicit if x.get("module")}
     for source in result.get("sources", []):
+        if source.casefold() in explicit_names:
+            continue
         core = source.split("(")[0].strip()
         if "σύνδεσμ" in source or "χειροκίνητ" in source:
             status = "link-only"
@@ -2690,6 +2768,8 @@ def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
                             "profile_fast": "skipped-profile",
                             "requires_key": "requires-key"}
         for module_id, reason in ctx.skipped.items():
+            if module_id in explicit_modules:
+                continue
             out.append({"name": names.get(module_id, module_id),
                         "status": status_by_reason.get(reason, "skipped-profile"),
                         "module": module_id, "reason": reason})

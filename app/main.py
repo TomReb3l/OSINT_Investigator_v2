@@ -22,7 +22,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
+from typing import Annotated
 
 from . import (admin_users, api_usage, auth, backup as backup_mod, capability,
                capture, collab,
@@ -34,6 +35,7 @@ from .paths import VERSION, resource_base
 
 BASE = resource_base()
 CONFIDENCE = i18n.CONFIDENCE_EL  # canonical storage values (Greek)
+TargetStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)]
 MAX_UPLOAD = 15 * 1024 * 1024
 RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "30"))
 Image.MAX_IMAGE_PIXELS = 50_000_000  # decompression-bomb guard
@@ -686,7 +688,7 @@ class ImportIn(BaseModel):
 
 
 class InvestigateIn(BaseModel):
-    target: str = Field(min_length=1, max_length=2048)
+    target: TargetStr
     type: str | None = Field(default=None, max_length=20)
     case_id: int | None = None
     confidence: str = Field(default="ανεπιβεβαίωτο", max_length=30)
@@ -813,7 +815,7 @@ class ManualCheckIn(BaseModel):
 
 
 class QuickIn(BaseModel):
-    target: str = Field(min_length=1, max_length=2048)
+    target: TargetStr
     type: str | None = Field(default=None, max_length=20)
     country: str | None = Field(default=None, max_length=2)
     lang: str = Field(default="el", max_length=5)
@@ -821,7 +823,7 @@ class QuickIn(BaseModel):
 
 
 class QuickSaveIn(BaseModel):
-    target: str = Field(min_length=1, max_length=2048)
+    target: TargetStr
     type: str | None = Field(default=None, max_length=20)
     country: str | None = Field(default=None, max_length=2)
     case_id: int | None = None
