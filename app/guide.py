@@ -874,10 +874,14 @@ _s("search-cards", "Καρτέλες ανά είδος αναζήτησης & σ
             "Every card states its limits: phone carrier ≠ current-carrier guarantee, e-mail/username/wallet ≠ person identity, name ≠ identification."]),
     ("tip", "For a presentation/training use DEMO data only (e.g. +1 202-555-0123, demo@example.com, example.com) and narrate the numbered steps out loud.")]),
 
-_s("whats-new", "Τι νέο (v1.0.0)",
-   "What's new (v1.0.0)",
-   [("ul", ["v1.0.0 — Πρώτη δημόσια έκδοση: έρευνες από δημόσιες πηγές, υποθέσεις με αποδεικτικά και audit log, γράφημα, χάρτης και χρονολόγιο, προστατευμένες εξαγωγές, 2FA και κρυπτογραφημένο backup."])],
-   [("ul", ["v1.0.0 — First public release: public-source investigations, cases with evidence and audit log, graph, map and timeline, protected exports, 2FA and encrypted backup."])]),
+_s("whats-new", "Τι νέο (v1.2.0)",
+   "What's new (v1.2.0)",
+   [("ul", ["v1.2.0 — Λίστα κυρώσεων ΕΕ, ευρωπαϊκές δημόσιες συμβάσεις (TED), δημόσιο κανάλι Telegram, ΑΦΜ από τη Διαύγεια και σύνδεσμοι DuckDuckGo.",
+            "v1.1.0 — GLEIF, Bluesky, GitHub repositories, λίστα κυρώσεων OFAC, security.txt και επιπλέον hosts από το πιστοποιητικό TLS.",
+            "v1.0.0 — Πρώτη δημόσια έκδοση: έρευνες από δημόσιες πηγές, υποθέσεις με αποδεικτικά και audit log, γράφημα, χάρτης και χρονολόγιο, προστατευμένες εξαγωγές, 2FA και κρυπτογραφημένο backup."])],
+   [("ul", ["v1.2.0 — EU sanctions list, EU public procurement (TED), Telegram channel preview, tax ids from Diavgeia and DuckDuckGo links.",
+            "v1.1.0 — GLEIF, Bluesky, GitHub repositories, OFAC sanctions list, security.txt and further hosts from the TLS certificate.",
+            "v1.0.0 — First public release: public-source investigations, cases with evidence and audit log, graph, map and timeline, protected exports, 2FA and encrypted backup."])]),
 ]
 
 

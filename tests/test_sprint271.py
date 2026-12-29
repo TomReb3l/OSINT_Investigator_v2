@@ -13,13 +13,13 @@ JS = (ROOT / "static/app.js").read_text(encoding="utf-8")
 
 class Header271Tests(unittest.TestCase):
     def test_version_guide_docs(self):
-        self.assertEqual(VERSION, "1.0.0")
-        self.assertIn("v1.0.0", str(guide.guide_view("el")))
-        self.assertIn("v1.0.0", str(guide.guide_view("en")))
-        self.assertIn("Version 1.0.0", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.0.0", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=1.0.0", HTML)
-        self.assertIn("/static/app.js?v=1.0.0", HTML)
+        self.assertEqual(VERSION, "1.2.0")
+        self.assertIn("v1.2.0", str(guide.guide_view("el")))
+        self.assertIn("v1.2.0", str(guide.guide_view("en")))
+        self.assertIn("Version 1.2.0", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 1.2.0", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("/static/styles.css?v=1.2.0", HTML)
+        self.assertIn("/static/app.js?v=1.2.0", HTML)
 
     def test_account_outside_more(self):
         header = HTML.split("</header>")[0]
