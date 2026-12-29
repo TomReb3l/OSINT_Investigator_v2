@@ -17,6 +17,7 @@ and a SQLite database. There is no front-end build step and no ORM.
 | `app/modules.py` | Catalogue of lookup modules, scan profiles, API key storage |
 | `app/provider_status.py`, `api_usage.py`, `capability.py` | Source failure classes, quota counting, setup score |
 | `app/redaction.py` | Masking for "partial" and "strict" exports |
+| `app/person_names.py` | Finds a person target's name in any order, spelling or username |
 | `app/reports.py` | TXT, JSON, HTML, PDF and dossier output |
 | `app/i18n.py`, `guide.py` | Greek to English text, and the user manual |
 | `app/auth.py`, `security.py`, `admin_users.py`, `privacy.py` | Login, 2FA, user management, who may see what |

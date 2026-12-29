@@ -25,7 +25,9 @@ type, entity ``type``/``value``, URL, filename, coordinates, hash,
 timestamp, secret, metadata ...) decides how it is treated, on top of
 pattern masking of free text (plain and encoded e-mail, formatted and
 unformatted IBAN, phone, plate, IP, username/handle, VIN, wallet,
-.onion, tax id, precise coordinates).  Investigator usernames/names and
+.onion, tax id, precise coordinates).  The name of a person under
+investigation is hidden in any word order, spelling or derived username (see
+:mod:`app.person_names`).  Investigator usernames/names and
 username targets found in the structure are also scrubbed wherever they
 reappear (free text, related entities, URLs, filenames, metadata).
 
@@ -44,6 +46,7 @@ from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 import phonenumbers
 
+from .person_names import PersonNames
 from .plate import COUNTRIES as _PLATE_COUNTRIES
 
 PROTECTION_MODES = ("standard", "partial", "strict")
@@ -479,6 +482,7 @@ class Redactor:
                             if str(n).strip()}
         self.known_targets: dict[str, str] = {}  # value -> type, strict only
         self.known_phones: set[str] = set()  # national-form digits
+        self.persons = PersonNames()  # targets of person investigations
 
     # ------------------------------------------------------------ context
     def _learn_url_target(self, value: str) -> None:
@@ -513,8 +517,15 @@ class Redactor:
             if value.get("action") == "investigation_run" \
                     and str(value.get("details") or "").startswith("phone: "):
                 self._learn_phone(_national_digits(value["details"][7:]))
+            # the run's audit row outlives a deleted investigation
+            if value.get("action") == "investigation_run" \
+                    and str(value.get("details") or "").startswith("person: "):
+                self.persons.add(value["details"][8:])
             for key, item in value.items():
                 if isinstance(item, str) and item.strip():
+                    if _TYPE_CATEGORY.get(typ) == "name" \
+                            and key in ("target", "value"):
+                        self.persons.add(item)
                     if _TYPE_CATEGORY.get(typ) == "phone" \
                             and key in ("target", "value"):
                         self._learn_phone(_national_digits(item))
@@ -642,9 +653,9 @@ class Redactor:
             # from the host labels as well, in partial and strict mode.
             # Brackets are illegal in a host name (urlsplit would read an
             # IPv6 literal), so strict uses a bracket-free token.
-            host_out = self._scrub_known(
-                self._scrub_targets(host, "redacted")).replace(REMOVED,
-                                                               "redacted")
+            host_out = self._scrub_persons(self._scrub_known(
+                self._scrub_targets(host, "redacted"))).replace(REMOVED,
+                                                                "redacted")
         if parts.port:
             host_out = f"{host_out}:{parts.port}"
         if self.mode == "strict":
@@ -697,6 +708,14 @@ class Redactor:
             text, n = _target_regex(value, kind).subn(
                 token or f"[{kind} removed]", text)
             self._count(kind, n)
+        return text
+
+    def _scrub_persons(self, text: str) -> str:
+        """Mask/remove every word or username that spells a target person."""
+        text, hits = self.persons.replace(
+            text, (lambda _run: REMOVED) if self.mode == "strict"
+            else _mask_first)
+        self._count("name", hits)
         return text
 
     def _scrub_phones(self, text: str) -> str:
@@ -862,6 +881,9 @@ class Redactor:
         out = sub(_LONG_DIGITS_RE,
                   lambda m: "[phone removed]" if strict else
                   _phone_partial(m.group(0)), "phone", out)
+        # Last, so that e-mails and handles are recognised by their shape
+        # before parts of them are masked as a name.
+        out = self._scrub_persons(out)
         for i, original in enumerate(protected):
             out = out.replace(f"\ue000{i}\ue001", original)
         return out
@@ -1097,6 +1119,8 @@ class Redactor:
         for name in self.known_names:
             if name.lower() in scan.lower():
                 findings.append("investigator")
+        if self.persons.found_in(scan):
+            findings.append("name")
         if "://" in scan:
             for url in _URL_RE.findall(scan):
                 try:

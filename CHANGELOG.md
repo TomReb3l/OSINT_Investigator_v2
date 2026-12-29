@@ -8,6 +8,9 @@
 - Tax ids shown by Diavgeia next to the same company name (possible match).
 - DuckDuckGo search links.
 - The macOS and Linux launchers are executable after a clone.
+- Fixed: partial and strict exports of a person investigation could still
+  show parts of the name (other word order, derived usernames, Latin
+  spellings of a Greek name).
 
 ## 1.1.0 — First research-depth sources
 
