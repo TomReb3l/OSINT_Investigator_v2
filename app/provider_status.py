@@ -189,7 +189,7 @@ def merge_entries(entries) -> list[dict]:
             existing["detail"] = "; ".join(dict.fromkeys(details))
         if entry.get("http_status") and not existing.get("http_status"):
             existing["http_status"] = entry["http_status"]
-        for field in ("module", "reason", "count", "check"):
+        for field in ("module", "reason", "count", "check", "verified"):
             if entry.get(field) and not existing.get(field):
                 existing[field] = entry[field]
     return out

@@ -1233,9 +1233,9 @@ async def lookup_username(target: str) -> dict:
     if not USERNAME_RE.match(username):
         raise LookupError_("Μη έγκυρο username (γράμματα, αριθμοί, τελεία, παύλα, κάτω παύλα· 2–64 χαρακτήρες). Αν είναι όνομα/επώνυμο, διάλεξε καρτέλα «Όνομα / Εταιρεία».")
     caveats = [
-        "Πλατφόρμες που απαντούν 200 ακόμη και για ανύπαρκτα προφίλ (Reddit, X, Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) ελέγχονται μόνο χειροκίνητα — κανένα αυτόματο «πιθανό» εύρημα.",
+        "Πλατφόρμες που απαντούν 200 ακόμη και για ανύπαρκτα προφίλ (Reddit, X, Instagram, TikTok, YouTube, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) ελέγχονται μόνο χειροκίνητα — κανένα αυτόματο «πιθανό» εύρημα.",
         "Ίδιο username σε πολλές πλατφόρμες δεν σημαίνει απαραίτητα ίδιο πρόσωπο.",
-        "Reddit/X/Instagram/TikTok/YouTube/Telegram/Twitch/Pinterest/"
+        "Reddit/X/Instagram/TikTok/YouTube/Twitch/Pinterest/"
         "Medium/Steam/Spotify/SoundCloud/Flickr/Gravatar/About.me και "
         "Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/"
         "Linktree/Beacons/OnlyFans/Fansly και Bitbucket/npm/PyPI/Behance δεν "
@@ -1312,7 +1312,7 @@ async def lookup_username(target: str) -> dict:
         if ent not in entities:
             entities.append(ent)
     if meta_items:
-        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Bluesky/Chess.com)")
+        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Bluesky/Telegram/Chess.com)")
     # Grouping: confirmed public profiles vs unknown/not-found. No
     # "possible" group: unreliable platforms are manual-only.
     confirmed = [i for i in items if i["status"] == "found"]
@@ -2688,13 +2688,13 @@ async def lookup_wallet(target: str) -> dict:
     # The synthetic DEMO address is never checked anywhere.
     if result["target"] == DEMO_WALLET:
         return result
-    ofac_items = await extra_sources.ofac_items(
-        result["caveats"], wallet=result["target"])
+    ofac_items = await extra_sources.list_items(
+        extra_sources.OFAC, result["caveats"], wallet=result["target"])
     if ofac_items:
         result["sections"].insert(-1, {"title": "Λίστα κυρώσεων (OFAC SDN)",
                                        "items": ofac_items, "links": []})
         result["sources"].append("OFAC SDN (τοπική λίστα)")
-        result["summary"] += extra_sources.ofac_headline(ofac_items)
+        result["summary"] += extra_sources.sanctions_headline(ofac_items)
     return result
 
 
@@ -3449,8 +3449,7 @@ def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
             if item.get("check"):
                 entry["check"] = item["check"]
             if item.get("verified"):
-                entry["detail"] = \
-                    f"τελευταία επαλήθευση πηγής: {item['verified']}"
+                entry["verified"] = item["verified"]
             entries.append(entry)
     merged = provider_status.merge_entries(entries)
     known_keys = {_source_name_key(x["name"]) for x in merged}

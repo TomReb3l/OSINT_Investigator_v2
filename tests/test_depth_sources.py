@@ -1,4 +1,5 @@
-"""1.1.0 sources: GLEIF, Bluesky, GitHub repositories, OFAC SDN, security.txt.
+"""1.1.0/1.2.0 sources: GLEIF, Bluesky, GitHub repositories, Telegram, TED,
+sanctions lists, Diavgeia tax ids, security.txt.
 
 Recorded/synthetic responses only: no test calls a live service.
 """
@@ -12,7 +13,7 @@ from unittest import mock
 import httpx
 
 from app import (capture, deep, extra_sources as src, i18n, lookups, modules,
-                 redaction, reports)
+                 redaction, registry, reports)
 
 OFAC_XML = b"""<?xml version="1.0"?>
 <sdnList xmlns="https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/XML">
@@ -130,24 +131,24 @@ class GitHubRepos(_Base):
 
 class Ofac(_Base):
     def setUp(self):
-        super().setUp()
+        _Base.setUp(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         patcher = mock.patch.dict(os.environ, {"DATA_DIR": folder.name,
                                                "OSINT_LIST_DOWNLOADS": "false"})
         patcher.start()
         self.addCleanup(patcher.stop)
-        src._ofac_cache.update(key=None, index=None)
-        src._ofac_failed_at = float("-inf")
+        src.OFAC.reset()
+        src.EU.reset()
 
     def install(self):
-        path = src.ofac_path()
+        path = src.OFAC.path()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(OFAC_XML)
 
     def check(self, **kwargs):
         caveats = []
-        return run(src.ofac_items(caveats, **kwargs)), caveats
+        return run(src.list_items(src.OFAC, caveats, **kwargs)), caveats
 
     def test_person_any_order_is_only_possible(self):
         self.install()
@@ -183,17 +184,100 @@ class Ofac(_Base):
         async def boom(_path):
             raise httpx.ConnectError("down")
         with mock.patch.dict(os.environ, {"OSINT_LIST_DOWNLOADS": "true"}), \
-                mock.patch.object(src, "_download_ofac", boom):
+                mock.patch.object(src.OFAC, "download", boom):
             items, caveats = self.check(names=["Anyone Else"])
         self.assertEqual(items[0]["status"], "unknown")
         self.assertTrue(caveats)
 
     def test_broken_document_is_not_a_clean_result(self):
-        path = src.ofac_path()
+        path = src.OFAC.path()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("<html>maintenance</html>")
         items, _ = self.check(names=["Anyone Else"])
         self.assertEqual(items[0]["status"], "unknown")
+
+
+EU_XML = b"""<?xml version="1.0"?>
+<export xmlns="http://eu.europa.ec/fpi/fsd/export" generationDate="2026-12-16T17:00:00">
+ <sanctionEntity euReferenceNumber="EU.1.1" logicalId="1">
+  <regulation programme="DEMO"/><subjectType code="person"/>
+  <nameAlias wholeName="Ivan Testovich Samplev" strong="true"/>
+  <nameAlias wholeName="Vanya Pseudo" strong="false"/>
+ </sanctionEntity>
+ <sanctionEntity euReferenceNumber="EU.2.2" logicalId="2">
+  <subjectType code="enterprise"/><nameAlias wholeName="Example Trading A.E." strong="true"/>
+ </sanctionEntity>
+</export>"""
+
+
+class EuList(_Base):
+    def setUp(self):
+        Ofac.setUp(self)
+
+    def check(self, **kwargs):
+        src.EU.path().parent.mkdir(parents=True, exist_ok=True)
+        src.EU.path().write_bytes(EU_XML)
+        return run(src.list_items(src.EU, [], **kwargs))
+
+    def test_person_weak_alias_and_company(self):
+        items = self.check(names=["Samplev Ivan Testovich"], person=True)
+        self.assertEqual(items[0]["status"], "possible")
+        self.assertEqual(items[0]["value"], "Ivan Testovich Samplev · EU.1.1")
+        items = self.check(names=["Pseudo Vanya"], person=True)
+        self.assertIn("ασθενές ψευδώνυμο", items[1]["value"])
+        items = self.check(names=["Example Trading AE"])
+        self.assertEqual(items[0]["status"], "possible")
+        items = self.check(names=["Example Trading AE"], person=True)
+        self.assertEqual(items[0]["status"], "not-found")
+
+
+class _PostClient(_Client):
+    async def post(self, url, **kwargs):
+        return await self.get(url, **kwargs)
+
+
+class Ted(_Base):
+    def test_same_and_similar_winner_name(self):
+        data = {"totalNoticeCount": 2, "notices": [
+            {"publication-number": "1-2026", "publication-date": "2026-01-02+01:00",
+             "buyer-name": {"ell": ["Δήμος"]}, "winner-name": {"deu": ["Example AG"]}},
+            {"publication-number": "2-2026", "winner-name": {"deu": ["Example AG Nord"]}}]}
+        client = _PostClient(_Response(200, data))
+        items = run(src.ted_items(client, 'Example "AG"', []))
+        self.assertIn("ίδια", items[1]["label"])
+        self.assertIn("παρόμοια", items[2]["label"])
+        query = client.calls[0][1]["json"]["query"]
+        self.assertEqual(query.count('"'), 2)
+        items = run(src.ted_items(_PostClient(_Response(503)), "Example AG", []))
+        self.assertEqual(items[0]["status"], "unknown")
+
+
+class Telegram(_Base):
+    PAGE = ('<div class="tgme_channel_info_header_title"><span>Demo</span></div>'
+            '<span class="counter_value">12</span> <span class="counter_type">'
+            'subscribers</span><div class="tgme_channel_info_description">a<br/>b</div>')
+
+    def lookup(self, response):
+        items, _ = run(src.telegram_lookup(_Client(response), "demochannel", []))
+        return items[0]
+
+    def test_statuses(self):
+        found = self.lookup(_Response(200, text=self.PAGE))
+        self.assertEqual(found["value"], "Demo · a b · συνδρομητές 12")
+        self.assertEqual(self.lookup(_Response(302))["status"], "not-found")
+        self.assertEqual(self.lookup(_Response(200, text="<html/>"))["status"],
+                         "unknown")
+        self.assertEqual(self.lookup(_Response(429))["status"], "unknown")
+
+
+class DiavgeiaTaxids(unittest.TestCase):
+    def test_only_exact_name_with_valid_number(self):
+        data = {"decisions": [{"extraFieldValues": {
+            "sponsor": [{"sponsorAFMName": {"name": "ΔΟΚΙΜΗ Α.Ε.", "afm": "090000045"}},
+                        {"sponsorAFMName": {"name": "ΑΛΛΗ ΑΕ", "afm": "090165560"}}],
+            "person": [{"name": "Δοκιμή ΑΕ", "afm": "123"}]}}]}
+        self.assertEqual(registry.diavgeia_taxids(data, "δοκιμη αε"),
+                         ["090000045"])
 
 
 class SecurityTxtAndSan(unittest.TestCase):
@@ -250,7 +334,7 @@ class StatusRow(unittest.TestCase):
             {"sections": [{"title": "t", "items": [item]}]})
         self.assertEqual([(r["name"], r["status"]) for r in rows],
                          [("GLEIF", "success")])
-        self.assertIn(src.LAST_VERIFIED["GLEIF"], rows[0]["detail"])
+        self.assertEqual(rows[0]["verified"], src.LAST_VERIFIED["GLEIF"])
 
 
 class ProtectedExportsAndEnglish(unittest.TestCase):

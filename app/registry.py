@@ -245,8 +245,28 @@ def parse_diavgeia(data: dict, limit: int = 5) -> list[dict]:
 
 
 # Diavgeia is the Greek government's public registry of decisions.
+def diavgeia_taxids(data: dict, name: str) -> list[str]:
+    """Tax ids that the decisions give next to exactly this company name."""
+    wanted = extra_sources.name_key(name)
+    found: list[str] = []
+    for decision in (data or {}).get("decisions") or []:
+        fields = decision.get("extraFieldValues") or {}
+        parties = [p.get("sponsorAFMName") for p in fields.get("sponsor") or []
+                   if isinstance(p, dict)]
+        parties += fields.get("person") or []
+        for party in parties:
+            if not isinstance(party, dict):
+                continue
+            afm = str(party.get("afm") or "")
+            if extra_sources.name_key(party.get("name")) == wanted \
+                    and afm_check_digit_valid(afm) and afm not in found:
+                found.append(afm)
+    return found[:3]
+
+
 async def diavgeia_items(client: httpx.AsyncClient, term: str,
-                         caveats: list[str]) -> list[dict]:
+                         caveats: list[str],
+                         taxids: list[str] | None = None) -> list[dict]:
     if not modules.allowed("diavgeia"):
         return []
     try:
@@ -254,7 +274,10 @@ async def diavgeia_items(client: httpx.AsyncClient, term: str,
         r.raise_for_status()
         if len(r.content) > 2 * 1024 * 1024:
             raise ValueError("oversized")
-        items = parse_diavgeia(r.json())
+        data = r.json()
+        items = parse_diavgeia(data)
+        if taxids is not None:
+            taxids += diavgeia_taxids(data, term)
     except Exception:
         caveats.append(
             "Η πηγή «Διαύγεια» δεν απάντησε (δίκτυο/timeout/σφάλμα υπηρεσίας) — "
@@ -481,22 +504,31 @@ async def lookup_company(target: str) -> dict:
     sources = []
     async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
                                  headers=UA, **http_client_kwargs()) as client:
-        dia_items = await diavgeia_items(client, name, caveats)
+        taxids: list[str] = []
+        dia_items = await diavgeia_items(client, name, caveats, taxids)
         lei_items = await extra_sources.gleif_items(client, name, caveats)
+        ted = await extra_sources.ted_items(client, name, caveats)
     if dia_items:
         sources.append("Διαύγεια (ζωντανή αναζήτηση)")
     if lei_items:
         sources.append("GLEIF API (δημόσιο)")
-    ofac_items = await extra_sources.ofac_items(caveats, names=[name])
-    if ofac_items:
-        sources.append("OFAC SDN (τοπική λίστα)")
+    if ted:
+        sources.append("TED API (δημόσιο)")
+    sanctions = await extra_sources.sanctions_items(caveats, names=[name])
+    sources += extra_sources.list_sources(sanctions)
+    dia_items = dia_items + [
+        {"label": "Διαύγεια — ΑΦΜ δίπλα στην ίδια επωνυμία", "value": afm,
+         "status": "possible"} for afm in taxids]
     extra_sections = []
     if lei_items:
         extra_sections.append({"title": "Νομική οντότητα (GLEIF)",
                                "items": lei_items, "links": []})
-    if ofac_items:
-        extra_sections.append({"title": "Λίστα κυρώσεων (OFAC SDN)",
-                               "items": ofac_items, "links": []})
+    if ted:
+        extra_sections.append({"title": "Δημόσιες συμβάσεις ΕΕ (TED)",
+                               "items": ted, "links": []})
+    if sanctions:
+        extra_sections.append({"title": "Λίστες κυρώσεων (OFAC, ΕΕ)",
+                               "items": sanctions, "links": []})
     links = _search_links(f'"{name}"') + _greek_registry_links(name) + [
         {"label": "11888 — κατάλογος",
          "url": f"https://www.11888.gr/search/?query={quote(name)}"},
@@ -508,7 +540,7 @@ async def lookup_company(target: str) -> dict:
     return {
         "target": name, "type": "company",
         "summary": f"Εταιρεία/όνομα: {name}"
-                   + extra_sources.ofac_headline(ofac_items),
+                   + extra_sources.sanctions_headline(sanctions),
         "sections": [
             {"title": "Διαύγεια (δημόσιες αποφάσεις)", "items": dia_items,
              "links": []},
@@ -523,7 +555,10 @@ async def lookup_company(target: str) -> dict:
              ], "links": []},
         ],
         "caveats": caveats, "sources": sources,
-        "entities": [{"type": "company", "value": name}],
+        "entities": [{"type": "company", "value": name}] + [
+            {"type": "taxid", "value": afm, "source": "Διαύγεια",
+             "reason": "ΑΦΜ δίπλα στην ίδια επωνυμία σε απόφαση — πιθανό, "
+                       "επαλήθευσέ το"} for afm in taxids],
     }
 
 

@@ -81,7 +81,7 @@ class PlanLabelTests(Base):
         self.assertEqual([p for p, *_ in capability.FREE_PROVIDERS],
                          ["virustotal", "abuseipdb", "urlscan", "shodan",
                           "otx", "pulsedive"])
-        self.assertEqual(len(modules.MODULES), 46)
+        self.assertEqual(len(modules.MODULES), 48)
 
     def test_paid_sources_silent_without_key(self):
         async def boom():
