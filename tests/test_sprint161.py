@@ -81,7 +81,7 @@ class PlanLabelTests(Base):
         self.assertEqual([p for p, *_ in capability.FREE_PROVIDERS],
                          ["virustotal", "abuseipdb", "urlscan", "shodan",
                           "otx", "pulsedive"])
-        self.assertEqual(len(modules.MODULES), 44)
+        self.assertEqual(len(modules.MODULES), 48)
 
     def test_paid_sources_silent_without_key(self):
         async def boom():
@@ -199,7 +199,7 @@ class DocsTests(Base):
                                  ("en", "PAID optional",
                                   "Free plan with limits")):
             g = guide.guide_view(lang)
-            self.assertEqual(g["version"], "1.0.0")
+            self.assertEqual(g["version"], "1.2.0")
             blob = str(g)
             self.assertIn(paid, blob)
             self.assertIn(free, blob)
@@ -209,7 +209,7 @@ class DocsTests(Base):
 
     def test_readme_and_workflow(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 1.0.0", readme)
+        self.assertIn("Version 1.2.0", readme)
         self.assertIn("Paid optional", readme)
         self.assertIn("AlienVault OTX", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(

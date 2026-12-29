@@ -19,6 +19,7 @@ from urllib.parse import quote
 import httpx
 
 from . import modules, provider_status
+from . import extra_sources, sanctions
 from .paths import VERSION, http_client_kwargs
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -342,6 +343,8 @@ async def lookup_person(target: str) -> dict:
         async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
                                      headers=UA, **http_client_kwargs()) as client:
             dia_items = await diavgeia_items(client, name, caveats)
+    listed = await sanctions.sanctions_items(
+        caveats, names=[name, *latin_names], person=True)
     greek_links = _search_links([
         ("Διαύγεια — αναζήτηση ονόματος",
          f"https://diavgeia.gov.gr/search?query={quote(name)}"),
@@ -356,7 +359,8 @@ async def lookup_person(target: str) -> dict:
         "name_queries": [f'"{n}"' for n in name_variants],
         "summary": f"Όνομα: {name}"
                    + (f" · {latin_names[0]}" if latin_names else "")
-                   + (f" · {context}" if context else ""),
+                   + (f" · {context}" if context else "")
+                   + sanctions.sanctions_headline(listed),
         "sections": [
             {"title": "Ανάλυση ονόματος & υποψήφιοι λογαριασμοί",
              "items": items, "links": []},
@@ -364,6 +368,8 @@ async def lookup_person(target: str) -> dict:
              "items": [], "links": platform_links},
             {"title": "Διαύγεια (δημόσιες αποφάσεις)", "items": dia_items,
              "links": []},
+            *([{"title": "Λίστες κυρώσεων (OFAC, ΕΕ)", "items": listed,
+                "links": []}] if listed else []),
             {"title": "Dorks & δημόσιες αναφορές", "items": [], "links": dorks},
             {"title": "Ελληνικές πηγές", "items": [], "links": greek_links},
         ],
@@ -387,6 +393,7 @@ async def lookup_person(target: str) -> dict:
                         "success" if len(dia_items) > 1 else "no-result")}],
         "sources": ((["Διαύγεια (ζωντανή αναζήτηση)"]
                      if diavgeia_allowed else [])
+                    + sanctions.list_sources(listed)
                     + ["Αναζητήσεις πλατφορμών/social (σύνδεσμοι)",
                        "Transliteration ονόματος (τοπικά)"]),
         "entities": entities,
@@ -408,7 +415,8 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
     if not modules.allowed("profile_apis"):
         return [], []
     """Public-API profile metadata: Mastodon, Chess.com.
-    Bluesky/Telegram are manual-only (v2.31.15). Returns (items, entities)."""
+    Bluesky is read from its official public API and Telegram from the public
+    channel preview. Returns (items, entities)."""
     items: list[dict] = []
     entities: list[dict] = []
     u = quote(username)
@@ -487,7 +495,19 @@ async def social_metadata_items(username: str, caveats: list[str]) -> tuple[list
                 items.append(_exc_unknown("Chess.com API", label, exc))
                 caveats.append("Η πηγή «Chess.com API» δεν απάντησε — το αποτέλεσμα είναι άγνωστο, όχι «δεν βρέθηκε».")
 
-        await asyncio.gather(mastodon(), chess())
+        async def bluesky():
+            found, description = await extra_sources.bluesky_lookup(
+                client, username, caveats)
+            items.extend(found)
+            add_entities_from(description)
+
+        async def telegram():
+            found, description = await extra_sources.telegram_lookup(
+                client, username, caveats)
+            items.extend(found)
+            add_entities_from(description)
+
+        await asyncio.gather(mastodon(), chess(), bluesky(), telegram())
     # Dedupe entities, cap.
     seen, unique = set(), []
     for e in entities:

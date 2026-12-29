@@ -461,7 +461,6 @@ def _demo_banner(trace, lang: str) -> str:
 
 
 _URL_IN_TEXT = re.compile(r"https?://[^\s<>\"'\)\]]+", re.IGNORECASE)
-_PLACEHOLDER = re.compile(r"\[[a-z]+ removed\]|\[removed\]|\[file removed\]")
 _URL_ATTRS = frozenset({"href", "src", "action", "formaction", "poster",
                         "data", "cite", "srcset"})
 
@@ -534,9 +533,10 @@ def _scalars(value):
         yield str(value)
 
 
+_PLACEHOLDER = re.compile(r"\[[a-z]+ removed\]|\[removed\]|\[file removed\]")
 # Technical values the validator recognises and ignores when they are whole.
 _WRAPPABLE = (_WAYBACK_RE, _UUID_RE, _SHA_RE,
-              _DATE_RE, re.compile(r"\d{4}-\d{2}-\d{2}"))
+              _DATE_RE, re.compile(r"\d{4}-\d{2}-\d{2}"), _PLACEHOLDER)
 
 
 def _wrappable_tokens(source) -> set:
@@ -547,9 +547,10 @@ def _wrappable_tokens(source) -> set:
 def _unwrap(text: str, tokens: set) -> str:
     """Rejoin ``tokens`` that the PDF layout broke across lines.
 
-    A wrapped Wayback timestamp reads as a phone number and a wrapped UUID as
-    an IBAN. Only exact values present in the export data are rejoined; every
-    other line break, and every validation pattern, stays as it is."""
+    A wrapped Wayback timestamp reads as a phone number, a wrapped UUID as an
+    IBAN and a wrapped "/[removed]" as a surviving URL path. Only exact values
+    present in the export data are rejoined; every other line break, and every
+    validation pattern, stays as it is."""
     for token in sorted(tokens, key=len, reverse=True):
         pattern = r"(?:[ \t]*\n[ \t]*)?".join(map(re.escape, token))
         text = re.sub(pattern, lambda _m: token, text)

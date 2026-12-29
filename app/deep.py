@@ -118,10 +118,54 @@ def _cert_name(pairs) -> str:
     return ""
 
 
+def add_san_pivots(entities: list[dict], sans: list[str], domain: str,
+                   limit: int = 10) -> None:
+    """Certificate names as domain pivots: no wildcards, no duplicates."""
+    known = {e.get("value") for e in entities if e.get("type") == "domain"}
+    added = 0
+    for name in sans:
+        name = str(name).strip().lower().rstrip(".")
+        if added >= limit:
+            break
+        if not name or "*" in name or name == domain.lower() or name in known:
+            continue
+        entities.append({"type": "domain", "value": name,
+                         "source": "TLS SAN"})
+        known.add(name)
+        added += 1
+
+
+async def security_txt_item(domain: str) -> dict:
+    """RFC 9116 file. A page without a «Contact:» field is not one (many
+    sites answer 200 with an HTML page for any path)."""
+    from . import capture
+    label = "security.txt"
+    try:
+        payload = await capture.fetch_url(
+            f"https://{domain}/.well-known/security.txt")
+    except Exception as exc:
+        return _unknown(label, label, exc=exc)
+    status = payload.get("status_code") or 0
+    lines = str(payload.get("html_text") or "").splitlines()
+    fields = [line.strip() for line in lines
+              if line.strip().lower().startswith(("contact:", "expires:",
+                                                  "policy:"))]
+    if status == 200 and any(f.lower().startswith("contact:") for f in fields):
+        value, provider_state = " · ".join(fields)[:300], "success"
+    elif status in (200, 404, 410):
+        value, provider_state = "Δεν βρέθηκε έγκυρο security.txt", "no-result"
+    else:
+        return _unknown(label, label, http_status=status or None)
+    return {"label": label, "value": value, "provider": label,
+            "provider_status": provider_state, "http_status": status}
+
+
 async def domain_deep_items(domain: str, cname_values: list[str],
                             a_values: list[str],
-                            caveats: list[str]) -> list[dict]:
-    """TLS certificate, security headers, robots/sitemap, takeover hints.
+                            caveats: list[str],
+                            entities: list[dict] | None = None) -> list[dict]:
+    """TLS certificate, security headers, robots/sitemap/security.txt,
+    takeover hints. Certificate names are added to ``entities`` as pivots.
 
     Homepage/robots fetches go through capture.fetch_url, which re-validates
     every redirect hop against SSRF policy (public addresses only).
@@ -155,6 +199,8 @@ async def domain_deep_items(domain: str, cname_values: list[str],
             if sans:
                 items.append({"label": "TLS — SAN ονόματα",
                               "value": ", ".join(sans[:20])})
+                if entities is not None:
+                    add_san_pivots(entities, sans, domain)
             _tag(items, "TLS πιστοποιητικό", "success")
     except Exception as exc:
         items.append(_unknown("TLS πιστοποιητικό", "TLS πιστοποιητικό",
@@ -224,6 +270,7 @@ async def domain_deep_items(domain: str, cname_values: list[str],
                               "http_status": status or None})
         except Exception as exc:
             items.append(_unknown(label, "robots.txt/sitemap.xml", exc=exc))
+    items.append(await security_txt_item(domain))
     items += takeover_hints(cname_values, a_values)
     return items
 

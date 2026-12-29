@@ -273,8 +273,8 @@ MODULES = [
        "Automated username existence checks on platforms (direct contact).",
        ("username",), "social", mode="active", timeout=8, fast=True),
     _m("profile_apis", "Δημόσια API προφίλ", "Public profile APIs",
-       "GitHub/GitLab/Keybase/HN/Mastodon/Chess.com/Roblox δημόσια στοιχεία.",
-       "GitHub/GitLab/Keybase/HN/Mastodon/Chess.com/Roblox public data.",
+       "GitHub/GitLab/Keybase/HN/Mastodon/Bluesky/Telegram/Chess.com/Roblox δημόσια στοιχεία.",
+       "GitHub/GitLab/Keybase/HN/Mastodon/Bluesky/Telegram/Chess.com/Roblox public data.",
        ("username",), "social", mode="active", timeout=8),
     _m("gravatar", "Gravatar", "Gravatar",
        "Avatar/προφίλ και δημοσιευμένοι συνδεδεμένοι λογαριασμοί.",
@@ -314,6 +314,22 @@ MODULES = [
        "Ζωντανή αναζήτηση στη Διαύγεια.",
        "Live Diavgeia search.",
        ("taxid", "company", "person"), "registry", timeout=10, fast=True),
+    _m("gleif", "GLEIF (μητρώο LEI)", "GLEIF (LEI register)",
+       "Νομικές οντότητες με LEI (δωρεάν API, χωρίς key). Η επωνυμία αποστέλλεται στο GLEIF.",
+       "Legal entities with an LEI (free API, no key). The company name is sent to GLEIF.",
+       ("company",), "registry", timeout=10),
+    _m("ofac", "Λίστα κυρώσεων OFAC SDN", "OFAC SDN sanctions list",
+       "Έλεγχος ονόματος/διεύθυνσης wallet σε τοπικό αντίγραφο της λίστας (λήψη ~30 MB, ανανέωση ανά 24 ώρες). Ο στόχος δεν αποστέλλεται σε τρίτο.",
+       "Name/wallet address check against a local copy of the list (~30 MB download, refreshed every 24 hours). The target is not sent to any third party.",
+       ("company", "person", "wallet"), "registry", timeout=90),
+    _m("eu_sanctions", "Λίστα κυρώσεων ΕΕ", "EU sanctions list",
+       "Έλεγχος ονόματος σε τοπικό αντίγραφο της ενοποιημένης λίστας της ΕΕ (λήψη ~30 MB, ανανέωση ανά 24 ώρες). Ο στόχος δεν αποστέλλεται σε τρίτο.",
+       "Name check against a local copy of the EU consolidated list (~30 MB download, refreshed every 24 hours). The target is not sent to any third party.",
+       ("company", "person"), "registry", timeout=90),
+    _m("ted", "TED (ευρωπαϊκές προμήθειες)", "TED (EU procurement)",
+       "Ανακοινώσεις δημοσίων συμβάσεων της ΕΕ με την εταιρεία ως ανάδοχο. Η επωνυμία αποστέλλεται στην υπηρεσία TED.",
+       "EU public contract notices naming the company as winner. The company name is sent to TED.",
+       ("company",), "registry", timeout=15),
     _m("greek_registries", "Ελληνικά μητρώα (σύνδεσμοι)",
        "Greek registries (links)",
        "ΓΕΜΗ/ΑΑΔΕ/foritotita/OpenCar χειροκίνητοι έλεγχοι με δομημένη καταγραφή.",
@@ -1020,7 +1036,8 @@ DORK_TERMS_EN = (
     ("ποιος κάλεσε", "who called"), ("εταιρεία", "company"),
     ("ΑΦΜ", "VAT"), ("ΓΕΜΗ", "GEMI"), ("Διαύγεια", "Diavgeia"),
 )
-DORK_LABEL_PREFIXES = ("Google dork: ", "Bing dork: ", "Yandex dork: ")
+DORK_LABEL_PREFIXES = ("Google dork: ", "Bing dork: ", "Yandex dork: ",
+                       "DuckDuckGo dork: ")
 
 
 def english_dork_query(query: str) -> str:
@@ -1063,6 +1080,8 @@ def dork_links(target: str, type_: str, lang: str = "el") -> list[dict]:
                       "url": f"https://www.google.com/search?q={quote(query)}"})
         links.append({"label": f"Bing dork: {query}",
                       "url": f"https://www.bing.com/search?q={quote(query)}"})
+        links.append({"label": f"DuckDuckGo dork: {query}",
+                      "url": f"https://duckduckgo.com/?q={quote(query)}"})
         links.append({"label": f"Yandex dork: {query}",
                       "url": "https://yandex.com/search/?text="
                              + quote(query)})

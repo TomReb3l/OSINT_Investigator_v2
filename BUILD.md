@@ -54,10 +54,13 @@ python tools/release_tools.py smoke --binary dist/OSINT-Investigator
   then a release job publishes a GitHub Release with the three archives and
   a combined `SHA256SUMS`.
 
-The matrix is `windows-latest` / `macos-latest` / `ubuntu-latest` with
-Python 3.12 and pip caching. Note the macOS runner architecture (currently
-Apple Silicon on `macos-latest`); an Intel build would need a `macos-13`
-runner added to the matrix.
+The matrix is `windows-latest` / `macos-15` / `ubuntu-latest` with
+Python 3.12 and pip caching. `macos-15` is Apple Silicon (arm64), so no Intel
+macOS build is produced; that would need a `macos-15-intel` runner added to
+the matrix.
+
+The full test suite also runs on every pull request and on pushes to `main`
+(*Tests* workflow, Linux).
 
 ## Unsigned binaries — SmartScreen / Gatekeeper
 

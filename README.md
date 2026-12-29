@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator badge" width="180"></p>
 
-**Version 1.0.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 1.2.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -65,7 +65,8 @@ for a case file.
 - Web evidence capture: screenshot, HTML, text, headers, redirect chain, UTC
   timestamp and SHA-256. Automatic pivoting, bulk import, deep pivot,
   cross-case search and "seen before" notices.
-- Scan profiles (Fast / Full / Passive-only) and 44 toggleable source modules;
+- Scan profiles (Fast / Full / Passive-only) and 48 toggleable source modules (the OFAC SDN and EU sanctions lists are
+  downloaded and searched locally; `OSINT_LIST_DOWNLOADS=false` turns list downloads off);
   what ran and what was skipped (and why) is stored with the result.
 - Optional API-key sources, free-first: six core **free-plan-with-limits**
   keys (VirusTotal, AbuseIPDB, urlscan, Shodan, AlienVault OTX, Pulsedive —
@@ -184,8 +185,9 @@ Download the archive for your operating system from the project's Releases
 | macOS | `OSINT-Investigator-v<version>-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
 | Linux (64-bit) | `OSINT-Investigator-v<version>-linux.tar.gz` | `./OSINT-Investigator` |
 
-The macOS build is produced on the GitHub Actions `macos-latest` runner;
-check the release notes for the exact architecture of a given build.
+The macOS build is produced on the GitHub Actions `macos-15` runner and is
+Apple Silicon (arm64) only; no Intel build is published. On an Intel Mac, run
+from source (option B) or with Docker.
 
 The executable binds only to `127.0.0.1`, picks the first free port from 3000,
 opens your browser and prints the address in the console (Ctrl+C stops it).
@@ -340,7 +342,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v1.0.0 suite contains **911 tests** (with the monitoring scheduler
+The v1.2.0 suite contains **941 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 

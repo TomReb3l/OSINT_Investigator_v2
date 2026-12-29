@@ -363,14 +363,14 @@ class ChipsPanelRedactedNoise(unittest.TestCase):
         self.assertIn("δηλωμένος ιστότοπος", joined)
 
     def test_version_guide(self):
-        self.assertEqual(VERSION, "1.0.0")
+        self.assertEqual(VERSION, "1.2.0")
         for lang in ("el", "en"):
             text = str(guide.guide_view(lang))
-            self.assertIn("v1.0.0", text)
+            self.assertIn("v1.2.0", text)
             self.assertIn("ΚΑΘΑΡΙΣΜΟΣ DEMO", text)
-        self.assertIn("Version 1.0.0",
+        self.assertIn("Version 1.2.0",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.0.0",
+        self.assertIn("## 1.2.0",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

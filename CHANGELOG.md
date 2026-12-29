@@ -1,5 +1,29 @@
 # Changelog — OSINT Investigator
 
+## 1.2.0 — EU sanctions, procurement and Telegram
+
+- EU consolidated sanctions list, downloaded and searched locally.
+- EU public procurement notices (TED) that name a company as winner.
+- Public preview of a Telegram channel for a username.
+- Tax ids shown by Diavgeia next to the same company name (possible match).
+- DuckDuckGo search links.
+- The macOS and Linux launchers are executable after a clone.
+- Fixed: partial and strict exports of a person investigation could still
+  show parts of the name (other word order, derived usernames, Latin
+  spellings of a Greek name).
+
+## 1.1.0 — First research-depth sources
+
+- GLEIF legal entity records, Bluesky public profiles and recent GitHub
+  repositories.
+- OFAC SDN sanctions list, downloaded and searched locally (names and wallet
+  addresses).
+- `security.txt` check and further hosts from TLS certificate names.
+- Each of these sources shows when it was last verified.
+- Fixed: a strict PDF export could be blocked when a removed URL path wrapped
+  onto a new line.
+- Every pull request is tested automatically.
+
 ## 1.0.0 — First public release
 
 - Public-source investigations for phone, e-mail, username, domain/IP, name,

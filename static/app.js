@@ -4918,7 +4918,7 @@ function renderInvestigation(inv) {
     </div>` : "";
   const badges = (r.source_status || []).length ? `<div class="row" style="flex-wrap:wrap;margin:.3rem 0">
     <span class="muted">${esc(t("source_badges"))}:</span>
-    ${r.source_status.map((x) => `<span class="badge ${["answered","success","no-result"].includes(x.status) ? "found" : ["failed","timeout","unavailable","authentication-error","quota-exceeded"].includes(x.status) ? "unknown" : ""}">${esc(x.name)} · ${esc(sourceStatusLabel(x.status))}${x.http_status ? ` (HTTP ${esc(x.http_status)})` : ""}</span>`).join("")}
+    ${r.source_status.map((x) => `<span class="badge ${["answered","success","no-result"].includes(x.status) ? "found" : ["failed","timeout","unavailable","authentication-error","quota-exceeded"].includes(x.status) ? "unknown" : ""}">${esc(x.name)} · ${esc(sourceStatusLabel(x.status))}${x.http_status ? ` (HTTP ${esc(x.http_status)})` : ""}${x.verified ? ` · ✓ ${esc(x.verified)}` : ""}</span>`).join("")}
     </div>` : "";
   const stepItems = (r.next_steps || []).map((n) => `<b>${esc(n.title || n.label || "")}</b>
       <span class="muted">${esc(n.detail || "")}</span>
