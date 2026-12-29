@@ -547,9 +547,10 @@ def _wrappable_tokens(source) -> set:
 def _unwrap(text: str, tokens: set) -> str:
     """Rejoin ``tokens`` that the PDF layout broke across lines.
 
-    A wrapped Wayback timestamp reads as a phone number, a wrapped UUID as
-    an IBAN and a wrapped "/[removed]" as a surviving URL path. Only exact values present in the export data are rejoined; every
-    other line break, and every validation pattern, stays as it is."""
+    A wrapped Wayback timestamp reads as a phone number, a wrapped UUID as an
+    IBAN and a wrapped "/[removed]" as a surviving URL path. Only exact values
+    present in the export data are rejoined; every other line break, and every
+    validation pattern, stays as it is."""
     for token in sorted(tokens, key=len, reverse=True):
         pattern = r"(?:[ \t]*\n[ \t]*)?".join(map(re.escape, token))
         text = re.sub(pattern, lambda _m: token, text)

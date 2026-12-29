@@ -11,6 +11,9 @@ and a SQLite database. There is no front-end build step and no ORM.
 | `app/lookups.py` | Type detection and one `lookup_*` function per target type |
 | `app/social.py`, `registry.py`, `plate.py`, `darkweb.py`, `deep.py` | Lookups for people, companies, plates, dark web mentions and extra checks |
 | `app/keyed_sources.py` | Sources that need an API key |
+| `app/extra_sources.py` | Live key-less APIs: GLEIF, Bluesky, GitHub, TED, Telegram |
+| `app/sanctions.py` | OFAC and EU sanctions lists, downloaded and searched locally |
+| `app/source_items.py` | What the two above share: result items, rate cap, name matching |
 | `app/modules.py` | Catalogue of lookup modules, scan profiles, API key storage |
 | `app/provider_status.py`, `api_usage.py`, `capability.py` | Source failure classes, quota counting, setup score |
 | `app/redaction.py` | Masking for "partial" and "strict" exports |

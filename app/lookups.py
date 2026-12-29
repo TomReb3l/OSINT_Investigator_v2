@@ -31,7 +31,7 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
 from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
-from . import extra_sources
+from . import extra_sources, sanctions
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -2684,17 +2684,20 @@ async def _lookup_generic_wallet(kind: str, addr: str,
 
 # Validates the address checksum first, then reads public chain explorers.
 async def lookup_wallet(target: str) -> dict:
+    """On-chain lookup of the address, then the sanctions list check."""
     result = await _lookup_wallet_chain(target)
     # The synthetic DEMO address is never checked anywhere.
     if result["target"] == DEMO_WALLET:
         return result
-    ofac_items = await extra_sources.list_items(
-        extra_sources.OFAC, result["caveats"], wallet=result["target"])
-    if ofac_items:
+    # Only OFAC publishes wallet addresses. The section goes before the last
+    # one (explorer links).
+    matches = await sanctions.list_items(
+        sanctions.OFAC, result["caveats"], wallet=result["target"])
+    if matches:
         result["sections"].insert(-1, {"title": "Λίστα κυρώσεων (OFAC SDN)",
-                                       "items": ofac_items, "links": []})
-        result["sources"].append("OFAC SDN (τοπική λίστα)")
-        result["summary"] += extra_sources.sanctions_headline(ofac_items)
+                                       "items": matches, "links": []})
+        result["sources"] += sanctions.list_sources(matches)
+        result["summary"] += sanctions.sanctions_headline(matches)
     return result
 
 

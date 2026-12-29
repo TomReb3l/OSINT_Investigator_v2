@@ -4,7 +4,6 @@ sanctions lists, Diavgeia tax ids, security.txt.
 Recorded/synthetic responses only: no test calls a live service.
 """
 import asyncio
-import io
 import os
 import tempfile
 import unittest
@@ -12,9 +11,11 @@ from unittest import mock
 
 import httpx
 
-from app import (capture, deep, extra_sources as src, i18n, lookups, modules,
-                 redaction, registry, reports)
+from app import (capture, deep, extra_sources as apis, i18n, lookups, modules,
+                 redaction, registry, reports, sanctions, source_items)
 
+# Synthetic list extracts in the shape of the published XML: one person with a
+# weak alias and one organisation in each.
 OFAC_XML = b"""<?xml version="1.0"?>
 <sdnList xmlns="https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/XML">
  <publshInformation><Publish_Date>12/18/2026</Publish_Date></publshInformation>
@@ -29,8 +30,23 @@ OFAC_XML = b"""<?xml version="1.0"?>
  </sdnEntry>
 </sdnList>"""
 
+EU_XML = b"""<?xml version="1.0"?>
+<export xmlns="http://eu.europa.ec/fpi/fsd/export" generationDate="2026-12-16T17:00:00">
+ <sanctionEntity euReferenceNumber="EU.1.1" logicalId="1">
+  <regulation programme="DEMO"/><subjectType code="person"/>
+  <nameAlias wholeName="Ivan Testovich Samplev" strong="true"/>
+  <nameAlias wholeName="Vanya Pseudo" strong="false"/>
+ </sanctionEntity>
+ <sanctionEntity euReferenceNumber="EU.2.2" logicalId="2">
+  <subjectType code="enterprise"/><nameAlias wholeName="Example Trading A.E." strong="true"/>
+ </sanctionEntity>
+</export>"""
 
+
+# ------------------------------------------------------------------ fakes
 class _Response:
+    """The parts of an ``httpx.Response`` that the sources read."""
+
     def __init__(self, status, payload=None, text=""):
         self.status_code, self._payload, self.text = status, payload, text
 
@@ -39,6 +55,8 @@ class _Response:
 
 
 class _Client:
+    """Answers every GET with one response (or raises it) and records calls."""
+
     def __init__(self, response):
         self.response, self.calls = response, []
 
@@ -49,18 +67,43 @@ class _Client:
         return self.response
 
 
+class _PostClient(_Client):
+    """The same for POST (TED)."""
+
+    async def post(self, url, **kwargs):
+        return await self.get(url, **kwargs)
+
+
 def run(coro):
     return asyncio.run(coro)
 
 
 class _Base(unittest.TestCase):
+    """Every module enabled and no waiting between requests."""
+
     def setUp(self):
-        for patcher in (mock.patch.object(src.modules, "allowed", lambda _m: True),
-                        mock.patch.dict(src._MIN_INTERVAL, clear=True)):
+        for patcher in (mock.patch.object(modules, "allowed", lambda _m: True),
+                        mock.patch.dict(source_items.MIN_INTERVAL, clear=True)):
             patcher.start()
             self.addCleanup(patcher.stop)
 
 
+class _ListTestCase(_Base):
+    """An empty data directory with list downloads switched off."""
+
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.dict(os.environ, {"DATA_DIR": folder.name,
+                                               "OSINT_LIST_DOWNLOADS": "false"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        sanctions.OFAC.reset()
+        sanctions.EU.reset()
+
+
+# ------------------------------------------------------------ live sources
 class Gleif(_Base):
     DATA = {"data": [{"id": "529900TESTLEI0000001", "attributes": {
         "lei": "529900TESTLEI0000001",
@@ -70,7 +113,7 @@ class Gleif(_Base):
 
     def lookup(self, response):
         caveats = []
-        return run(src.gleif_items(_Client(response), "Example Holding AG",
+        return run(apis.gleif_items(_Client(response), "Example Holding AG",
                                    caveats)), caveats
 
     def test_found_is_possible_not_confirmed(self):
@@ -78,7 +121,7 @@ class Gleif(_Base):
         self.assertEqual(items[0]["status"], "possible")
         self.assertIn("LEI 529900TESTLEI0000001", items[0]["value"])
         self.assertEqual(items[1]["value"], "DE · ACTIVE")
-        self.assertEqual(items[0]["verified"], src.LAST_VERIFIED["GLEIF"])
+        self.assertEqual(items[0]["verified"], source_items.LAST_VERIFIED["GLEIF"])
         self.assertEqual(caveats, [])
 
     def test_empty_is_not_found(self):
@@ -95,14 +138,14 @@ class Gleif(_Base):
 class Bluesky(_Base):
     def lookup(self, username, response):
         client = _Client(response)
-        items, _ = run(src.bluesky_lookup(client, username, []))
+        items, _ = run(apis.bluesky_lookup(client, username, []))
         return items, client
 
     def test_handle_rules(self):
-        self.assertEqual(src.bluesky_handle("Alice"), "alice.bsky.social")
-        self.assertEqual(src.bluesky_handle("alice.example.org"),
+        self.assertEqual(apis.bluesky_handle("Alice"), "alice.bsky.social")
+        self.assertEqual(apis.bluesky_handle("alice.example.org"),
                          "alice.example.org")
-        self.assertIsNone(src.bluesky_handle("alice_example"))
+        self.assertIsNone(apis.bluesky_handle("alice_example"))
 
     def test_statuses(self):
         found, _ = self.lookup("alice", _Response(200, {"displayName": "A"}))
@@ -122,33 +165,23 @@ class GitHubRepos(_Base):
     def test_summary_and_rate_limit(self):
         repos = [{"name": "tool", "language": "Python",
                   "pushed_at": "2026-01-02T03:04:05Z", "fork": True}]
-        items = run(src.github_repo_items(_Client(_Response(200, repos)),
+        items = run(apis.github_repo_items(_Client(_Response(200, repos)),
                                           "alice", []))
         self.assertEqual(items[0]["value"], "tool (Python, 2026-01-02, fork)")
-        items = run(src.github_repo_items(_Client(_Response(403)), "alice", []))
+        items = run(apis.github_repo_items(_Client(_Response(403)), "alice", []))
         self.assertEqual(items[0]["status"], "unknown")
 
 
-class Ofac(_Base):
-    def setUp(self):
-        _Base.setUp(self)
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        patcher = mock.patch.dict(os.environ, {"DATA_DIR": folder.name,
-                                               "OSINT_LIST_DOWNLOADS": "false"})
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        src.OFAC.reset()
-        src.EU.reset()
-
+# --------------------------------------------------------- sanctions lists
+class Ofac(_ListTestCase):
     def install(self):
-        path = src.OFAC.path()
+        path = sanctions.OFAC.path()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(OFAC_XML)
 
     def check(self, **kwargs):
         caveats = []
-        return run(src.list_items(src.OFAC, caveats, **kwargs)), caveats
+        return run(sanctions.list_items(sanctions.OFAC, caveats, **kwargs)), caveats
 
     def test_person_any_order_is_only_possible(self):
         self.install()
@@ -184,40 +217,24 @@ class Ofac(_Base):
         async def boom(_path):
             raise httpx.ConnectError("down")
         with mock.patch.dict(os.environ, {"OSINT_LIST_DOWNLOADS": "true"}), \
-                mock.patch.object(src.OFAC, "download", boom):
+                mock.patch.object(sanctions.OFAC, "download", boom):
             items, caveats = self.check(names=["Anyone Else"])
         self.assertEqual(items[0]["status"], "unknown")
         self.assertTrue(caveats)
 
     def test_broken_document_is_not_a_clean_result(self):
-        path = src.OFAC.path()
+        path = sanctions.OFAC.path()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("<html>maintenance</html>")
         items, _ = self.check(names=["Anyone Else"])
         self.assertEqual(items[0]["status"], "unknown")
 
 
-EU_XML = b"""<?xml version="1.0"?>
-<export xmlns="http://eu.europa.ec/fpi/fsd/export" generationDate="2026-12-16T17:00:00">
- <sanctionEntity euReferenceNumber="EU.1.1" logicalId="1">
-  <regulation programme="DEMO"/><subjectType code="person"/>
-  <nameAlias wholeName="Ivan Testovich Samplev" strong="true"/>
-  <nameAlias wholeName="Vanya Pseudo" strong="false"/>
- </sanctionEntity>
- <sanctionEntity euReferenceNumber="EU.2.2" logicalId="2">
-  <subjectType code="enterprise"/><nameAlias wholeName="Example Trading A.E." strong="true"/>
- </sanctionEntity>
-</export>"""
-
-
-class EuList(_Base):
-    def setUp(self):
-        Ofac.setUp(self)
-
+class EuList(_ListTestCase):
     def check(self, **kwargs):
-        src.EU.path().parent.mkdir(parents=True, exist_ok=True)
-        src.EU.path().write_bytes(EU_XML)
-        return run(src.list_items(src.EU, [], **kwargs))
+        sanctions.EU.path().parent.mkdir(parents=True, exist_ok=True)
+        sanctions.EU.path().write_bytes(EU_XML)
+        return run(sanctions.list_items(sanctions.EU, [], **kwargs))
 
     def test_person_weak_alias_and_company(self):
         items = self.check(names=["Samplev Ivan Testovich"], person=True)
@@ -231,11 +248,6 @@ class EuList(_Base):
         self.assertEqual(items[0]["status"], "not-found")
 
 
-class _PostClient(_Client):
-    async def post(self, url, **kwargs):
-        return await self.get(url, **kwargs)
-
-
 class Ted(_Base):
     def test_same_and_similar_winner_name(self):
         data = {"totalNoticeCount": 2, "notices": [
@@ -243,12 +255,12 @@ class Ted(_Base):
              "buyer-name": {"ell": ["Δήμος"]}, "winner-name": {"deu": ["Example AG"]}},
             {"publication-number": "2-2026", "winner-name": {"deu": ["Example AG Nord"]}}]}
         client = _PostClient(_Response(200, data))
-        items = run(src.ted_items(client, 'Example "AG"', []))
+        items = run(apis.ted_items(client, 'Example "AG"', []))
         self.assertIn("ίδια", items[1]["label"])
         self.assertIn("παρόμοια", items[2]["label"])
         query = client.calls[0][1]["json"]["query"]
         self.assertEqual(query.count('"'), 2)
-        items = run(src.ted_items(_PostClient(_Response(503)), "Example AG", []))
+        items = run(apis.ted_items(_PostClient(_Response(503)), "Example AG", []))
         self.assertEqual(items[0]["status"], "unknown")
 
 
@@ -258,7 +270,7 @@ class Telegram(_Base):
             'subscribers</span><div class="tgme_channel_info_description">a<br/>b</div>')
 
     def lookup(self, response):
-        items, _ = run(src.telegram_lookup(_Client(response), "demochannel", []))
+        items, _ = run(apis.telegram_lookup(_Client(response), "demochannel", []))
         return items[0]
 
     def test_statuses(self):
@@ -270,6 +282,7 @@ class Telegram(_Base):
         self.assertEqual(self.lookup(_Response(429))["status"], "unknown")
 
 
+# ------------------------------------------------------------ other pivots
 class DiavgeiaTaxids(unittest.TestCase):
     def test_only_exact_name_with_valid_number(self):
         data = {"decisions": [{"extraFieldValues": {
@@ -304,6 +317,7 @@ class SecurityTxtAndSan(unittest.TestCase):
                          ["www.example.org", "mail.example.org"])
 
 
+# ----------------------------------------------- reports, status, exports
 class WrappedPlaceholderInPdf(unittest.TestCase):
     """A long host name can push "/[removed]" across a PDF line break, which
     must not read as a surviving URL path and block the export."""
@@ -329,12 +343,12 @@ class WrappedPlaceholderInPdf(unittest.TestCase):
 
 class StatusRow(unittest.TestCase):
     def test_row_carries_the_verification_date(self):
-        item = src._item("GLEIF", "gleif", "success", "l", "v")
+        item = source_items.source_item("GLEIF", "gleif", "success", "l", "v")
         rows = lookups._source_status(
             {"sections": [{"title": "t", "items": [item]}]})
         self.assertEqual([(r["name"], r["status"]) for r in rows],
                          [("GLEIF", "success")])
-        self.assertEqual(rows[0]["verified"], src.LAST_VERIFIED["GLEIF"])
+        self.assertEqual(rows[0]["verified"], source_items.LAST_VERIFIED["GLEIF"])
 
 
 class ProtectedExportsAndEnglish(unittest.TestCase):

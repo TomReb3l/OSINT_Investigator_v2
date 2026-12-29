@@ -19,7 +19,7 @@ from urllib.parse import quote
 import httpx
 
 from . import modules, provider_status
-from . import extra_sources
+from . import extra_sources, sanctions
 from .paths import VERSION, http_client_kwargs
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -343,7 +343,7 @@ async def lookup_person(target: str) -> dict:
         async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
                                      headers=UA, **http_client_kwargs()) as client:
             dia_items = await diavgeia_items(client, name, caveats)
-    sanctions = await extra_sources.sanctions_items(
+    listed = await sanctions.sanctions_items(
         caveats, names=[name, *latin_names], person=True)
     greek_links = _search_links([
         ("Διαύγεια — αναζήτηση ονόματος",
@@ -360,7 +360,7 @@ async def lookup_person(target: str) -> dict:
         "summary": f"Όνομα: {name}"
                    + (f" · {latin_names[0]}" if latin_names else "")
                    + (f" · {context}" if context else "")
-                   + extra_sources.sanctions_headline(sanctions),
+                   + sanctions.sanctions_headline(listed),
         "sections": [
             {"title": "Ανάλυση ονόματος & υποψήφιοι λογαριασμοί",
              "items": items, "links": []},
@@ -368,8 +368,8 @@ async def lookup_person(target: str) -> dict:
              "items": [], "links": platform_links},
             {"title": "Διαύγεια (δημόσιες αποφάσεις)", "items": dia_items,
              "links": []},
-            *([{"title": "Λίστες κυρώσεων (OFAC, ΕΕ)", "items": sanctions,
-                "links": []}] if sanctions else []),
+            *([{"title": "Λίστες κυρώσεων (OFAC, ΕΕ)", "items": listed,
+                "links": []}] if listed else []),
             {"title": "Dorks & δημόσιες αναφορές", "items": [], "links": dorks},
             {"title": "Ελληνικές πηγές", "items": [], "links": greek_links},
         ],
@@ -393,7 +393,7 @@ async def lookup_person(target: str) -> dict:
                         "success" if len(dia_items) > 1 else "no-result")}],
         "sources": ((["Διαύγεια (ζωντανή αναζήτηση)"]
                      if diavgeia_allowed else [])
-                    + extra_sources.list_sources(sanctions)
+                    + sanctions.list_sources(listed)
                     + ["Αναζητήσεις πλατφορμών/social (σύνδεσμοι)",
                        "Transliteration ονόματος (τοπικά)"]),
         "entities": entities,
