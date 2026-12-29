@@ -1,7 +1,7 @@
 # Core requirements (security-updated 2026-12-19, pip-audit clean)
 # — enough for local operation on an investigator's
 # computer (no Docker, no Chromium/Playwright download).
-fastapi==0.168.3
+fastapi==0.168.5
 uvicorn[standard]==0.58.0
 httpx==0.29.0
 dnspython==2.9.2
