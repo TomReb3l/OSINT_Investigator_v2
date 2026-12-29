@@ -23,8 +23,11 @@ from app import auth, db, main, redaction  # noqa: E402
 from app.person_names import PersonNames  # noqa: E402
 
 TARGET = "Ivan Testovich Samplev"
+# The patronymic begins with the first name, so the derived username
+# «samplev.ivan» matches part of «Samplev Ivanovich».
+PATRONYMIC = "Ivan Ivanovich Samplev"
 # Fragments of the name, and of its Greek counterpart, that must not survive.
-FRAGMENTS = re.compile(r"ivan|testovich|samplev|isampl|παπαδ|papad|giorg",
+FRAGMENTS = re.compile(r"ivan|testovich|ovich|samplev|isampl|παπαδ|papad|giorg",
                        re.IGNORECASE)
 # The same person the way other sources write them.
 VARIANTS = (
@@ -61,6 +64,16 @@ class Matching(unittest.TestCase):
             for before, after in zip(VARIANTS, out["result"]["notes"]):
                 self.assertIsNone(FRAGMENTS.search(after), (mode, before, after))
 
+    def test_derived_username_never_leaves_the_end_of_a_word(self):
+        record = {"type": "person", "target": PATRONYMIC, "result": {
+            "entities": [{"type": "username", "value": "samplev.ivan"}],
+            "notes": ['Bing — "Samplev Ivanovich Ivan"']}}
+        for mode, expected in (("partial", 'Bing — "S*** I*** I***"'),
+                               ("strict", 'Bing — "[removed] [removed] '
+                                          '[removed]"')):
+            out, _ = redaction.redact_value(record, mode)
+            self.assertEqual(out["result"]["notes"], [expected])
+
     def test_greek_accents_case_inflection_and_latin_spellings(self):
         names = self.names("Γιώργος Παπαδόπουλος | Πάτρα")
         for text in ("ΠΑΠΑΔΟΠΟΥΛΟΣ", "του Παπαδόπουλου", "giorgos.p",
@@ -89,7 +102,7 @@ class Matching(unittest.TestCase):
 
 
 class ProtectedExportMatrix(unittest.TestCase):
-    """Every protected download of a case with two person investigations."""
+    """Every protected download of a case with person investigations."""
 
     @classmethod
     def setUpClass(cls):
@@ -114,7 +127,7 @@ class ProtectedExportMatrix(unittest.TestCase):
         cls.case = cls.client.post("/api/cases", json={
             "title": "Synthetic names", "description": "d"}).json()["id"]
         cls.ids = []
-        for target in (TARGET, "Γιώργος Παπαδόπουλος"):
+        for target in (TARGET, PATRONYMIC, "Γιώργος Παπαδόπουλος"):
             response = cls.client.post("/api/investigate", json={
                 "target": target, "type": "person", "case_id": cls.case,
                 "force": True})
@@ -147,7 +160,7 @@ class ProtectedExportMatrix(unittest.TestCase):
                     for data in [archive.read(name)]]
         return [content.decode("utf-8-sig")]
 
-    def test_no_fragment_of_either_name_survives(self):
+    def test_no_fragment_of_any_name_survives(self):
         for mode in ("partial", "strict"):
             for path in self.paths(mode):
                 main._rate.clear()

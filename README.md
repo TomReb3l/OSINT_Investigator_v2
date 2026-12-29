@@ -342,7 +342,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v1.2.0 suite contains **940 tests** (with the monitoring scheduler
+The v1.2.0 suite contains **941 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 

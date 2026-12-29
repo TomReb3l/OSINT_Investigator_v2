@@ -106,6 +106,21 @@ class PersonNames:
 
         return _RUN_RE.sub(one, text), hits
 
+    def cut_by(self, text: str, start: int, end: int) -> bool:
+        """Would masking ``text[start:end]`` split a word of the name?
+
+        True when the span stops inside a word and every word it touches
+        belongs to the name, so the whole words can be masked instead. The
+        username «putin.vladimir» matches «Putin Vladimir|ovich» like that.
+        """
+        first, last = start, end
+        while first > 0 and text[first - 1].isalnum():
+            first -= 1
+        while last < len(text) and text[last].isalnum():
+            last += 1
+        return (first, last) != (start, end) and all(
+            self.matches(run) for run in _RUN_RE.findall(text[first:last]))
+
     def found_in(self, text: str) -> bool:
         return bool(self) and any(
             self.matches(run) for run in _RUN_RE.findall(text))

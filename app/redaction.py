@@ -745,13 +745,17 @@ class Redactor:
             out = sub(re.compile(re.escape(name), re.IGNORECASE),
                       lambda m: REMOVED if strict else _mask_name(m.group(0)),
                       "investigator", out)
+        def mask_username(m):
+            # Never leave the tail of a person's name behind («…ovich»):
+            # the person pass masks those words whole.
+            if self.persons.cut_by(m.string, m.start(), m.end()):
+                return m.group(0)
+            return REMOVED if strict else _mask_first(m.group(0))
+
         for user in sorted(self.known_usernames, key=len, reverse=True):
             if len(user) < 2:
                 continue
-            out = sub(
-                _username_regex(user),
-                lambda m: REMOVED if strict else _mask_first(m.group(0)),
-                "username", out)
+            out = sub(_username_regex(user), mask_username, "username", out)
         return out
 
     # ------------------------------------------------------------ free text
