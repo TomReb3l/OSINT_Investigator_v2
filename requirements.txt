@@ -13,4 +13,4 @@ python-multipart==0.0.37
 cryptography>=42.0,<52
 # Local QR generation for TOTP enrollment (pure Python, no service)
 segno>=1.6,<2
-pypdf==7.2.0
+pypdf==7.4.2
