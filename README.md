@@ -184,8 +184,9 @@ Download the archive for your operating system from the project's Releases
 | macOS | `OSINT-Investigator-v<version>-macos.zip` | `OSINT-Investigator.app` or the `OSINT-Investigator` binary |
 | Linux (64-bit) | `OSINT-Investigator-v<version>-linux.tar.gz` | `./OSINT-Investigator` |
 
-The macOS build is produced on the GitHub Actions `macos-latest` runner;
-check the release notes for the exact architecture of a given build.
+The macOS build is produced on the GitHub Actions `macos-15` runner and is
+Apple Silicon (arm64) only; no Intel build is published. On an Intel Mac, run
+from source (option B) or with Docker.
 
 The executable binds only to `127.0.0.1`, picks the first free port from 3000,
 opens your browser and prints the address in the console (Ctrl+C stops it).
