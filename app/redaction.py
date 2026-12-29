@@ -146,7 +146,8 @@ _LABEL_CATEGORY = (
     (("αφμ", "vat", "tax"), "taxid"),
     (("wallet", "πορτοφόλι"), "wallet"),
     (("onion",), "onion"),
-    (("ονοματεπώνυμο", "full name", "όνομα κατόχου"), "name"),
+    (("ονοματεπώνυμο", "full name", "όνομα κατόχου", "όνομα στη λίστα",
+      "listed name", "νομική επωνυμία", "legal name"), "name"),
     (("αρχείο", "filename", "file name"), "filename"),
     (("διεύθυνση κατοικίας", "address"), "address"),
 )

@@ -328,7 +328,7 @@ class KeyTestAndMeterTests(Base):
 
 class RegistryTests(Base):
     def test_modules_providers_capability(self):
-        self.assertEqual(len(modules.MODULES), 44)
+        self.assertEqual(len(modules.MODULES), 46)
         for provider in ("zerion", "alchemy", "etherscan"):
             meta = modules.PROVIDERS[provider]
             self.assertEqual(meta["tier"], "free_limits")

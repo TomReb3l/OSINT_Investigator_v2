@@ -38,6 +38,7 @@ def apply_test_hashing_cost() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     os.environ.setdefault("MONITORING_SCHEDULER", "false")
+    os.environ.setdefault("OSINT_LIST_DOWNLOADS", "false")
     apply_test_hashing_cost()
     os.chdir(ROOT)
     loader = unittest.TestLoader()

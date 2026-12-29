@@ -186,7 +186,7 @@ class SectionTests(Base):
 
 class IntegrationTests(Base):
     def test_modules_registry(self):
-        self.assertEqual(len(modules.MODULES), 44)
+        self.assertEqual(len(modules.MODULES), 46)
         self.assertIn("darkweb", modules.CATEGORIES)
         for mid in ("darkweb_mentions", "hudsonrock_infostealer"):
             self.assertEqual(modules.MODULE_BY_ID[mid]["category"],

@@ -140,7 +140,10 @@ class MetadataParseTests(unittest.TestCase):
             items, ents = asyncio.run(
                 social.social_metadata_items("john", caveats))
         labels = [i["label"] for i in items]
-        self.assertFalse(any("Bluesky" in l or "Telegram" in l for l in labels))
+        # 1.1.0: Bluesky is read from its official public API, which says
+        # "Profile not found" for a missing handle (unlike the web page).
+        self.assertTrue(any("Bluesky" in l for l in labels))
+        self.assertFalse(any("Telegram" in l for l in labels))
         self.assertTrue(any("Chess" in l for l in labels))
         self.assertFalse(any("Roblox" in l for l in labels))  # Roblox: auto confirmed only (v1.0.0)
         self.assertTrue(any(e["type"] == "domain" for e in ents))

@@ -65,7 +65,8 @@ for a case file.
 - Web evidence capture: screenshot, HTML, text, headers, redirect chain, UTC
   timestamp and SHA-256. Automatic pivoting, bulk import, deep pivot,
   cross-case search and "seen before" notices.
-- Scan profiles (Fast / Full / Passive-only) and 44 toggleable source modules;
+- Scan profiles (Fast / Full / Passive-only) and 46 toggleable source modules (the OFAC SDN list is downloaded and
+  searched locally; `OSINT_LIST_DOWNLOADS=false` turns list downloads off);
   what ran and what was skipped (and why) is stored with the result.
 - Optional API-key sources, free-first: six core **free-plan-with-limits**
   keys (VirusTotal, AbuseIPDB, urlscan, Shodan, AlienVault OTX, Pulsedive —

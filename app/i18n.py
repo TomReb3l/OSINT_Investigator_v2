@@ -1517,8 +1517,8 @@ EN.update({
     'Δεν βρέθηκε δημόσιος χρήστης': 'No public user found',
     'Άγνωστο (μη αναμενόμενη απάντηση Hacker News API)': 'Unknown (unexpected Hacker News API response)',
     'Άγνωστο (ανακατεύθυνση σε αρχική/σύνδεση)': 'Unknown (redirected to home/sign-in page)',
-    'Πλατφόρμες που απαντούν 200 ακόμη και για ανύπαρκτα προφίλ (Bluesky, Reddit, X, Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) ελέγχονται μόνο χειροκίνητα — κανένα αυτόματο «πιθανό» εύρημα.': 'Platforms that answer 200 even for non-existent profiles (Bluesky, Reddit, X, Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) are checked manually only — no automatic "probable" finding.',
-    'Bluesky/Reddit/X/Instagram/TikTok/YouTube/Telegram/Twitch/Pinterest/Medium/Steam/Spotify/SoundCloud/Flickr/Gravatar/About.me και Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/Linktree/Beacons/OnlyFans/Fansly και Bitbucket/npm/PyPI/Behance δεν ελέγχονται αυτόματα (απαιτούν σύνδεση, μπλοκάρουν/αλλοιώνουν τον αυτόματο έλεγχο ή θέλουν αριθμητικό ID) — δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.': 'Bluesky/Reddit/X/Instagram/TikTok/YouTube/Telegram/Twitch/Pinterest/Medium/Steam/Spotify/SoundCloud/Flickr/Gravatar/About.me and Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/Linktree/Beacons/OnlyFans/Fansly and Bitbucket/npm/PyPI/Behance are not checked automatically (they require sign-in, block/distort automated checks, or need a numeric ID) — they are provided only as manual links.',
+    'Πλατφόρμες που απαντούν 200 ακόμη και για ανύπαρκτα προφίλ (Reddit, X, Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) ελέγχονται μόνο χειροκίνητα — κανένα αυτόματο «πιθανό» εύρημα.': 'Platforms that answer 200 even for non-existent profiles (Reddit, X, Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) are checked manually only — no automatic "probable" finding.',
+    'Reddit/X/Instagram/TikTok/YouTube/Telegram/Twitch/Pinterest/Medium/Steam/Spotify/SoundCloud/Flickr/Gravatar/About.me και Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/Linktree/Beacons/OnlyFans/Fansly και Bitbucket/npm/PyPI/Behance δεν ελέγχονται αυτόματα (απαιτούν σύνδεση, μπλοκάρουν/αλλοιώνουν τον αυτόματο έλεγχο ή θέλουν αριθμητικό ID) — δίνονται μόνο ως χειροκίνητοι σύνδεσμοι.': 'Reddit/X/Instagram/TikTok/YouTube/Telegram/Twitch/Pinterest/Medium/Steam/Spotify/SoundCloud/Flickr/Gravatar/About.me and Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/Linktree/Beacons/OnlyFans/Fansly and Bitbucket/npm/PyPI/Behance are not checked automatically (they require sign-in, block/distort automated checks, or need a numeric ID) — they are provided only as manual links.',
     'Αυτόματοι έλεγχοι πλατφορμών': 'Automatic platform checks',
     'δηλωμένος ιστότοπος στο επιβεβαιωμένο GitHub προφίλ': 'website declared in the confirmed GitHub profile',
     'Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Chess.com)': 'Public profile APIs (GitLab/Keybase/Hacker News/Mastodon/Chess.com)',
@@ -2385,3 +2385,37 @@ def result_variants(result: dict) -> dict:
         return {"en": translate_result(clean, "en")}
     return {"el": translate_result(clean, "el"),
             "en": translate_result(clean, "en")}
+
+
+# 1.1.0 research sources (GLEIF, Bluesky, GitHub repositories, OFAC,
+# security.txt).
+EN.update({
+    'GLEIF (μητρώο LEI)': 'GLEIF (LEI register)',
+    'GLEIF — μητρώο LEI': 'GLEIF — LEI register',
+    'GLEIF — νομική επωνυμία & LEI': 'GLEIF — legal name & LEI',
+    'GLEIF — χώρα & κατάσταση εγγραφής': 'GLEIF — country & registration status',
+    'Καμία εγγραφή LEI με αυτή την επωνυμία (πολλές εταιρείες δεν έχουν LEI)': 'No LEI record with this legal name (many companies have no LEI)',
+    'GLEIF API (δημόσιο)': 'GLEIF API (public)',
+    'Νομική οντότητα (GLEIF)': 'Legal entity (GLEIF)',
+    'Bluesky — δημόσια στοιχεία': 'Bluesky — public data',
+    'GitHub — πρόσφατα δημόσια repositories': 'GitHub — recent public repositories',
+    'Δεν βρέθηκαν δημόσια repositories': 'No public repositories found',
+    'Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Bluesky/Chess.com)': 'Public profile APIs (GitLab/Keybase/Hacker News/Mastodon/Bluesky/Chess.com)',
+    'Λίστα κυρώσεων OFAC SDN': 'OFAC SDN sanctions list',
+    'Λίστα κυρώσεων (OFAC SDN)': 'Sanctions list (OFAC SDN)',
+    'OFAC SDN (τοπική λίστα)': 'OFAC SDN (local list)',
+    'OFAC SDN — έλεγχος λίστας κυρώσεων': 'OFAC SDN — sanctions list check',
+    'OFAC SDN — όνομα στη λίστα': 'OFAC SDN — listed name',
+    'OFAC SDN — πρόγραμμα & είδος ταύτισης': 'OFAC SDN — programme & match type',
+    'Παραλείφθηκε — δεν υπάρχει τοπική λίστα και η λήψη λιστών είναι απενεργοποιημένη': 'Skipped — there is no local list and list downloads are disabled',
+    'Καμία ακριβής ταύτιση στη λίστα της {} — δεν αποτελεί βεβαίωση μη κύρωσης (άλλες γραφές ή λίστες δεν ελέγχθηκαν)': 'No exact match in the list dated {} — this is not a clearance (other spellings and lists were not checked)',
+    'διεύθυνση {} στη λίστα': '{} address on the list',
+    'ασθενές ψευδώνυμο': 'weak alias',
+    'ακριβής ταύτιση ονόματος': 'exact name match',
+    'Η τοπική λίστα OFAC είναι {} ημερών (η ανανέωση δεν έγινε) — νεότερες καταχωρήσεις δεν ελέγχθηκαν.': 'The local OFAC list is {} days old (it was not refreshed) — newer entries were not checked.',
+    'Ταύτιση με λίστα κυρώσεων: ίδιο όνομα δεν σημαίνει ίδιο πρόσωπο ή οντότητα — επαλήθευσε με ημερομηνία γέννησης, χώρα και τα υπόλοιπα στοιχεία της καταχώρησης.': 'Sanctions list match: the same name does not mean the same person or entity — verify with date of birth, country and the other details of the entry.',
+    'Δεν βρέθηκε έγκυρο security.txt': 'No valid security.txt found',
+    'τελευταία επαλήθευση πηγής: {}': 'source last verified: {}',
+    'διεύθυνση στη λίστα κυρώσεων OFAC': 'address on the OFAC sanctions list',
+    'πιθανή ταύτιση στη λίστα κυρώσεων OFAC': 'possible match on the OFAC sanctions list',
+})

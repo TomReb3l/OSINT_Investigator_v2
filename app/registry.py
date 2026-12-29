@@ -18,6 +18,7 @@ from urllib.parse import quote
 import httpx
 
 from . import modules
+from . import extra_sources
 from .paths import VERSION, http_client_kwargs
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -481,8 +482,21 @@ async def lookup_company(target: str) -> dict:
     async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0),
                                  headers=UA, **http_client_kwargs()) as client:
         dia_items = await diavgeia_items(client, name, caveats)
+        lei_items = await extra_sources.gleif_items(client, name, caveats)
     if dia_items:
         sources.append("Διαύγεια (ζωντανή αναζήτηση)")
+    if lei_items:
+        sources.append("GLEIF API (δημόσιο)")
+    ofac_items = await extra_sources.ofac_items(caveats, names=[name])
+    if ofac_items:
+        sources.append("OFAC SDN (τοπική λίστα)")
+    extra_sections = []
+    if lei_items:
+        extra_sections.append({"title": "Νομική οντότητα (GLEIF)",
+                               "items": lei_items, "links": []})
+    if ofac_items:
+        extra_sections.append({"title": "Λίστα κυρώσεων (OFAC SDN)",
+                               "items": ofac_items, "links": []})
     links = _search_links(f'"{name}"') + _greek_registry_links(name) + [
         {"label": "11888 — κατάλογος",
          "url": f"https://www.11888.gr/search/?query={quote(name)}"},
@@ -493,10 +507,12 @@ async def lookup_company(target: str) -> dict:
     ]
     return {
         "target": name, "type": "company",
-        "summary": f"Εταιρεία/όνομα: {name}",
+        "summary": f"Εταιρεία/όνομα: {name}"
+                   + extra_sources.ofac_headline(ofac_items),
         "sections": [
             {"title": "Διαύγεια (δημόσιες αποφάσεις)", "items": dia_items,
              "links": []},
+            *extra_sections,
             {"title": "Μητρώα & αναζητήσεις", "items": [], "links": links},
             {"title": "Πρότυπο σημείωσης ερευνητή",
              "items": [

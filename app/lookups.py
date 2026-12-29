@@ -31,6 +31,7 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
 from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
+from . import extra_sources
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -50,6 +51,7 @@ MAX_JSON_BYTES = 1024 * 1024
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._\-]{2,64}$")
+DEMO_WALLET = "1111111111111111111114oLvT2"
 ETH_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
 BTC_BECH32_RE = re.compile(r"^bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}$", re.IGNORECASE)
 class _ModuleSkipped(Exception):
@@ -919,7 +921,7 @@ async def lookup_phone(target: str) -> dict:
 # Automatic checks: reliable=True only where a public API or verified
 # status/body response distinguishes existing/nonexistent without sign-in
 # or CAPTCHA. Platforms that answer 200/block bots for both existing and
-# nonexistent profiles (Bluesky, Reddit, X, Instagram, TikTok, YouTube,
+# nonexistent profiles (Reddit, X, Instagram, TikTok, YouTube,
 # Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud,
 # Flickr, Gravatar, About.me) are MANUAL-ONLY since v2.31.15: a soft-200
 # "possible" misled investigators (e.g. kofas13), so no automatic
@@ -1231,9 +1233,9 @@ async def lookup_username(target: str) -> dict:
     if not USERNAME_RE.match(username):
         raise LookupError_("Μη έγκυρο username (γράμματα, αριθμοί, τελεία, παύλα, κάτω παύλα· 2–64 χαρακτήρες). Αν είναι όνομα/επώνυμο, διάλεξε καρτέλα «Όνομα / Εταιρεία».")
     caveats = [
-        "Πλατφόρμες που απαντούν 200 ακόμη και για ανύπαρκτα προφίλ (Bluesky, Reddit, X, Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) ελέγχονται μόνο χειροκίνητα — κανένα αυτόματο «πιθανό» εύρημα.",
+        "Πλατφόρμες που απαντούν 200 ακόμη και για ανύπαρκτα προφίλ (Reddit, X, Instagram, TikTok, YouTube, Telegram, Twitch, Pinterest, Medium, Steam, Spotify, SoundCloud, Flickr, Gravatar, About.me) ελέγχονται μόνο χειροκίνητα — κανένα αυτόματο «πιθανό» εύρημα.",
         "Ίδιο username σε πολλές πλατφόρμες δεν σημαίνει απαραίτητα ίδιο πρόσωπο.",
-        "Bluesky/Reddit/X/Instagram/TikTok/YouTube/Telegram/Twitch/Pinterest/"
+        "Reddit/X/Instagram/TikTok/YouTube/Telegram/Twitch/Pinterest/"
         "Medium/Steam/Spotify/SoundCloud/Flickr/Gravatar/About.me και "
         "Facebook/LinkedIn/Snapchat/Threads/VK/OK.ru/Discord/Strava/Untappd/"
         "Linktree/Beacons/OnlyFans/Fansly και Bitbucket/npm/PyPI/Behance δεν "
@@ -1272,6 +1274,9 @@ async def lookup_username(target: str) -> dict:
                     item.update({"provider": "GitHub API",
                                  "provider_status": "success"})
                 sources.append("GitHub API (δημόσια στοιχεία προφίλ)")
+                async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA, **http_client_kwargs()) as client:
+                    github_items += await extra_sources.github_repo_items(
+                        client, username, caveats)
                 blog = (data.get("blog") or "").strip()
                 if blog:
                     host = urlparse(blog if "://" in blog else f"https://{blog}").hostname
@@ -1307,7 +1312,7 @@ async def lookup_username(target: str) -> dict:
         if ent not in entities:
             entities.append(ent)
     if meta_items:
-        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Chess.com)")
+        sources.append("Δημόσια API προφίλ (GitLab/Keybase/Hacker News/Mastodon/Bluesky/Chess.com)")
     # Grouping: confirmed public profiles vs unknown/not-found. No
     # "possible" group: unreliable platforms are manual-only.
     confirmed = [i for i in items if i["status"] == "found"]
@@ -1874,7 +1879,7 @@ async def lookup_domain(target: str) -> dict:
         sources.append("Pulsedive API")
 
     deep_items = await deep.domain_deep_items(
-        domain, results[5], results[0], caveats)
+        domain, results[5], results[0], caveats, entities)
     if "domain_active" in modules.current().used:
         sources += ["TLS πιστοποιητικό", "Αρχική σελίδα/headers (ασφαλής λήψη)"]
     links = [
@@ -2679,6 +2684,21 @@ async def _lookup_generic_wallet(kind: str, addr: str,
 
 # Validates the address checksum first, then reads public chain explorers.
 async def lookup_wallet(target: str) -> dict:
+    result = await _lookup_wallet_chain(target)
+    # The synthetic DEMO address is never checked anywhere.
+    if result["target"] == DEMO_WALLET:
+        return result
+    ofac_items = await extra_sources.ofac_items(
+        result["caveats"], wallet=result["target"])
+    if ofac_items:
+        result["sections"].insert(-1, {"title": "Λίστα κυρώσεων (OFAC SDN)",
+                                       "items": ofac_items, "links": []})
+        result["sources"].append("OFAC SDN (τοπική λίστα)")
+        result["summary"] += extra_sources.ofac_headline(ofac_items)
+    return result
+
+
+async def _lookup_wallet_chain(target: str) -> dict:
     address = normalize_wallet_target(target)
     kind = classify_wallet(address)
     if kind is None:
@@ -2687,7 +2707,7 @@ async def lookup_wallet(target: str) -> dict:
             "(USDT-TRC20), LTC, DOGE, XRP και SOL με έλεγχο checksum όπου "
             "υπάρχει. Έλεγξε ότι αντέγραψες ολόκληρη τη διεύθυνση χωρίς "
             "κενά/χαρακτήρες που λείπουν.")
-    if address == "1111111111111111111114oLvT2":
+    if address == DEMO_WALLET:
         # DEMO example: hash160-zero burn/inert address, never the genesis
         # address and no external chain/provider call for a synthetic demo.
         return {
@@ -3428,6 +3448,9 @@ def _source_status(result: dict, ctx=None, lang: str = "el") -> list[dict]:
                 entry["http_status"] = item["http_status"]
             if item.get("check"):
                 entry["check"] = item["check"]
+            if item.get("verified"):
+                entry["detail"] = \
+                    f"τελευταία επαλήθευση πηγής: {item['verified']}"
             entries.append(entry)
     merged = provider_status.merge_entries(entries)
     known_keys = {_source_name_key(x["name"]) for x in merged}

@@ -1,0 +1,279 @@
+"""1.1.0 sources: GLEIF, Bluesky, GitHub repositories, OFAC SDN, security.txt.
+
+Recorded/synthetic responses only: no test calls a live service.
+"""
+import asyncio
+import io
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+import httpx
+
+from app import (capture, deep, extra_sources as src, i18n, lookups, modules,
+                 redaction, reports)
+
+OFAC_XML = b"""<?xml version="1.0"?>
+<sdnList xmlns="https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/XML">
+ <publshInformation><Publish_Date>12/18/2026</Publish_Date></publshInformation>
+ <sdnEntry><uid>1</uid><firstName>Ivan Testovich</firstName><lastName>SAMPLEV</lastName>
+  <sdnType>Individual</sdnType><programList><program>DEMO</program></programList>
+  <akaList><aka><category>weak</category><lastName>PSEUDO</lastName><firstName>Vanya</firstName></aka></akaList>
+ </sdnEntry>
+ <sdnEntry><uid>2</uid><lastName>EXAMPLE TRADING CO., LTD.</lastName><sdnType>Entity</sdnType>
+  <programList><program>DEMO</program></programList>
+  <idList><id><idType>Digital Currency Address - ETH</idType>
+   <idNumber>0xABCDEF0000000000000000000000000000000001</idNumber></id></idList>
+ </sdnEntry>
+</sdnList>"""
+
+
+class _Response:
+    def __init__(self, status, payload=None, text=""):
+        self.status_code, self._payload, self.text = status, payload, text
+
+    def json(self):
+        return self._payload
+
+
+class _Client:
+    def __init__(self, response):
+        self.response, self.calls = response, []
+
+    async def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        if isinstance(self.response, Exception):
+            raise self.response
+        return self.response
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+class _Base(unittest.TestCase):
+    def setUp(self):
+        for patcher in (mock.patch.object(src.modules, "allowed", lambda _m: True),
+                        mock.patch.dict(src._MIN_INTERVAL, clear=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+
+class Gleif(_Base):
+    DATA = {"data": [{"id": "529900TESTLEI0000001", "attributes": {
+        "lei": "529900TESTLEI0000001",
+        "entity": {"legalName": {"name": "Example Holding AG"},
+                   "legalAddress": {"country": "DE"}, "status": "ACTIVE",
+                   "registeredAs": "HRB 0000"}}}]}
+
+    def lookup(self, response):
+        caveats = []
+        return run(src.gleif_items(_Client(response), "Example Holding AG",
+                                   caveats)), caveats
+
+    def test_found_is_possible_not_confirmed(self):
+        items, caveats = self.lookup(_Response(200, self.DATA))
+        self.assertEqual(items[0]["status"], "possible")
+        self.assertIn("LEI 529900TESTLEI0000001", items[0]["value"])
+        self.assertEqual(items[1]["value"], "DE · ACTIVE")
+        self.assertEqual(items[0]["verified"], src.LAST_VERIFIED["GLEIF"])
+        self.assertEqual(caveats, [])
+
+    def test_empty_is_not_found(self):
+        items, _ = self.lookup(_Response(200, {"data": []}))
+        self.assertEqual(items[0]["status"], "not-found")
+
+    def test_429_and_timeout_are_unknown(self):
+        for response in (_Response(429), httpx.ReadTimeout("t")):
+            items, caveats = self.lookup(response)
+            self.assertEqual(items[0]["status"], "unknown")
+            self.assertTrue(caveats)
+
+
+class Bluesky(_Base):
+    def lookup(self, username, response):
+        client = _Client(response)
+        items, _ = run(src.bluesky_lookup(client, username, []))
+        return items, client
+
+    def test_handle_rules(self):
+        self.assertEqual(src.bluesky_handle("Alice"), "alice.bsky.social")
+        self.assertEqual(src.bluesky_handle("alice.example.org"),
+                         "alice.example.org")
+        self.assertIsNone(src.bluesky_handle("alice_example"))
+
+    def test_statuses(self):
+        found, _ = self.lookup("alice", _Response(200, {"displayName": "A"}))
+        self.assertEqual(found[0]["status"], "found")
+        missing, _ = self.lookup("alice", _Response(
+            400, text='{"message":"Profile not found"}'))
+        self.assertEqual(missing[0]["status"], "not-found")
+        other, _ = self.lookup("alice", _Response(400, text="bad request"))
+        self.assertEqual(other[0]["status"], "unknown")
+
+    def test_invalid_handle_makes_no_request(self):
+        items, client = self.lookup("a_b", _Response(200, {}))
+        self.assertEqual((items, client.calls), ([], []))
+
+
+class GitHubRepos(_Base):
+    def test_summary_and_rate_limit(self):
+        repos = [{"name": "tool", "language": "Python",
+                  "pushed_at": "2026-01-02T03:04:05Z", "fork": True}]
+        items = run(src.github_repo_items(_Client(_Response(200, repos)),
+                                          "alice", []))
+        self.assertEqual(items[0]["value"], "tool (Python, 2026-01-02, fork)")
+        items = run(src.github_repo_items(_Client(_Response(403)), "alice", []))
+        self.assertEqual(items[0]["status"], "unknown")
+
+
+class Ofac(_Base):
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.dict(os.environ, {"DATA_DIR": folder.name,
+                                               "OSINT_LIST_DOWNLOADS": "false"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        src._ofac_cache.update(key=None, index=None)
+        src._ofac_failed_at = float("-inf")
+
+    def install(self):
+        path = src.ofac_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(OFAC_XML)
+
+    def check(self, **kwargs):
+        caveats = []
+        return run(src.ofac_items(caveats, **kwargs)), caveats
+
+    def test_person_any_order_is_only_possible(self):
+        self.install()
+        items, caveats = self.check(names=["Samplev Ivan Testovich"], person=True)
+        self.assertEqual(items[0]["status"], "possible")
+        self.assertEqual(items[0]["value"], "Ivan Testovich SAMPLEV · uid 1")
+        self.assertNotIn("uid", items[1]["value"])
+        self.assertTrue(caveats)
+
+    def test_partial_single_word_and_wrong_type_do_not_match(self):
+        self.install()
+        for kwargs in ({"names": ["Ivan Samplev"], "person": True},
+                       {"names": ["Samplev"], "person": True},
+                       {"names": ["Example Trading Co Ltd"], "person": True}):
+            items, _ = self.check(**kwargs)
+            self.assertEqual(items[0]["status"], "not-found", kwargs)
+
+    def test_company_and_wallet(self):
+        self.install()
+        items, _ = self.check(names=["Example Trading Co Ltd"])
+        self.assertEqual(items[0]["status"], "possible")
+        items, _ = self.check(
+            wallet="0xabcdef0000000000000000000000000000000001")
+        self.assertEqual(items[0]["status"], "found")
+        self.assertIn("ETH", items[1]["value"])
+
+    def test_no_list_and_downloads_off_is_skipped(self):
+        items, _ = self.check(names=["Anyone Else"])
+        self.assertEqual(items[0]["provider_status"], "skipped")
+        self.assertEqual(items[0]["status"], "unknown")
+
+    def test_failed_download_is_unknown(self):
+        async def boom(_path):
+            raise httpx.ConnectError("down")
+        with mock.patch.dict(os.environ, {"OSINT_LIST_DOWNLOADS": "true"}), \
+                mock.patch.object(src, "_download_ofac", boom):
+            items, caveats = self.check(names=["Anyone Else"])
+        self.assertEqual(items[0]["status"], "unknown")
+        self.assertTrue(caveats)
+
+    def test_broken_document_is_not_a_clean_result(self):
+        path = src.ofac_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("<html>maintenance</html>")
+        items, _ = self.check(names=["Anyone Else"])
+        self.assertEqual(items[0]["status"], "unknown")
+
+
+class SecurityTxtAndSan(unittest.TestCase):
+    def fetch(self, status, body):
+        async def fake(_url):
+            return {"status_code": status, "html_text": body}
+        with mock.patch.object(capture, "fetch_url", fake):
+            return run(deep.security_txt_item("example.org"))
+
+    def test_security_txt(self):
+        ok = self.fetch(200, "# x\nContact: mailto:sec@example.org\n")
+        self.assertEqual(ok["provider_status"], "success")
+        for status, body in ((200, "<html>home</html>"), (404, "")):
+            self.assertEqual(self.fetch(status, body)["provider_status"],
+                             "no-result")
+        self.assertEqual(self.fetch(500, "")["status"], "unknown")
+
+    def test_san_pivots(self):
+        entities = [{"type": "domain", "value": "www.example.org"}]
+        deep.add_san_pivots(entities, [
+            "example.org", "*.example.org", "www.example.org",
+            "mail.example.org"], "example.org")
+        self.assertEqual([e["value"] for e in entities],
+                         ["www.example.org", "mail.example.org"])
+
+
+class WrappedPlaceholderInPdf(unittest.TestCase):
+    """A long host name can push "/[removed]" across a PDF line break, which
+    must not read as a surviving URL path and block the export."""
+
+    def test_strict_pdf_at_any_line_position(self):
+        case = {"title": "Demo", "status": "ανοικτή", "created_at": "",
+                "created_by": "tester"}
+        items = [{"label": "OFAC SDN — programme & match type",
+                  "value": "DPRK3 · " + "x " * pad + "address on the list",
+                  "url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=1"}
+                 for pad in range(0, 60)]
+        investigation = {
+            "id": 1, "type": "wallet", "target": "demo", "created_at": "",
+            "investigator": "tester",
+            "result": {"type": "wallet", "target": "demo", "summary": "demo",
+                       "sections": [{"title": "OFAC", "items": items,
+                                     "links": []}],
+                       "caveats": [], "sources": []}}
+        pdf = reports.report_pdf(case, [investigation], [], [], lang="en",
+                                 protection="strict")
+        self.assertTrue(pdf.startswith(b"%PDF"))
+
+
+class StatusRow(unittest.TestCase):
+    def test_row_carries_the_verification_date(self):
+        item = src._item("GLEIF", "gleif", "success", "l", "v")
+        rows = lookups._source_status(
+            {"sections": [{"title": "t", "items": [item]}]})
+        self.assertEqual([(r["name"], r["status"]) for r in rows],
+                         [("GLEIF", "success")])
+        self.assertIn(src.LAST_VERIFIED["GLEIF"], rows[0]["detail"])
+
+
+class ProtectedExportsAndEnglish(unittest.TestCase):
+    def test_listed_and_legal_names_are_masked(self):
+        for label in ("OFAC SDN — όνομα στη λίστα", "OFAC SDN — listed name",
+                      "GLEIF — νομική επωνυμία & LEI",
+                      "GLEIF — legal name & LEI"):
+            for mode in ("partial", "strict"):
+                out = redaction.redact_value(
+                    {"label": label, "value": "Ivan Testovich SAMPLEV"}, mode)
+                value = out[0]["value"] if isinstance(out, tuple) else out["value"]
+                self.assertNotIn("SAMPLEV", value, (label, mode))
+
+    def test_new_modules_and_labels_have_english(self):
+        for module_id in ("gleif", "ofac"):
+            self.assertIn(module_id, modules.MODULE_BY_ID)
+        self.assertEqual(
+            i18n.translate_text("OFAC SDN — όνομα στη λίστα", "en"),
+            "OFAC SDN — listed name")
+        self.assertEqual(
+            i18n.translate_text("διεύθυνση ETH στη λίστα", "en"),
+            "ETH address on the list")
+
+
+if __name__ == "__main__":
+    unittest.main()
