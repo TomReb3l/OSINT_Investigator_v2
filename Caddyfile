@@ -1,0 +1,8 @@
+# OSINT Investigator — DuckDNS + Let's Encrypt μέσω Caddy.
+# Το domain και η πόρτα έρχονται από το .env (OSINT_DOMAIN, HTTPS_PORT).
+# Το Caddy εκδίδει και ανανεώνει μόνο του το πιστοποιητικό Let's Encrypt
+# (HTTP challenge στην πόρτα 80)· δεν χρειάζεται DuckDNS token.
+{$OSINT_DOMAIN}:{$HTTPS_PORT} {
+	encode gzip
+	reverse_proxy osint-investigator:3000
+}

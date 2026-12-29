@@ -1,0 +1,15 @@
+data/
+!data/.gitkeep
+.env
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.db
+*.db-wal
+*.db-shm
+
+# PyInstaller / local builds
+dist/
+build/
+*.egg-info/

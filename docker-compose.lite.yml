@@ -1,0 +1,9 @@
+# Lightweight build without Chromium (see Dockerfile.lite).
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.lite.yml \
+#     -f docker-compose.caddy.yml up -d --build
+services:
+  osint-investigator:
+    build:
+      context: .
+      dockerfile: Dockerfile.lite

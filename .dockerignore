@@ -1,0 +1,13 @@
+.git
+data
+.env
+__pycache__
+venv
+.venv
+*.zip
+DEPLOY.md
+render.yaml
+docker-compose.yml
+.env.example
+tests
+.github

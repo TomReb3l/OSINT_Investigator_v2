@@ -1,0 +1,29 @@
+# OSINT Investigator behind Caddy with DuckDNS + Let's Encrypt.
+# Usage (on the server, inside the project folder):
+#   1. In .env set: OSINT_DOMAIN=your-name.duckdns.org
+#      and optionally HTTPS_PORT=8443 (default) or 443.
+#   2. docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+# Requirements: the DuckDNS subdomain points to the server IP, and ports 80
+# (Let's Encrypt validation) and HTTPS_PORT are open in the firewall.
+# The app stays bound to 127.0.0.1:3000; only Caddy is exposed, over HTTPS.
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: osint-caddy
+    restart: unless-stopped
+    depends_on:
+      - osint-investigator
+    environment:
+      OSINT_DOMAIN: "${OSINT_DOMAIN:?Βάλε OSINT_DOMAIN στο .env, π.χ. osint.duckdns.org}"
+      HTTPS_PORT: "${HTTPS_PORT:-8443}"
+    ports:
+      - "80:80"
+      - "${HTTPS_PORT:-8443}:${HTTPS_PORT:-8443}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,33 @@
+services:
+  osint-investigator:
+    build: .
+    container_name: osint-investigator
+    restart: unless-stopped
+    # Bound to localhost only: put a reverse proxy (Caddy/Nginx/Traefik) with
+    # HTTPS in front before anyone else can reach it. Never expose port 3000 to
+    # the internet without HTTPS: this is an investigation tool holding personal data.
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      AUTH_ENABLED: "true"
+      # First admin: set these in .env (see .env.example), or leave them empty
+      # and create the account on the first visit (setup screen).
+      ADMIN_USER: "${ADMIN_USER:-}"
+      ADMIN_PASS: "${ADMIN_PASS:-}"
+      # true when served behind an HTTPS reverse proxy
+      COOKIE_SECURE: "${COOKIE_SECURE:-true}"
+      RATE_LIMIT_PER_MINUTE: "${RATE_LIMIT_PER_MINUTE:-30}"
+      # Optional API keys (leave empty if you have none)
+      SHODAN_API_KEY: "${SHODAN_API_KEY:-}"
+      VIRUSTOTAL_API_KEY: "${VIRUSTOTAL_API_KEY:-}"
+      HIBP_API_KEY: "${HIBP_API_KEY:-}"
+    volumes:
+      - osint-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','3000')+'/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  osint-data:

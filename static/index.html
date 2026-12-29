@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OSINT Investigator">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+<title>OSINT Investigator — Investigation Tool</title>
+<link rel="stylesheet" href="/static/styles.css?v=1.0.0">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img class="brand-logo" src="/static/logo-osint-128.png" srcset="/static/logo-osint-64.png 64w, /static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="44px" width="44" height="44" alt="Σήμα OSINT Investigator" data-i18n-alt="logo_alt">
+    <div class="brand-text">
+    <h1>OSINT Investigator</h1>
+    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" data-i18n-title="appversion_title" title="Έκδοση εφαρμογής">v1.0.0</span></p>
+    </div>
+  </div>
+  <div class="header-controls">
+    <span id="userbox" data-i18n-aria="account_label" aria-label="Λογαριασμός"></span>
+    <button id="notifbtn" class="hidden" data-i18n-title="notif_title" title="Ειδοποιήσεις">🔔 <span id="notifbadge" class="badge hidden">0</span></button>
+    <button id="headermenu" aria-expanded="false" aria-controls="headermore" data-i18n="more_btn">⋯ Περισσότερα</button>
+    <div id="headermore" class="headermore">
+    <select id="langselect" data-i18n-title="lang_select_title" title="Γλώσσα">
+      <option value="el">EL</option>
+      <option value="en" selected>EN</option>
+    </select>
+    <span id="connectivity" class="badge unknown" data-i18n="connectivity_checking" data-i18n-title="connectivity_title" title="Οι έρευνες απαιτούν διαδίκτυο">Έλεγχος σύνδεσης…</span>
+    <button id="recheck" data-i18n="recheck" data-i18n-title="recheck_title" title="Επανέλεγχος σύνδεσης στο διαδίκτυο">Επανέλεγχος</button>
+    <button id="palettebtn" class="hidden" data-i18n="palette_btn" title="Ctrl/Cmd+K">⌘ Αναζήτηση</button>
+    <button id="guidebtn" class="hidden" data-i18n="guide_btn" data-i18n-title="guide_btn_title" title="Πλήρης οδηγός χρήσης">📖 Οδηγίες</button>
+    <button id="settingsbtn" class="hidden" data-i18n="settings_btn" data-i18n-title="settings_btn_title" title="Ρυθμίσεις">⚙️ Ρυθμίσεις</button>
+    <span id="accountactions"></span>
+    </div>
+  </div>
+</header>
+<div id="banner" class="banner hidden"></div>
+
+<div id="authview" class="card hidden">
+  <img class="auth-logo" src="/static/logo-osint-256.png" srcset="/static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="112px" width="112" height="112" alt="Σήμα OSINT Investigator" data-i18n-alt="logo_alt">
+  <h2 id="authtitle" data-i18n="auth_login">Σύνδεση</h2>
+  <p id="authnote" class="muted"></p>
+  <label><span data-i18n="auth_username">Όνομα χρήστη</span> <input id="authuser" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next"></label>
+  <label><span data-i18n="auth_password">Κωδικός</span> <input id="authpass" type="password" autocomplete="current-password" enterkeyhint="go"></label>
+  <div id="auth2fabox" class="hidden">
+    <p class="muted" data-i18n="auth_2fa_note">Δώσε τον 6ψήφιο κωδικό από την εφαρμογή authenticator ή έναν εφεδρικό κωδικό.</p>
+    <label><span data-i18n="auth_2fa_code">Κωδικός 2FA</span> <input id="auth2fa" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" enterkeyhint="go"></label>
+  </div>
+  <button id="authbtn" class="primary" data-i18n="auth_login">Σύνδεση</button>
+  <p id="autherror" class="error"></p>
+</div>
+
+<main id="app" class="hidden" data-view="home">
+  <nav class="mainnav" aria-label="Κύρια πλοήγηση" data-i18n-aria="nav_main" data-i18n-title="nav_main" title="Κύρια πλοήγηση">
+    <button type="button" data-view-btn="home" class="active"><span aria-hidden="true">🔎</span><span data-i18n="nav_home">Έρευνα</span></button>
+    <button type="button" data-view-btn="cases"><span aria-hidden="true">🗂️</span><span data-i18n="nav_cases">Υποθέσεις</span></button>
+    <button type="button" data-view-btn="recent"><span aria-hidden="true">🕘</span><span data-i18n="nav_recent">Πρόσφατα</span></button>
+    <button type="button" data-view-btn="social"><span aria-hidden="true">🌐</span><span data-i18n="nav_social">Social Media</span></button>
+    <button type="button" data-view-btn="darkweb"><span aria-hidden="true">🧅</span><span data-i18n="nav_darkweb">Dark Web</span></button>
+    <button type="button" data-view-btn="activity"><span aria-hidden="true">👥</span><span data-i18n="nav_activity">Δραστηριότητα</span></button>
+    <button type="button" data-view-btn="tools"><span aria-hidden="true">🧰</span><span data-i18n="nav_tools">Εργαλεία</span></button>
+  </nav>
+  <aside>
+    <section class="card acc" id="section-cases" data-acc="cases">
+      <button type="button" class="acc-head" data-acc-toggle="cases" aria-expanded="false"><span data-i18n="cases_title"></span><span class="badge acc-count" id="cases-count"></span><span class="acc-chevron" aria-hidden="true">▾</span></button>
+      <div class="acc-body" id="acc-body-cases">
+      <div id="caselist"></div>
+      <button id="newcasebtn" class="primary" style="width:100%" data-i18n="new_case_btn">+ Νέα υπόθεση</button>
+      <button id="democasebtn" style="width:100%" data-i18n="demo_btn">🎓 DEMO υπόθεση εκπαίδευσης</button>
+      <div class="row case-filters">
+        <select id="case_filter_priority" data-i18n-title="filter_priority" title="Προτεραιότητα">
+          <option value="" data-i18n="filter_priority">Προτεραιότητα</option>
+          <option value="χαμηλή" data-i18n="prio_low">χαμηλή</option>
+          <option value="κανονική" data-i18n="prio_normal">κανονική</option>
+          <option value="υψηλή" data-i18n="prio_high">υψηλή</option>
+        </select>
+        <select id="case_filter_status" data-i18n-title="filter_status" title="Κατάσταση">
+          <option value="" data-i18n="filter_status">Κατάσταση</option>
+          <option value="ανοικτή" data-i18n="status_open">ανοικτή</option>
+          <option value="σε εξέλιξη" data-i18n="status_in_progress">σε εξέλιξη</option>
+          <option value="κλειστή" data-i18n="status_closed">κλειστή</option>
+          <option value="αρχειοθετημένη" data-i18n="status_archived">αρχειοθετημένη</option>
+        </select>
+        <input id="case_filter_tag" data-i18n-placeholder="filter_tag" placeholder="Ετικέτα">
+        <label class="modtoggle"><input type="checkbox" id="case_filter_mine">
+          <span data-i18n="mine_filter">Οι δικές μου / ανατεθειμένες σε εμένα</span></label>
+      </div>
+      <form id="caseform" class="hidden">
+        <label><span data-i18n="template_label">Πρότυπο υπόθεσης (προαιρετικά)</span>
+          <select id="case_template"><option value="" data-i18n="template_none">Χωρίς πρότυπο</option></select></label>
+        <div id="template_details" class="muted"></div>
+        <label><span data-i18n="case_title_label">Τίτλος *</span> <input id="case_title" required maxlength="200"></label>
+        <label><span data-i18n="case_reference_label">Αριθμός αναφοράς</span> <input id="case_reference" maxlength="100" data-i18n-placeholder="case_reference_placeholder" placeholder="π.χ. ΑΒΜ 123/2026"></label>
+        <label><span data-i18n="case_legal_label">Νομική βάση / εξουσιοδότηση</span> <input id="case_legal" maxlength="1000" data-i18n-placeholder="case_legal_placeholder" placeholder="π.χ. εισαγγελική παραγγελία, αριθμός…"></label>
+        <label><span data-i18n="case_desc_label">Περιγραφή</span> <textarea id="case_desc" rows="3" maxlength="4000"></textarea></label>
+        <label><span data-i18n="case_priority">Προτεραιότητα</span>
+          <select id="case_priority">
+            <option value="χαμηλή" data-i18n="prio_low">χαμηλή</option><option value="κανονική" selected data-i18n="prio_normal">κανονική</option><option value="υψηλή" data-i18n="prio_high">υψηλή</option>
+          </select></label>
+        <label><span data-i18n="investigator_name">Ονοματεπώνυμο ερευνητή</span> <input id="case_inv_name" maxlength="200"></label>
+        <label><span data-i18n="investigator_unit">Υπηρεσία/μονάδα</span> <input id="case_inv_unit" maxlength="200"></label>
+        <label><span data-i18n="exec_summary">Εκτελεστική σύνοψη (για φάκελο)</span> <textarea id="case_exec" rows="3" maxlength="8000"></textarea></label>
+        <label><span data-i18n="case_status_label">Κατάσταση</span>
+          <select id="case_status">
+            <option value="ανοικτή" data-i18n="status_open">ανοικτή</option><option value="σε εξέλιξη" data-i18n="status_in_progress">σε εξέλιξη</option>
+            <option value="κλειστή" data-i18n="status_closed">κλειστή</option><option value="αρχειοθετημένη" data-i18n="status_archived">αρχειοθετημένη</option>
+          </select>
+        </label>
+        <button class="primary" type="submit" data-i18n="case_save">Αποθήκευση υπόθεσης</button>
+        <button type="button" id="casecancel" data-i18n="case_cancel">Ακύρωση</button>
+      </form>
+          </div>
+    </section>
+<section class="card acc" id="section-search" data-acc="search">
+      <button type="button" class="acc-head" data-acc-toggle="search" aria-expanded="false"><span data-i18n="global_search_title"></span><span class="acc-chevron" aria-hidden="true">▾</span></button>
+      <div class="acc-body" id="acc-body-search">
+      <div class="search-stack">
+        <input id="globalsearch" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="global_search_placeholder" placeholder="τηλέφωνο, email, username, wallet, IBAN…">
+        <button id="runsearch" class="primary" data-i18n="search_btn">Αναζήτηση</button>
+      </div>
+      <div id="searchresults"></div>
+          </div>
+    </section>
+    <section class="card acc" id="section-recent" data-acc="recent">
+      <button type="button" class="acc-head" data-acc-toggle="recent" aria-expanded="false"><span data-i18n="recent_title"></span><span class="badge acc-count" id="recent-count"></span><span class="acc-chevron" aria-hidden="true">▾</span></button>
+      <div class="acc-body" id="acc-body-recent">
+      <div id="recentbox"></div>
+          </div>
+    </section>
+    <section class="card acc" id="section-export" data-acc="export">
+      <button type="button" class="acc-head" data-acc-toggle="export" aria-expanded="false"><span data-i18n="export_title"></span><span class="acc-chevron" aria-hidden="true">▾</span></button>
+      <div class="acc-body" id="acc-body-export">
+      <p class="muted" data-i18n="export_for_case">Για την επιλεγμένη υπόθεση:</p>
+      <div id="case_export_protection"></div>
+      <div class="export-formats">
+        <button data-report="html">HTML</button>
+        <button data-report="pdf">PDF</button>
+        <button data-report="json">JSON</button>
+        <button data-report="txt">TXT</button>
+      </div>
+      <div class="export-actions">
+        <button id="exportzip" class="primary wide" data-i18n="export_zip">ZIP υπόθεσης</button>
+        <button data-report="dossier" class="wide" data-i18n="dossier_btn">Φάκελος υπόθεσης (HTML/PDF)</button>
+        <button id="dossierredacted" data-i18n="dossier_redacted">Φάκελος ανωνυμοποιημένος</button>
+        <button id="exportzipredacted" data-i18n="zip_redacted">ZIP ανωνυμοποιημένο</button>
+        <button id="integritybtn" data-i18n="integrity_btn">Έλεγχος ακεραιότητας</button>
+        <label><span data-i18n="profile_label">Προφίλ σάρωσης</span>
+        <select id="deep_profile">
+          <option value="full" selected data-i18n="profile_full">Πλήρες</option>
+          <option value="fast" data-i18n="profile_fast">Γρήγορο</option>
+          <option value="passive" data-i18n="profile_passive">Παθητικό μόνο</option>
+        </select></label>
+      <button id="deeppivotbtn" data-i18n="deep_pivot_btn">Deep pivot (όλα τα εκκρεμή)</button>
+      <button id="deepcancelbtn" class="hidden" data-i18n="cancel_btn">Ακύρωση</button>
+      </div>
+      <div id="checklistbox"></div>
+      <div class="export-actions">
+        <button id="exportstix" data-i18n="stix_export">Εξαγωγή STIX 2.1</button>
+        <button id="exportcsv" data-i18n="csv_export">Εξαγωγή CSV οντοτήτων</button>
+      </div>
+      <details class="create-user-box"><summary data-i18n="import_title">Εισαγωγή STIX / CSV οντοτήτων</summary>
+        <label><span data-i18n="import_format">Μορφή</span>
+          <select id="import_format"><option value="stix">STIX 2.1 JSON</option><option value="csv">CSV</option></select></label>
+        <label><span data-i18n="import_file">Αρχείο ή επικόλληση περιεχομένου</span>
+          <input type="file" id="import_file" accept=".json,.csv,.txt">
+          <textarea id="import_content" rows="5"></textarea></label>
+        <div class="row">
+          <button type="button" id="import_preview" data-i18n="import_preview_btn">Προεπισκόπηση</button>
+          <button type="button" id="import_confirm" class="primary hidden" data-i18n="import_confirm_btn">Επιβεβαίωση εισαγωγής</button>
+        </div>
+        <div id="import_result" class="muted"></div>
+      </details>
+      <p id="exportmsg" class="muted"></p>
+      <p class="muted" data-i18n="export_zip_note">Το ZIP περιέχει αναφορές, αποδεικτικά web και manifest με SHA-256 για κάθε αρχείο.</p>
+          </div>
+    </section>
+  </aside>
+
+  <div class="content">
+    <section class="card hero" id="section-new">
+      <div class="segmented" role="tablist">
+        <button type="button" id="mode-investigate" class="active" data-i18n="mode_investigate">Νέα έρευνα</button>
+        <button type="button" id="mode-quick" data-i18n="mode_quick">⚡ Γρήγορη αναζήτηση</button>
+      </div>
+      <h2 id="hero-title" data-i18n="new_investigation">Νέα έρευνα</h2>
+      <p class="muted hidden" id="quick-note" data-i18n="quick_note">Εφήμερο αποτέλεσμα: δεν ανοίγει υπόθεση και δεν αποθηκεύεται στο ιστορικό. Αποθήκευσέ το σε υπόθεση μόνο αν χρειαστεί.</p>
+      <p class="muted" id="activecase" data-i18n="no_case_active">No case (investigations are saved without being linked to a case)</p>
+      <div class="search-cards-wrap">
+        <p class="search-cards-title" data-i18n="cards_title">Τι είδους στοιχείο έχεις;</p>
+        <p class="muted search-cards-hint" data-i18n="cards_hint">Διάλεξε καρτέλα για οδηγία — ή απλώς επικόλλησε οτιδήποτε παρακάτω, το αναγνωρίζει μόνο του.</p>
+        <div id="search-cards" class="search-cards" role="tablist" aria-label="Search types"></div>
+        <div id="search-card-detail"></div>
+      </div>
+      <div class="hero-row">
+        <input id="target" enterkeyhint="search" autocapitalize="none" spellcheck="false" data-i18n-placeholder="target_placeholder" placeholder="Επικόλλησε οτιδήποτε…" autocomplete="off">
+        <button type="button" id="run" class="primary" data-i18n="run_btn">Έρευνα</button>
+        <details class="hero-options" id="hero-options"><summary data-i18n="hero_options">Επιλογές (προαιρετικά)</summary><div class="hero-options-body">
+        <label><span data-i18n="type_label">Τι είδους στοιχείο είναι;</span>
+        <select id="type">
+          <option value="" data-i18n="type_auto">Αυτόματη ανίχνευση</option>
+          <option value="username">Username</option>
+          <option value="email">Email</option>
+          <option value="domain">Domain</option>
+          <option value="ip">IP</option>
+          <option value="phone" data-i18n="type_phone">Τηλέφωνο</option>
+          <option value="url">URL</option>
+          <option value="wallet">Wallet (BTC/ETH)</option>
+          <option value="iban">IBAN</option>
+          <option value="taxid" data-i18n="type_taxid">ΑΦΜ / VAT</option>
+          <option value="company" data-i18n="type_company">Εταιρεία/όνομα</option>
+          <option value="person" data-i18n="type_person">Πρόσωπο (social)</option>
+          <option value="hash" data-i18n="type_hash">Hash</option>
+          <option value="plate" data-i18n="type_plate">Πινακίδα οχήματος</option>
+          <option value="vin">VIN</option>
+          <option value="onion" data-i18n="type_onion">🧅 .onion (offline έλεγχος)</option>
+          <option value="darkweb">🧅 Dark Web</option>
+        </select>
+        </label>
+        <select id="plate_country" class="hidden" data-i18n-title="plate_country" title="Χώρα πινακίδας">
+          <option value="GR" data-i18n="plate_cty_GR">🇬🇷 Ελλάδα (GR)</option><option value="NL" data-i18n="plate_cty_NL">🇳🇱 Ολλανδία (NL)</option>
+          <option value="GB" data-i18n="plate_cty_GB">🇬🇧 Ηνωμένο Βασίλειο (GB)</option><option value="IT" data-i18n="plate_cty_IT">🇮🇹 Ιταλία (IT)</option>
+          <option value="FR" data-i18n="plate_cty_FR">🇫🇷 Γαλλία (FR)</option><option value="DE" data-i18n="plate_cty_DE">🇩🇪 Γερμανία (DE)</option>
+          <option value="ES" data-i18n="plate_cty_ES">🇪🇸 Ισπανία (ES)</option><option value="PL" data-i18n="plate_cty_PL">🇵🇱 Πολωνία (PL)</option>
+          <option value="SE" data-i18n="plate_cty_SE">🇸🇪 Σουηδία (SE)</option><option value="DK" data-i18n="plate_cty_DK">🇩🇰 Δανία (DK)</option>
+          <option value="FI" data-i18n="plate_cty_FI">🇫🇮 Φινλανδία (FI)</option><option value="NO" data-i18n="plate_cty_NO">🇳🇴 Νορβηγία (NO)</option>
+          <option value="CY" data-i18n="plate_cty_CY">🇨🇾 Κύπρος (CY)</option><option value="BG" data-i18n="plate_cty_BG">🇧🇬 Βουλγαρία (BG)</option>
+          <option value="RO" data-i18n="plate_cty_RO">🇷🇴 Ρουμανία (RO)</option><option value="AL" data-i18n="plate_cty_AL">🇦🇱 Αλβανία (AL)</option>
+          <option value="TR" data-i18n="plate_cty_TR">🇹🇷 Τουρκία (TR)</option><option value="MK" data-i18n="plate_cty_MK">🇲🇰 Β. Μακεδονία (MK)</option>
+          <option value="BE" data-i18n="plate_cty_BE">🇧🇪 Βέλγιο (BE)</option><option value="AT" data-i18n="plate_cty_AT">🇦🇹 Αυστρία (AT)</option>
+          <option value="CH" data-i18n="plate_cty_CH">🇨🇭 Ελβετία (CH)</option><option value="PT" data-i18n="plate_cty_PT">🇵🇹 Πορτογαλία (PT)</option>
+          <option value="IE" data-i18n="plate_cty_IE">🇮🇪 Ιρλανδία (IE)</option><option value="CZ" data-i18n="plate_cty_CZ">🇨🇿 Τσεχία (CZ)</option>
+          <option value="HU" data-i18n="plate_cty_HU">🇭🇺 Ουγγαρία (HU)</option><option value="HR" data-i18n="plate_cty_HR">🇭🇷 Κροατία (HR)</option>
+        </select>
+        <label><span data-i18n="confidence_label">Πόσο σίγουρος είσαι για το στοιχείο;</span>
+        <select id="confidence">
+          <option value="ανεπιβεβαίωτο" data-i18n="conf_unverified">ανεπιβεβαίωτο</option><option value="πιθανό" data-i18n="conf_probable">πιθανό</option><option value="επιβεβαιωμένο" data-i18n="conf_confirmed">επιβεβαιωμένο</option>
+        </select>
+        <label><span data-i18n="profile_label">Προφίλ σάρωσης</span>
+          <select id="profile">
+            <option value="full" selected data-i18n="profile_full">Πλήρες</option>
+            <option value="fast" data-i18n="profile_fast">Γρήγορο</option>
+            <option value="passive" data-i18n="profile_passive">Παθητικό μόνο</option>
+          </select></label>
+        
+      </div>
+      <p class="muted" id="third_party_note" data-i18n="third_party_notice">Διαφάνεια: για στόχους email, username και domain, ο στόχος αποστέλλεται στην Hudson Rock (τρίτο μέρος) για μεταδεδομένα infostealer — και στο προφίλ «Μόνο χωρίς επαφή με τον στόχο». Δεν αποστέλλεται στο «Γρήγορο» ή αν ο διαχειριστής απενεργοποιήσει το module.</p>
+      <div class="row examples">
+        <span class="muted" data-i18n="examples_label">Παραδείγματα:</span>
+        <button data-example="+1 202-555-0123">+1 202-555-0123 (DEMO)</button>
+        <button data-example="demo@example.com">demo@example.com</button>
+        <button data-example="example.com">example.com</button>
+        <button data-example="192.0.2.1">192.0.2.1 (TEST-NET)</button>
+        <button data-example="demo.user.example">demo.user.example</button>
+        <button data-example="https://example.com/">https://example.com/</button>
+        <button data-example="GR1601101250000000012300695">GR16 0110… (IBAN)</button>
+        <button data-example="ΕΤΑΙΡΕΙΑ ΔΕΙΓΜΑ" data-example-key="example_company" data-i18n="example_company">ΕΤΑΙΡΕΙΑ ΔΕΙΓΜΑ</button>
+        <button data-example="ΑΒΓ-1234" data-example-key="example_plate" data-i18n="example_plate">ΑΒΓ-1234 (πινακίδα)</button>
+        <button data-example="EL000000000" data-i18n="example_taxid">EL000000000 (DEMO ΑΦΜ/VAT)</button>
+      </div></details>
+      <div class="row case-row">
+        <div id="detectedtype" class="badge unknown hidden" role="status"></div>
+        <label><span data-i18n="case_select_label">Υπόθεση</span>
+          <select id="case_select" style="width:100%"></select></label>
+        <button id="quickcasebtn" data-i18n="quick_case">+ Γρήγορη υπόθεση</button>
+      </div>
+      <div id="duplicatebox"></div>
+      <p id="runerror" class="error"></p>
+      <div id="result"></div>
+    </section>
+
+    <section class="card" id="section-dashboard">
+      <h2 data-i18n="nav_activity">Δραστηριότητα</h2>
+      <p class="muted" data-i18n="activity_intro">Τι άλλαξε, ανατεθειμένες υποθέσεις και δραστηριότητα ομάδας — μόνο ό,τι δικαιούσαι να δεις.</p>
+      <div id="capabilitycard"></div>
+      <div id="dashboardbox"><p class="muted" data-i18n="loading">Φόρτωση…</p></div>
+    </section>
+    <section class="card" id="section-social">
+      <h2 data-i18n="social_title">🌐 Social Media</h2>
+      <p class="muted" data-i18n="social_intro">Συγκεντρωτική αναζήτηση username: 13 αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + 33 χειροκίνητοι = 46 πλατφόρμες.</p>
+      <div class="social-account-note" role="note">
+        <h3 data-i18n="social_account_title">Σύσταση: ξεχωριστός λογαριασμός έρευνας</h3>
+        <p data-i18n="social_account_body">Για περισσότερα ευρήματα, σύνδεσε στον browser σου έναν δικό σου λογαριασμό που έφτιαξες ειδικά για έρευνες — όχι τον προσωπικό σου. Η σύνδεση γίνεται μόνο στον browser σου· μην δίνεις ποτέ κωδικούς social στην εφαρμογή, η οποία δεν αποθηκεύει social credentials.</p>
+        <ul>
+          <li data-i18n="social_warn_terms">Μην παραβιάζεις τους όρους χρήσης καμίας πλατφόρμας.</li>
+          <li data-i18n="social_warn_identity">Μην δημιουργείς ψεύτικη ταυτότητα και μην κάνεις επαφή ή παρακολούθηση χωρίς νόμιμη βάση και εξουσιοδότηση.</li>
+          <li data-i18n="social_warn_same">Ίδιο username σε πολλές πλατφόρμες δεν αποδεικνύει ίδιο πρόσωπο· «πιθανό» θέλει χειροκίνητη επιβεβαίωση.</li>
+        </ul>
+      </div>
+      <div id="social_config_before"></div>
+      <div class="row social-search-row">
+        <input id="social_username" enterkeyhint="search" autocapitalize="none" spellcheck="false" autocomplete="off" data-i18n-placeholder="social_username_ph" placeholder="username χωρίς @, π.χ. demo-investigator">
+        <button type="button" id="social_run" class="primary" data-i18n="social_run">Αναζήτηση 13 αυτόματα + 33 χειροκίνητα</button>
+      </div>
+      <p class="muted" data-i18n="social_run_note">Η αναζήτηση τρέχει ως κανονική έρευνα username και αποθηκεύεται με τα ίδια δικαιώματα ιδιωτικότητας. Οι χειροκίνητοι σύνδεσμοι ανοίγουν στον browser σου, όπου μπορεί να είσαι συνδεδεμένος με τον λογαριασμό έρευνας.</p>
+      <div id="social_duplicatebox"></div><p id="social_error" class="error"></p><div id="social_result"></div><div id="social_platforms"></div>
+    </section>
+    <section class="card" id="section-darkweb">
+      <h2 data-i18n="darkweb_title">🧅 Dark Web — αναφορές μόνο</h2>
+      <p class="muted" data-i18n="darkweb_intro">Κεντρική αναζήτηση αναφορών για email, username, domain, τηλέφωνο, wallet, όνομα ή .onion. Δημόσια μεταδεδομένα μόνο.</p>
+      <div class="darkweb-warning" role="note">
+        <h3 data-i18n="darkweb_warn_title">Αναφορά, όχι επιβεβαιωμένο εύρημα</h3>
+        <p data-i18n="darkweb_warn_body">Η εφαρμογή δεν συνδέεται στο Tor, δεν ανοίγει .onion και δεν κατεβάζει αρχεία, credentials ή διαρροές. Δεν κάνει login, αγορά ή επαφή. Κάθε αναφορά θέλει διασταύρωση και νομική βάση.</p>
+      </div>
+      <ol class="darkweb-steps">
+        <li data-i18n="darkweb_step1">Γράψε το στοιχείο που έχεις.</li>
+        <li data-i18n="darkweb_step2">Πάτα αναζήτηση αναφορών.</li>
+        <li data-i18n="darkweb_step3">Διάβασε πηγή, ημερομηνία και εμπιστοσύνη στο χρονολόγιο.</li>
+        <li data-i18n="darkweb_step4">Καταχώρησε μόνο μεταδεδομένα· ποτέ περιεχόμενο διαρροής.</li>
+      </ol>
+      <div class="row darkweb-search-row">
+        <input id="darkweb_target" enterkeyhint="search" autocapitalize="none" spellcheck="false" autocomplete="off" data-i18n-placeholder="darkweb_ph" placeholder="email / username / domain / τηλέφωνο / wallet / όνομα / .onion">
+        <button type="button" id="darkweb_run" class="primary" data-i18n="darkweb_run">Αναζήτηση αναφορών</button>
+        <button id="darkweb_demo" type="button">DEMO demo@example.com</button>
+      </div>
+      <p class="muted" data-i18n="darkweb_run_note">Η αναζήτηση τρέχει ως κανονική έρευνα με τα ίδια δικαιώματα ιδιωτικότητας. Για email/username/domain ο στόχος αποστέλλεται αυτόματα στην Hudson Rock (τρίτο μέρος)· Ahmia/Intelligence X/ransomware.live μόνο χειροκίνητοι σύνδεσμοι, το ερώτημα φεύγει μόνο με κλικ.</p>
+      <div id="darkweb_duplicatebox"></div><p id="darkweb_error" class="error"></p><div id="darkweb_result"></div><div id="darkweb_queries"></div>
+      <div class="darkweb-source-grid">
+        <article><h3>Hudson Rock</h3><p data-i18n="darkweb_src_hudson">Μεταδεδομένα infostealer για email/username/domain. Ο στόχος αποστέλλεται στην Hudson Rock. Credentials απορρίπτονται.</p></article>
+        <article><h3>Ahmia</h3><p data-i18n="darkweb_src_ahmia">Χειροκίνητη αναζήτηση σε δημόσιο ευρετήριο αναφορών, χωρίς API/scraping.</p></article>
+        <article><h3>Intelligence X</h3><p data-i18n="darkweb_src_intelx">Χειροκίνητος selector μόνο όπου δέχεται η πηγή· όνομα/username μπορεί να απορριφθεί.</p></article>
+        <article><h3>Ransomware.live</h3><p data-i18n="darkweb_src_ransomware">Χειροκίνητοι ισχυρισμοί θυμάτων. Ισχυρισμός δράστη ≠ απόδειξη.</p></article>
+      </div>
+      <details class="darkweb-tor-guide">
+        <summary data-i18n="darkweb_tor_title">Οδηγός Tor — μόνο εκτός εφαρμογής</summary>
+        <p data-i18n="darkweb_tor_intro">Αν η υπηρεσία εγκρίνει επίσκεψη, γίνεται μόνο από εσένα, εκτός OSINT Investigator και εκτός server.</p>
+        <ul>
+          <li data-i18n="darkweb_tor_vm">Ξεχωριστός υπολογιστής ή VM μόνο για έρευνα, χωρίς προσωπικούς/υπηρεσιακούς λογαριασμούς και χωρίς στοιχεία υπόθεσης.</li>
+          <li data-i18n="darkweb_tor_official">Μόνο επίσημο Tor Browser από Tor Project, πλήρως ενημερωμένο πριν από κάθε χρήση.</li>
+          <li data-i18n="darkweb_tor_js">Security Level Safest όπου γίνεται (JavaScript κλειστό παντού)· αλλιώς Safer και σημείωσε γιατί.</li>
+          <li data-i18n="darkweb_tor_addons">Κανένα πρόσθετο add-on/plugin και καμία αλλαγή που κάνει τον browser μοναδικό.</li>
+          <li data-i18n="darkweb_tor_public">Μόνο δημόσιες αναφορές. Χωρίς login, αγορά, μήνυμα, επαφή, κατέβασμα ή άνοιγμα αρχείων.</li>
+          <li data-i18n="darkweb_tor_record">Καταχώρησε μόνο πηγή, ημερομηνία/ώρα, selector, μεταδεδομένα και SHA-256 τυχόν screenshot/σημείωσης.</li>
+          <li data-i18n="darkweb_tor_legal">Νομική βάση, εξουσιοδότηση και διαδικασία υπηρεσίας πριν από οτιδήποτε. Αν δεις παράνομο περιεχόμενο, σταμάτα και ακολούθησε την υπηρεσιακή διαδικασία.</li>
+        </ul>
+        <div class="row darkweb-tor-links">
+          <a href="https://www.torproject.org/download" target="_blank" rel="noopener" data-i18n="darkweb_tor_download">Επίσημη λήψη Tor Browser ↗</a>
+          <a href="https://support.torproject.org/tor-browser/" target="_blank" rel="noopener" data-i18n="darkweb_tor_manual">Εγχειρίδιο Tor Browser ↗</a>
+          <a href="https://support.torproject.org/tor-browser/security/" target="_blank" rel="noopener" data-i18n="darkweb_tor_security">Ασφάλεια Tor Browser ↗</a>
+        </div>
+      </details>
+    </section>
+    <section class="card" id="section-capture">
+      <h2 data-i18n="capture_title">Καταγραφή web αποδεικτικού υλικού</h2>
+      <p id="demo-capture-locked" class="darkweb-warning hidden" data-i18n="demo_capture_locked">🔒 DEMO εφήμερο: η καταγραφή web αποδεικτικού είναι κλειδωμένη — δεν δημιουργείται evidence/υπόθεση.</p>
+      <p class="muted" data-i18n="capture_intro">Διατηρεί HTML, κείμενο και screenshot δημόσιας σελίδας με hashes SHA-256, στην ενεργή υπόθεση. Ιδιωτικές/internal διευθύνσεις απορρίπτονται (SSRF προστασία).</p>
+      <div class="row">
+        <input id="captureurl" type="url" inputmode="url" enterkeyhint="go" autocapitalize="none" spellcheck="false" placeholder="https://…" style="flex:3">
+        <input id="capturenote" data-i18n-placeholder="capture_note_placeholder" placeholder="Σημείωση (προαιρετικά)" style="flex:2">
+        <button id="runcapture" class="primary" data-i18n="capture_btn">Καταγραφή</button>
+      </div>
+      <p id="captureerror" class="error"></p>
+      <div id="captureresult"></div>
+    </section>
+
+    <nav class="tabs" id="section-tabs" role="tablist" aria-label="Case workspace">
+      <button data-tab="summary" role="tab" data-i18n="tab_summary">Σύνοψη</button>
+      <button data-tab="investigations" role="tab" class="active"><span data-i18n="tab_investigations">Έρευνες</span> <span id="badge-investigations" class="badge hidden"></span></button>
+      <button data-tab="pivots"><span data-i18n="tab_pivots">Επόμενα στοιχεία</span> <span id="pivotcount" class="badge hidden"></span></button>
+      <button data-tab="notes" role="tab"><span data-i18n="tab_notes">Σημειώσεις</span> <span id="badge-notes" class="badge hidden"></span></button>
+      <button data-tab="dossier" role="tab" data-i18n="tab_dossier">Φάκελος</button>
+      <button type="button" id="tabs-more" aria-expanded="false" data-i18n="more_btn">⋯ Περισσότερα</button>
+      <button data-tab="evidence" role="tab" class="tab-advanced"><span data-i18n="tab_evidence">Αποδεικτικά web</span> <span id="badge-evidence" class="badge hidden"></span></button>
+      <button data-tab="graph" class="tab-advanced" data-i18n="tab_graph">Γράφημα οντοτήτων</button>
+      <button data-tab="timeline" class="tab-advanced" data-i18n="tab_timeline">Χρονολόγιο</button>
+      <button data-tab="map" role="tab" class="tab-advanced"><span data-i18n="tab_map">Χάρτης</span> <span id="badge-map" class="badge hidden"></span></button>
+      <button data-tab="correlations" role="tab" class="tab-advanced"><span data-i18n="tab_correlations">Συσχετίσεις</span> <span id="badge-correlations" class="badge hidden"></span></button>
+      <button data-tab="bulk" class="tab-advanced" data-i18n="tab_bulk">Μαζική εισαγωγή &amp; εικόνα</button>
+      <button data-tab="audit" class="tab-advanced" data-i18n="tab_audit">Ιστορικό ενεργειών</button>
+    </nav>
+
+    <section class="card tabpane hidden" id="tab-summary">
+      <div id="summarybox"><div class="skeleton"></div></div>
+      <div id="guidancebox"></div>
+      <div id="collabbox"></div>
+    </section>
+    <section class="card tabpane" id="tab-investigations">
+      <details class="filters-box"><summary data-i18n="filters_title">Φίλτρα ιστορικού</summary>
+      <div class="row" style="flex-wrap:wrap">
+        <input id="f_q" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="filter_search_ph" placeholder="Αναζήτηση στόχου/σύνοψης…" style="flex:2">
+        <select id="f_type" style="flex:1">
+          <option value="" data-i18n="filter_all_types">Όλοι οι τύποι</option>
+          <option value="username">Username</option><option value="email">Email</option>
+          <option value="domain">Domain</option><option value="ip">IP</option>
+          <option value="phone" data-i18n="type_phone">Τηλέφωνο</option><option value="url">URL</option>
+          <option value="wallet">Wallet</option><option value="iban">IBAN</option>
+          <option value="taxid" data-i18n="type_taxid">ΑΦΜ / VAT</option>
+          <option value="company" data-i18n="type_company">Εταιρεία/όνομα</option>
+          <option value="hash" data-i18n="type_hash">Hash</option>
+          <option value="plate" data-i18n="type_plate">Πινακίδα οχήματος</option>
+          <option value="vin">VIN</option>
+          <option value="onion" data-i18n="type_onion">🧅 .onion (offline έλεγχος)</option>
+          <option value="image">Image</option><option value="file">File</option>
+        </select>
+        <select id="f_conf" style="flex:1">
+          <option value="" data-i18n="filter_all_conf">Όλες οι βεβαιότητες</option>
+          <option value="ανεπιβεβαίωτο" data-i18n="conf_unverified">ανεπιβεβαίωτο</option>
+          <option value="πιθανό" data-i18n="conf_probable">πιθανό</option>
+          <option value="επιβεβαιωμένο" data-i18n="conf_confirmed">επιβεβαιωμένο</option>
+        </select>
+        <label><input type="checkbox" id="f_pinned"> <span data-i18n="filter_pinned">Μόνο αγαπημένα</span></label>
+        <label><input type="checkbox" id="f_watched"> <span data-i18n="filter_watched">Μόνο παρακολουθούμενα</span></label>
+        <label><input type="checkbox" id="f_unassigned"> <span data-i18n="filter_unassigned">Χωρίς υπόθεση</span></label>
+        <label><input type="checkbox" id="f_expiring"> <span data-i18n="filter_expiring">Λήγει σύντομα</span></label>
+        <input id="f_tag" data-i18n-placeholder="filter_tag" placeholder="Ετικέτα" style="flex:1">
+        <button id="f_apply" class="primary" data-i18n="filter_apply">Εφαρμογή</button>
+      </div>
+      <div class="saved-searches">
+        <b data-i18n="saved_searches">Αποθηκευμένες αναζητήσεις</b>
+        <div id="savedlist" class="row"></div>
+        <div class="row">
+          <input id="saved_name" data-i18n-placeholder="saved_name_ph" placeholder="Όνομα αναζήτησης">
+          <button id="saved_save" data-i18n="saved_save">Αποθήκευση φίλτρων</button>
+        </div>
+      </div>
+      </details>
+      <div id="invlist"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-evidence">
+      <p class="muted" data-i18n="evidence_intro">Καταγραφές web της επιλεγμένης υπόθεσης (ή πρόσφατες, χωρίς υπόθεση).</p>
+      <h3 data-i18n="gallery_title">Gallery αποδεικτικών</h3>
+      <div class="row" style="flex-wrap:wrap">
+        <select id="gallery_filter" style="flex:1">
+          <option value="" data-i18n="gallery_filter_all">Όλα</option>
+          <option value="images" data-i18n="gallery_filter_images">Εικόνες/screenshots</option>
+          <option value="files" data-i18n="gallery_filter_files">Αρχεία</option>
+          <option value="web" data-i18n="gallery_filter_web">Καταγραφές web</option>
+        </select>
+      </div>
+      <div id="gallerygrid" class="gallery-grid"></div>
+      <h3 data-i18n="compare_title">Σύγκριση A/B</h3>
+      <div class="row" style="flex-wrap:wrap">
+        <select id="compare_a" style="flex:2"></select>
+        <select id="compare_b" style="flex:2"></select>
+        <button id="compare_run" class="primary" data-i18n="compare_run">Σύγκριση</button>
+      </div>
+      <div id="compareresult"></div>
+      <div id="evidencelist"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-pivots">
+      <p class="muted" data-i18n="pivots_intro">Οντότητες που εντοπίστηκαν αυτόματα μέσα σε ευρήματα και καταγραφές. «Έρευνα» τις τρέχει στην ίδια υπόθεση και τις συνδέει στο γράφημα.</p>
+      <div id="pivotlist"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-graph">
+      <p class="muted" data-i18n="graph_intro">Οντότητες της επιλεγμένης υπόθεσης. Κλικ σε κόμβο για τις σχετικές έρευνες.</p>
+      <div id="graph"></div>
+      <div id="graphdetail"></div>
+      <div id="correlations"></div>
+      <h3 data-i18n="manual_link_title">Χειροκίνητη σύνδεση οντοτήτων</h3>
+      <div class="row link-form">
+        <input id="link_src" data-i18n-placeholder="link_src_placeholder" placeholder="π.χ. phone:+306971234567" style="flex:2">
+        <select id="link_rel" style="flex:1">
+          <option value="συνεργάζεται με" data-i18n="rel_works">συνεργάζεται με</option>
+          <option value="ιδιοκτήτης" data-i18n="rel_owner">ιδιοκτήτης</option>
+          <option value="συγγενής" data-i18n="rel_relative">συγγενής</option>
+          <option value="συνδεδεμένος λογαριασμός" data-i18n="rel_linked">συνδεδεμένος λογαριασμός</option>
+          <option value="ίδιο πρόσωπο (πιθανό)" data-i18n="rel_same">ίδιο πρόσωπο (πιθανό)</option>
+          <option value="συνδέεται με" data-i18n="rel_connected" selected>συνδέεται με</option>
+          <option value="άλλο" data-i18n="rel_other">άλλο</option>
+        </select>
+        <input id="link_dst" data-i18n-placeholder="link_dst_placeholder" placeholder="π.χ. email:a@b.gr" style="flex:2">
+        <select id="link_conf" style="flex:1">
+          <option value="ανεπιβεβαίωτο" data-i18n="conf_unverified">ανεπιβεβαίωτο</option>
+          <option value="πιθανό" data-i18n="conf_probable">πιθανό</option>
+          <option value="επιβεβαιωμένο" data-i18n="conf_confirmed">επιβεβαιωμένο</option>
+        </select>
+        <input id="link_note" data-i18n-placeholder="link_note_placeholder" placeholder="σημείωση (προαιρετικά)" style="flex:2">
+        <button id="addlink" data-i18n="link_btn">Σύνδεση</button>
+      </div>
+      <div id="linklist"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-correlations">
+      <div id="correlations-tab"><div class="skeleton"></div></div>
+    </section>
+    <section class="card tabpane hidden" id="tab-dossier">
+      <p class="muted" data-i18n="dossier_intro">Φάκελος, εξαγωγές και έλεγχοι της επιλεγμένης υπόθεσης.</p>
+      <div id="dossierbox"></div>
+    </section>
+    <section class="card tabpane hidden" id="tab-timeline">
+      <div class="row" style="flex-wrap:wrap">
+        <select id="tl_zoom" style="flex:1">
+          <option value="all" data-i18n="tl_zoom_all">Όλα</option>
+          <option value="day" data-i18n="tl_zoom_day">Ημέρα</option>
+          <option value="week" data-i18n="tl_zoom_week">Εβδομάδα</option>
+          <option value="month" data-i18n="tl_zoom_month">Μήνας</option>
+        </select>
+        <select id="tl_filter" style="flex:1">
+          <option value="" data-i18n="tl_filter_all">Όλα τα γεγονότα</option>
+          <option value="investigation" data-i18n="tl_kind_investigation">Έρευνες</option>
+          <option value="web_evidence" data-i18n="tl_kind_evidence">Αποδεικτικά</option>
+          <option value="watch" data-i18n="tl_kind_watch">Watch</option>
+          <option value="note" data-i18n="tl_kind_note">Σημειώσεις</option>
+          <option value="audit" data-i18n="tl_kind_audit">Audit</option>
+          <option value="manual" data-i18n="tl_kind_manual">Χειροκίνητα</option>
+        </select>
+        <button id="tl_export_png" data-i18n="tl_export_png">Εξαγωγή εικόνας PNG</button>
+      </div>
+      <canvas id="tl_canvas" class="tl-canvas" height="220"></canvas>
+      <details class="create-user-box"><summary data-i18n="tl_add">Νέο χειροκίνητο γεγονός</summary>
+        <input id="tl_title" data-i18n-placeholder="tl_title_ph" placeholder="Τίτλος γεγονότος" style="width:100%">
+        <div class="row" style="flex-wrap:wrap">
+          <label style="flex:1"><span data-i18n="tl_start">Αρχή</span>
+            <input id="tl_starts" type="datetime-local" style="width:100%"></label>
+          <label style="flex:1"><span data-i18n="tl_end">Τέλος (προαιρετικά)</span>
+            <input id="tl_ends" type="datetime-local" style="width:100%"></label>
+        </div>
+        <input id="tl_note" data-i18n-placeholder="tl_note_ph" placeholder="Σημείωση (προαιρετικά)" style="width:100%">
+        <input id="tl_entity" data-i18n-placeholder="tl_entity_ph" placeholder="Οντότητα (προαιρετικά)" style="width:100%">
+        <button id="tl_save" class="primary" data-i18n="tl_save">Αποθήκευση γεγονότος</button>
+      </details>
+      <div id="timeline"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-map">
+      <p class="muted" data-i18n="map_intro">Σημεία από EXIF GPS, IP (κατά προσέγγιση), δηλωμένες τοποθεσίες και χειροκίνητα σημεία. Χωρίς tiles δουλεύει offline με πλέγμα συντεταγμένων.</p>
+      <div class="row" style="flex-wrap:wrap">
+        <select id="map_filter" style="flex:1">
+          <option value="" data-i18n="map_filter_all">Όλοι οι τύποι σημείων</option>
+          <option value="exif" data-i18n="map_kind_exif">EXIF GPS</option>
+          <option value="ip_approx" data-i18n="map_kind_ip">IP κατά προσέγγιση</option>
+          <option value="manual" data-i18n="map_kind_manual">Χειροκίνητο</option>
+          <option value="place" data-i18n="map_kind_place">Τοποθεσία χωρίς συντεταγμένες</option>
+          <option value="source" data-i18n="map_kind_source">Πηγή</option>
+        </select>
+        <input id="map_from" type="date" style="flex:1">
+        <input id="map_to" type="date" style="flex:1">
+        <label class="checkrow"><input type="checkbox" id="map_tiles">
+          <span data-i18n="map_tiles">Tiles OpenStreetMap (online)</span></label>
+        <button id="map_fit" data-i18n="map_fit">Προσαρμογή</button>
+        <a id="map_geojson" href="#"><button type="button" data-i18n="map_export_geojson">Εξαγωγή GeoJSON</button></a>
+        <a id="map_csv" href="#"><button type="button" data-i18n="map_export_csv">Εξαγωγή CSV</button></a>
+      </div>
+      <p id="map_tiles_warn" class="caveat hidden" data-i18n="map_tiles_warn">⚠️ Με tiles ενεργά, η περιοχή του χάρτη αποκαλύπτεται στον πάροχο OpenStreetMap. Κλειστά από προεπιλογή.</p>
+      <canvas id="map_canvas" class="map-canvas" height="420"></canvas>
+      <p class="muted" data-i18n="map_click_hint">Κλικ στον χάρτη συμπληρώνει lat/lon.</p>
+      <div id="map_detail"></div>
+      <details class="create-user-box"><summary data-i18n="map_add">Προσθήκη σημείου</summary>
+        <input id="map_title" data-i18n-placeholder="map_title_ph" placeholder="Τίτλος σημείου" style="width:100%">
+        <div class="row" style="flex-wrap:wrap">
+          <input id="map_lat" inputmode="decimal" placeholder="lat" style="flex:1">
+          <input id="map_lon" inputmode="decimal" placeholder="lon" style="flex:1">
+          <input id="map_place" data-i18n-placeholder="map_place_ph" placeholder="Τοποθεσία (προαιρετικά)" style="flex:1">
+        </div>
+        <input id="map_note" data-i18n-placeholder="map_note_ph" placeholder="Σημείωση (προαιρετικά)" style="width:100%">
+        <input id="map_entity" data-i18n-placeholder="map_entity_ph" placeholder="Οντότητα π.χ. person:… (προαιρετικά)" style="width:100%">
+        <button id="map_save" class="primary" data-i18n="map_save">Αποθήκευση σημείου</button>
+      </details>
+      <div id="map_list"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-notes">
+      <div class="row">
+        <input id="notesearch" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="notes_search_ph" placeholder="Αναζήτηση σημειώσεων…" style="flex:2">
+        <label class="checkrow"><input type="checkbox" id="notepinnedonly"> <span data-i18n="notes_pin">Καρφίτσωμα</span></label>
+      </div>
+      <div id="noteslist"><div class="skeleton"></div></div>
+      <input id="notetitle" data-i18n-placeholder="notes_title_ph" placeholder="Τίτλος σημείωσης (προαιρετικά)" style="width:100%">
+      <textarea id="notebody" rows="4" data-i18n-placeholder="notes_placeholder" placeholder="Νέα σημείωση για την επιλεγμένη υπόθεση…" style="width:100%"></textarea>
+      <div class="row">
+        <input id="notetags" data-i18n-placeholder="notes_tags_ph" placeholder="ετικέτες, χωρισμένες με κόμμα" style="flex:2">
+        <input id="noteentity" data-i18n-placeholder="notes_entity_ph" placeholder="Οντότητα π.χ. email:a@b.gr (προαιρετικά)" style="flex:2">
+        <label class="checkrow"><input type="checkbox" id="notepin"> <span data-i18n="notes_pin">Καρφίτσωμα</span></label>
+      </div>
+      <p class="muted" data-i18n="notes_format_hint">Μορφοποίηση: **έντονα**, λίστες με -, σύνδεσμοι https://…</p>
+      <div class="row">
+        <button id="addnote" class="primary" data-i18n="add_note">Προσθήκη σημείωσης</button>
+        <button id="cancelnoteedit" class="hidden" data-i18n="note_cancel_edit">Ακύρωση επεξεργασίας</button>
+      </div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-bulk">
+      <h3 class="demo-hide" data-i18n="bulk_title">Μαζική εισαγωγή στόχων</h3>
+      <p class="muted demo-hide"><span data-i18n="bulk_intro_before">Ένας στόχος ανά γραμμή (έως 50), προαιρετικά</span> <code data-i18n="bulk_code">στόχος,τύπος</code><span data-i18n="bulk_intro_after">. Οι έρευνες τρέχουν διαδοχικά και συνδέονται με την επιλεγμένη υπόθεση.</span></p>
+      <textarea class="demo-hide" id="bulktext" rows="6" style="width:100%" placeholder="+1 202-555-0123&#10;example.com,domain&#10;192.0.2.1,ip&#10;https://example.com/,url"></textarea>
+      <div class="row demo-hide">
+        <label><span data-i18n="profile_label">Προφίλ σάρωσης</span>
+          <select id="bulk_profile">
+            <option value="full" selected data-i18n="profile_full">Πλήρες</option>
+            <option value="fast" data-i18n="profile_fast">Γρήγορο</option>
+            <option value="passive" data-i18n="profile_passive">Παθητικό μόνο</option>
+          </select></label>
+        <button id="runbulk" class="primary" data-i18n="run_bulk">Εκτέλεση μαζικής έρευνας</button>
+        <button id="cancelbulk" class="hidden" data-i18n="cancel_btn">Ακύρωση</button>
+      </div>
+      <div id="bulkresult" class="demo-hide"></div>
+      <h3 data-i18n="image_title">Ανάλυση εικόνας (EXIF)</h3>
+      <p class="muted" data-i18n="image_intro">Ανέβασε εικόνα για εξαγωγή μεταδεδομένων EXIF/GPS και hash αρχείου. Αποθηκεύεται ως αποδεικτικό υλικό.</p>
+      <div class="row">
+        <input type="file" id="imagefile" accept="image/*" style="flex:3">
+        <button type="button" id="runimage" class="primary" data-i18n="run_image">Ανάλυση εικόνας</button>
+        <button type="button" id="image_retry" class="hidden" data-i18n="image_retry">Επανάληψη ανάλυσης ίδιας εικόνας</button>
+        <button type="button" id="image_cancel" class="hidden" data-i18n="image_cancel">Ακύρωση ανάλυσης εικόνας</button>
+      </div>
+      <div class="row"><button id="rphoto_demo_sample" type="button" data-i18n="rphoto_sample">🧪 DEMO ασφαλής εικόνα δείγματος (χωρίς πρόσωπο)</button><span class="muted" data-i18n="rphoto_sample_note">Τοπικά παραγόμενη εικόνα για δοκιμή reverse photo· σε DEMO δεν αποθηκεύεται.</span></div>
+      <div id="imageresult"></div>
+      <section class="card reverse-photo" id="reverse-photo-panel">
+        <h3 data-i18n="rphoto_title">🔎 Καθοδηγούμενο reverse photo search</h3>
+        <p class="muted" data-i18n="rphoto_intro">Ανέβασε φωτό για EXIF/GPS/hash, κάνε τοπικό crop περιοχής αν χρειάζεται, έλεγξε χειροκίνητα Google Lens/Yandex/TinEye/Bing και καταχώρησε πιθανούς υποψηφίους. Καμία αναγνώριση προσώπου/ταυτοποίηση.</p>
+        <p class="darkweb-warning" data-i18n="rphoto_caveat">⚠️ Κάθε υποψήφιος social URL/username είναι πιθανός μόνο και θέλει ανθρώπινη επιβεβαίωση με ανεξάρτητα στοιχεία. Η εφαρμογή δεν αναγνωρίζει πρόσωπα.</p>
+        <div class="row"><img id="rphoto_preview" class="thumb hidden" alt="Reverse-photo image preview" data-i18n-alt="rphoto_preview_alt"><span id="rphoto_preview_status" class="muted" role="status" aria-live="polite"></span></div>
+        <div class="row rphoto-crop">
+          <label><span data-i18n="rphoto_left">Crop αριστερά %</span><input id="rphoto_x" type="range" min="0" max="90" value="0"></label>
+          <label><span data-i18n="rphoto_top">Crop πάνω %</span><input id="rphoto_y" type="range" min="0" max="90" value="0"></label>
+          <label><span data-i18n="rphoto_width">Πλάτος %</span><input id="rphoto_w" type="range" min="10" max="100" value="100"></label>
+          <label><span data-i18n="rphoto_height">Ύψος %</span><input id="rphoto_h" type="range" min="10" max="100" value="100"></label>
+          <button id="rphoto_crop_download" type="button" data-i18n="rphoto_crop_download">Κατέβασμα crop (τοπικά)</button>
+          <button id="rphoto_crop_use" type="button" data-i18n="rphoto_crop_use">Χρήση crop για ανάλυση</button>
+        </div>
+        <ol class="rphoto-steps">
+          <li data-i18n="rphoto_step1">Ανάλυση εικόνας για EXIF/GPS/hash (πάνω).</li>
+          <li data-i18n="rphoto_step2">Άνοιξε κάθε μηχανή και ανέβασε την ίδια φωτό ή το crop χειροκίνητα.</li>
+          <li data-i18n="rphoto_step3">Σύγκρινε πλαίσιο/φόντο/σήματα, όχι πρόσωπο· σημείωσε ακριβή ή παρόμοια εικόνα.</li>
+          <li data-i18n="rphoto_step4">Καταχώρησε πιθανό URL/username παρακάτω και τρέξε pivot social έλεγχο.</li>
+        </ol>
+        <div class="row rphoto-engines">
+          <a href="https://lens.google.com/" target="_blank" rel="noopener"><button type="button">Google Lens ↗</button></a>
+          <a href="https://yandex.com/images/" target="_blank" rel="noopener"><button type="button">Yandex Images ↗</button></a>
+          <a href="https://tineye.com/" target="_blank" rel="noopener"><button type="button">TinEye ↗</button></a>
+          <a href="https://www.bing.com/images/searchbyimage/upload" target="_blank" rel="noopener"><button type="button">Bing Visual Search ↗</button></a>
+        </div>
+        <div class="row rphoto-candidate">
+          <input id="rphoto_url" type="url" data-i18n-placeholder="rphoto_url_ph" placeholder="Πιθανό social URL">
+          <input id="rphoto_username" data-i18n-placeholder="rphoto_username_ph" placeholder="Πιθανό username">
+          <select id="rphoto_source"><option>Google Lens</option><option>Yandex Images</option><option>TinEye</option><option>Bing Visual Search</option></select>
+          <input id="rphoto_note" data-i18n-placeholder="rphoto_note_ph" placeholder="Σημείωση σύγκρισης">
+          <button id="rphoto_add" type="button" class="primary" data-i18n="rphoto_add">Καταχώρηση υποψηφίου (πιθανός)</button>
+        </div>
+        <p class="muted" id="rphoto_msg" role="status" aria-live="polite"></p>
+        <div id="rphoto_candidates"></div>
+      </section>
+      <h3 data-i18n="file_title">Ανέβασμα αρχείου αποδεικτικού υλικού</h3>
+      <p class="muted" data-i18n="file_intro">Οποιοδήποτε αρχείο έως 15 MB: hashes SHA-256/SHA-1/MD5, αποθήκευση με hash (chain of custody), reverse-image links για εικόνες.</p>
+      <div class="row">
+        <input type="file" id="evidencefile" style="flex:3">
+        <button id="runfile" class="primary" data-i18n="run_file">Καταγραφή αρχείου</button>
+      </div>
+      <div id="fileresult"></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-audit">
+      <p class="muted" data-i18n="audit_intro">Append-only καταγραφή ενεργειών. Δεν υπάρχει δυνατότητα επεξεργασίας ή διαγραφής.</p>
+      <button id="loadaudit" data-i18n="audit_refresh">Ανανέωση</button>
+      <div id="auditlist"></div>
+    </section>
+  </div>
+  <nav class="bottomnav" data-i18n-title="nav_main" data-i18n-aria="nav_main" title="Κύρια πλοήγηση" aria-label="Κύρια πλοήγηση">
+    <button type="button" data-view-btn="home" class="active"><span class="navicon" aria-hidden="true">🔎</span><span data-i18n="nav_home">Έρευνα</span></button>
+    <button type="button" data-view-btn="cases"><span class="navicon" aria-hidden="true">🗂️</span><span data-i18n="nav_cases">Υποθέσεις</span></button>
+    <button type="button" data-view-btn="recent"><span class="navicon" aria-hidden="true">🕘</span><span data-i18n="nav_recent">Πρόσφατα</span></button>
+    <button type="button" data-view-btn="social"><span class="navicon" aria-hidden="true">🌐</span><span data-i18n="nav_social_short">Social</span></button>
+    <button type="button" data-view-btn="darkweb"><span class="navicon" aria-hidden="true">🧅</span><span data-i18n="nav_darkweb">Dark Web</span></button>
+    <button type="button" data-view-btn="activity"><span class="navicon" aria-hidden="true">👥</span><span data-i18n="nav_activity_short">Δραστηρ.</span></button>
+    <button type="button" data-view-btn="tools"><span class="navicon" aria-hidden="true">🧰</span><span data-i18n="nav_tools">Εργαλεία</span></button>
+  </nav>
+</main>
+
+<div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+  <div class="lightbox-card">
+    <div class="row"><b id="lightbox_title" style="flex:1"></b>
+      <label><span data-i18n="gallery_zoom">Ζουμ</span>
+        <input id="lightbox_zoom" type="range" min="50" max="300" value="100"></label>
+      <button id="lightbox_close" data-i18n="gallery_close">Κλείσιμο</button></div>
+    <div class="lightbox-imgwrap"><img id="lightbox_img" alt=""></div>
+    <div id="lightbox_meta" class="hash"></div>
+  </div>
+</div>
+
+<div id="settingsview" class="hidden">
+  <div class="settings-shell">
+    <div class="settings-top">
+      <button id="settingsback" data-i18n="settings_back">← Επιστροφή στην έρευνα</button>
+      <h2 data-i18n="settings_page_title">⚙️ Ρυθμίσεις</h2>
+      <p id="settingsmsg" class="muted"></p>
+    </div>
+    <div class="settings-layout">
+      <nav class="settings-tabs" role="tablist" data-i18n-title="settings_page_title" title="Ρυθμίσεις">
+        <button type="button" role="tab" data-settings-tab="capability" data-i18n="settings_tab_capability">🎯 Ερευνητική ικανότητα</button>
+        <button type="button" role="tab" data-settings-tab="users" data-i18n="settings_tab_users">👥 Χρήστες</button>
+        <button type="button" role="tab" data-settings-tab="modules" data-i18n="settings_tab_modules">🧩 Modules &amp; API keys</button>
+        <button type="button" role="tab" data-settings-tab="monitoring" data-i18n="settings_tab_monitoring">🔔 Monitoring &amp; ειδοποιήσεις</button>
+        <button type="button" role="tab" data-settings-tab="retention" data-i18n="settings_tab_retention">🗄️ Διατήρηση &amp; καθαρισμός</button>
+        <button type="button" role="tab" data-settings-tab="security" data-i18n="settings_tab_security">🔐 Ασφάλεια / κωδικοί</button>
+        <button type="button" role="tab" data-settings-tab="system" data-i18n="settings_tab_system">💾 Σύστημα / χώρος</button>
+      </nav>
+      <div class="settings-panes">
+        <section class="card settings-pane" data-settings-pane="capability">
+          <h2 data-i18n="cap_title">🎯 Μετρητής ερευνητικής ικανότητας</h2>
+          <div id="capabilitybox" class="muted"></div>
+          <div id="capabilitywizard"></div>
+        </section>
+        <section class="card settings-pane hidden" data-settings-pane="users">
+          <h2 data-i18n="admin_users_title">Χρήστες (admin)</h2>
+          <div class="user-filters">
+            <input id="user_search" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="user_search_ph" placeholder="Αναζήτηση χρήστη…">
+            <select id="user_filter_role">
+              <option value="" data-i18n="user_filter_all_roles">Όλοι οι ρόλοι</option>
+              <option value="admin">admin</option>
+              <option value="investigator">investigator</option>
+              <option value="viewer">viewer</option>
+            </select>
+            <select id="user_filter_status">
+              <option value="" data-i18n="user_filter_all_status">Όλες οι καταστάσεις</option>
+              <option value="active" data-i18n="user_status_active">ενεργός</option>
+              <option value="disabled" data-i18n="user_status_disabled">απενεργοποιημένος</option>
+              <option value="locked" data-i18n="user_status_locked">κλειδωμένος</option>
+              <option value="expired" data-i18n="user_status_expired">ληγμένος</option>
+            </select>
+          </div>
+          <div id="userlist" class="muted"></div>
+          <div class="user-action-panel">
+            <h3 data-i18n="user_action_title">Ενέργεια σε λογαριασμό</h3>
+            <label><span data-i18n="user_action_account">Λογαριασμός</span>
+              <select id="user_action_account"></select></label>
+            <label><span data-i18n="user_action_label">Ενέργεια</span>
+              <select id="user_action">
+                <option value="reset" data-i18n="user_reset">Reset κωδικού</option>
+                <option value="disable" data-i18n="user_disable">Απενεργοποίηση</option>
+                <option value="enable" data-i18n="user_enable">Ενεργοποίηση</option>
+                <option value="revoke" data-i18n="user_revoke">Ανάκληση συνεδριών</option>
+                <option value="unlock" data-i18n="user_unlock">Ξεκλείδωμα</option>
+                <option value="role" data-i18n="user_role_btn">Ρόλος</option>
+                <option value="expiry" data-i18n="user_expiry_btn">Λήξη λογαριασμού</option>
+                <option value="history" data-i18n="user_history">Ιστορικό συνδέσεων</option>
+                <option value="reset-2fa" data-i18n="user_reset_2fa">Reset 2FA</option>
+                <option value="demo-mark" data-i18n="user_demo_mark">Σήμανση test/demo (εφήμερο)</option>
+                <option value="demo-unmark" data-i18n="user_demo_unmark">Αφαίρεση σήμανσης demo</option>
+                <option value="demo-cleanup-preview" data-i18n="user_demo_cleanup_preview">DEMO καθαρισμός — προεπισκόπηση counts</option>
+                <option value="demo-cleanup" data-i18n="user_demo_cleanup">DEMO καθαρισμός ιστορικού</option>
+                <option value="delete" data-i18n="user_delete">Διαγραφή προφίλ</option>
+              </select></label>
+            <div id="user_action_extra"></div>
+            <p id="user_action_hint" class="muted"></p>
+            <button id="user_action_run" class="primary" data-i18n="user_action_run">Εκτέλεση ενέργειας</button>
+            <div id="usermsg" class="muted"></div>
+          </div>
+          <div class="user-action-panel" id="bulk-demo-panel">
+            <h3 data-i18n="bulk_demo_title">🧪 Υπάρχοντες test/demo λογαριασμοί (bulk)</h3>
+            <p class="muted" data-i18n="bulk_demo_note">Διάλεξε τους υπάρχοντες test λογαριασμούς, σήμανσέ τους DEMO εφήμερους, δες dry-run counts και καθάρισε το παλιό ιστορικό τους. Κανονικοί λογαριασμοί δεν πειράζονται.</p>
+            <div id="bulk_demo_list"></div>
+            <div class="row">
+              <button id="bulk_demo_mark" type="button" data-i18n="bulk_demo_mark">Σήμανση επιλεγμένων DEMO</button>
+              <button id="bulk_demo_preview" type="button" data-i18n="bulk_demo_preview">Προεπισκόπηση καθαρισμού (counts)</button>
+            </div>
+            <label><span data-i18n="bulk_demo_phrase">Για καθαρισμό γράψε ΚΑΘΑΡΙΣΜΟΣ DEMO</span>
+              <input id="bulk_demo_phrase" autocomplete="off"></label>
+            <label><span data-i18n="bulk_demo_count">Πλήθος επιλεγμένων λογαριασμών</span>
+              <input id="bulk_demo_count" type="number" min="1" max="50"></label>
+            <button id="bulk_demo_cleanup" type="button" data-i18n="bulk_demo_cleanup">Καθαρισμός παλιού ιστορικού επιλεγμένων DEMO</button>
+            <div id="bulk_demo_msg" class="muted"></div>
+          </div>
+          <details class="create-user-box">
+            <summary data-i18n="create_user">Δημιουργία χρήστη</summary>
+            <label><span data-i18n="admin_name">Όνομα</span> <input id="new_username"></label>
+            <label><span data-i18n="admin_temp_password">Κωδικός (κενό = προσωρινός αυτόματα)</span> <input id="new_password" type="password"></label>
+            <label><span data-i18n="admin_account_expiry">Λήξη λογαριασμού (προαιρετικά)</span> <input id="new_expiry" type="date"></label>
+            <label><span data-i18n="admin_role">Ρόλος</span>
+              <select id="new_role">
+                <option value="investigator" data-i18n="role_investigator">investigator (ερευνητής)</option>
+                <option value="viewer" data-i18n="role_viewer">viewer (μόνο ανάγνωση)</option>
+                <option value="admin" data-i18n="role_admin">admin (διαχειριστής)</option>
+              </select>
+            </label>
+            <label><input id="new_is_demo" type="checkbox"> <span data-i18n="user_demo_create">Test/demo λογαριασμός — εφήμερος, καμία έρευνα στο ιστορικό</span></label>
+            <button id="createuser" class="primary" data-i18n="create_user">Δημιουργία χρήστη</button>
+          </details>
+          <div class="row">
+            <button id="userscsv" data-i18n="admin_users_csv">Εξαγωγή χρηστών CSV</button>
+          </div>
+        </section>
+        <section class="card settings-pane hidden" data-settings-pane="modules">
+          <h2 data-i18n="settings_title">Ρυθμίσεις πηγών (modules)</h2>
+          <p class="muted" data-i18n="settings_intro">Κατάσταση πηγών έρευνας. Μόνο ο διαχειριστής αλλάζει modules και API keys· τα κλειδιά δεν εμφανίζονται ποτέ.</p>
+          <div id="modulelist" class="muted"></div>
+          <div id="myapikeybox"></div>
+          <div id="apikeybox"></div>
+        </section>
+        <section class="card settings-pane hidden" data-settings-pane="monitoring">
+          <div id="monitoringbox"></div>
+          <div id="smtpbox"></div>
+        </section>
+        <section class="card settings-pane hidden" data-settings-pane="retention">
+          <div id="retentionbox"></div>
+        </section>
+        <section class="card settings-pane hidden" data-settings-pane="security">
+          <h2 data-i18n="settings_tab_security">🔐 Ασφάλεια / κωδικοί</h2>
+          <div id="securitybox">
+            <div id="totpbox" class="muted"></div>
+            <div id="secpolicybox" class="hidden"></div>
+            <div id="sessionsbox"></div>
+            <button id="security_changepw" data-i18n="change_password_btn">Αλλαγή κωδικού</button>
+            <div id="pwpolicybox" class="hidden">
+              <h3 data-i18n="pw_policy_title">Πολιτική κωδικού</h3>
+              <div class="row">
+                <label><span data-i18n="pw_min_length">Ελάχιστο μήκος</span> <input id="pw_min" type="number" min="8" max="64" value="8"></label>
+                <label><span data-i18n="pw_expiry_days">Λήξη κωδικού (ημέρες, 0=ποτέ)</span> <input id="pw_expiry" type="number" min="0" max="3650" value="0"></label>
+                <button id="pwpolicy_save" data-i18n="pw_policy_save">Αποθήκευση πολιτικής</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="card settings-pane hidden" data-settings-pane="system">
+          <h2 data-i18n="settings_tab_system">💾 Σύστημα / χώρος</h2>
+          <div id="systembox" class="muted"></div>
+          <div id="integritybox"></div>
+          <div id="backupbox"></div>
+          <div id="clearbox"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="changepasspanel" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-card welcome-card">
+    <h2 data-i18n="change_password_title">Αλλαγή κωδικού</h2>
+    <p class="muted" id="changepassnote"></p>
+    <label><span data-i18n="current_password">Τρέχων κωδικός</span> <input id="cp_current" type="password" autocomplete="current-password"></label>
+    <label><span data-i18n="new_password">Νέος κωδικός</span> <input id="cp_new" type="password" autocomplete="new-password"></label>
+    <label><span data-i18n="new_password_again">Νέος κωδικός ξανά</span> <input id="cp_new2" type="password" autocomplete="new-password"></label>
+    <div class="row">
+      <button id="cp_save" class="primary" data-i18n="change_password_btn">Αλλαγή κωδικού</button>
+      <button id="cp_close" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+    <p id="cp_error" class="error"></p>
+  </div>
+</div>
+
+<div id="notifpanel" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-card notif-card">
+    <div class="overlay-head">
+      <h2 data-i18n="notif_title">Ειδοποιήσεις</h2>
+      <button id="notifreadall" data-i18n="notif_read_all">Σήμανση όλων ως διαβασμένες</button>
+      <button id="notifclose" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+    <div id="notiflist"></div>
+  </div>
+</div>
+
+<div id="welcomepanel" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-card welcome-card">
+    <img class="welcome-logo" src="/static/logo-osint-256.png" srcset="/static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="96px" width="96" height="96" alt="Σήμα OSINT Investigator" data-i18n-alt="logo_alt">
+    <h2 data-i18n="welcome_title">Καλώς ήρθες στο OSINT Investigator</h2>
+    <p data-i18n="welcome_body">Πριν ξεκινήσεις, διάβασε τον οδηγό χρήσης: τι κάνει το εργαλείο, βαθμοί βεβαιότητας, προφίλ σάρωσης, γράφημα/συσχετίσεις, monitoring, εξωτερικά API και όρια νομιμότητας. Ο οδηγός είναι πάντα διαθέσιμος από το κουμπί «Οδηγίες» πάνω.</p>
+    <div class="row welcome-actions">
+      <button id="welcomestart" class="primary" data-i18n="welcome_start">Ξεκίνα οδηγό</button>
+      <button id="welcomelater" data-i18n="welcome_later">Αργότερα</button>
+      <button id="welcomedont" data-i18n="welcome_dont">Να μην εμφανίζεται ξανά</button>
+    </div>
+  </div>
+</div>
+
+<div id="guidepanel" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-card guide-card">
+    <div class="overlay-head guide-head">
+      <img class="guide-logo" src="/static/logo-osint-128.png" width="40" height="40" alt="Σήμα OSINT Investigator" data-i18n-alt="logo_alt">
+      <h2 id="guidetitle" data-i18n="guide_title">Οδηγός χρήσης</h2>
+      <span id="guideversion" class="badge"></span>
+      <input id="guidesearch" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="guide_search_ph" placeholder="Αναζήτηση στον οδηγό…">
+      <button id="guideprint" data-i18n="guide_print">Εκτύπωση / PDF</button>
+      <button id="guideclose" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+    <div class="guide-layout">
+      <nav id="guidetoc" aria-label="Guide contents"></nav>
+      <div id="guidebody"></div>
+    </div>
+  </div>
+</div>
+
+<div id="palettepanel" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="overlay-card palette-card">
+    <div class="overlay-head">
+      <h2 data-i18n="palette_title">Γρήγορη πλοήγηση</h2>
+      <button id="paletteclose" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+    <input id="paletteinput" type="search" enterkeyhint="search" autocomplete="off"
+      data-i18n-placeholder="palette_ph" placeholder="Υπόθεση, έρευνα, οντότητα, σημείωση, ενέργεια…"
+      role="combobox" aria-expanded="true" aria-controls="palettelist">
+    <div id="palettelist" role="listbox"></div>
+    <p class="muted" data-i18n="palette_hint">↑↓ πλοήγηση · Enter άνοιγμα · Esc κλείσιμο</p>
+  </div>
+</div>
+
+<div id="toastbox" aria-live="polite"></div>
+<div id="confirmpanel" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmtitle">
+  <div class="overlay-card welcome-card">
+    <h2 id="confirmtitle"></h2>
+    <p id="confirmbody"></p>
+    <div class="row welcome-actions">
+      <button id="confirmyes" class="primary danger-btn"></button>
+      <button id="confirmno" data-i18n="case_cancel">Ακύρωση</button>
+    </div>
+  </div>
+</div>
+
+<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v1.0.0</span></footer>
+<script src="/static/app.js?v=1.0.0"></script>
+</body>
+</html>
