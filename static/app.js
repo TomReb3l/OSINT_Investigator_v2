@@ -178,6 +178,7 @@ const I18N = {
     error_status: "Σφάλμα {status}",
     need_target: "Γράψε πρώτα στοιχείο για έρευνα.",
     src_success: "επιτυχία", src_partial: "μερική απάντηση", src_local: "τοπικός έλεγχος", src_manual: "χειροκίνητη αναφορά", src_no_result: "χωρίς αποτέλεσμα", src_timeout: "timeout", src_unavailable: "μη διαθέσιμη", src_skipped: "παραλείφθηκε", src_authentication_error: "σφάλμα κλειδιού/πιστοποίησης", src_quota_exceeded: "εξαντλήθηκε όριο/credits",
+    local_user: "τοπικός χρήστης",
     no_case: "Χωρίς υπόθεση",
     general_investigations: "Γενικές έρευνες",
     case_investigations_count: "{count} έρευνες",
@@ -1433,6 +1434,7 @@ const I18N = {
     error_status: "Error {status}",
     need_target: "Enter an item to investigate first.",
     src_success: "success", src_partial: "partial response", src_local: "local check", src_manual: "manual reference", src_no_result: "no result", src_timeout: "timeout", src_unavailable: "unavailable", src_skipped: "skipped", src_authentication_error: "key/authentication error", src_quota_exceeded: "quota/credits exceeded",
+    local_user: "local user",
     no_case: "No case",
     general_investigations: "General investigations",
     case_investigations_count: "{count} investigations",
@@ -2793,6 +2795,7 @@ async function setLang(next) {
   // Redraw what is already on screen before any request: on a slow server the
   // refresh below takes long and the page would stay in two languages.
   renderCaseSelect(casesCache);
+  renderCaseList(casesCache);
   rerenderResultsForLang();
   renderAuthState();
   renderUserbox();
@@ -2800,7 +2803,7 @@ async function setLang(next) {
   if (me && !me.auth_enabled) showAuthDisabledBanner();
   checkConnectivity(true);
   if ($("app").classList.contains("hidden")) return;
-  try { await loadCases(); await loadInvestigations(); } catch { /* auth transitions */ }
+  await Promise.allSettled([loadCases(), loadInvestigations()]);
   const jobs = [loadEvidence(), loadPivots(), loadGraph(),
                 loadTimeline(), loadNotes(), loadAudit(), loadChecklist()];
   if (!$("settingsview").classList.contains("hidden")) {
@@ -3472,10 +3475,14 @@ async function gotoTotpEnrollment() {
   const pw = $("totp_pw");
   if (pw) setTimeout(() => pw.focus({ preventScroll: true }), 450);
 }
+function userDisplayName(name) {
+  return name === I18N.el.local_user ? t("local_user") : name;
+}
+
 function renderUserbox() {
   if (!me || !me.user) return;
   const u = me.user;
-  $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(u.username)} · ${esc(roleLabel(u.role))}">👤 <span class="username">${esc(u.username)}</span><span class="userrole"> · ${esc(roleLabel(u.role))}</span></span>`
+  $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(userDisplayName(u.username))} · ${esc(roleLabel(u.role))}">👤 <span class="username">${esc(userDisplayName(u.username))}</span><span class="userrole"> · ${esc(roleLabel(u.role))}</span></span>`
     + (u.is_demo ? ` <span class="badge possible">🧪 ${esc(t("demo_ephemeral_badge"))}</span>` : "");
   if (me.version) {
     if ($("appversion")) $("appversion").textContent = "v" + me.version;
@@ -4194,6 +4201,13 @@ async function loadCases() {
   if ($("case_filter_mine") && $("case_filter_mine").checked) cp.set("mine", "true");
   const cases = await api("/api/cases" + (cp.toString() ? `?${cp}` : ""));
   casesCache = cases;
+  renderCaseList(cases);
+  updateActiveCaseLabel();
+  renderCaseSelect(cases);
+  loadChecklist();
+}
+
+function renderCaseList(cases) {
   if ($("cases-count")) $("cases-count").textContent = cases.length || "";
   $("caselist").innerHTML =
     `<div class="caseitem ${activeCaseId === null ? "active" : ""}" data-case="">
@@ -4202,7 +4216,7 @@ async function loadCases() {
       <div class="caseitem ${activeCaseId === c.id ? "active" : ""}" data-case="${c.id}">
         <b>${esc(c.title)}</b> ${c.is_demo ? `<span class="badge possible">${esc(t("demo_badge"))}</span>` : ""} <span class="badge">${esc(caseStatusLabel(c.status))}</span> ${tagChips(c.tags)}
         ${c.priority && c.priority !== "κανονική" ? `<span class="badge possible">${esc(priorityLabel(c.priority))}</span>` : ""}
-        <div class="meta">${esc(c.reference || "")} · ${esc(t("case_investigations_count", { count: c.investigation_count }))} · ${esc(c.created_by)}${c.assignee ? ` · 👤 ${esc(c.assignee)}` : ""}${c.checklist_progress && c.checklist_progress.total ? ` · ☑ ${c.checklist_progress.percent}%` : ""}</div>
+        <div class="meta">${esc(c.reference || "")} · ${esc(t("case_investigations_count", { count: c.investigation_count }))} · ${esc(userDisplayName(c.created_by))}${c.assignee ? ` · 👤 ${esc(userDisplayName(c.assignee))}` : ""}${c.checklist_progress && c.checklist_progress.total ? ` · ☑ ${c.checklist_progress.percent}%` : ""}</div>
         <button data-edit="${c.id}">${esc(t("edit_close_case"))}</button>
       </div>`).join("");
   document.querySelectorAll("[data-case]").forEach((el) => {
@@ -4226,9 +4240,6 @@ async function loadCases() {
       $("caseform").classList.remove("hidden");
     };
   });
-  updateActiveCaseLabel();
-  renderCaseSelect(cases);
-  loadChecklist();
 }
 
 function renderCaseSelect(cases) {

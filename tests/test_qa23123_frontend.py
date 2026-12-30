@@ -188,6 +188,24 @@ const document = { createElement: () => new FakeEl('created') };
 const window = {};
 const renderedInvestigations = new Map();
 let activeCaseId = null, explicitType = '';
+/* Redraw cached case rows even when the API refresh cannot finish. */
+els.caselist = new FakeEl('caselist');
+document.querySelectorAll = () => [];
+eval(extract('const CASE_STATUS_KEYS', '/* QA-009') +
+     extract('function userDisplayName', 'function renderUserbox') +
+     extract('function tagChips', 'function parseTagInput') +
+     extract('function renderCaseList', 'function renderCaseSelect') +
+     extract('function priorityLabel', '// --- Cases ---'));
+for (const language of ['en', 'el', 'en']) {
+  lang = language;
+  renderCaseList([{id:1, title:'QA', status:'ανοικτή', priority:'υψηλή',
+                   created_by:'τοπικός χρήστης', investigation_count:2}]);
+  const labels = lang === 'en'
+    ? ['No case', 'General investigations', 'open', 'high', '2 investigations', 'Edit / close', 'local user']
+    : ['Χωρίς υπόθεση', 'Γενικές έρευνες', 'ανοικτή', 'υψηλή', '2 έρευνες', 'Επεξεργασία / κλείσιμο', 'τοπικός χρήστης'];
+  check('case labels ' + lang, labels.every(label => els.caselist.innerHTML.includes(label)));
+}
+lang = 'el';
 const alert = () => {}; const showToast = () => {};
 const isDemoUser = () => true;
 const activateCaseTab = () => {}; const showView = () => {};

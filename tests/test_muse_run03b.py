@@ -104,6 +104,7 @@ class FrontendSources(unittest.TestCase):
         first_request = body.index("await ")
         self.assertLess(body.index("rerenderResultsForLang()"), first_request)
         self.assertLess(body.index("renderCaseSelect(casesCache)"), first_request)
+        self.assertLess(body.index("renderCaseList(casesCache)"), first_request)
 
     def test_username_result_counts_platforms_one_by_one(self):
         """RUN 03c: source counters count a group of checks as one source."""
