@@ -25,6 +25,7 @@ LAST_VERIFIED = {
     "TED": "2026-12-29",
     "OFAC SDN": "2026-12-29",
     "Λίστα ΕΕ": "2026-12-29",
+    "FBI Wanted": "2026-12-30",
     "Ransomwhere": "2026-12-30",
     "Spamhaus DROP": "2026-12-30",
     "AWS / Cloudflare": "2026-12-30",

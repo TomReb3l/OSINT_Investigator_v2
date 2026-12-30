@@ -2559,3 +2559,28 @@ EN.update({
 for _name in ("Ransomwhere", "Spamhaus DROP", "AWS / Cloudflare"):
     EN[f"Η τοπική λίστα {_name} είναι {{}} ημερών (η ανανέωση δεν έγινε) — νεότερες καταχωρήσεις δεν ελέγχθηκαν."] = \
         f"The local {_name} list is {{}} days old (it was not refreshed) — newer entries were not checked."
+
+
+# 1.8.0: FBI Wanted and lookalike domains.
+EN.update({
+    'FBI Wanted (τοπική λίστα)': 'FBI Wanted (local list)',
+    'Δημόσιες αναζητήσεις FBI': 'FBI public notices',
+    'FBI Wanted — έλεγχος ονόματος': 'FBI Wanted — name check',
+    'FBI Wanted — όνομα στη λίστα': 'FBI Wanted — listed name',
+    'FBI Wanted — κατηγορία': 'FBI Wanted — category',
+    'καταζητούμενος': 'wanted',
+    'στους δέκα πλέον καταζητούμενους': 'on the ten most wanted list',
+    'αγνοούμενος': 'missing person',
+    'αναζητούνται πληροφορίες (όχι κατηγορούμενος)': 'sought for information (not accused)',
+    'Καμία ακριβής ταύτιση ονόματος στη λίστα του FBI': 'No exact name match on the FBI list',
+    'Ταύτιση ονόματος με λίστα του FBI δεν σημαίνει ίδιο πρόσωπο — σύγκρινε ημερομηνία γέννησης, φωτογραφία και στοιχεία στη σελίδα.': 'A name match on an FBI list does not mean the same person — compare date of birth, photo and the details on the page.',
+    'Η τοπική λίστα FBI Wanted είναι {} ημερών (η ανανέωση δεν έγινε) — νεότερες καταχωρήσεις δεν ελέγχθηκαν.': 'The local FBI Wanted list is {} days old (it was not refreshed) — newer entries were not checked.',
+    'Παρόμοια domains': 'Lookalike domains',
+    'Παραλείφθηκε — οι έλεγχοι DNS είναι απενεργοποιημένοι': 'Skipped — DNS checks are disabled',
+    'Παρόμοια domains (typosquatting)': 'Lookalike domains (typosquatting)',
+    'DNS παρόμοια domains': 'DNS lookalike domains',
+    'Παρόμοιο domain που απαντά στο DNS': 'Lookalike domain that resolves in DNS',
+    'Παρόμοια domains — χωρίς απάντηση': 'Lookalike domains — no answer',
+    '{} από {} ονόματα': '{} of {} names',
+    'Κανένα από τα {} ονόματα που δοκιμάστηκαν δεν απαντά': 'None of the {} names tried resolves',
+})

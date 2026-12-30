@@ -32,7 +32,8 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
 from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
-from . import address_lists, extra_sources, entity_resolution, platforms, sanctions, tron
+from . import (address_lists, extra_sources, entity_resolution, lookalikes,
+               platforms, sanctions, tron)
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -1963,6 +1964,11 @@ async def lookup_domain(target: str) -> dict:
                 {"label": "SecurityTrails — DNS history",
                  "url": f"https://securitytrails.com/domain/{quote(domain)}/history/a"},
             ]})
+    similar = await lookalikes.lookalike_items(domain,
+                                               dns_records_provider_status)
+    if similar:
+        sections.append({"title": "Παρόμοια domains (typosquatting)",
+                         "items": similar, "links": []})
     conflicts = entity_resolution.timeline_conflicts(sections)
     if conflicts:
         sections.append({"title": "Αντιφάσεις χρονολογίου (πιθανές)",
