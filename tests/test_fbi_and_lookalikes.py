@@ -8,7 +8,7 @@ from unittest import mock
 
 import httpx
 
-from app import fbi_wanted, lookalikes, modules
+from app import fbi_wanted, i18n, lookalikes, modules
 
 
 def run(coroutine):
@@ -42,6 +42,9 @@ class FbiWanted(_Base):
         for name in ("Samplev Ivan", "Pseudo Vanya"):
             items = self.check(name)
             self.assertEqual(items[0]["status"], "possible")
+            label = items[0]["label"]
+            self.assertIn("πιθαν", label.lower())
+            self.assertIn("possible", i18n.translate_text(label, "en").lower())
             self.assertEqual(items[1]["value"], "αγνοούμενος")
 
     def test_single_word_or_other_name_does_not_match(self):
@@ -95,6 +98,9 @@ class Lookalikes(_Base):
 
     def test_resolving_variant_is_only_possible(self):
         items = self.check({"examp1e.com": (["192.0.2.1"], "success")})
+        label = items[0]["label"]
+        self.assertIn("πιθαν", label.lower())
+        self.assertIn("possible", i18n.translate_text(label, "en").lower())
         self.assertEqual([(i["value"], i["status"]) for i in items],
                          [("examp1e.com · 192.0.2.1", "possible")])
 
