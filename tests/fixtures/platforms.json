@@ -3203,18 +3203,6 @@
    "body": "<title>nobody_here</title>"
   }
  },
- "StackOverflow": {
-  "present": {
-   "status": 200,
-   "location": "",
-   "body": "<title>demo_user</title>"
-  },
-  "missing": {
-   "status": 200,
-   "location": "",
-   "body": "\"items\":[]"
-  }
- },
  "Xing": {
   "present": {
    "status": 200,

@@ -3054,16 +3054,6 @@
    "verified": "2026-12-30"
   },
   {
-   "name": "StackOverflow",
-   "url": "https://stackoverflow.com/users/filter?search={u}",
-   "probe": "https://api.stackexchange.com/2.3/users?order=desc&sort=name&inname={u}&site=stackoverflow",
-   "missing_text": [
-    "\"items\":[]"
-   ],
-   "tier": "auto",
-   "verified": "2026-12-30"
-  },
-  {
    "name": "Xing",
    "url": "https://www.xing.com/profile/{u}",
    "missing_text": [
