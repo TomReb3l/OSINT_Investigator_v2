@@ -437,6 +437,57 @@ class ApiExportTests(unittest.TestCase):
         self.assertEqual(legacy.json()["protection"], "strict")
         self.assertTrue(legacy.json()["redaction"]["legacy_redacted"])
 
+    def test_partial_wallet_exports(self):
+        from pypdf import PdfReader
+
+        # Synthetic Base58Check payloads and a fixed Ethereum test value.
+        wallets = ("TBthewbwcZKTd99XrfwoUzpTtvmkoFqt9q",
+                   "12vVetEDTqCWTy5uGQJ5xr8Kz92SZYDZxM",
+                   "0x" + "acbd" * 10)
+        with db.connect() as conn:
+            for address in wallets:
+                result = {"type": "wallet", "target": address, "sections": [],
+                          "summary": f"{address[:6]}…{address[-4:]} example.org"}
+                conn.execute(
+                    "INSERT INTO investigations (case_id, target, type, confidence, "
+                    "result_json, sources_json, sha256, created_by, created_at, "
+                    "normalized_target) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (self.cid, address, "wallet", "πιθανό", json.dumps(result),
+                     "[]", db.canonical_hash(result), "qa", db.utcnow(), address))
+
+        def check(name, data):
+            if name.endswith("pdf"):
+                text = "".join(page.extract_text() for page in
+                               PdfReader(io.BytesIO(data)).pages)
+            elif name.endswith("json"):
+                obj = json.loads(data)
+                text = json.dumps(obj, ensure_ascii=False)
+                if name != "manifest.json":
+                    targets = [i["target"] for i in obj["investigations"]
+                               if i["type"] == "wallet"]
+                    self.assertEqual(targets, ["[wallet removed]"] * 3)
+                    self.assertIn("example.org", text)
+            else:
+                text = data.decode()
+            for address in wallets:
+                self.assertNotIn(address[:6], text, name)
+            if name != "manifest.json":
+                self.assertIn("[wallet removed]", text, name)
+
+        base = f"/api/cases/{self.cid}"
+        for fmt in ("json", "html", "dossier", "txt", "pdf"):
+            with self.subTest(fmt=fmt):
+                response = self.c.get(f"{base}/report?format={fmt}&protection=partial")
+                self.assertEqual(response.status_code, 200)
+                check(fmt, response.content)
+        response = self.c.get(f"{base}/export.zip?protection=partial")
+        self.assertEqual(response.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            for name in ("manifest.json", "dossier.html", "report.html",
+                         "report.pdf", "report.txt", "report.json"):
+                with self.subTest(member=name):
+                    check(name, archive.read(name))
+
     def test_zip_modes(self):
         strict = self.c.get(
             f"/api/cases/{self.cid}/export.zip?protection=strict")

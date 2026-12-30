@@ -260,6 +260,10 @@ _URL_RE = re.compile(
 # Wallet summaries use a fixed display format, even for letter-only prefixes.
 _WALLET_SUMMARY_RE = re.compile(
     r"(?<=· )(?:[A-Za-z0-9]{12}|0x[0-9a-fA-F]{8})…[A-Za-z0-9]{6}(?![A-Za-z0-9])")
+# Older Partial exports may already contain six-plus-four wallet previews.
+_WALLET_PREVIEW_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:[T13LMDr][A-Za-z0-9]{5}|bc1[a-z0-9]{3}|ltc1[a-z0-9]{2}|"
+    r"0x[0-9a-fA-F]{4})…[A-Za-z0-9]{4}(?![A-Za-z0-9])")
 # A wallet or similar identifier shortened for display («TR7NHqjeKQxG…gjLj6t»).
 # It needs a digit, so that ordinary words before an ellipsis do not match.
 _SHORTENED_ID_RE = re.compile(
@@ -623,7 +627,7 @@ class Redactor:
             return self.redact_url(text)
         if category == "filename":
             return self.redact_filename(text)
-        if self.mode == "strict":
+        if self.mode == "strict" or category == "wallet":
             if category == "domain":
                 self._count("domain")
                 return "[domain removed]"
@@ -882,19 +886,14 @@ class Redactor:
         out = sub(_ONION_RE,
                   lambda m: "[onion removed]" if strict else
                   m.group(0)[:6] + "…onion", "onion", out)
-        out = sub(_ETH_RE, lambda m: "[wallet removed]" if strict else
-                  m.group(0)[:6] + "…" + m.group(0)[-4:], "wallet", out)
-        out = sub(_BTC_RE, lambda m: "[wallet removed]" if strict else
-                  m.group(0)[:6] + "…" + m.group(0)[-4:], "wallet", out)
+        # Both protected modes remove wallet identifiers in free text.
+        for pattern in (_ETH_RE, _BTC_RE, _WALLET_PREVIEW_RE, _SHORTENED_ID_RE):
+            out = sub(pattern, lambda m: "[wallet removed]", "wallet", out)
+
         def _chain_address(m):
-            if not _is_chain_address(m.group(0)):
-                return m.group(0)
-            return "[wallet removed]" if strict else (
-                m.group(0)[:6] + "…" + m.group(0)[-4:])
+            return "[wallet removed]" if _is_chain_address(m.group(0)) else m.group(0)
+
         out = sub(_CHAIN_CANDIDATE_RE, _chain_address, "wallet", out)
-        out = sub(_SHORTENED_ID_RE,
-                  lambda m: "[wallet removed]" if strict else
-                  m.group(0)[:6] + "…" + m.group(0)[-4:], "wallet", out)
         out = sub(_MAC_RE, lambda m: "[mac removed]" if strict else
                   m.group(0)[:8] + ":**:**:**", "mac", out)
         def _ipv6(m):
