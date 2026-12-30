@@ -2802,7 +2802,7 @@ async function setLang(next) {
   if ($("app").classList.contains("hidden")) return;
   try { await loadCases(); await loadInvestigations(); } catch { /* auth transitions */ }
   const jobs = [loadEvidence(), loadPivots(), loadGraph(),
-                loadTimeline(), loadNotes(), loadAudit()];
+                loadTimeline(), loadNotes(), loadAudit(), loadChecklist()];
   if (!$("settingsview").classList.contains("hidden")) {
     jobs.push(loadSettings());
     if (me && me.user && me.user.role === "admin") jobs.push(loadUsers());
@@ -4247,12 +4247,18 @@ function priorityLabel(p) {
 async function loadChecklist() {
   const box = $("checklistbox");
   if (!box) return;
-  if (activeCaseId === null) { box.innerHTML = ""; return; }
+  // The dossier tab shows a copy; both must follow every reload.
+  const show = (html) => {
+    box.innerHTML = html;
+    const copy = $("dossier-checklist");
+    if (copy) copy.innerHTML = html;
+  };
+  if (activeCaseId === null) { show(""); return; }
   try {
     const r = await api(`/api/cases/${activeCaseId}/checklist?lang=${lang}`);
-    box.innerHTML = `<h3>${esc(t("checklist_title"))}</h3>` + r.items.map((i) =>
-      `<div class="checklist-item">${i.done ? "✅" : "⬜"} ${esc(i.label)}</div>`).join("");
-  } catch { box.innerHTML = ""; }
+    show(`<h3>${esc(t("checklist_title"))}</h3>` + r.items.map((i) =>
+      `<div class="checklist-item">${i.done ? "✅" : "⬜"} ${esc(i.label)}</div>`).join(""));
+  } catch { show(""); }
 }
 
 function updateActiveCaseLabel() {
@@ -8591,8 +8597,6 @@ function renderDossierTab() {
       `<span class="badge ${r.ok ? "found" : "unknown"}">${esc(r.summary)}</span>`;
   };
   loadChecklist();
-  const cl = $("checklistbox");
-  if (cl) $("dossier-checklist").innerHTML = cl.innerHTML;
 }
 /* Mirrors the server's require_admin(): an administrator (also the local
    user of an open, no-auth install) who is not a shared DEMO account. The

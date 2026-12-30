@@ -116,7 +116,7 @@ async def wanted_items(caveats: list, *, names=()) -> list[dict]:
     for entry in matches[:5]:
         items += [
             source_item(FBI.provider, FBI.module, "success",
-                        "FBI Wanted — όνομα στη λίστα", entry["name"],
+                        "FBI Wanted — πιθανή ταύτιση ονόματος", entry["name"],
                         status="possible", url=entry["url"]),
             source_item(FBI.provider, FBI.module, "success",
                         "FBI Wanted — κατηγορία",

@@ -68,7 +68,7 @@ async def lookalike_items(domain: str, resolve) -> list[dict]:
     state = ("partial" if failed and failed < len(names)
              else "unavailable" if failed else "success")
     items = [source_item(PROVIDER, MODULE, state,
-                         "Παρόμοιο domain που απαντά στο DNS",
+                         "Πιθανό παραπλανητικό: παρόμοιο domain στο DNS",
                          f"{name} · {records[0]}", status="possible")
              for name, records in hits]
     if failed:

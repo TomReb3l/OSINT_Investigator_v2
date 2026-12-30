@@ -255,7 +255,13 @@ _MEDIA_NAME_RE = re.compile(
 _URL_RE = re.compile(
     r"https?://(?=[^\s<>\"'\)\]])"
     r"(?:[^\s<>\"'\)\]\[/?#]*@)?(?:\[[0-9A-Za-z:.%_~\-]*\])?"
-    r"[^\s<>\"'\)\]]*", re.IGNORECASE)
+    # the token strict mode leaves in a URL belongs to it, bracket included
+    r"(?:\[removed\]|[^\s<>\"'\)\]])*", re.IGNORECASE)
+# A wallet or similar identifier shortened for display («TR7NHqjeKQxG…gjLj6t»).
+# It needs a digit, so that ordinary words before an ellipsis do not match.
+_SHORTENED_ID_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?=[A-Za-z]*\d)[A-Za-z0-9]{8,}…[A-Za-z0-9]{4,8}"
+    r"(?![A-Za-z0-9])")
 _EMAIL_ENCODED_RE = re.compile(
     r"([A-Za-z0-9._%+\-]{1,64})(?:%40|&#0*64;|&#x0*40;|@)"
     r"([A-Za-z0-9.\-]+\.[A-Za-z]{2,})", re.IGNORECASE)
@@ -881,6 +887,9 @@ class Redactor:
             return "[wallet removed]" if strict else (
                 m.group(0)[:6] + "…" + m.group(0)[-4:])
         out = sub(_CHAIN_CANDIDATE_RE, _chain_address, "wallet", out)
+        out = sub(_SHORTENED_ID_RE,
+                  lambda m: "[wallet removed]" if strict else
+                  m.group(0)[:6] + "…" + m.group(0)[-4:], "wallet", out)
         out = sub(_MAC_RE, lambda m: "[mac removed]" if strict else
                   m.group(0)[:8] + ":**:**:**", "mac", out)
         def _ipv6(m):
