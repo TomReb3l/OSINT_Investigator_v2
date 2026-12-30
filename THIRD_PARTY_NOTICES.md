@@ -30,3 +30,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## disposable-email-domains (CC0 1.0)
+
+`app/disposable_domains.txt` is a copy of the blocklist of the
+[disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains)
+project, dedicated to the public domain.
+
+## Lists downloaded at run time
+
+These are fetched by each installation into its data directory and are not part
+of this repository: the OFAC, EU, UN and UK sanctions lists, Spamhaus DROP, the
+AWS and Cloudflare address ranges, and
+[Ransomwhere](https://ransomwhe.re/) (CC BY 4.0).

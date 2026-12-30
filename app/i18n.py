@@ -2533,3 +2533,29 @@ EN.update({
     'Ενδείξεις τεχνολογίας (HTML)': 'Technology indications (HTML)',
     'Αναγνωριστικά analytics/tag manager': 'Analytics/tag manager ids',
 })
+
+
+# 1.7.0: local wallet and IP lists.
+EN.update({
+    'Ransomwhere — αναφορές ransomware': 'Ransomwhere — ransomware reports',
+    'Ransomwhere — διεύθυνση σε αναφορά ransomware': 'Ransomwhere — address in a ransomware report',
+    'Ransomwhere (αναφορές ransomware)': 'Ransomwhere (ransomware reports)',
+    'Ransomwhere (τοπική λίστα)': 'Ransomwhere (local list)',
+    'Αναφορές ransomware': 'Ransomware reports',
+    'Η διεύθυνση δεν υπάρχει στη λίστα — δεν αποδεικνύει ότι είναι καθαρή': 'The address is not in the list — this does not prove it is clean',
+    'άγνωστη οικογένεια': 'unknown family',
+    'διεύθυνση σε αναφορά ransomware': 'address in a ransomware report',
+    'Οι αναφορές Ransomwhere είναι συλλογικές και όχι δικαστικό εύρημα — επιβεβαίωσε με την αρχική πηγή.': 'Ransomwhere reports are crowdsourced, not a judicial finding — confirm with the original source.',
+    'Τοπικές λίστες δικτύων': 'Local network lists',
+    'Spamhaus DROP (τοπική λίστα)': 'Spamhaus DROP (local list)',
+    'AWS / Cloudflare (τοπική λίστα)': 'AWS / Cloudflare (local list)',
+    'Spamhaus DROP — δίκτυα υψηλού κινδύνου': 'Spamhaus DROP — high-risk networks',
+    'Η IP ανήκει στο {}': 'The IP belongs to {}',
+    'Η IP δεν ανήκει σε δίκτυο της λίστας': 'The IP is not in a listed network',
+    'Εύρη IP των AWS / Cloudflare': 'AWS / Cloudflare IP ranges',
+    '{} — υποδομή παρόχου, όχι διεύθυνση τελικού χρήστη': '{} — provider infrastructure, not an end user address',
+    'Η IP δεν ανήκει στα εύρη των AWS ή Cloudflare': 'The IP is not in the AWS or Cloudflare ranges',
+})
+for _name in ("Ransomwhere", "Spamhaus DROP", "AWS / Cloudflare"):
+    EN[f"Η τοπική λίστα {_name} είναι {{}} ημερών (η ανανέωση δεν έγινε) — νεότερες καταχωρήσεις δεν ελέγχθηκαν."] = \
+        f"The local {_name} list is {{}} days old (it was not refreshed) — newer entries were not checked."

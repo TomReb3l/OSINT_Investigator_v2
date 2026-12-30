@@ -24,6 +24,7 @@ import asyncio
 import hashlib
 import ipaddress
 import re
+from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import httpx
@@ -31,7 +32,7 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
 from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
-from . import extra_sources, entity_resolution, platforms, sanctions, tron
+from . import address_lists, extra_sources, entity_resolution, platforms, sanctions, tron
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -1383,10 +1384,12 @@ async def lookup_username(target: str) -> dict:
 FREE_PROVIDERS = {"gmail.com", "yahoo.com", "yahoo.gr", "hotmail.com", "outlook.com", "live.com",
                   "icloud.com", "me.com", "proton.me", "protonmail.com", "aol.com", "gmx.com",
                   "yandex.com", "mail.com", "zoho.com", "tutanota.com", "freemail.gr", "in.gr"}
-DISPOSABLE = {"mailinator.com", "tempmail.com", "temp-mail.org", "guerrillamail.com",
-              "10minutemail.com", "yopmail.com", "throwawaymail.com", "getnada.com",
-              "sharklasers.com", "maildrop.cc", "dispostable.com", "fakeinbox.com",
-              "trashmail.com", "mohmal.com", "emailondeck.com"}
+# Temporary-mail domains: the CC0 list of the disposable-email-domains project
+# (copied 2026-12-30), plus the few this app knew that the list lacks.
+DISPOSABLE = frozenset(
+    (Path(__file__).with_name("disposable_domains.txt")
+     .read_text(encoding="utf-8").split())
+) | {"tempmail.com", "temp-mail.org", "throwawaymail.com", "emailondeck.com"}
 
 
 def parse_gravatar_profile(data: dict) -> list[dict]:
@@ -2291,6 +2294,9 @@ async def lookup_ip(target: str) -> dict:
         {"label": "RIPEstat", "url": f"https://stat.ripe.net/{quote(str(ip))}"},
     ]
     deep_ip_items = await deep.ip_deep_items(str(ip), caveats)
+    list_items = await address_lists.ip_list_items(str(ip), caveats)
+    sources += [f"{p} (τοπική λίστα)"
+                for p in dict.fromkeys(i["provider"] for i in list_items)]
     if "ip_geo" in modules.current().used:
         sources.append("ip-api (ενδείξεις proxy/hosting)")
     if "tor_flags" in modules.current().used:
@@ -2302,6 +2308,9 @@ async def lookup_ip(target: str) -> dict:
                  "items": internetdb_items, "links": []},
                 {"title": "Δίκτυο & επαφή abuse (RIPEstat)",
                  "items": ripestat_items, "links": []}]
+    if list_items:
+        sections.append({"title": "Τοπικές λίστες δικτύων",
+                         "items": list_items, "links": []})
     if shodan_items:
         sections.append({"title": "Εκτεθειμένες υπηρεσίες (Shodan API)", "items": shodan_items, "links": []})
     if vt_items:
@@ -2733,8 +2742,8 @@ async def lookup_wallet(target: str) -> dict:
     # The synthetic DEMO address is never checked anywhere.
     if result["target"] == DEMO_WALLET:
         return result
-    # Only OFAC publishes wallet addresses. The section goes before the last
-    # one (explorer links).
+    # Of the sanctions lists only OFAC publishes wallet addresses. Extra
+    # sections go before the last one (explorer links).
     matches = await sanctions.list_items(
         sanctions.OFAC, result["caveats"], wallet=result["target"])
     if matches:
@@ -2742,7 +2751,21 @@ async def lookup_wallet(target: str) -> dict:
                                        "items": matches, "links": []})
         result["sources"] += sanctions.list_sources(matches)
         result["summary"] += sanctions.sanctions_headline(matches)
+    if classify_wallet(result["target"]) == "btc":
+        await _add_ransomware_section(result)
     return result
+
+
+async def _add_ransomware_section(result: dict) -> None:
+    items = await address_lists.ransomware_items(result["target"],
+                                                 result["caveats"])
+    if not items:
+        return
+    result["sections"].insert(-1, {"title": "Αναφορές ransomware",
+                                   "items": items, "links": []})
+    result["sources"].append("Ransomwhere (τοπική λίστα)")
+    if items[0]["status"] == "found":
+        result["summary"] += " · διεύθυνση σε αναφορά ransomware"
 
 
 async def _lookup_wallet_chain(target: str) -> dict:

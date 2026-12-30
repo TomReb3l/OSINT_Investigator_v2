@@ -262,7 +262,7 @@ class LocalList:
         from . import capture
         async with httpx.AsyncClient(
                 timeout=httpx.Timeout(90.0, connect=10.0),
-                headers={"User-Agent": "OSINT-Investigator (sanctions list)"},
+                headers={"User-Agent": "OSINT-Investigator (public list)"},
                 **http_client_kwargs()) as client:
             response = await capture.safe_get(
                 client, self.url, max_bytes=LIST_MAX_BYTES,
