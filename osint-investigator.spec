@@ -15,6 +15,9 @@ from app.paths import VERSION  # noqa: E402  (shown in macOS «Get Info»)
 datas = [
     (str(ROOT / "static"), "static"),
     (str(ROOT / "assets"), "assets"),
+    # The extended username catalogue and the notice for its source.
+    (str(ROOT / "app" / "platforms.json"), "app"),
+    (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),
 ]
 
 hiddenimports = [

@@ -401,7 +401,7 @@ const I18N = {
     nav_tools: "Εργαλεία",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "Κατάλογος 46 πλατφορμών (13 αυτόματα + 33 χειροκίνητα). Η διαθεσιμότητα εξαρτάται από τις ρυθμίσεις.",
+    social_intro: "Βασικός κατάλογος 46 πλατφορμών (13 αυτόματα + 33 χειροκίνητα), συν εκτεταμένος έλεγχος εκατοντάδων ακόμη. Η διαθεσιμότητα εξαρτάται από τις ρυθμίσεις.",
     social_account_title: "Σύσταση: ξεχωριστός λογαριασμός έρευνας",
     social_account_body: "Για περισσότερα ευρήματα, σύνδεσε στον browser σου έναν δικό σου λογαριασμό που έφτιαξες ειδικά για έρευνες — όχι τον προσωπικό σου. Η σύνδεση γίνεται μόνο στον browser σου· μην δίνεις ποτέ κωδικούς social στην εφαρμογή, η οποία δεν αποθηκεύει social credentials.",
     social_warn_terms: "Μην παραβιάζεις τους όρους χρήσης καμίας πλατφόρμας.",
@@ -1227,7 +1227,7 @@ const I18N = {
     card_email_ph: "π.χ. demo@example.com",
     card_username_title: "👤 Username / Social",
     card_username_what: "Όνομα χρήστη (username) όπως εμφανίζεται σε πλατφόρμα, χωρίς @.",
-    card_username_find: "Προφίλ σε 46 πλατφόρμες (13 επιβεβαιωμένα αυτόματα + 33 χειροκίνητα), δημόσια μεταδεδομένα όπου επιτρέπεται.",
+    card_username_find: "Προφίλ σε 46 βασικές πλατφόρμες και εκατοντάδες ακόμη, δημόσια μεταδεδομένα όπου επιτρέπεται.",
     card_username_sources: "Δημόσια API/σελίδες πλατφορμών, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Ίδιο username ≠ ίδιο πρόσωπο. «Πιθανό» θέλει χειροκίνητη επιβεβαίωση (φωτό, bio, σύνδεσμοι) πριν συμπέρασμα.",
     card_username_next: "1) Άνοιξε τα πιθανά προφίλ. 2) Σύγκρινε φωτό/bio. 3) Ψάξε email/domain που αναφέρονται.",
@@ -1635,7 +1635,7 @@ const I18N = {
     nav_tools: "Tools",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "Catalog of 46 platforms (13 automatic + 33 manual). Availability depends on settings.",
+    social_intro: "Core catalog of 46 platforms (13 automatic + 33 manual), plus an extended check of hundreds more. Availability depends on settings.",
     social_account_title: "Recommendation: a separate research account",
     social_account_body: "For more findings, sign in in your browser with an account you created specifically for investigations — not your personal account. Sign-in happens only in your browser; never give social passwords to this app, which stores no social credentials.",
     social_warn_terms: "Do not violate any platform's terms of use.",
@@ -2461,7 +2461,7 @@ const I18N = {
     card_email_ph: "e.g. demo@example.com",
     card_username_title: "👤 Username / Social",
     card_username_what: "A username as shown on a platform, without @.",
-    card_username_find: "Profiles on 46 platforms (13 automatically confirmed + 33 manual), public metadata where allowed.",
+    card_username_find: "Profiles on 46 core platforms and hundreds more, public metadata where allowed.",
     card_username_sources: "Public platform APIs/pages, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Same username ≠ same person. “Probable” needs manual verification (photo, bio, links) before any conclusion.",
     card_username_next: "1) Open the possible profiles. 2) Compare photo/bio. 3) Search any e-mail/domain mentioned.",
@@ -5010,7 +5010,8 @@ function renderInvestigation(inv) {
   const simpleType = ["phone","email","username","domain","ip","wallet","iban","person","company"].includes(inv.type);
   const allItems = simpleType ? (r.sections || []).filter((x) => x.kind !== "darkweb")
     .filter((x) => !/προφίλ σάρωσης|scan profile|modules|dork/i.test(x.title || ""))
-    .flatMap((x) => x.items || []).filter((i) => i.label && i.value && !/^modules/i.test(i.label)) : [];
+    .flatMap((x) => x.items || [])
+    .filter((i) => i.label && i.value && !i.compact && !/^modules/i.test(i.label)) : [];
   const priority = /(zerion|alchemy|etherscan|portfolio|token|usd|σύνολο|υπόλοιπο|balance|δίκτυο|network|διεύθυνση|address|συναλλαγ|transaction|checksum|χώρα|country|τύπος|type|πάροχ|carrier|εκχώρηση|εγκυρότητα|valid|voip|prepaid|risk|ρίσκ|spam|fraud|περιοχή|location|ζώνη|timezone|mx|domain|προφίλ|profile|όνομα|λατιν|υποψήφια|στένεμα|name|latin|candidate|narrow)/i;
   const keyItems = [...allItems.filter((i) => priority.test(i.label + " " + i.value)),
     ...allItems.filter((i) => !priority.test(i.label + " " + i.value))].slice(0, inv.type === "username" ? 40 : 18);

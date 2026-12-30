@@ -1,5 +1,12 @@
 # Changelog — OSINT Investigator
 
+## 1.4.0 — Many more username platforms
+
+- Extended username check: over 250 further platforms verified automatically,
+  and further manual links. A module you can switch off.
+- A hit counts only if the same site does not also "find" a made-up username.
+- Site list derived from the Sherlock Project (MIT).
+
 ## 1.3.0 — Favicon fingerprint and Common Crawl
 
 - Fingerprint of a site's favicon (Shodan hash and SHA-256) as a pivot to

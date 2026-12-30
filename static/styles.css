@@ -1560,3 +1560,6 @@ label.export-redacted{display:inline-flex;align-items:center;gap:.45rem;width:au
 /* FIX-12: no flash of the Greek static defaults before the first i18n pass. */
 html:not(.i18n-ready) body { visibility: hidden; animation: i18n-reveal 0s 3s forwards; }
 @keyframes i18n-reveal { to { visibility: visible; } }
+
+/* Summaries may hold one line per group of checks. */
+.what-found > p { white-space: pre-line; }

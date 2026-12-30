@@ -31,7 +31,7 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
 from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
-from . import extra_sources, sanctions
+from . import extra_sources, platforms, sanctions
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -1292,6 +1292,12 @@ async def lookup_username(target: str) -> dict:
                     "status": "unknown", "provider": "GitHub API",
                     "provider_status": _provider_error_status(exc)}]
                 caveats.append(_source_failed_caveat("GitHub API"))
+    async with httpx.AsyncClient(
+            timeout=httpx.Timeout(8.0, connect=5.0), headers=UA,
+            **http_client_kwargs()) as client:
+        extended = await platforms.extended_lookup(client, username)
+    if extended["items"]:
+        sources.append("Εκτεταμένος έλεγχος πλατφορμών (κατάλογος Sherlock, MIT)")
     order = {"found": 0, "possible": 1, "unknown": 2, "not-found": 3}
     items = sorted(items, key=lambda i: order[i["status"]])
     if items and all(i["status"] == "unknown" for i in items):
@@ -1323,6 +1329,9 @@ async def lookup_username(target: str) -> dict:
                          "items": confirmed, "links": []})
     sections.append({"title": f"Άγνωστο / δεν βρέθηκε ({len(rest)})",
                      "items": rest, "links": []})
+    if extended["items"]:
+        sections.append({"title": "Προφίλ σε άλλες πλατφόρμες (εκτεταμένος έλεγχος)",
+                         "items": extended["items"], "links": []})
     if meta_items:
         sections.append({"title": "Δημόσια στοιχεία προφίλ (API)",
                          "items": meta_items, "links": []})
@@ -1342,12 +1351,16 @@ async def lookup_username(target: str) -> dict:
                          "items": github_items, "links": []})
     sections.append({"title": "Χειροκίνητοι έλεγχοι (δεν ελέγχονται αυτόματα)",
                      "items": [], "links": manual_links})
+    if extended["links"]:
+        sections.append({"title": "Επιπλέον χειροκίνητοι έλεγχοι",
+                         "items": [], "links": extended["links"]})
     sections.append({"title": "Αναζητήσεις στο web & ελληνικές πηγές", "items": [], "links": links})
     return {
         "target": username, "type": "username",
         "summary": (f"{hits} {'βρέθηκε προφίλ' if hits == 1 else 'βρέθηκαν προφίλ'}{': ' + ', '.join(found_labels) if found_labels else ''} · {len(items)} αυτόματοι έλεγχοι επιβεβαιωμένης κατηγορίας + {len(MANUAL_PROFILE_LINKS)} χειροκίνητοι = {len(items)+len(MANUAL_PROFILE_LINKS)} πλατφόρμες"
                     if items else
-                    "Έλεγχος πλατφορμών παραλείφθηκε (προφίλ/module) — χειροκίνητοι σύνδεσμοι"),
+                    "Έλεγχος πλατφορμών παραλείφθηκε (προφίλ/module) — χειροκίνητοι σύνδεσμοι")
+                   + (f"\n{extended['summary']}" if extended["summary"] else ""),
         "sections": sections,
         "caveats": caveats,
         "provider_status": [
@@ -1358,7 +1371,8 @@ async def lookup_username(target: str) -> dict:
             provider_status.manual_entry(
                 "Χειροκίνητοι έλεγχοι πλατφορμών",
                 count=len(MANUAL_PROFILE_LINKS),
-                detail="soft-200/sign-in/CAPTCHA πλατφόρμες, μόνο σύνδεσμοι")],
+                detail="soft-200/sign-in/CAPTCHA πλατφόρμες, μόνο σύνδεσμοι")]
+            + ([extended["status"]] if extended["status"] else []),
         "social_platforms": social_platform_config(username, items),
         "sources": sources,
         "entities": entities,

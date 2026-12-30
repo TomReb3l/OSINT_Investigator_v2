@@ -2461,3 +2461,19 @@ EN.update({
     'Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io / Common Crawl)':
         'History & public scans (Wayback / urlscan.io / Common Crawl)',
 })
+
+
+# 1.4.0: extended username platforms.
+EN.update({
+    'Εκτεταμένος έλεγχος πλατφορμών': 'Extended platform check',
+    'Εκτεταμένος έλεγχος πλατφορμών (κατάλογος Sherlock, MIT)':
+        'Extended platform check (Sherlock list, MIT)',
+    'Προφίλ σε άλλες πλατφόρμες (εκτεταμένος έλεγχος)':
+        'Profiles on other platforms (extended check)',
+    'Επιπλέον χειροκίνητοι έλεγχοι': 'Further manual checks',
+    'εκτεταμένος έλεγχος βρήκε {} προφίλ σε σύνολο {} ακόμη σελίδων':
+        'extended check: {} profiles on {} further sites',
+    'Άγνωστο ({})': 'Unknown ({})',
+    'Δεν βρέθηκε ({})': 'Not found ({})',
+    '{}/{} απάντησαν': '{}/{} answered',
+})

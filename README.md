@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator badge" width="180"></p>
 
-**Version 1.3.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 1.4.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -37,7 +37,8 @@ for a case file.
   shows **findings only** — "What we found" → numbered "What to do now" →
   closed details, with technical metadata/SHA/manual forms collapsed.
 - One "paste anything" bar with live type detection. Target types: username
-  (46 platforms: 13 automatically confirmed + 33 manual-only; soft-200 platforms such as Bluesky/TikTok/YouTube/Twitch/Steam/Telegram/X never report automatic possible/found), e-mail (incl.
+  (46 core platforms: 13 automatically confirmed + 33 manual-only, plus an
+  extended check of 260+ verified sites and further manual links; soft-200 platforms such as Bluesky/TikTok/YouTube/Twitch/Steam/Telegram/X never report automatic possible/found), e-mail (incl.
   connected social accounts via public proofs), domain, IP, phone, URL,
   crypto wallet (BTC/ETH), IBAN, tax ID / VAT (Greek AFM check digit + live
   EU VIES), vehicle plate / VIN (incl. Netherlands RDW open data; Greek
@@ -65,7 +66,7 @@ for a case file.
 - Web evidence capture: screenshot, HTML, text, headers, redirect chain, UTC
   timestamp and SHA-256. Automatic pivoting, bulk import, deep pivot,
   cross-case search and "seen before" notices.
-- Scan profiles (Fast / Full / Passive-only) and 49 toggleable source modules (the OFAC SDN and EU sanctions lists are
+- Scan profiles (Fast / Full / Passive-only) and 50 toggleable source modules (the OFAC SDN and EU sanctions lists are
   downloaded and searched locally; `OSINT_LIST_DOWNLOADS=false` turns list downloads off);
   what ran and what was skipped (and why) is stored with the result.
 - Optional API-key sources, free-first: six core **free-plan-with-limits**
@@ -342,7 +343,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v1.3.0 suite contains **955 tests** (with the monitoring scheduler
+The v1.4.0 suite contains **965 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 
