@@ -786,7 +786,7 @@
   {
    "name": "DonationAlerts",
    "url": "https://www.donationalerts.com/r/{u}",
-   "tier": "auto",
+   "tier": "manual",
    "verified": "2026-12-30"
   },
   {

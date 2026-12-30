@@ -1,5 +1,14 @@
 # Changelog — OSINT Investigator
 
+## 1.5.1 — Fixes from testing
+
+- Deep pivot runs in the background, so a reverse proxy no longer answers 502;
+  progress is shown, Stop works and pending pivots show their score.
+- Bracketed IPv6 addresses and IPv6 URLs are accepted.
+- The Name/Company card sends a company when the name carries a legal form.
+- The Social Media counter no longer mixes API rows into platform checks.
+- Username hits confirmed only through a site's API say so.
+
 ## 1.5.0 — Deeper pivoting
 
 - Deep pivot follows new leads up to three levels, within limits on depth,

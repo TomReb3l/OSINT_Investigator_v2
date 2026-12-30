@@ -803,18 +803,6 @@
    "body": "<title>nobody_here</title>"
   }
  },
- "DonationAlerts": {
-  "present": {
-   "status": 200,
-   "location": "",
-   "body": "<title>demo_user</title>"
-  },
-  "missing": {
-   "status": 404,
-   "location": "",
-   "body": "<title>nobody_here</title>"
-  }
- },
  "Dribbble": {
   "present": {
    "status": 200,

@@ -960,6 +960,9 @@ class DeepPivotIn(BaseModel):
     max_runs: int = Field(default=pivot_engine.MAX_RUNS, ge=1, le=pivot_engine.MAX_RUNS)
     max_seconds: int = Field(default=pivot_engine.MAX_SECONDS,
                              ge=pivot_engine.MIN_SECONDS, le=pivot_engine.MAX_SECONDS)
+    # Return at once and report through /deep-pivot/status: a long run would
+    # otherwise outlive the timeout of a reverse proxy.
+    background: bool = False
 
 
 class ModuleToggleIn(BaseModel):
@@ -3554,8 +3557,9 @@ def add_manual_check(inv_id: int, body: ManualCheckIn, request: Request):
     return get_investigation(inv_id, request, write=True)
 
 
-# Cases with a pivot run in progress, and those whose user asked it to stop.
-_pivot_runs: set[int] = set()
+# Pivot runs by case (progress and outcome), kept until the next run starts,
+# and the cases whose user asked a running one to stop.
+_pivot_runs: dict[int, dict] = {}
 _pivot_cancels: set[int] = set()
 
 
@@ -3600,11 +3604,13 @@ async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
                             "score": p["score"],
                             "why": i18n.translate_text(p["why"], request_lang(request, body.lang))}
                            for p in _ranked_pivots(pending, user["username"])]}
-    if case_id in _pivot_runs:
+    if _pivot_runs.get(case_id, {}).get("running"):
         raise HTTPException(409, "Τρέχει ήδη εκτέλεση pivots σε αυτή την υπόθεση.")
     rate_check(f"bulk:{user['username']}",
                cost=max(1, min(len(pending), body.max_runs)))
     lang = request_lang(request, body.lang)
+
+    state = {"running": True, "done": 0, "outcome": None, "error": ""}
 
     async def investigate(pivot: dict) -> dict:
         report = {}
@@ -3624,23 +3630,41 @@ async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
                           profile=scan.get("profile"),
                           modules_used=[m["id"] for m in scan.get("modules_used", [])],
                           modules_skipped=scan.get("modules_skipped", []))
+        state["done"] += 1
         await asyncio.sleep(0.2)
         return report
 
     async def cancelled() -> bool:
-        return case_id in _pivot_cancels or await request.is_disconnected()
+        if case_id in _pivot_cancels:
+            return True
+        return not body.background and await request.is_disconnected()
 
-    _pivot_runs.add(case_id)
+    async def execute() -> dict:
+        try:
+            outcome = await pivot_engine.run(
+                pending, investigate=investigate, cancelled=cancelled,
+                order=lambda pivots: _ranked_pivots(pivots, user["username"]),
+                max_depth=body.max_depth, max_runs=body.max_runs,
+                max_seconds=body.max_seconds)
+            state["outcome"] = _pivot_report(case_id, user, body.profile, outcome)
+            return state["outcome"]
+        except Exception as e:
+            state["error"] = str(e)
+            raise
+        finally:
+            state["running"] = False
+            _pivot_cancels.discard(case_id)
+
+    _pivot_runs[case_id] = state
     _pivot_cancels.discard(case_id)
-    try:
-        outcome = await pivot_engine.run(
-            pending, investigate=investigate, cancelled=cancelled,
-            order=lambda pivots: _ranked_pivots(pivots, user["username"]),
-            max_depth=body.max_depth, max_runs=body.max_runs,
-            max_seconds=body.max_seconds)
-    finally:
-        _pivot_runs.discard(case_id)
-        _pivot_cancels.discard(case_id)
+    if not body.background:
+        return await execute()
+    state["task"] = asyncio.create_task(execute())
+    return {"needs_confirmation": False, "started": True}
+
+
+def _pivot_report(case_id: int, user: dict, profile: str, outcome: dict) -> dict:
+    """Audit a finished run and summarise it for the client."""
     results = outcome["results"]
     done = sum(1 for r in results if r["ok"])
     db.audit(user["username"], "deep_pivot_run", case_id=case_id,
@@ -3650,8 +3674,18 @@ async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
             "succeeded": done, "done": done, "failed": len(results) - done,
             "pending_count": left, "pending": left,
             "stop_reason": outcome["stop_reason"], "seconds": outcome["seconds"],
-            "profile": modules.normalize_profile(body.profile),
+            "profile": modules.normalize_profile(profile),
             "results": results}
+
+
+@app.get("/api/cases/{case_id}/deep-pivot/status")
+def deep_pivot_status(case_id: int, request: Request):
+    """Progress of the case's pivot run, and its outcome once finished."""
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    state = _pivot_runs.get(case_id, {})
+    return {"running": state.get("running", False), "done": state.get("done", 0),
+            "outcome": state.get("outcome"), "error": state.get("error", "")}
 
 
 @app.post("/api/cases/{case_id}/deep-pivot/cancel")
@@ -3659,7 +3693,7 @@ def cancel_deep_pivot(case_id: int, request: Request):
     """Stop the running pivot run after the lookup it is on."""
     user = require_write(request)
     get_case_for_user(user, case_id, write=True)
-    if case_id not in _pivot_runs:
+    if not _pivot_runs.get(case_id, {}).get("running"):
         return {"cancelling": False}
     _pivot_cancels.add(case_id)
     return {"cancelling": True}
@@ -5281,8 +5315,19 @@ def list_pivots(request: Request, case_id: int | None = None,
                 query += " WHERE status=?"
                 params.append(status)
             rows = conn.execute(query + " ORDER BY id DESC LIMIT 1000", params).fetchall()
-        return filter_accessible(user, [dict(r) for r in rows])[:300]
-    return filter_accessible(user, case_pivots(case_id, status=status))
+        visible = filter_accessible(user, [dict(r) for r in rows])[:300]
+    else:
+        visible = filter_accessible(user, case_pivots(case_id, status=status))
+    return _with_ranking(visible, user["username"], request_lang(request))
+
+
+def _with_ranking(pivots: list[dict], actor: str, lang: str) -> list[dict]:
+    """The same list, pending pivots carrying their score and its reason."""
+    ranked = {p["id"]: p for p in _ranked_pivots(
+        [p for p in pivots if p["status"] == "pending"], actor)}
+    return [{**p, "score": ranked[p["id"]]["score"],
+             "why": i18n.translate_text(ranked[p["id"]]["why"], lang)}
+            if p["id"] in ranked else p for p in pivots]
 
 
 def get_pivot_or_404(pivot_id: int) -> dict:

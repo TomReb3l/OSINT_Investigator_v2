@@ -10,9 +10,9 @@ HTML=(ROOT/"static/index.html").read_text(encoding="utf-8")
 CSS=(ROOT/"static/styles.css").read_text(encoding="utf-8")
 class TidyTests(unittest.TestCase):
  def test_version_guide_docs(self):
-  self.assertEqual(VERSION,"1.5.0")
-  self.assertIn("Version 1.5.0",(ROOT/"README.md").read_text(encoding="utf-8"))
-  self.assertIn("## 1.5.0",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+  self.assertEqual(VERSION,"1.5.1")
+  self.assertIn("Version 1.5.1",(ROOT/"README.md").read_text(encoding="utf-8"))
+  self.assertIn("## 1.5.1",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
   self.assertIn("Maltego",(ROOT/"docs/UX_MODELS_EL.md").read_text(encoding="utf-8"))
  def test_slim_header_grouped_nav(self):
   self.assertIn("v2.27.0 tidy UX",CSS); self.assertIn(".brand .subtitle{display:none}",CSS)

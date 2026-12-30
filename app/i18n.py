@@ -2495,3 +2495,8 @@ EN.update({
     'πριν την καταχώρηση {}': 'before the registration of {}',
     'πιθανή επανακαταχώρηση ή προηγούμενος κάτοχος': 'possibly re-registered or previously owned',
 })
+# 1.5.1: hits confirmed through a site's API.
+EN.update({
+    'επιβεβαίωση από το API του site, η σελίδα ίσως δεν δείχνει προφίλ':
+        "confirmed by the site's API, its page may not show a profile",
+})

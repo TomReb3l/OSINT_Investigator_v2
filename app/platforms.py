@@ -33,6 +33,8 @@ CONCURRENCY = 20
 # The whole extended check never takes longer than this; what has not
 # answered by then is reported as unknown.
 TIME_BUDGET_SECONDS = 30
+# The public page of such a hit may show nothing without signing in.
+_API_NOTE = "επιβεβαίωση από το API του site, η σελίδα ίσως δεν δείχνει προφίλ"
 NAMES_PER_ROW = 50
 _HOST_LABEL_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 
@@ -161,6 +163,12 @@ def _summary_items(label: str, status: str, sites: list[dict]) -> list[dict]:
             for i in range(0, len(sites), NAMES_PER_ROW)]
 
 
+def _found_item(site: dict, username: str) -> dict:
+    url = profile_url(site, username)
+    value = f"{url} · {_API_NOTE}" if "probe" in site else url
+    return _item(site["name"], value, "found", url=url, verified=site["verified"])
+
+
 async def extended_lookup(client: httpx.AsyncClient, username: str) -> dict:
     """What a username investigation shows for the extended catalogue.
 
@@ -172,9 +180,7 @@ async def extended_lookup(client: httpx.AsyncClient, username: str) -> dict:
     if not modules.allowed(MODULE):
         return {"items": [], "links": [], "summary": "", "status": None}
     outcome = await check_all(client, username)
-    items = [_item(s["name"], profile_url(s, username), "found",
-                   url=profile_url(s, username), verified=s["verified"])
-             for s in outcome["found"]]
+    items = [_found_item(s, username) for s in outcome["found"]]
     for status, label in (("unknown", "Άγνωστο"),
                           ("not-found", "Δεν βρέθηκε")):
         if outcome[status]:

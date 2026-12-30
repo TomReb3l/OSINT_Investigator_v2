@@ -327,6 +327,10 @@ const I18N = {
     deep_depth: "Βάθος",
     deep_runs: "Έρευνες",
     deep_minutes: "Λεπτά",
+    deep_progress: "Deep pivot σε εξέλιξη: {done} έρευνες ολοκληρώθηκαν.",
+    deep_changed: "Τα εκκρεμή pivots άλλαξαν. Πάτα ξανά Deep pivot.",
+    deep_lost: "Η εκτέλεση διακόπηκε στον server.",
+    pivot_score: "βαθμός {score}",
     deep_stop_done: "Ολοκληρώθηκε.",
     deep_stop_max_depth: "Σταμάτησε στο μέγιστο βάθος ({left} εκκρεμή).",
     deep_stop_max_runs: "Σταμάτησε στο όριο ερευνών ({left} εκκρεμή).",
@@ -1570,6 +1574,10 @@ const I18N = {
     deep_depth: "Depth",
     deep_runs: "Lookups",
     deep_minutes: "Minutes",
+    deep_progress: "Deep pivot running: {done} lookups done.",
+    deep_changed: "The pending pivots changed. Press Deep pivot again.",
+    deep_lost: "The run was interrupted on the server.",
+    pivot_score: "score {score}",
     deep_stop_done: "Finished.",
     deep_stop_max_depth: "Stopped at the maximum depth ({left} pending).",
     deep_stop_max_runs: "Stopped at the lookup limit ({left} pending).",
@@ -4290,8 +4298,33 @@ $("integritybtn").onclick = async () => {
   } catch (e) { $("exportmsg").textContent = e.message; }
 };
 let deepRunCase = null;
+let deepStopping = false;
+// Polls a background pivot run; a few failed polls in a row end the wait.
+async function waitForPivotRun(caseId) {
+  let failures = 0;
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    let status;
+    try {
+      status = await api(`/api/cases/${caseId}/deep-pivot/status`);
+    } catch (e) {
+      if (++failures >= 5) throw e;
+      continue;
+    }
+    failures = 0;
+    if (status.running) {
+      $("exportmsg").textContent = deepStopping
+        ? t("deep_cancelling") : t("deep_progress", { done: status.done });
+    } else if (status.outcome) {
+      return status.outcome;
+    } else {
+      throw new Error(status.error || t("deep_lost"));
+    }
+  }
+}
 $("deepcancelbtn").onclick = async () => {
   if (deepRunCase === null) return;
+  deepStopping = true;
   $("exportmsg").textContent = t("deep_cancelling");
   try {
     await api(`/api/cases/${deepRunCase}/deep-pivot/cancel`, { method: "POST" });
@@ -4318,11 +4351,19 @@ $("deeppivotbtn").onclick = async () => {
     if (!confirm(`${question}\n\n${first}`)) return;
     $("exportmsg").textContent = t("run_in_progress");
     deepRunCase = activeCaseId;
+    deepStopping = false;
     $("deepcancelbtn").classList.remove("hidden");
     $("deeppivotbtn").disabled = true;
-    const r = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
+    const started = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
       method: "POST",
-    body: JSON.stringify({ confirm_count: plan.pending_count, lang, profile, ...budget }) });
+    body: JSON.stringify({ confirm_count: plan.pending_count, lang, profile,
+                           background: true, ...budget }) });
+    // The list changed between the question and the answer: nothing ran.
+    if (!started.started) {
+      $("exportmsg").textContent = t("deep_changed");
+      return;
+    }
+    const r = await waitForPivotRun(deepRunCase);
     const used = (r.results || []).reduce((n, x) => n + (x.modules_used || []).length, 0);
     const skipped = (r.results || []).reduce((n, x) => n + (x.modules_skipped || []).length, 0);
     $("exportmsg").textContent =
@@ -4330,6 +4371,7 @@ $("deeppivotbtn").onclick = async () => {
       + " · " + t("bulk_modules", { used, skipped })
       + " · " + t(`deep_stop_${r.stop_reason}`, { left: r.pending_count });
     await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadEvidence();
+    loadSummary();
   } catch (e) {
     $("exportmsg").textContent = e.message;
     loadInvestigations(); loadPivots();
@@ -4395,7 +4437,7 @@ function detectTypeJS(raw) {
   if (/^\+?[\d\s().-]{7,}$/.test(v) && (v.replace(/\D/g, "").length >= 10)) return "phone";
   if (/^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/i.test(v)) return "domain";
   if (/\|/.test(v)) return "person";
-  if (/\s/.test(v)) return /\b(ΑΕ|ΟΕ|ΕΕ|ΙΚΕ|LTD|LLC|GMBH|INC|GROUP|ΕΤΑΙΡΕΙΑ)\b/i.test(v) ? "company" : "person";
+  if (/\s/.test(v)) return COMPANY_WORD.test(v) ? "company" : "person";
   // v2.25.1: bare name/surname = person, never username error. Greek any
   // case; Latin Titlecase/ALL-CAPS/accented/apostrophe/hyphen-capitalised.
   // Lowercase Latin without spaces stays username (card forces it).
@@ -4411,6 +4453,8 @@ function detectTypeJS(raw) {
   }
   return "username";
 }
+// Legal forms. Unicode lookarounds, because \b does not work with Greek.
+const COMPANY_WORD = /(?<![\p{L}])(ΑΕ|Α\.Ε\.|ΟΕ|ΕΕ|ΙΚΕ|ΕΠΕ|ΕΤΑΙΡΕΙΑ|LTD|LIMITED|LLC|PLC|INC|CORP|GMBH|AG|AKTIENGESELLSCHAFT|SARL|S\.A\.|SPA|BV|NV|GROUP|HOLDINGS?)(?![\p{L}])/iu;
 function typeLabel(type) {
   return { taxid: t("type_taxid"), company: t("type_company"), hash: t("type_hash"),
            phone: t("type_phone"), plate: t("type_plate"), person: t("type_person"), onion: t("type_onion"), darkweb: t("type_darkweb"),
@@ -4509,8 +4553,9 @@ function socialConfigHtml(phase = "before", inv = null) {
     const items = (r.sections || []).flatMap((sec) => sec.items || []);
     const byPlatform = new Map();
     for (const item of items) {
+      // "X — public data" rows describe the API, not the platform check.
       const name = cfg.auto.find((platform) =>
-        String(item.label || "").toLowerCase().startsWith(platform.toLowerCase()));
+        String(item.label || "").toLowerCase() === platform.toLowerCase());
       if (!name) continue;
       const status = canonicalStatus(item.status);
       const rank = { found: 3, "not-found": 2, unknown: 1 }[status] || 0;
@@ -5151,6 +5196,7 @@ function pivotRow(p) {
   return `<div class="pivotitem" data-pivotrow="${p.id}">
     <span class="badge">${esc(typeLabel(p.type))}</span> <b>${esc(p.value)}</b> ${statusBadge}
     <span class="muted">${esc(t("pivot_from", { source: p.source_entity || "—" }))}</span>
+    ${p.score !== undefined ? `<span class="muted">· ${esc(t("pivot_score", { score: p.score }))} (${esc(p.why)})</span>` : ""}
     ${p.status === "pending" ? `<span class="row" style="display:inline-flex">
       <button data-pivotrun="${p.id}" class="primary">${esc(t("run_btn"))}</button>
       <button data-pivotdismiss="${p.id}">${esc(t("pivot_dismiss"))}</button></span>` : ""}
@@ -5205,6 +5251,8 @@ async function loadPivots() {
     const badge = $("pivotcount");
     badge.textContent = pending.length;
     badge.classList.toggle("hidden", pending.length === 0);
+    // Pending first, best score on top.
+    pivots.sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity));
     $("pivotlist").innerHTML = pivots.length
       ? pivots.map((p) => pivotRow(p)).join("")
       : `<p class="muted">${esc(t("no_pivots"))}</p>`;
@@ -5609,6 +5657,14 @@ function isAbortError(e) {
   return e && (e.name === "AbortError" || /abort/i.test(e.message || ""));
 }
 // --- Quick search and full investigation ---
+// The Name/Company card locks "person"; a legal form or a VAT number says
+// which of the two it really is.
+function selectedType(value) {
+  const chosen = $("type").value || null;
+  if (chosen !== "person" || activeSearchCard !== "person") return chosen;
+  const detected = detectTypeJS(value);
+  return ["company", "taxid"].includes(detected) ? detected : chosen;
+}
 async function runQuick(target, type, suppliedCtx = null) {
   const ctx = suppliedCtx || beginRun("home");
   const value = String(target ?? $("target").value ?? "").trim();
@@ -5616,7 +5672,7 @@ async function runQuick(target, type, suppliedCtx = null) {
   clearToasts(); clearAllStaleResults();
   const signal = showRunProgress(ctx);
   const country = $("plate_country").value || "GR";
-  const typeValue = type ?? ($("type").value || null);
+  const typeValue = type ?? selectedType(value);
   const profile = scanProfile();
   try {
     const inv = await api("/api/quick", { method: "POST", signal,
@@ -5682,7 +5738,7 @@ async function runInvestigation(force = false, suppliedCtx = null) {
   clearToasts(); clearAllStaleResults();
   const signal = showRunProgress(ctx);
   const payload = {
-    target: value, type: $("type").value || null,
+    target: value, type: selectedType(value),
     case_id: activeCaseId, confidence: $("confidence").value, lang, force,
     country: $("plate_country").value, profile: scanProfile() };
   try {

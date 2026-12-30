@@ -2379,7 +2379,7 @@ async def lookup_url(target: str) -> dict:
         caveats.append("Το URL περιείχε ενσωματωμένα διαπιστευτήρια — αφαιρέθηκαν "
                        "και δεν αποθηκεύτηκαν.")
     # Rebuild without credentials/fragment; keep path+query as given.
-    netloc = host + (f":{port}" if port else "")
+    netloc = (f"[{host}]" if ":" in host else host) + (f":{port}" if port else "")
     clean_url = f"{parsed.scheme.lower()}://{netloc}{parsed.path or '/'}"
     if parsed.query:
         clean_url += f"?{parsed.query}"
@@ -3360,9 +3360,14 @@ async def investigate(target: str, type_: str | None = None,
     elif resolved == "iban" and classify_wallet(target):
         resolved = "wallet"
     if resolved == "domain":
+        # The Domain/IP card also takes a URL or a bracketed IPv6 address.
         try:
-            ipaddress.ip_address(target)
+            host = urlparse(target if "://" in target else f"//{target}").hostname or ""
+            if ":" in target and "://" not in target and not target.startswith("["):
+                host = target
+            ipaddress.ip_address(host)
             resolved = "ip"
+            target = host
         except ValueError:
             pass
     if resolved == "onion" and not darkweb.is_onion_target(target):

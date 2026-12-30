@@ -148,6 +148,8 @@ def normalize_target(type_: str, value: str) -> str:
         try:
             p = urlparse(v)
             host = (p.hostname or "").lower()
+            if ":" in host:
+                host = f"[{host}]"
             port = f":{p.port}" if p.port and p.port not in (80, 443) else ""
             path = p.path.rstrip("/") or "/"
             return f"{p.scheme.lower()}://{host}{port}{path}" + (f"?{p.query}" if p.query else "")
