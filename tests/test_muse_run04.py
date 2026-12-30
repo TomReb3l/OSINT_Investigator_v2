@@ -78,10 +78,18 @@ class NarrowPhoneLayout(unittest.TestCase):
     def test_the_header_and_the_case_filters_make_room_for_greek(self):
         """At 360px the title shrank to one letter and a filter label was cut."""
         css = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
-        narrow = css[css.index("v1.5.6 narrow phones"):]
+        narrow = css[css.index("narrow phones: the name"):]
         self.assertIn("#userbox .username{display:none}", narrow)
         self.assertIn(".brand h1{white-space:normal", narrow)
         self.assertIn(".case-filters{grid-template-columns:1fr}", narrow)
+
+class BottomNavigationIcons(unittest.TestCase):
+    def test_the_icons_are_not_clipped(self):
+        """iPhone, Safari and Firefox: the top of the emoji icons was cut."""
+        css = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
+        self.assertNotIn(".bottomnav button span {", css)
+        self.assertIn(".bottomnav button span:not(.navicon) {", css)
+        self.assertIn(".navicon { font-size: 1.15rem; line-height: 1.3; }", css)
 
 
 if __name__ == "__main__":

@@ -58,10 +58,10 @@ class PersonLookupTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_251(self):
-        self.assertEqual(VERSION, "1.5.6")
-        self.assertIn("Version 1.5.6",
+        self.assertEqual(VERSION, "1.5.7")
+        self.assertIn("Version 1.5.7",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.5.6",
+        self.assertIn("## 1.5.7",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

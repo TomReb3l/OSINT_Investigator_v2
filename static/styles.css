@@ -259,7 +259,7 @@ footer { padding: 1rem var(--page-pad) 1.4rem; border-top: 1px solid var(--borde
     background: transparent; color: var(--muted); font-size: .72rem;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: .12rem; padding: .35rem .1rem; }
-  .bottomnav button .navicon { font-size: 1.15rem; line-height: 1; }
+  .bottomnav button .navicon { font-size: 1.15rem; line-height: 1.3; }
   .bottomnav button.active { color: var(--accent); background: var(--accent-soft);
     box-shadow: inset 0 2px 0 var(--accent); font-weight: 650; }
 
@@ -1065,7 +1065,9 @@ footer { line-height: 1.5; }
     font-size: .88rem; }
   .settings-tabs button { min-height: 52px; }
   .bottomnav button { white-space: nowrap; overflow: hidden; }
-  .bottomnav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* Only the label is cut: an emoji is taller than its font size, and clipping
+     its box shaved the top of the icons on iOS. */
+  .bottomnav button span:not(.navicon) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .case-row { grid-template-columns: minmax(0,1fr); align-items: stretch; }
   .case-row select, .case-row button { width: 100%; }
   .case-row #detectedtype { justify-self: start; min-height: 36px; }

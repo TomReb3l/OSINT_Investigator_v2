@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.5.7 — Bottom navigation icons
+
+- The icons of the phone navigation bar are no longer clipped at the top.
+
 ## 1.5.6 — Narrow phones
 
 - The app name and the case filter labels are no longer cut on narrow screens.
