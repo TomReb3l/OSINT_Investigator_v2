@@ -8,18 +8,16 @@ APP_JS = (Path(__file__).parent.parent / "static" / "app.js").read_text("utf-8")
 
 
 class ShortenedWallets(unittest.TestCase):
-    SUMMARIES = ("TRX · TR7NHqjeKQxG…gjLj6t",
+    SUMMARIES = ("TRX · Tabcdefghijk…abcdef", "TRX · TR7NHqjeKQxG…gjLj6t",
                  "BTC Legacy P2PKH (1…) · 1H2Spjde9d6Y…xf92Ln",
                  "ETH · 0x742d35Cc…f44e99")
 
-    def test_strict_removes_them(self):
-        for summary in self.SUMMARIES:
-            out = Redactor("strict").redact_text(summary)
-            self.assertIn("[wallet removed]", out, summary)
-
-    def test_partial_shortens_them_further(self):
-        out = Redactor("partial").redact_text(self.SUMMARIES[0])
-        self.assertEqual(out, "TRX · TR7NHq…Lj6t")
+    def test_protected_summaries_remove_the_entire_address(self):
+        for mode in ("strict", "partial"):
+            for summary in self.SUMMARIES:
+                with self.subTest(mode=mode, summary=summary):
+                    self.assertEqual(Redactor(mode).redact_text(summary),
+                                     summary.split(" · ")[0] + " · [wallet removed]")
 
     def test_prose_with_an_ellipsis_is_untouched(self):
         text = "Transactions…older, BTC Legacy P2PKH (1…)"

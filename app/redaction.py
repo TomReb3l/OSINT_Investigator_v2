@@ -257,6 +257,9 @@ _URL_RE = re.compile(
     r"(?:[^\s<>\"'\)\]\[/?#]*@)?(?:\[[0-9A-Za-z:.%_~\-]*\])?"
     # the token strict mode leaves in a URL belongs to it, bracket included
     r"(?:\[removed\]|[^\s<>\"'\)\]])*", re.IGNORECASE)
+# Wallet summaries use a fixed display format, even for letter-only prefixes.
+_WALLET_SUMMARY_RE = re.compile(
+    r"(?<=· )(?:[A-Za-z0-9]{12}|0x[0-9a-fA-F]{8})…[A-Za-z0-9]{6}(?![A-Za-z0-9])")
 # A wallet or similar identifier shortened for display («TR7NHqjeKQxG…gjLj6t»).
 # It needs a digit, so that ordinary words before an ellipsis do not match.
 _SHORTENED_ID_RE = re.compile(
@@ -838,6 +841,8 @@ class Redactor:
         # URLs first (their internals are handled field-aware), then
         # protect Wayback timestamps / hashes / dates from digit masking.
         out = _URL_RE.sub(lambda m: self.redact_url(m.group(0)), out)
+
+        out = sub(_WALLET_SUMMARY_RE, lambda m: "[wallet removed]", "wallet", out)
 
         def _protect_wayback(m):
             protected.append(m.group(2))
