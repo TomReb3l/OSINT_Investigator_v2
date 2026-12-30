@@ -49,14 +49,14 @@ class LayoutWrapTests(unittest.TestCase):
 
     def test_version_2181(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "1.6.0")
+        self.assertEqual(VERSION, "1.7.0")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 1.6.0", readme)
+        self.assertIn("Version 1.7.0", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
         self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## 1.6.0", changelog)
+        self.assertIn("## 1.7.0", changelog)
 
 
 if __name__ == "__main__":

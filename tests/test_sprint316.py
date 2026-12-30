@@ -48,16 +48,16 @@ class Sprint316MinorUiTests(unittest.TestCase):
         self.assertIn('labelKey: "social_run"', JS)
 
     def test_version_guide_changelog(self):
-        self.assertEqual(VERSION, "1.6.0")
-        self.assertIn("v1.6.0", HTML)
-        self.assertIn("styles.css?v=1.6.0", HTML)
-        self.assertIn("app.js?v=1.6.0", HTML)
-        self.assertIn("Version 1.6.0", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.6.0", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "1.7.0")
+        self.assertIn("v1.7.0", HTML)
+        self.assertIn("styles.css?v=1.7.0", HTML)
+        self.assertIn("app.js?v=1.7.0", HTML)
+        self.assertIn("Version 1.7.0", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 1.7.0", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
         self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
         for lang in ("el", "en"):
-            self.assertIn("v1.6.0", str(guide.guide_view(lang)))
+            self.assertIn("v1.7.0", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

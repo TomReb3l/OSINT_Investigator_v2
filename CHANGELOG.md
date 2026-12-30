@@ -1,5 +1,13 @@
 # Changelog — OSINT Investigator
 
+## 1.7.0 — UN, UK and local network lists
+
+- Names are also screened against the UN and UK sanctions lists.
+- Bitcoin addresses are checked against Ransomwhere reports.
+- IP addresses are checked against Spamhaus DROP and the AWS/Cloudflare ranges.
+- The temporary-mail domain list is much wider.
+- All lists are searched locally; the target is not sent to their publishers.
+
 ## 1.6.0 — Transfers, recorded findings, page fingerprint
 
 - TRON wallets show their recent USDT (TRC20) transfers.

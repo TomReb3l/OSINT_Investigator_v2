@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator badge" width="180"></p>
 
-**Version 1.6.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 1.7.0** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -66,7 +66,7 @@ for a case file.
 - Web evidence capture: screenshot, HTML, text, headers, redirect chain, UTC
   timestamp and SHA-256. Automatic pivoting, bulk import, deep pivot,
   cross-case search and "seen before" notices.
-- Scan profiles (Fast / Full / Passive-only) and 50 toggleable source modules (the OFAC SDN and EU sanctions lists are
+- Scan profiles (Fast / Full / Passive-only) and 55 toggleable source modules (the sanctions lists, such as OFAC SDN and EU, are
   downloaded and searched locally; `OSINT_LIST_DOWNLOADS=false` turns list downloads off);
   what ran and what was skipped (and why) is stored with the result.
 - Optional API-key sources, free-first: six core **free-plan-with-limits**
@@ -343,7 +343,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v1.6.0 suite contains **1014 tests** (with the monitoring scheduler
+The v1.7.0 suite contains **1023 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 
