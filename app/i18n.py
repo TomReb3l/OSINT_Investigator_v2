@@ -2477,3 +2477,21 @@ EN.update({
     'Δεν βρέθηκε ({})': 'Not found ({})',
     '{}/{} απάντησαν': '{}/{} answered',
 })
+
+# 1.5.0: pivot engine (budget, ranking and provenance chain).
+EN.update({
+    'Προέλευση (αλυσίδα pivot)': 'Provenance (pivot chain)',
+    'Βήμα {}': 'Step {}',
+    'πηγή: {}': 'source: {}',
+    'αναμενόμενο κέρδος {}, κόστος {}': 'expected gain {}, cost {}',
+    'αναμενόμενο κέρδος {}, κόστος {}, ήδη σε {} προηγούμενες έρευνες':
+        'expected gain {}, cost {}, already in {} earlier investigations',
+    'Τρέχει ήδη εκτέλεση pivots σε αυτή την υπόθεση.':
+        'A pivot run is already in progress for this case.',
+})
+EN.update({
+    'Αντιφάσεις χρονολογίου (πιθανές)': 'Timeline contradictions (possible)',
+    'Αντίφαση χρονολογίου': 'Timeline contradiction',
+    'πριν την καταχώρηση {}': 'before the registration of {}',
+    'πιθανή επανακαταχώρηση ή προηγούμενος κάτοχος': 'possibly re-registered or previously owned',
+})

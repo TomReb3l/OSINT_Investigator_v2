@@ -258,6 +258,10 @@ def init_db() -> None:
         ):
             if col not in link_cols:
                 conn.execute(f"ALTER TABLE entity_links ADD COLUMN {col} {ddl}")
+        # 1.5.0: which source reported a pivot, for its provenance chain.
+        pivot_cols = {row[1] for row in conn.execute("PRAGMA table_info(pivots)")}
+        if "source" not in pivot_cols:
+            conn.execute("ALTER TABLE pivots ADD COLUMN source TEXT DEFAULT ''")
         # v2.10.0: admin user management + retention/legal hold/trash.
         user_cols = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
         for col, ddl in (

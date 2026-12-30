@@ -1,5 +1,13 @@
 # Changelog — OSINT Investigator
 
+## 1.5.0 — Deeper pivoting
+
+- Deep pivot follows new leads up to three levels, within limits on depth,
+  lookups and time, ranked by expected gain and cost. It can be stopped.
+- Every investigation started from a pivot records its provenance chain.
+- Similar names (Greek/Latin spelling) and timeline contradictions are
+  reported as probable; nothing is merged automatically.
+
 ## 1.4.0 — Many more username platforms
 
 - Extended username check: over 250 further platforms verified automatically,

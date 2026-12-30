@@ -12,7 +12,7 @@ import re
 from collections import defaultdict, deque
 from urllib.parse import urlparse
 
-from . import entities
+from . import entities, entity_resolution
 
 EXACT_TYPES = {"email", "phone", "domain", "ip", "wallet", "iban", "taxid",
                "plate", "vin", "hash", "url"}
@@ -175,6 +175,39 @@ def _corr_id(kind: str, key: str) -> str:
     return hashlib.sha256(f"{kind}|{key}".encode()).hexdigest()[:16]
 
 
+def _similar_names(case_id: int, obs: dict, by_inv: dict) -> list[dict]:
+    """Persons/companies whose names differ only in spelling or script."""
+    groups: dict[tuple, list] = defaultdict(list)
+    for eid, slot in sorted(obs.items()):
+        type_ = slot["entity"]["type"]
+        if type_ in ("person", "company"):
+            key = entity_resolution.name_key(slot["entity"]["value"])
+            if key:
+                groups[(type_, key)].append(eid)
+    found = []
+    for (type_, key), eids in groups.items():
+        slots = [obs[e] for e in eids]
+        inv_ids = sorted({i for slot in slots for i in slot["investigation_ids"]})
+        case_ids = sorted({c for slot in slots for c in slot["case_ids"]})
+        if len(eids) < 2 or not any(by_inv[i].get("case_id") == case_id
+                                    for i in inv_ids):
+            continue
+        names = " / ".join(slot["entity"]["value"] for slot in slots)
+        found.append({
+            "id": _corr_id("similar_name", f"{type_}:{key}"),
+            "kind": "similar_name", "confidence": "πιθανό",
+            "entities": [slot["entity"] for slot in slots],
+            "investigation_ids": inv_ids, "case_ids": case_ids,
+            "cross_case": len(case_ids) > 1,
+            "evidence": [e for slot in slots for e in slot["evidence"]],
+            "explanation_el": (f"Παρόμοια ονόματα (μεταγραφή/φωνητική): {names}. "
+                               "Δεν συγχωνεύονται· δεν αποδεικνύει ταυτότητα."),
+            "explanation_en": (f"Similar names (transliteration/sound): {names}. "
+                               "They are not merged; this does not prove identity."),
+        })
+    return found
+
+
 def find_correlations(case_id: int, investigations: list[dict],
                       confidence: str | None = None) -> list[dict]:
     """Correlations touching ``case_id`` across all given investigations."""
@@ -254,6 +287,7 @@ def find_correlations(case_id: int, investigations: list[dict],
             "cross_case": cross_case, "evidence": slot["evidence"],
             "explanation_el": expl_el, "explanation_en": expl_en,
         })
+    correlations += _similar_names(case_id, obs, by_inv)
     if confidence:
         correlations = [c for c in correlations
                         if c["confidence"] == confidence]

@@ -31,7 +31,7 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
 from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
-from . import extra_sources, platforms, sanctions
+from . import extra_sources, entity_resolution, platforms, sanctions
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -1960,6 +1960,10 @@ async def lookup_domain(target: str) -> dict:
                 {"label": "SecurityTrails — DNS history",
                  "url": f"https://securitytrails.com/domain/{quote(domain)}/history/a"},
             ]})
+    conflicts = entity_resolution.timeline_conflicts(sections)
+    if conflicts:
+        sections.append({"title": "Αντιφάσεις χρονολογίου (πιθανές)",
+                         "items": conflicts, "links": []})
     sections.append({"title": "Σύνδεσμοι επαλήθευσης & ελληνικές πηγές", "items": [], "links": links})
     return {
         "target": domain, "type": "domain",
@@ -3329,7 +3333,8 @@ LOOKUP_FUNCS = {
 async def investigate(target: str, type_: str | None = None,
                       lang: str = "el", country: str | None = None,
                       profile: str | None = None,
-                      username: str = "") -> dict:
+                      username: str = "",
+                      provenance: dict | None = None) -> dict:
     """Run a lookup; result chrome is in ``lang`` (el default, or en).
 
     The result records the language it was produced in (``result["lang"]``)
@@ -3408,6 +3413,8 @@ async def investigate(target: str, type_: str | None = None,
                  for m in scan["modules_skipped"]) or "Κανένα"},
         ],
         "links": []})
+    if provenance:
+        result["sections"].append(provenance)
     result["source_status"] = _source_status(result, ctx, lang)
     result["source_status_counts"] = provider_status.status_counts(
         result["source_status"])

@@ -17,6 +17,8 @@ and a SQLite database. There is no front-end build step and no ORM.
 | `app/modules.py` | Catalogue of lookup modules, scan profiles, API key storage |
 | `app/provider_status.py`, `api_usage.py`, `capability.py` | Source failure classes, quota counting, setup score |
 | `app/redaction.py` | Masking for "partial" and "strict" exports |
+| `app/pivot_engine.py` | Pivot ranking, run budget and provenance chain |
+| `app/entity_resolution.py` | Similar names and timeline contradictions |
 | `app/platforms.py`, `app/platforms.json` | Extended username check and its verified site list |
 | `app/favicon.py` | Favicon fingerprint (Shodan-compatible hash) |
 | `app/person_names.py` | Finds a person target's name in any order, spelling or username |

@@ -148,15 +148,15 @@ class KeyAcceptanceTests(Base):
     def test_normalize_and_version_docs(self):
         self.assertEqual(modules.normalize_api_key(' "ab cd\n1234" '),
                          "abcd1234")
-        self.assertEqual(VERSION, "1.4.0")
-        self.assertIn("v1.4.0", str(guide.guide_view("el")))
-        self.assertIn("v1.4.0", str(guide.guide_view("en")))
+        self.assertEqual(VERSION, "1.5.0")
+        self.assertIn("v1.5.0", str(guide.guide_view("el")))
+        self.assertIn("v1.5.0", str(guide.guide_view("en")))
         js = (ROOT / "static/app.js").read_text(encoding="utf-8")
         self.assertIn("Δοκιμή & αποθήκευση", js)
         self.assertIn("r.saved", js)
-        self.assertIn("Version 1.4.0",
+        self.assertIn("Version 1.5.0",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.4.0",
+        self.assertIn("## 1.5.0",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

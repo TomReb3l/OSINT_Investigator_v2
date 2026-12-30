@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <title>OSINT Investigator — Investigation Tool</title>
-<link rel="stylesheet" href="/static/styles.css?v=1.4.0">
+<link rel="stylesheet" href="/static/styles.css?v=1.5.0">
 </head>
 <body>
 <header>
@@ -22,7 +22,7 @@
     <img class="brand-logo" src="/static/logo-osint-128.png" srcset="/static/logo-osint-64.png 64w, /static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="44px" width="44" height="44" alt="Σήμα OSINT Investigator" data-i18n-alt="logo_alt">
     <div class="brand-text">
     <h1>OSINT Investigator</h1>
-    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" data-i18n-title="appversion_title" title="Έκδοση εφαρμογής">v1.4.0</span></p>
+    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" data-i18n-title="appversion_title" title="Έκδοση εφαρμογής">v1.5.0</span></p>
     </div>
   </div>
   <div class="header-controls">
@@ -158,6 +158,18 @@
           <option value="full" selected data-i18n="profile_full">Πλήρες</option>
           <option value="fast" data-i18n="profile_fast">Γρήγορο</option>
           <option value="passive" data-i18n="profile_passive">Παθητικό μόνο</option>
+        </select></label>
+        <label><span data-i18n="deep_depth">Βάθος</span>
+        <select id="deep_depth">
+          <option value="1" selected>1</option><option value="2">2</option><option value="3">3</option>
+        </select></label>
+        <label><span data-i18n="deep_runs">Έρευνες</span>
+        <select id="deep_runs">
+          <option value="5">5</option><option value="15">15</option><option value="30" selected>30</option>
+        </select></label>
+        <label><span data-i18n="deep_minutes">Λεπτά</span>
+        <select id="deep_minutes">
+          <option value="2">2</option><option value="5">5</option><option value="10" selected>10</option>
         </select></label>
       <button id="deeppivotbtn" data-i18n="deep_pivot_btn">Deep pivot (όλα τα εκκρεμή)</button>
       <button id="deepcancelbtn" class="hidden" data-i18n="cancel_btn">Ακύρωση</button>
@@ -904,7 +916,7 @@
   </div>
 </div>
 
-<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v1.4.0</span></footer>
-<script src="/static/app.js?v=1.4.0"></script>
+<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v1.5.0</span></footer>
+<script src="/static/app.js?v=1.5.0"></script>
 </body>
 </html>

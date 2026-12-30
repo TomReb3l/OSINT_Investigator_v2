@@ -24,7 +24,7 @@ class Sprint315(unittest.TestCase):
     def client(self,u,p):
         c=TestClient(main.app); r=c.post("/api/auth/login",json={"username":u,"password":p}); self.assertEqual(r.status_code,200,r.text); return c
     def test_version_and_sample_photo(self):
-        self.assertEqual(VERSION,"1.4.0"); self.assertIn("v1.4.0",HTML)
+        self.assertEqual(VERSION,"1.5.0"); self.assertIn("v1.5.0",HTML)
         for tok in ["rphoto_demo_sample","loadDemoSamplePhoto","osint-demo-sample.png","Safe sample image — no person","data-card-demo-photo"]:
             self.assertIn(tok,JS+HTML)
         # backend accepts a safe generated PNG ephemerally for demo, stores nothing
@@ -65,5 +65,5 @@ class Sprint315(unittest.TestCase):
         self.assertTrue(src and src[0]["status"]=="quota-exceeded",result["source_status"])
     def test_guide_whats_new(self):
         for lang in ("el","en"):
-            self.assertIn("v1.4.0",str(guide.guide_view(lang)))
+            self.assertIn("v1.5.0",str(guide.guide_view(lang)))
 if __name__=="__main__": unittest.main()

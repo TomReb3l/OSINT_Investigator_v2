@@ -322,7 +322,16 @@ const I18N = {
     src_requires_key: "απαιτείται API key (ρυθμίσεις)",
     bulk_cancelled: "Η μαζική έρευνα ακυρώθηκε από τον χρήστη.",
     bulk_modules: "modules: {used} χρησιμοποιήθηκαν, {skipped} παραλείφθηκαν",
-    deep_cancelled: "Το αίτημα deep pivot ακυρώθηκε από τον χρήστη· ο server μπορεί να ολοκληρώσει το τρέχον pivot.",
+    deep_cancelling: "Διακοπή μετά το τρέχον pivot…",
+    deep_budget: "Όρια: βάθος {depth}, έως {runs} έρευνες, έως {minutes} λεπτά.",
+    deep_depth: "Βάθος",
+    deep_runs: "Έρευνες",
+    deep_minutes: "Λεπτά",
+    deep_stop_done: "Ολοκληρώθηκε.",
+    deep_stop_max_depth: "Σταμάτησε στο μέγιστο βάθος ({left} εκκρεμή).",
+    deep_stop_max_runs: "Σταμάτησε στο όριο ερευνών ({left} εκκρεμή).",
+    deep_stop_max_seconds: "Σταμάτησε στο όριο χρόνου ({left} εκκρεμή).",
+    deep_stop_cancelled: "Διακόπηκε από τον χρήστη ({left} εκκρεμή).",
     deep_modules: "Deep pivot ({profile}): {done} εκτελέστηκαν, {failed} απέτυχαν.",
     copy_summary: "Αντιγραφή σύνοψης ερευνητή",
     copied: "Αντιγράφηκε ✓", copy_failed: "Η αντιγραφή απέτυχε",
@@ -1556,7 +1565,16 @@ const I18N = {
     src_requires_key: "API key required (settings)",
     bulk_cancelled: "Bulk investigation cancelled by the user.",
     bulk_modules: "modules: {used} used, {skipped} skipped",
-    deep_cancelled: "Deep-pivot request cancelled by the user; the server may finish the current pivot.",
+    deep_cancelling: "Stopping after the current pivot…",
+    deep_budget: "Limits: depth {depth}, up to {runs} lookups, up to {minutes} minutes.",
+    deep_depth: "Depth",
+    deep_runs: "Lookups",
+    deep_minutes: "Minutes",
+    deep_stop_done: "Finished.",
+    deep_stop_max_depth: "Stopped at the maximum depth ({left} pending).",
+    deep_stop_max_runs: "Stopped at the lookup limit ({left} pending).",
+    deep_stop_max_seconds: "Stopped at the time limit ({left} pending).",
+    deep_stop_cancelled: "Stopped by the user ({left} pending).",
     deep_modules: "Deep pivot ({profile}): {done} done, {failed} failed.",
     copy_summary: "Copy investigator summary", copy_failed: "Copy failed",
     sum_title: "OSINT investigation summary", sum_target: "Target", sum_type: "Type",
@@ -4271,36 +4289,52 @@ $("integritybtn").onclick = async () => {
     loadChecklist();
   } catch (e) { $("exportmsg").textContent = e.message; }
 };
-let deepAbort = null;
-$("deepcancelbtn").onclick = () => { if (deepAbort) deepAbort.abort(); };
+let deepRunCase = null;
+$("deepcancelbtn").onclick = async () => {
+  if (deepRunCase === null) return;
+  $("exportmsg").textContent = t("deep_cancelling");
+  try {
+    await api(`/api/cases/${deepRunCase}/deep-pivot/cancel`, { method: "POST" });
+  } catch (e) { $("exportmsg").textContent = e.message; }
+};
 $("deeppivotbtn").onclick = async () => {
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   const profile = scanProfile("deep_profile");
+  const budget = {
+    max_depth: Number($("deep_depth").value),
+    max_runs: Number($("deep_runs").value),
+    max_seconds: Number($("deep_minutes").value) * 60,
+  };
   try {
     const plan = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
       method: "POST",
     body: JSON.stringify({ confirm_count: -1, lang, profile }) });
     if (!plan.pending_count) { $("exportmsg").textContent = t("no_pivots"); return; }
-    if (!confirm(t("deep_pivot_confirm", { count: plan.pending_count }))) return;
+    const first = plan.pivots.slice(0, 5)
+      .map((p, i) => `${i + 1}. ${p.type}: ${p.value} (${p.why})`).join("\n");
+    const question = t("deep_pivot_confirm", { count: plan.pending_count }) + "\n" +
+      t("deep_budget", { depth: budget.max_depth, runs: budget.max_runs,
+                         minutes: budget.max_seconds / 60 });
+    if (!confirm(`${question}\n\n${first}`)) return;
     $("exportmsg").textContent = t("run_in_progress");
-    deepAbort = new AbortController();
+    deepRunCase = activeCaseId;
     $("deepcancelbtn").classList.remove("hidden");
     $("deeppivotbtn").disabled = true;
     const r = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
-      method: "POST", signal: deepAbort.signal,
-    body: JSON.stringify({ confirm_count: plan.pending_count, lang, profile }) });
+      method: "POST",
+    body: JSON.stringify({ confirm_count: plan.pending_count, lang, profile, ...budget }) });
     const used = (r.results || []).reduce((n, x) => n + (x.modules_used || []).length, 0);
     const skipped = (r.results || []).reduce((n, x) => n + (x.modules_skipped || []).length, 0);
     $("exportmsg").textContent =
       t("deep_modules", { profile: r.profile || profile, done: r.done, failed: r.failed })
-      + " · " + t("bulk_modules", { used, skipped });
+      + " · " + t("bulk_modules", { used, skipped })
+      + " · " + t(`deep_stop_${r.stop_reason}`, { left: r.pending_count });
     await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadEvidence();
   } catch (e) {
-    $("exportmsg").textContent =
-      e.name === "AbortError" ? t("deep_cancelled") : e.message;
+    $("exportmsg").textContent = e.message;
     loadInvestigations(); loadPivots();
   } finally {
-    deepAbort = null;
+    deepRunCase = null;
     $("deepcancelbtn").classList.add("hidden");
     $("deeppivotbtn").disabled = false;
   }
