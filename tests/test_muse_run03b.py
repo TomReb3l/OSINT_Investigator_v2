@@ -97,6 +97,20 @@ class FrontendSources(unittest.TestCase):
         self.assertIn("updateTypeBadge()", body)
         self.assertIn("renderDraftSaved()", body)
 
+    def test_screen_is_redrawn_before_any_request(self):
+        """RUN 03c: on a slow server the results stayed in the old language."""
+        body = self.js[self.js.index("async function setLang("):]
+        body = body[:body.index("\n}\n")]
+        first_request = body.index("await ")
+        self.assertLess(body.index("rerenderResultsForLang()"), first_request)
+        self.assertLess(body.index("renderCaseSelect(casesCache)"), first_request)
+
+    def test_username_result_counts_platforms_one_by_one(self):
+        """RUN 03c: source counters count a group of checks as one source."""
+        self.assertIn("platformCounterText(inv, r)", self.js)
+        self.assertEqual(self.js.count("platform_counter_detail: "), 2)
+        self.assertEqual(self.js.count("const rank = { found: 3"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

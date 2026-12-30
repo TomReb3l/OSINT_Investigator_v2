@@ -879,7 +879,8 @@ const I18N = {
     search_timed_out: "Η αναζήτηση έληξε χρονικά· αυτό είναι άγνωστο, όχι «δεν βρέθηκε». Δοκίμασε ξανά.",
     search_network_failed: "Αποτυχία δικτύου/σύνδεσης· αυτό είναι άγνωστο, όχι «δεν βρέθηκε».",
     invalid_target: "Μη έγκυρος στόχος για αυτόν τον τύπο αναζήτησης. Διόρθωσέ τον και δοκίμασε ξανά.",
-    sources_counter_detail: "Πηγές τοπικά: {total} σύνολο · {answered} απάντησαν ({partial} μερικώς) · {failed} απέτυχαν/timeout · {auth} σφάλμα κλειδιού · {quota} όριο/credits · {skipped} παραλείφθηκαν · {unknown} άγνωστο · {link} μόνο σύνδεσμος · {local} τοπικοί έλεγχοι",
+    sources_counter_detail: "Πηγές (κάθε ομάδα ελέγχων μετρά ως μία): {total} σύνολο · {answered} απάντησαν ({partial} μερικώς) · {failed} απέτυχαν/timeout · {auth} σφάλμα κλειδιού · {quota} όριο/credits · {skipped} παραλείφθηκαν · {unknown} άγνωστο · {link} μόνο σύνδεσμος · {local} τοπικοί έλεγχοι",
+    platform_counter_detail: "Πλατφόρμες βασικού ελέγχου: {checked} · {found} βρέθηκαν · {notfound} δεν βρέθηκαν · {unknown} άγνωστο/παραλείφθηκε",
     status_found: "βρέθηκε", status_not_found: "δεν βρέθηκε", status_unknown: "άγνωστο",
     status_possible: "πιθανό", status_confirmed: "επιβεβαιωμένο", status_unverified: "ανεπιβεβαίωτο",
     sum_id: "ID έρευνας", sum_case: "Υπόθεση", sum_created_utc: "Δημιουργία (UTC)",
@@ -2126,7 +2127,8 @@ const I18N = {
     search_timed_out: "The search timed out; this is unknown, not “not found”. Try again.",
     search_network_failed: "Network/connection failure; this is unknown, not “not found”.",
     invalid_target: "Invalid target for this search type. Correct it and try again.",
-    sources_counter_detail: "Local source counters: {total} total · {answered} answered ({partial} partly) · {failed} failed/timeout · {auth} key error · {quota} quota/credits · {skipped} skipped · {unknown} unknown · {link} link only · {local} local checks",
+    sources_counter_detail: "Sources (a group of checks counts once): {total} total · {answered} answered ({partial} partly) · {failed} failed/timeout · {auth} key error · {quota} quota/credits · {skipped} skipped · {unknown} unknown · {link} link only · {local} local checks",
+    platform_counter_detail: "Core platform checks: {checked} · {found} found · {notfound} not found · {unknown} unknown/skipped",
     status_found: "found", status_not_found: "not found", status_unknown: "unknown",
     status_possible: "possible", status_confirmed: "confirmed", status_unverified: "unverified",
     sum_id: "Investigation ID", sum_case: "Case", sum_created_utc: "Created (UTC)",
@@ -2670,6 +2672,33 @@ function sourceCounters(statuses) {
   }
   return c;
 }
+// Outcome per platform of the core username checks.
+function platformCounts(result, platforms) {
+  const byPlatform = new Map();
+  for (const item of (result.sections || []).flatMap((sec) => sec.items || [])) {
+    // "X — public data" rows describe the API, not the platform check.
+    const name = platforms.find((platform) =>
+      String(item.label || "").toLowerCase() === platform.toLowerCase());
+    if (!name) continue;
+    const status = canonicalStatus(item.status);
+    const rank = { found: 3, "not-found": 2, unknown: 1 }[status] || 0;
+    if (!byPlatform.has(name) || rank > byPlatform.get(name).rank) {
+      byPlatform.set(name, { status, rank });
+    }
+  }
+  const rows = [...byPlatform.values()];
+  const found = rows.filter((i) => i.status === "found").length;
+  const notfound = rows.filter((i) => i.status === "not-found").length;
+  return { checked: rows.length, found, notfound,
+           unknown: rows.length - found - notfound };
+}
+// The source counters count a whole group of platform checks as one source,
+// so a username result also states the outcome platform by platform.
+function platformCounterText(inv, result) {
+  if (inv.type !== "username") return "";
+  const counts = platformCounts(result, SOCIAL_PLATFORMS.confirmed);
+  return counts.checked ? t("platform_counter_detail", counts) : "";
+}
 function sourceCounterText(statuses) {
   return t("sources_counter_detail", sourceCounters(statuses));
 }
@@ -2744,6 +2773,10 @@ async function setLang(next) {
   applyStaticI18n();
   updateTypeBadge();
   renderDraftSaved();
+  // Redraw what is already on screen before any request: on a slow server the
+  // refresh below takes long and the page would stay in two languages.
+  renderCaseSelect(casesCache);
+  rerenderResultsForLang();
   renderAuthState();
   renderUserbox();
   updateActiveCaseLabel();
@@ -2763,7 +2796,6 @@ async function setLang(next) {
   await Promise.allSettled(jobs);
   if ($("searchresults").innerHTML.trim()
       && $("globalsearch").value.trim().length >= 2) await runGlobalSearch();
-  rerenderResultsForLang();
 }
 
 applyStaticI18n();
@@ -4178,13 +4210,16 @@ async function loadCases() {
     };
   });
   updateActiveCaseLabel();
-  const sel = $("case_select");
-  if (sel) {
-    sel.innerHTML = `<option value="">${esc(t("no_case"))}</option>` +
-      cases.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join("");
-    sel.value = activeCaseId === null ? "" : String(activeCaseId);
-  }
+  renderCaseSelect(cases);
   loadChecklist();
+}
+
+function renderCaseSelect(cases) {
+  const sel = $("case_select");
+  if (!sel) return;
+  sel.innerHTML = `<option value="">${esc(t("no_case"))}</option>` +
+    (cases || []).map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join("");
+  sel.value = activeCaseId === null ? "" : String(activeCaseId);
 }
 
 function priorityLabel(p) {
@@ -4565,26 +4600,9 @@ function socialConfigHtml(phase = "before", inv = null) {
     : me?.social_enabled === false ? t("module_disabled") : t("profile_" + profile);
   let after = "";
   if (phase === "after" && inv) {
-    const r = displayResult(inv);
-    const items = (r.sections || []).flatMap((sec) => sec.items || []);
-    const byPlatform = new Map();
-    for (const item of items) {
-      // "X — public data" rows describe the API, not the platform check.
-      const name = cfg.auto.find((platform) =>
-        String(item.label || "").toLowerCase() === platform.toLowerCase());
-      if (!name) continue;
-      const status = canonicalStatus(item.status);
-      const rank = { found: 3, "not-found": 2, unknown: 1 }[status] || 0;
-      if (!byPlatform.has(name) || rank > byPlatform.get(name).rank) {
-        byPlatform.set(name, { status, rank });
-      }
-    }
-    const autoItems = [...byPlatform.values()];
-    const found = autoItems.filter((i) => i.status === "found").length;
-    const notfound = autoItems.filter((i) => i.status === "not-found").length;
-    const unknown = autoItems.length - found - notfound;
+    const counts = platformCounts(displayResult(inv), cfg.auto);
     after = `<p><b>${esc(t("social_after_summary", {
-      found, notfound, unknown, manual: cfg.manual.length }))}</b></p><p>${lang === "el" ? "Χωρίς καταγεγραμμένο έλεγχο" : "No recorded check"}: ${cfg.auto.length - autoItems.length}</p>`;
+      ...counts, manual: cfg.manual.length }))}</b></p><p>${lang === "el" ? "Χωρίς καταγεγραμμένο έλεγχο" : "No recorded check"}: ${cfg.auto.length - counts.checked}</p>`;
   }
   return `<section class="social-config-transparency" data-social-config="${phase}">
     <h3>${esc(t(phase === "after" ? "social_config_after" : "social_config_before"))}</h3>
@@ -5119,6 +5137,7 @@ function renderInvestigation(inv) {
     ${keyItems.length ? `<table class="report-table">${keyItems.map((i) =>
       `<tr><td>${esc(i.label)}</td><td>${esc(i.value)}</td></tr>`).join("")}</table>` : ""}
     ${(r.source_status || []).length ? `<p class="muted" data-source-counters="${counters.total}">${esc(sourceCounterText(r.source_status || []))}</p>` : ""}
+    ${platformCounterText(inv, r) ? `<p class="muted">${esc(platformCounterText(inv, r))}</p>` : ""}
     ${seen}</div>`;
   const pivotStepItems = inv.id && (inv.pivots || []).length
     ? inv.pivots.map((p) => pivotRow(p)) : [];

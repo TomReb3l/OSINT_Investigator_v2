@@ -1,5 +1,12 @@
 # Changelog — OSINT Investigator
 
+## 1.5.3 — Language switch and username counts
+
+- Switching language redraws the results and the case list at once, without
+  waiting for the server.
+- Username results also count the core platform checks one by one; the source
+  counters say that a group of checks counts once.
+
 ## 1.5.2 — Language and counters
 
 - Deep pivot buttons are released as soon as the run ends.
