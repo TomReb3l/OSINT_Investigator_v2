@@ -31,7 +31,7 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
 from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
-from . import extra_sources, entity_resolution, platforms, sanctions
+from . import extra_sources, entity_resolution, platforms, sanctions, tron
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -2638,6 +2638,18 @@ async def _generic_wallet_items(kind: str, addr: str) -> tuple[list, str]:
                 "Solana public RPC")
 
 
+async def _tron_transfer_section(addr: str, caveats: list) -> tuple[dict, dict]:
+    """``(result section, source row)`` of the address's USDT transfers."""
+    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
+                                 **http_client_kwargs()) as client:
+        items, state = await tron.usdt_transfers(
+            lambda url: _get_json(client, url), addr,
+            lambda other: classify_wallet(other) == "trx", caveats)
+    return ({"title": "Πρόσφατες μεταφορές USDT (TRC20)", "items": items,
+             "links": []},
+            {"name": tron.PROVIDER, "status": state, "module": tron.MODULE})
+
+
 async def _lookup_generic_wallet(kind: str, addr: str,
                                  caveats: list) -> dict:
     name, unit, explorers = WALLET_CHAINS[kind]
@@ -2683,6 +2695,11 @@ async def _lookup_generic_wallet(kind: str, addr: str,
             caveats.append(_source_failed_caveat(name))
     links = [{"label": label, "url": tpl.format(a=quote(addr))}
              for label, tpl in explorers] + _links_search(f'"{addr}"')
+    transfer_sections, transfer_entries = [], []
+    if kind == "trx" and modules.allowed(tron.MODULE):
+        section, entry = await _tron_transfer_section(addr, caveats)
+        transfer_sections, transfer_entries = [section], [entry]
+        sources.append(tron.PROVIDER)
     return {
         "target": addr, "type": "wallet",
         "summary": f"{unit} · {addr[:12]}…{addr[-6:]}",
@@ -2690,6 +2707,7 @@ async def _lookup_generic_wallet(kind: str, addr: str,
             {"title": f"Διεύθυνση {name}", "items": items, "links": []},
             {"title": "On-chain στοιχεία (δημόσια)", "items": chain_items,
              "links": []},
+            *transfer_sections,
             {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
         ],
         "caveats": caveats,
@@ -2699,6 +2717,7 @@ async def _lookup_generic_wallet(kind: str, addr: str,
                 detail=f"{name} μορφή/checksum χωρίς δίκτυο",
                 module="local_analysis", method="wallet-checksum"),
             chain_entry,
+            *transfer_entries,
             provider_status.manual_entry(
                 "Explorers wallet (χειροκίνητα)", count=len(links),
                 detail="χειροκίνητος έλεγχος explorer")],

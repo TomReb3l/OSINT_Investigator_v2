@@ -18,6 +18,7 @@ from . import provider_status
 # against the live service. Shown to the investigator with the result.
 LAST_VERIFIED = {
     "GLEIF": "2026-12-29",
+    "TronGrid — μεταφορές USDT": "2026-12-30",
     "Bluesky API": "2026-12-29",
     "GitHub API": "2026-12-29",
     "Telegram": "2026-12-29",
@@ -29,7 +30,7 @@ LAST_VERIFIED = {
 # Our own minimum spacing between requests to one provider, in seconds. Each
 # value stays below the provider's published limit (GLEIF: 60 per minute).
 MIN_INTERVAL = {"GLEIF": 1.1, "Bluesky API": 0.2, "GitHub API": 1.0,
-                "Telegram": 1.0, "TED": 1.0, "Common Crawl": 1.5}
+                "Telegram": 1.0, "TED": 1.0, "TronGrid": 1.0, "Common Crawl": 1.5}
 # Earliest moment (monotonic clock) at which each provider may be called again.
 _next_slot: dict[str, float] = {}
 

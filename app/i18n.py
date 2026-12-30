@@ -2502,3 +2502,16 @@ EN.update({
     'επιβεβαίωση από το API του site, η σελίδα ίσως δεν δείχνει προφίλ':
         "confirmed by the site's API, its page may not show a profile",
 })
+
+# Recent USDT transfers of a TRON address.
+EN.update({
+    'Πρόσφατες μεταφορές USDT (TRC20)': 'Recent USDT (TRC20) transfers',
+    'Εισερχόμενη μεταφορά USDT': 'Incoming USDT transfer',
+    'Εξερχόμενη μεταφορά USDT': 'Outgoing USDT transfer',
+    'Μεταφορές USDT': 'USDT transfers',
+    'TronGrid — μεταφορές USDT': 'TronGrid — USDT transfers',
+    'από {}': 'from {}',
+    'προς {}': 'to {}',
+    'Η πηγή δεν επέστρεψε επιβεβαιωμένες μεταφορές USDT': 'The source returned no confirmed USDT transfers',
+    'Άγνωστο — μη αναμενόμενη μορφή απάντησης': 'Unknown — unexpected answer format',
+})

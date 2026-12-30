@@ -274,6 +274,19 @@ _ETH_RE = re.compile(_START + r"0x[0-9a-fA-F]{40}" + _END)
 _BTC_RE = re.compile(
     _START + r"(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}|"
     r"[13][a-km-zA-HJ-NP-Z1-9]{25,34})" + _END, re.IGNORECASE)
+# TRON, LTC, DOGE and XRP addresses. The shape alone would also match ordinary
+# strings, so a candidate is masked only when its checksum holds.
+_CHAIN_CANDIDATE_RE = re.compile(
+    _START + r"(?:[TLMDr][1-9A-HJ-NP-Za-km-z]{24,34}|"
+    r"ltc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71})" + _END)
+
+
+def _is_chain_address(token: str) -> bool:
+    # Imported here: the lookup module pulls in every source of the app.
+    from .lookups import classify_wallet
+    return classify_wallet(token) in ("trx", "ltc", "doge", "xrp")
+
+
 _VIN_RE = re.compile(_START + r"[A-HJ-NPR-Z0-9]{17}" + _END)
 # A dot next to an address only continues it when a digit is on its other
 # side: the full stop of a sentence must not hide it (FIX-18).
@@ -862,6 +875,12 @@ class Redactor:
                   m.group(0)[:6] + "…" + m.group(0)[-4:], "wallet", out)
         out = sub(_BTC_RE, lambda m: "[wallet removed]" if strict else
                   m.group(0)[:6] + "…" + m.group(0)[-4:], "wallet", out)
+        def _chain_address(m):
+            if not _is_chain_address(m.group(0)):
+                return m.group(0)
+            return "[wallet removed]" if strict else (
+                m.group(0)[:6] + "…" + m.group(0)[-4:])
+        out = sub(_CHAIN_CANDIDATE_RE, _chain_address, "wallet", out)
         out = sub(_MAC_RE, lambda m: "[mac removed]" if strict else
                   m.group(0)[:8] + ":**:**:**", "mac", out)
         def _ipv6(m):
@@ -1142,6 +1161,9 @@ class Redactor:
         for category, pattern in checks:
             if pattern.search(scan):
                 findings.append(category)
+        if any(_is_chain_address(m.group(0))
+               for m in _CHAIN_CANDIDATE_RE.finditer(scan)):
+            findings.append("wallet")
         if any(_phone_regex(d).search(scan) for d in self.known_phones):
             findings.append("phone")
         if any(_iban_candidate(m.group(1)) for m in _IBAN_RE.finditer(scan)):
