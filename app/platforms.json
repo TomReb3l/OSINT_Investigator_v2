@@ -816,6 +816,7 @@
    "missing_text": [
     "{\"users\":[]}"
    ],
+   "page_hides_profile": true,
    "tier": "auto",
    "verified": "2026-12-30"
   },
@@ -992,6 +993,7 @@
    "missing_text": [
     "\"users\":{}"
    ],
+   "page_hides_profile": true,
    "tier": "auto",
    "verified": "2026-12-30"
   },
@@ -2721,6 +2723,7 @@
    "url": "https://profiles.topcoder.com/{u}",
    "probe": "https://api.topcoder.com/v6/members/{u}",
    "pattern": "^[a-zA-Z0-9_.-]+$",
+   "page_hides_profile": true,
    "tier": "auto",
    "verified": "2026-12-30"
   },

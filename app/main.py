@@ -965,7 +965,9 @@ class QuickSaveIn(BaseModel):
 
 
 class DeepPivotIn(BaseModel):
-    confirm_count: int = Field(default=-1, ge=-1, le=100)
+    # The number of pending pivots the user confirmed. No upper bound: a case
+    # can hold far more than one run executes (see ``max_runs``).
+    confirm_count: int = Field(default=-1, ge=-1)
     lang: str = Field(default="el", max_length=5)
     profile: str = Field(default="full", max_length=20)
     max_depth: int = Field(default=1, ge=1, le=pivot_engine.MAX_DEPTH)

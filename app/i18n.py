@@ -2497,6 +2497,8 @@ EN.update({
 })
 # 1.5.1: hits confirmed through a site's API.
 EN.update({
+    'απόδειξη: η απάντηση του API του site, η σελίδα προφίλ δεν δείχνει τον λογαριασμό':
+        "evidence: the site's API answer; the profile page does not show the account",
     'επιβεβαίωση από το API του site, η σελίδα ίσως δεν δείχνει προφίλ':
         "confirmed by the site's API, its page may not show a profile",
 })

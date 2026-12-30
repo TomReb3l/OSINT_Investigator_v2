@@ -35,6 +35,9 @@ CONCURRENCY = 20
 TIME_BUDGET_SECONDS = 30
 # The public page of such a hit may show nothing without signing in.
 _API_NOTE = "επιβεβαίωση από το API του site, η σελίδα ίσως δεν δείχνει προφίλ"
+# Sites flagged "page_hides_profile": the link goes to the API answer instead.
+_EVIDENCE_NOTE = ("απόδειξη: η απάντηση του API του site, η σελίδα προφίλ "
+                  "δεν δείχνει τον λογαριασμό")
 NAMES_PER_ROW = 50
 _HOST_LABEL_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 
@@ -164,8 +167,12 @@ def _summary_items(label: str, status: str, sites: list[dict]) -> list[dict]:
 
 
 def _found_item(site: dict, username: str) -> dict:
-    url = profile_url(site, username)
-    value = f"{url} · {_API_NOTE}" if "probe" in site else url
+    if site.get("page_hides_profile"):
+        url = site["probe"].replace("{u}", quote(username))
+        value = f"{url} · {_EVIDENCE_NOTE}"
+    else:
+        url = profile_url(site, username)
+        value = f"{url} · {_API_NOTE}" if "probe" in site else url
     return _item(site["name"], value, "found", url=url, verified=site["verified"])
 
 

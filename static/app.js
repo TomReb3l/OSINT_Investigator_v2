@@ -2748,6 +2748,9 @@ function applyStaticI18n() {
   document.querySelectorAll("[data-i18n-alt]").forEach((el) => {
     el.alt = t(el.dataset.i18nAlt);
   });
+  document.querySelectorAll("[data-type-label]").forEach((el) => {
+    el.textContent = typeLabel(el.dataset.typeLabel);
+  });
   $("langselect").value = lang;
   /* Default relation follows the UI language; a custom value is left alone. */
   const rel = $("link_rel");
@@ -5799,10 +5802,10 @@ async function runInvestigation(force = false, suppliedCtx = null) {
     }
     if (e.status === 409 && e.payload && e.payload.existing) {
       const ex = e.payload.existing;
-      $(ctx.duplicateBoxId).innerHTML = `<div class="seenbefore"><b>${esc(t("duplicate_title"))}</b>
-        [${ex.id}] ${esc(typeLabel(ex.type))} — ${esc(ex.target)} <span class="muted">${esc(ex.created_at)} UTC</span>
-        <div class="row"><button type="button" data-dup-open class="primary">${esc(t("duplicate_open"))}</button>
-        <button type="button" data-dup-rerun>${esc(t("duplicate_rerun"))}</button></div></div>`;
+      $(ctx.duplicateBoxId).innerHTML = `<div class="seenbefore"><b data-i18n="duplicate_title">${esc(t("duplicate_title"))}</b>
+        [${ex.id}] <span data-type-label="${esc(ex.type)}">${esc(typeLabel(ex.type))}</span> — ${esc(ex.target)} <span class="muted">${esc(ex.created_at)} UTC</span>
+        <div class="row"><button type="button" data-dup-open class="primary" data-i18n="duplicate_open">${esc(t("duplicate_open"))}</button>
+        <button type="button" data-dup-rerun data-i18n="duplicate_rerun">${esc(t("duplicate_rerun"))}</button></div></div>`;
       const dupBox = $(ctx.duplicateBoxId);
       dupBox.querySelector("[data-dup-open]").onclick = () => {
         if (currentView !== ctx.view) return;
@@ -6404,7 +6407,7 @@ $("runbulk").onclick = async () => {
       if (e.status === 409) {
         duplicates += 1;
         rows.push(`<div class="invitem" style="cursor:default">🔁 ${esc(target)}
-          <span class="muted">${esc(t("duplicate_title"))}</span></div>`);
+          <span class="muted" data-i18n="duplicate_title">${esc(t("duplicate_title"))}</span></div>`);
       } else {
         rows.push(`<div class="invitem" style="cursor:default">✗ ${esc(target)}
           <span class="error">${esc(e.message)}</span></div>`);

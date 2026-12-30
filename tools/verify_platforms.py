@@ -60,6 +60,11 @@ def _already_covered() -> set:
     return {_domain(u) for u in urls}
 
 
+# Checked by hand: the public profile page of these shows no account to a
+# visitor who is not signed in.
+PAGE_HIDES_PROFILE = {"Duolingo", "Freelancer", "Topcoder"}
+
+
 def candidates(source: dict) -> list[tuple[dict, str]]:
     """``(site entry, known username)`` from a Sherlock-format list."""
     covered, out = _already_covered(), []
@@ -78,6 +83,8 @@ def candidates(source: dict) -> list[tuple[dict, str]]:
         if message:
             site["missing_text"] = [message] if isinstance(message, str) \
                 else list(message)
+        if name in PAGE_HIDES_PROFILE and "probe" in site:
+            site["page_hides_profile"] = True
         # Sites that need a POST request stay manual.
         site["method"] = data.get("request_method", "GET")
         out.append((site, data.get("username_claimed", "")))

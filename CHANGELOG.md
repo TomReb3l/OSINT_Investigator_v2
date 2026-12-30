@@ -1,5 +1,12 @@
 # Changelog — OSINT Investigator
 
+## 1.5.4 — Deep pivot reruns, evidence links, duplicate notice
+
+- A deep pivot starts again in a case with more than 100 pending pivots.
+- Duolingo, Freelancer and Topcoder finds link to the site's API answer, since
+  their profile pages show no account.
+- The "already investigated" notice follows the language switch.
+
 ## 1.5.3 — Language switch and username counts
 
 - Switching language redraws the results and the case list at once, without
