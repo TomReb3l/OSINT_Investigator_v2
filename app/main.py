@@ -937,6 +937,9 @@ class ManualCheckIn(BaseModel):
     kteo_date: str = Field(default="", max_length=40)
     kteo_next: str = Field(default="", max_length=40)
     mileage: str = Field(default="", max_length=40)
+    # Something the investigator saw through a ready query or a link.
+    finding_url: str = Field(default="", max_length=2048)
+    finding_result: str = Field(default="", pattern="^(|found|possible|not-found)$")
     # Guided reverse-photo candidate (v2.31.5): researcher-recorded only,
     # always possible/unverified until human confirmation.
     candidate_url: str = Field(default="", max_length=2048)
@@ -2879,6 +2882,10 @@ def delete_demo(case_id: int, request: Request):
 
 # Normalises a manual phone check typed in by the investigator.
 def _manual_check_dict(body: ManualCheckIn, actor: str) -> dict:
+    finding_url = body.finding_url.strip()
+    if finding_url and not finding_url.lower().startswith(("http://",
+                                                           "https://")):
+        raise HTTPException(400, "Ο σύνδεσμος πρέπει να αρχίζει με http:// ή https://")
     ported = body.ported
     if isinstance(ported, str):
         ported = {"yes": True, "no": False}.get(ported.strip().lower(), ported)
@@ -2902,6 +2909,9 @@ def _manual_check_dict(body: ManualCheckIn, actor: str) -> dict:
         value = getattr(body, key).strip()
         if value:
             check[key] = value.upper() if key == "vin" else value
+    if body.finding_result or finding_url:
+        check.update(kind="finding", finding_url=finding_url,
+                     finding_result=body.finding_result or "possible")
     return check
 
 
@@ -3785,10 +3795,10 @@ def case_checklist(case_id: int) -> list[dict]:
                                  "report_exported"})},
         {"key": "foritotita",
          "label": "Αποτέλεσμα foritotita καταγεγραμμένο για ελληνικούς αριθμούς",
-         "done": all(i.get("manual_checks") for i in greek_phones)},
+         "done": all(db.official_checks(i) for i in greek_phones)},
         {"key": "opencar",
          "label": "Αποτέλεσμα OpenCar καταγεγραμμένο για ελληνικές πινακίδες",
-         "done": all(i.get("manual_checks") for i in investigations
+         "done": all(db.official_checks(i) for i in investigations
                      if i["type"] == "plate"
                      and (i["result"].get("opencar")))},
         {"key": "watch", "label": "Παρακολουθούμενα στοιχεία επανελεγμένα",

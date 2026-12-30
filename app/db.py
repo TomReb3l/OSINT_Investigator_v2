@@ -567,6 +567,15 @@ def greek_copy(investigation_id: int) -> dict | None:
     return json.loads(row[0]) if row and row[0] else None
 
 
+def official_checks(investigation: dict) -> list[dict]:
+    """Manual records of an official lookup (foritotita, OpenCar).
+
+    Findings recorded from a search or a link do not tick those off.
+    """
+    return [c for c in investigation.get("manual_checks") or []
+            if c.get("kind") != "finding"]
+
+
 def investigation_to_dict(row) -> dict:
     d = dict(row)
     d["result"] = json.loads(d.pop("result_json"))

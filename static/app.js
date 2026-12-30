@@ -378,6 +378,13 @@ const I18N = {
     mc_date: "Ημερομηνία ελέγχου",
     mc_note: "Σημείωση",
     mc_save: "Καταγραφή αποτελέσματος",
+    finding_add: "Κατέγραψε τι βρήκες",
+    finding_source: "Πού το βρήκες (π.χ. Google)",
+    finding_url: "Σύνδεσμος (https://…)",
+    finding_found: "Βρέθηκε",
+    finding_possible: "Πιθανό",
+    finding_not_found: "Δεν βρέθηκε",
+    finding_missing: "Συμπλήρωσε πηγή και σύνδεσμο ή σημείωση.",
     mc_saved: "Καταγράφηκε ✓",
     manual_checks_title: "Χειροκίνητοι έλεγχοι",
     hash_matches_title: "Ταυτίσεις σε αποθηκευμένο υλικό",
@@ -1626,6 +1633,13 @@ const I18N = {
     mc_date: "Check date",
     mc_note: "Note",
     mc_save: "Record result",
+    finding_add: "Record what you found",
+    finding_source: "Where you found it (e.g. Google)",
+    finding_url: "Link (https://…)",
+    finding_found: "Found",
+    finding_possible: "Possible",
+    finding_not_found: "Not found",
+    finding_missing: "Fill in the source and a link or a note.",
     mc_saved: "Recorded ✓",
     manual_checks_title: "Manual checks",
     hash_matches_title: "Matches in stored material",
@@ -4769,6 +4783,47 @@ function scrollToResult() {
 
 /* v2.24.0 simple flow: 1 found -> 2 search elsewhere -> 3 tools -> 4 next.
    Links are manual only; nothing is scraped and no owner is identified. */
+// Lets the investigator keep what a search or a link showed, with an audit entry.
+function findingFormHtml(invId, sources) {
+  const listId = `finding-sources-${invId}`;
+  return `<details class="finding-form" data-findingform="${invId}">
+    <summary>${esc(t("finding_add"))}</summary>
+    <div class="manual-grid">
+      <input data-fn="source" list="${listId}" placeholder="${esc(t("finding_source"))}" maxlength="100">
+      <datalist id="${listId}">${sources.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
+      <input data-fn="finding_url" type="url" placeholder="${esc(t("finding_url"))}" maxlength="2048">
+      <select data-fn="finding_result">
+        ${["possible", "found", "not-found"].map((v) =>
+          `<option value="${v}">${esc(findingResultLabel(v))}</option>`).join("")}</select>
+      <input data-fn="note" placeholder="${esc(t("mc_note"))}" maxlength="2000">
+    </div>
+    <div class="row"><button type="button" data-fnsave="${invId}" class="primary">${esc(t("mc_save"))}</button></div>
+  </details>`;
+}
+function findingResultLabel(value) {
+  return t({ found: "finding_found", possible: "finding_possible",
+             "not-found": "finding_not_found" }[value] || "finding_possible");
+}
+function manualCheckHtml(m) {
+  const vehicle = ["vehicle_status","insured","insurance_from","insurance_to","make","model","color","vin","first_registration","kteo_result","kteo_date","kteo_next","mileage"];
+  const parts = [];
+  if (m.kind === "finding") {
+    parts.push(`<b>${esc(findingResultLabel(m.finding_result))}</b>`);
+    if (m.finding_url) parts.push(`<a href="${esc(safeHref(m.finding_url))}" target="_blank" rel="noopener">${esc(m.finding_url)}</a>`);
+  }
+  if (m.portability_provider || m.original_provider) {
+    parts.push(`${esc(t("mc_port_provider"))}: <b>${esc(m.portability_provider || "—")}</b>`,
+      `${esc(t("mc_orig_provider"))}: ${esc(m.original_provider || "—")}`,
+      `${esc(t("mc_ported"))}: ${esc(m.ported === true ? t("mc_yes") : m.ported === false ? t("mc_no") : (m.ported || "—"))}`);
+  }
+  if (m.checked_date) parts.push(esc(m.checked_date));
+  vehicle.filter((k) => m[k]).forEach((k) => parts.push(`${esc(manualFieldLabel(k))}: <b>${esc(m[k])}</b>`));
+  if (m.candidate_username) parts.push(`👤 <b>${esc(m.candidate_username)}</b> (${esc(localizedConfidence(m.candidate_confidence || "possible"))})`);
+  if (m.candidate_url) parts.push(`<a href="${esc(safeHref(m.candidate_url))}" target="_blank" rel="noopener">${esc(m.candidate_url)}</a>`);
+  if (m.note) parts.push(esc(m.note));
+  return `<div class="pivotitem">${esc(m.source || "")} · ${parts.join(" · ")}
+    <span class="muted">(${esc(m.by || "")} ${esc(m.at || "")})</span></div>`;
+}
 function simpleFlowLinks(inv) {
   const type = inv.type, target = String(inv.target || "");
   if (!["phone","email","username","domain","ip","wallet","iban","person","company"].includes(type)) return "";
@@ -4802,7 +4857,8 @@ function simpleFlowLinks(inv) {
        <p class="muted">⚠️ ${esc(t("flow_namesake_warn"))}</p>` : "";
   const searchBox = `<div class="simple-flow"><h3>2. ${esc(t("flow_search_elsewhere"))}</h3>
     <p class="muted">${esc(t("flow_search_note"))}</p>${narrowBox}
-    <div class="flow-grid">${engines.map(([n,u,d]) => card(n,u,t(d))).join("")}</div></div>`;
+    <div class="flow-grid">${engines.map(([n,u,d]) => card(n,u,t(d))).join("")}</div>
+    ${inv.id ? findingFormHtml(inv.id, engines.map(([name]) => name)) : ""}</div>`;
   let tools = [];
   if (type === "phone") {
     const e164 = target.replace(/[^\d+]/g, "");
@@ -5089,14 +5145,7 @@ function renderInvestigation(inv) {
              : `<p class="muted">${esc(t("oc_save_hint"))}</p>`}
     </div>` : "";
   const manualChecks = (inv.manual_checks || []).length ? `<h3>${esc(t("manual_checks_title"))}</h3>` +
-    inv.manual_checks.map((m) => `<div class="pivotitem">${esc(m.source || "")} ·
-      ${esc(t("mc_port_provider"))}: <b>${esc(m.portability_provider || "—")}</b> ·
-      ${esc(t("mc_orig_provider"))}: ${esc(m.original_provider || "—")} ·
-      ${esc(t("mc_ported"))}: ${esc(m.ported === true ? t("mc_yes") : m.ported === false ? t("mc_no") : (m.ported || "—"))} · ${esc(m.checked_date || m.checked_at || "")}
-      ${["vehicle_status","insured","insurance_from","insurance_to","make","model","color","vin","first_registration","kteo_result","kteo_date","kteo_next","mileage"].filter((k) => m[k]).map((k) => `· ${esc(manualFieldLabel(k))}: <b>${esc(m[k])}</b>`).join(" ")}
-      ${m.candidate_username ? `· 👤 <b>${esc(m.candidate_username)}</b> (${esc(localizedConfidence(m.candidate_confidence || "possible"))})` : ""}
-      ${m.candidate_url ? `· <a href="${esc(safeHref(m.candidate_url))}" target="_blank" rel="noopener">${esc(m.candidate_url)}</a>` : ""}
-      ${m.note ? `· ${esc(m.note)}` : ""} <span class="muted">(${esc(m.by || "")} ${esc(m.at || "")})</span></div>`).join("") : "";
+    inv.manual_checks.map(manualCheckHtml).join("") : "";
   const hashMatches = inv.hash_matches ? `<h3>${esc(t("hash_matches_title"))}</h3>` +
     (inv.hash_matches.length
       ? inv.hash_matches.map((m) => `<div class="pivotitem">#${m.id} ${esc(m.type)} — ${esc(m.target)}
@@ -5578,6 +5627,25 @@ function bindInvestigationActions(container) {
           body: JSON.stringify({ case_id: sel.value ? Number(sel.value) : null }) });
         msg(btn.dataset.assignbtn, t("mc_saved")); showToast(t("mc_saved"));
         await loadInvestigations(); loadCases();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  container.querySelectorAll("[data-fnsave]").forEach((btn) => {
+    btn.onclick = async () => {
+      const body = {};
+      btn.closest("[data-findingform]").querySelectorAll("[data-fn]")
+        .forEach((el) => { body[el.dataset.fn] = el.value.trim(); });
+      if (!body.source || !(body.finding_url || body.note)) {
+        showToast(t("finding_missing"));
+        return;
+      }
+      try {
+        const inv = await api(`/api/investigations/${btn.dataset.fnsave}/manual-checks`,
+          { method: "POST", body: JSON.stringify(body) });
+        container.innerHTML = renderInvestigation(inv);
+        bindInvestigationActions(container);
+        showToast(t("mc_saved"));
+        loadChecklist();
       } catch (e) { alert(e.message); }
     };
   });

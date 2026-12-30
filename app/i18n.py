@@ -1048,8 +1048,8 @@ EN.update({
     'Αποτέλεσμα OpenCar καταγεγραμμένο για ελληνικές πινακίδες':
         'OpenCar result recorded for Greek plates',
     'Χειροκίνητοι έλεγχοι (foritotita.gr / OpenCar)': 'Manual checks (foritotita.gr / OpenCar)',
-    'Χειροκίνητα καταγεγραμμένο από τον ερευνητή (foritotita.gr ΕΕΤΤ/ΕΒΔΑΦ ή OpenCar gov.gr)· δεν έγινε αυτόματη κλήση.':
-        'Manually recorded by the investigator (foritotita.gr EETT/EBDAF or OpenCar gov.gr); no automated call was made.',
+    'Χειροκίνητα καταγεγραμμένο από τον ερευνητή (π.χ. foritotita.gr, OpenCar ή αναζήτηση)· δεν έγινε αυτόματη κλήση.':
+        'Recorded by hand by the investigator (e.g. foritotita.gr, OpenCar or a search); no automatic call was made.',
     'Αντίγραφο με κάλυψη προσωπικών αναγνωριστικών (τηλέφωνο/email/IBAN/wallet/ΑΦΜ-VAT/πινακίδα/VIN). Τα αποθηκευμένα δεδομένα δεν άλλαξαν.':
         'Copy with personal identifiers masked (phone/email/IBAN/wallet/tax ID-VAT/plate/VIN). Stored data was not changed.',
     'Κατάσταση οχήματος': 'Vehicle status', 'Ασφάλιση': 'Insurance',
@@ -2514,4 +2514,10 @@ EN.update({
     'προς {}': 'to {}',
     'Η πηγή δεν επέστρεψε επιβεβαιωμένες μεταφορές USDT': 'The source returned no confirmed USDT transfers',
     'Άγνωστο — μη αναμενόμενη μορφή απάντησης': 'Unknown — unexpected answer format',
+})
+
+# Findings recorded by hand from a search or a link.
+EN.update({
+    'Ο σύνδεσμος πρέπει να αρχίζει με http:// ή https://': 'The link must start with http:// or https://',
+    'Χειροκίνητοι έλεγχοι': 'Manual checks',
 })
