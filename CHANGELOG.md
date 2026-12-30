@@ -1,5 +1,10 @@
 # Changelog — OSINT Investigator
 
+## 1.9.3 — Protected wallet exports and Cases translations
+
+- Remove wallet targets and shortened previews from Partial reports and ZIP files.
+- Translate cached case rows immediately when the interface language changes.
+
 ## 1.9.2 — Wallet summaries and mobile navigation
 
 - Remove wallet previews from both Strict and Partial summaries.
