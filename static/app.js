@@ -322,7 +322,20 @@ const I18N = {
     src_requires_key: "απαιτείται API key (ρυθμίσεις)",
     bulk_cancelled: "Η μαζική έρευνα ακυρώθηκε από τον χρήστη.",
     bulk_modules: "modules: {used} χρησιμοποιήθηκαν, {skipped} παραλείφθηκαν",
-    deep_cancelled: "Το αίτημα deep pivot ακυρώθηκε από τον χρήστη· ο server μπορεί να ολοκληρώσει το τρέχον pivot.",
+    deep_cancelling: "Διακοπή μετά το τρέχον pivot…",
+    deep_budget: "Όρια: βάθος {depth}, έως {runs} έρευνες, έως {minutes} λεπτά.",
+    deep_depth: "Βάθος",
+    deep_runs: "Έρευνες",
+    deep_minutes: "Λεπτά",
+    deep_progress: "Deep pivot σε εξέλιξη: {done} έρευνες ολοκληρώθηκαν.",
+    deep_changed: "Τα εκκρεμή pivots άλλαξαν. Πάτα ξανά Deep pivot.",
+    deep_lost: "Η εκτέλεση διακόπηκε στον server.",
+    pivot_score: "βαθμός {score}",
+    deep_stop_done: "Ολοκληρώθηκε.",
+    deep_stop_max_depth: "Σταμάτησε στο μέγιστο βάθος ({left} εκκρεμή).",
+    deep_stop_max_runs: "Σταμάτησε στο όριο ερευνών ({left} εκκρεμή).",
+    deep_stop_max_seconds: "Σταμάτησε στο όριο χρόνου ({left} εκκρεμή).",
+    deep_stop_cancelled: "Διακόπηκε από τον χρήστη ({left} εκκρεμή).",
     deep_modules: "Deep pivot ({profile}): {done} εκτελέστηκαν, {failed} απέτυχαν.",
     copy_summary: "Αντιγραφή σύνοψης ερευνητή",
     copied: "Αντιγράφηκε ✓", copy_failed: "Η αντιγραφή απέτυχε",
@@ -401,7 +414,7 @@ const I18N = {
     nav_tools: "Εργαλεία",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "Κατάλογος 46 πλατφορμών (13 αυτόματα + 33 χειροκίνητα). Η διαθεσιμότητα εξαρτάται από τις ρυθμίσεις.",
+    social_intro: "Βασικός κατάλογος 46 πλατφορμών (13 αυτόματα + 33 χειροκίνητα), συν εκτεταμένος έλεγχος εκατοντάδων ακόμη. Η διαθεσιμότητα εξαρτάται από τις ρυθμίσεις.",
     social_account_title: "Σύσταση: ξεχωριστός λογαριασμός έρευνας",
     social_account_body: "Για περισσότερα ευρήματα, σύνδεσε στον browser σου έναν δικό σου λογαριασμό που έφτιαξες ειδικά για έρευνες — όχι τον προσωπικό σου. Η σύνδεση γίνεται μόνο στον browser σου· μην δίνεις ποτέ κωδικούς social στην εφαρμογή, η οποία δεν αποθηκεύει social credentials.",
     social_warn_terms: "Μην παραβιάζεις τους όρους χρήσης καμίας πλατφόρμας.",
@@ -858,7 +871,7 @@ const I18N = {
     social_config_auto_note: "Μόνο οι αυτόματες πλατφόρμες επικοινωνούνται τώρα, για δημόσιο προφίλ με αυτό το username.",
     social_config_manual_note: "Οι χειροκίνητες πλατφόρμες δεν ελέγχθηκαν και δεν επικοινωνήθηκαν· το username φεύγει μόνο αν ανοίξεις σύνδεσμο.",
     social_config_no_credentials: "Δεν ζητούνται/αποθηκεύονται κωδικοί social· ίδιο username δεν αποδεικνύει ίδιο πρόσωπο.",
-    social_after_summary: "Αυτόματα: {found} βρέθηκαν · {notfound} δεν βρέθηκαν · {unknown} άγνωστο/παραλείφθηκε · Χειροκίνητα: {manual} δεν ελέγχθηκαν",
+    social_after_summary: "Αυτόματοι έλεγχοι πλατφορμών: {found} βρέθηκαν · {notfound} δεν βρέθηκαν · {unknown} άγνωστο/παραλείφθηκε · Χειροκίνητα: {manual} δεν ελέγχθηκαν",
     social_manual_not_checked: "δεν ελέγχθηκε χειροκίνητα",
     search_cancelled_user: "Ακύρωσες την αναζήτηση. Δεν αποθηκεύτηκε νέο αποτέλεσμα από αυτή την προσπάθεια.",
     search_superseded: "Η προηγούμενη αναζήτηση αντικαταστάθηκε από νεότερη· το παλιό αποτέλεσμα απορρίφθηκε.",
@@ -866,7 +879,8 @@ const I18N = {
     search_timed_out: "Η αναζήτηση έληξε χρονικά· αυτό είναι άγνωστο, όχι «δεν βρέθηκε». Δοκίμασε ξανά.",
     search_network_failed: "Αποτυχία δικτύου/σύνδεσης· αυτό είναι άγνωστο, όχι «δεν βρέθηκε».",
     invalid_target: "Μη έγκυρος στόχος για αυτόν τον τύπο αναζήτησης. Διόρθωσέ τον και δοκίμασε ξανά.",
-    sources_counter_detail: "Πηγές τοπικά: {total} σύνολο · {answered} απάντησαν · {failed} απέτυχαν/timeout · {auth} σφάλμα κλειδιού · {quota} όριο/credits · {skipped} παραλείφθηκαν · {unknown} άγνωστο · {link} μόνο σύνδεσμος",
+    sources_counter_detail: "Πηγές (κάθε ομάδα ελέγχων μετρά ως μία): {total} σύνολο · {answered} απάντησαν ({partial} μερικώς) · {failed} απέτυχαν/timeout · {auth} σφάλμα κλειδιού · {quota} όριο/credits · {skipped} παραλείφθηκαν · {unknown} άγνωστο · {link} μόνο σύνδεσμος · {local} τοπικοί έλεγχοι",
+    platform_counter_detail: "Πλατφόρμες βασικού ελέγχου: {checked} · {found} βρέθηκαν · {notfound} δεν βρέθηκαν · {unknown} άγνωστο/παραλείφθηκε",
     status_found: "βρέθηκε", status_not_found: "δεν βρέθηκε", status_unknown: "άγνωστο",
     status_possible: "πιθανό", status_confirmed: "επιβεβαιωμένο", status_unverified: "ανεπιβεβαίωτο",
     sum_id: "ID έρευνας", sum_case: "Υπόθεση", sum_created_utc: "Δημιουργία (UTC)",
@@ -1227,7 +1241,7 @@ const I18N = {
     card_email_ph: "π.χ. demo@example.com",
     card_username_title: "👤 Username / Social",
     card_username_what: "Όνομα χρήστη (username) όπως εμφανίζεται σε πλατφόρμα, χωρίς @.",
-    card_username_find: "Προφίλ σε 46 πλατφόρμες (13 επιβεβαιωμένα αυτόματα + 33 χειροκίνητα), δημόσια μεταδεδομένα όπου επιτρέπεται.",
+    card_username_find: "Προφίλ σε 46 βασικές πλατφόρμες και εκατοντάδες ακόμη, δημόσια μεταδεδομένα όπου επιτρέπεται.",
     card_username_sources: "Δημόσια API/σελίδες πλατφορμών, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Ίδιο username ≠ ίδιο πρόσωπο. «Πιθανό» θέλει χειροκίνητη επιβεβαίωση (φωτό, bio, σύνδεσμοι) πριν συμπέρασμα.",
     card_username_next: "1) Άνοιξε τα πιθανά προφίλ. 2) Σύγκρινε φωτό/bio. 3) Ψάξε email/domain που αναφέρονται.",
@@ -1556,7 +1570,20 @@ const I18N = {
     src_requires_key: "API key required (settings)",
     bulk_cancelled: "Bulk investigation cancelled by the user.",
     bulk_modules: "modules: {used} used, {skipped} skipped",
-    deep_cancelled: "Deep-pivot request cancelled by the user; the server may finish the current pivot.",
+    deep_cancelling: "Stopping after the current pivot…",
+    deep_budget: "Limits: depth {depth}, up to {runs} lookups, up to {minutes} minutes.",
+    deep_depth: "Depth",
+    deep_runs: "Lookups",
+    deep_minutes: "Minutes",
+    deep_progress: "Deep pivot running: {done} lookups done.",
+    deep_changed: "The pending pivots changed. Press Deep pivot again.",
+    deep_lost: "The run was interrupted on the server.",
+    pivot_score: "score {score}",
+    deep_stop_done: "Finished.",
+    deep_stop_max_depth: "Stopped at the maximum depth ({left} pending).",
+    deep_stop_max_runs: "Stopped at the lookup limit ({left} pending).",
+    deep_stop_max_seconds: "Stopped at the time limit ({left} pending).",
+    deep_stop_cancelled: "Stopped by the user ({left} pending).",
     deep_modules: "Deep pivot ({profile}): {done} done, {failed} failed.",
     copy_summary: "Copy investigator summary", copy_failed: "Copy failed",
     sum_title: "OSINT investigation summary", sum_target: "Target", sum_type: "Type",
@@ -1635,7 +1662,7 @@ const I18N = {
     nav_tools: "Tools",
     nav_social: "Social Media",
     social_title: "🌐 Social Media",
-    social_intro: "Catalog of 46 platforms (13 automatic + 33 manual). Availability depends on settings.",
+    social_intro: "Core catalog of 46 platforms (13 automatic + 33 manual), plus an extended check of hundreds more. Availability depends on settings.",
     social_account_title: "Recommendation: a separate research account",
     social_account_body: "For more findings, sign in in your browser with an account you created specifically for investigations — not your personal account. Sign-in happens only in your browser; never give social passwords to this app, which stores no social credentials.",
     social_warn_terms: "Do not violate any platform's terms of use.",
@@ -2092,7 +2119,7 @@ const I18N = {
     social_config_auto_note: "Only the automatic platforms are contacted now, for a public profile with this username.",
     social_config_manual_note: "Manual platforms were not checked or contacted; the username leaves only if you open a link.",
     social_config_no_credentials: "No social passwords are requested/stored; the same username does not prove the same person.",
-    social_after_summary: "Automatic: {found} found · {notfound} not found · {unknown} unknown/skipped · Manual: {manual} not checked",
+    social_after_summary: "Automatic platform checks: {found} found · {notfound} not found · {unknown} unknown/skipped · Manual: {manual} not checked",
     social_manual_not_checked: "not manually checked",
     search_cancelled_user: "You cancelled the search. No new result from this attempt was stored.",
     search_superseded: "The previous search was superseded by a newer one; its old result was discarded.",
@@ -2100,7 +2127,8 @@ const I18N = {
     search_timed_out: "The search timed out; this is unknown, not “not found”. Try again.",
     search_network_failed: "Network/connection failure; this is unknown, not “not found”.",
     invalid_target: "Invalid target for this search type. Correct it and try again.",
-    sources_counter_detail: "Local source counters: {total} total · {answered} answered · {failed} failed/timeout · {auth} key error · {quota} quota/credits · {skipped} skipped · {unknown} unknown · {link} link only",
+    sources_counter_detail: "Sources (a group of checks counts once): {total} total · {answered} answered ({partial} partly) · {failed} failed/timeout · {auth} key error · {quota} quota/credits · {skipped} skipped · {unknown} unknown · {link} link only · {local} local checks",
+    platform_counter_detail: "Core platform checks: {checked} · {found} found · {notfound} not found · {unknown} unknown/skipped",
     status_found: "found", status_not_found: "not found", status_unknown: "unknown",
     status_possible: "possible", status_confirmed: "confirmed", status_unverified: "unverified",
     sum_id: "Investigation ID", sum_case: "Case", sum_created_utc: "Created (UTC)",
@@ -2461,7 +2489,7 @@ const I18N = {
     card_email_ph: "e.g. demo@example.com",
     card_username_title: "👤 Username / Social",
     card_username_what: "A username as shown on a platform, without @.",
-    card_username_find: "Profiles on 46 platforms (13 automatically confirmed + 33 manual), public metadata where allowed.",
+    card_username_find: "Profiles on 46 core platforms and hundreds more, public metadata where allowed.",
     card_username_sources: "Public platform APIs/pages, Gravatar/GitHub/Keybase, dorks.",
     card_username_limits: "Same username ≠ same person. “Probable” needs manual verification (photo, bio, links) before any conclusion.",
     card_username_next: "1) Open the possible profiles. 2) Compare photo/bio. 3) Search any e-mail/domain mentioned.",
@@ -2627,21 +2655,49 @@ function manualFieldLabel(key) {
   return (I18N[lang] && I18N[lang][i18nKey]) ? t(i18nKey) : key;
 }
 function sourceCounters(statuses) {
-  const c = { total: 0, answered: 0, failed: 0, auth: 0, quota: 0,
-    skipped: 0, unknown: 0, link: 0 };
+  const c = { total: 0, answered: 0, partial: 0, failed: 0, auth: 0, quota: 0,
+    skipped: 0, unknown: 0, link: 0, local: 0 };
   for (const row of (statuses || [])) {
     c.total += 1;
     const status = canonicalStatus(row && row.status);
+    if (status === "partial") c.partial += 1;
     if (["success", "partial", "no-result", "answered", "found", "not-found"].includes(status)) c.answered += 1;
     else if (["failed", "timeout", "unavailable", "error"].includes(status)) c.failed += 1;
     else if (status === "authentication-error") c.auth += 1;
     else if (status === "quota-exceeded") c.quota += 1;
     else if (["skipped", "disabled", "skipped-profile", "requires-key"].includes(status)) c.skipped += 1;
     else if (["link-only", "manual"].includes(status)) c.link += 1;
-    else if (status === "local") c.local = (c.local || 0) + 1;
+    else if (status === "local") c.local += 1;
     else c.unknown += 1;
   }
   return c;
+}
+// Outcome per platform of the core username checks.
+function platformCounts(result, platforms) {
+  const byPlatform = new Map();
+  for (const item of (result.sections || []).flatMap((sec) => sec.items || [])) {
+    // "X — public data" rows describe the API, not the platform check.
+    const name = platforms.find((platform) =>
+      String(item.label || "").toLowerCase() === platform.toLowerCase());
+    if (!name) continue;
+    const status = canonicalStatus(item.status);
+    const rank = { found: 3, "not-found": 2, unknown: 1 }[status] || 0;
+    if (!byPlatform.has(name) || rank > byPlatform.get(name).rank) {
+      byPlatform.set(name, { status, rank });
+    }
+  }
+  const rows = [...byPlatform.values()];
+  const found = rows.filter((i) => i.status === "found").length;
+  const notfound = rows.filter((i) => i.status === "not-found").length;
+  return { checked: rows.length, found, notfound,
+           unknown: rows.length - found - notfound };
+}
+// The source counters count a whole group of platform checks as one source,
+// so a username result also states the outcome platform by platform.
+function platformCounterText(inv, result) {
+  if (inv.type !== "username") return "";
+  const counts = platformCounts(result, SOCIAL_PLATFORMS.confirmed);
+  return counts.checked ? t("platform_counter_detail", counts) : "";
 }
 function sourceCounterText(statuses) {
   return t("sources_counter_detail", sourceCounters(statuses));
@@ -2692,6 +2748,9 @@ function applyStaticI18n() {
   document.querySelectorAll("[data-i18n-alt]").forEach((el) => {
     el.alt = t(el.dataset.i18nAlt);
   });
+  document.querySelectorAll("[data-type-label]").forEach((el) => {
+    el.textContent = typeLabel(el.dataset.typeLabel);
+  });
   $("langselect").value = lang;
   /* Default relation follows the UI language; a custom value is left alone. */
   const rel = $("link_rel");
@@ -2715,6 +2774,12 @@ async function setLang(next) {
   try { localStorage.setItem("osint-lang", lang); } catch { /* storage unavailable */ }
   clearToasts();
   applyStaticI18n();
+  updateTypeBadge();
+  renderDraftSaved();
+  // Redraw what is already on screen before any request: on a slow server the
+  // refresh below takes long and the page would stay in two languages.
+  renderCaseSelect(casesCache);
+  rerenderResultsForLang();
   renderAuthState();
   renderUserbox();
   updateActiveCaseLabel();
@@ -2734,7 +2799,6 @@ async function setLang(next) {
   await Promise.allSettled(jobs);
   if ($("searchresults").innerHTML.trim()
       && $("globalsearch").value.trim().length >= 2) await runGlobalSearch();
-  rerenderResultsForLang();
 }
 
 applyStaticI18n();
@@ -3306,10 +3370,17 @@ function saveDraft(name, value) {
   try {
     if (value) localStorage.setItem(draftKey(name), value);
     else localStorage.removeItem(draftKey(name));
-    const el = $("draftsaved");
-    if (el && value) el.textContent = t("draft_saved",
-      { time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+    if (value) {
+      draftSavedAt = new Date();
+      renderDraftSaved();
+    }
   } catch { /* storage unavailable */ }
+}
+function renderDraftSaved() {
+  const el = $("draftsaved");
+  if (el && draftSavedAt) el.textContent = t("draft_saved",
+    { time: draftSavedAt.toLocaleTimeString(lang === "en" ? "en-GB" : "el-GR",
+                                            { hour: "2-digit", minute: "2-digit" }) });
 }
 function loadDraft(name) {
   if (isDemoUser()) { clearDrafts(); return ""; }
@@ -4142,13 +4213,16 @@ async function loadCases() {
     };
   });
   updateActiveCaseLabel();
-  const sel = $("case_select");
-  if (sel) {
-    sel.innerHTML = `<option value="">${esc(t("no_case"))}</option>` +
-      cases.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join("");
-    sel.value = activeCaseId === null ? "" : String(activeCaseId);
-  }
+  renderCaseSelect(cases);
   loadChecklist();
+}
+
+function renderCaseSelect(cases) {
+  const sel = $("case_select");
+  if (!sel) return;
+  sel.innerHTML = `<option value="">${esc(t("no_case"))}</option>` +
+    (cases || []).map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join("");
+  sel.value = activeCaseId === null ? "" : String(activeCaseId);
 }
 
 function priorityLabel(p) {
@@ -4271,38 +4345,96 @@ $("integritybtn").onclick = async () => {
     loadChecklist();
   } catch (e) { $("exportmsg").textContent = e.message; }
 };
-let deepAbort = null;
-$("deepcancelbtn").onclick = () => { if (deepAbort) deepAbort.abort(); };
+let deepRunCase = null;
+let deepStopping = false;
+// Polls a background pivot run; a few failed polls in a row end the wait.
+async function waitForPivotRun(caseId) {
+  let failures = 0;
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    let status;
+    try {
+      status = await api(`/api/cases/${caseId}/deep-pivot/status`);
+    } catch (e) {
+      if (++failures >= 5) throw e;
+      continue;
+    }
+    failures = 0;
+    if (status.running) {
+      $("exportmsg").textContent = deepStopping
+        ? t("deep_cancelling") : t("deep_progress", { done: status.done });
+    } else if (status.outcome) {
+      return status.outcome;
+    } else {
+      throw new Error(status.error || t("deep_lost"));
+    }
+  }
+}
+$("deepcancelbtn").onclick = async () => {
+  if (deepRunCase === null) return;
+  deepStopping = true;
+  $("exportmsg").textContent = t("deep_cancelling");
+  try {
+    await api(`/api/cases/${deepRunCase}/deep-pivot/cancel`, { method: "POST" });
+  } catch (e) { $("exportmsg").textContent = e.message; }
+};
+function resetPivotControls() {
+  deepRunCase = null;
+  $("deepcancelbtn").classList.add("hidden");
+  $("deeppivotbtn").disabled = false;
+}
 $("deeppivotbtn").onclick = async () => {
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   const profile = scanProfile("deep_profile");
+  const budget = {
+    max_depth: Number($("deep_depth").value),
+    max_runs: Number($("deep_runs").value),
+    max_seconds: Number($("deep_minutes").value) * 60,
+  };
   try {
     const plan = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
       method: "POST",
     body: JSON.stringify({ confirm_count: -1, lang, profile }) });
     if (!plan.pending_count) { $("exportmsg").textContent = t("no_pivots"); return; }
-    if (!confirm(t("deep_pivot_confirm", { count: plan.pending_count }))) return;
+    const first = plan.pivots.slice(0, 5)
+      .map((p, i) => `${i + 1}. ${p.type}: ${p.value} (${p.why})`).join("\n");
+    const question = t("deep_pivot_confirm", { count: plan.pending_count }) + "\n" +
+      t("deep_budget", { depth: budget.max_depth, runs: budget.max_runs,
+                         minutes: budget.max_seconds / 60 });
+    if (!confirm(`${question}\n\n${first}`)) return;
     $("exportmsg").textContent = t("run_in_progress");
-    deepAbort = new AbortController();
+    deepRunCase = activeCaseId;
+    deepStopping = false;
     $("deepcancelbtn").classList.remove("hidden");
     $("deeppivotbtn").disabled = true;
-    const r = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
-      method: "POST", signal: deepAbort.signal,
-    body: JSON.stringify({ confirm_count: plan.pending_count, lang, profile }) });
+    const started = await api(`/api/cases/${activeCaseId}/deep-pivot`, {
+      method: "POST",
+    body: JSON.stringify({ confirm_count: plan.pending_count, lang, profile,
+                           background: true, ...budget }) });
+    // The list changed between the question and the answer: nothing ran.
+    if (!started.started) {
+      $("exportmsg").textContent = t("deep_changed");
+      return;
+    }
+    const r = await waitForPivotRun(deepRunCase);
+    // Release the buttons now; refreshing a large case below takes a while.
+    resetPivotControls();
+    // Before the status line: it states how many leads are left, and the
+    // "Next items" count must already agree with it.
+    await loadPivots();
     const used = (r.results || []).reduce((n, x) => n + (x.modules_used || []).length, 0);
     const skipped = (r.results || []).reduce((n, x) => n + (x.modules_skipped || []).length, 0);
     $("exportmsg").textContent =
       t("deep_modules", { profile: r.profile || profile, done: r.done, failed: r.failed })
-      + " · " + t("bulk_modules", { used, skipped });
-    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadEvidence();
+      + " · " + t("bulk_modules", { used, skipped })
+      + " · " + t(`deep_stop_${r.stop_reason}`, { left: r.pending_count });
+    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadEvidence();
+    loadSummary();
   } catch (e) {
-    $("exportmsg").textContent =
-      e.name === "AbortError" ? t("deep_cancelled") : e.message;
+    $("exportmsg").textContent = e.message;
     loadInvestigations(); loadPivots();
   } finally {
-    deepAbort = null;
-    $("deepcancelbtn").classList.add("hidden");
-    $("deeppivotbtn").disabled = false;
+    resetPivotControls();
   }
 };
 $("case_select").onchange = () => {
@@ -4361,7 +4493,7 @@ function detectTypeJS(raw) {
   if (/^\+?[\d\s().-]{7,}$/.test(v) && (v.replace(/\D/g, "").length >= 10)) return "phone";
   if (/^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/i.test(v)) return "domain";
   if (/\|/.test(v)) return "person";
-  if (/\s/.test(v)) return /\b(ΑΕ|ΟΕ|ΕΕ|ΙΚΕ|LTD|LLC|GMBH|INC|GROUP|ΕΤΑΙΡΕΙΑ)\b/i.test(v) ? "company" : "person";
+  if (/\s/.test(v)) return COMPANY_WORD.test(v) ? "company" : "person";
   // v2.25.1: bare name/surname = person, never username error. Greek any
   // case; Latin Titlecase/ALL-CAPS/accented/apostrophe/hyphen-capitalised.
   // Lowercase Latin without spaces stays username (card forces it).
@@ -4377,6 +4509,8 @@ function detectTypeJS(raw) {
   }
   return "username";
 }
+// Legal forms. Unicode lookarounds, because \b does not work with Greek.
+const COMPANY_WORD = /(?<![\p{L}])(ΑΕ|Α\.Ε\.|ΟΕ|ΕΕ|ΙΚΕ|ΕΠΕ|ΕΤΑΙΡΕΙΑ|LTD|LIMITED|LLC|PLC|INC|CORP|GMBH|AG|AKTIENGESELLSCHAFT|SARL|S\.A\.|SPA|BV|NV|GROUP|HOLDINGS?)(?![\p{L}])/iu;
 function typeLabel(type) {
   return { taxid: t("type_taxid"), company: t("type_company"), hash: t("type_hash"),
            phone: t("type_phone"), plate: t("type_plate"), person: t("type_person"), onion: t("type_onion"), darkweb: t("type_darkweb"),
@@ -4405,6 +4539,7 @@ function lockedShownType(explicit, suggested) {
    suggestion badge and never blocks. Ambiguous bare Latin word gets
    Name/Username chips instead of an error. Greek name => person. */
 let explicitType = "";
+let draftSavedAt = null;
 function isAmbiguousNameUsername(v) {
   return /^[a-z]{2,64}$/.test((v || "").trim());
 }
@@ -4471,25 +4606,9 @@ function socialConfigHtml(phase = "before", inv = null) {
     : me?.social_enabled === false ? t("module_disabled") : t("profile_" + profile);
   let after = "";
   if (phase === "after" && inv) {
-    const r = displayResult(inv);
-    const items = (r.sections || []).flatMap((sec) => sec.items || []);
-    const byPlatform = new Map();
-    for (const item of items) {
-      const name = cfg.auto.find((platform) =>
-        String(item.label || "").toLowerCase().startsWith(platform.toLowerCase()));
-      if (!name) continue;
-      const status = canonicalStatus(item.status);
-      const rank = { found: 3, "not-found": 2, unknown: 1 }[status] || 0;
-      if (!byPlatform.has(name) || rank > byPlatform.get(name).rank) {
-        byPlatform.set(name, { status, rank });
-      }
-    }
-    const autoItems = [...byPlatform.values()];
-    const found = autoItems.filter((i) => i.status === "found").length;
-    const notfound = autoItems.filter((i) => i.status === "not-found").length;
-    const unknown = autoItems.length - found - notfound;
+    const counts = platformCounts(displayResult(inv), cfg.auto);
     after = `<p><b>${esc(t("social_after_summary", {
-      found, notfound, unknown, manual: cfg.manual.length }))}</b></p><p>${lang === "el" ? "Χωρίς καταγεγραμμένο έλεγχο" : "No recorded check"}: ${cfg.auto.length - autoItems.length}</p>`;
+      ...counts, manual: cfg.manual.length }))}</b></p><p>${lang === "el" ? "Χωρίς καταγεγραμμένο έλεγχο" : "No recorded check"}: ${cfg.auto.length - counts.checked}</p>`;
   }
   return `<section class="social-config-transparency" data-social-config="${phase}">
     <h3>${esc(t(phase === "after" ? "social_config_after" : "social_config_before"))}</h3>
@@ -5010,15 +5129,21 @@ function renderInvestigation(inv) {
   const simpleType = ["phone","email","username","domain","ip","wallet","iban","person","company"].includes(inv.type);
   const allItems = simpleType ? (r.sections || []).filter((x) => x.kind !== "darkweb")
     .filter((x) => !/προφίλ σάρωσης|scan profile|modules|dork/i.test(x.title || ""))
-    .flatMap((x) => x.items || []).filter((i) => i.label && i.value && !/^modules/i.test(i.label)) : [];
+    .flatMap((x) => x.items || [])
+    .filter((i) => i.label && i.value && !i.compact && !/^modules/i.test(i.label)) : [];
   const priority = /(zerion|alchemy|etherscan|portfolio|token|usd|σύνολο|υπόλοιπο|balance|δίκτυο|network|διεύθυνση|address|συναλλαγ|transaction|checksum|χώρα|country|τύπος|type|πάροχ|carrier|εκχώρηση|εγκυρότητα|valid|voip|prepaid|risk|ρίσκ|spam|fraud|περιοχή|location|ζώνη|timezone|mx|domain|προφίλ|profile|όνομα|λατιν|υποψήφια|στένεμα|name|latin|candidate|narrow)/i;
-  const keyItems = [...allItems.filter((i) => priority.test(i.label + " " + i.value)),
-    ...allItems.filter((i) => !priority.test(i.label + " " + i.value))].slice(0, inv.type === "username" ? 40 : 18);
+  // Answers of profile APIs carry the most detail; hundreds of platform hits
+  // must not push them out of the box.
+  const isProfileData = (i) => i.module === "profile_apis" && i.provider_status === "success";
+  const rankOf = (i) => (isProfileData(i) ? 0 : priority.test(i.label + " " + i.value) ? 1 : 2);
+  const keyItems = [...allItems].sort((a, b) => rankOf(a) - rankOf(b))
+    .slice(0, inv.type === "username" ? 40 : 18);
   const whatFound = `<div class="what-found"><h3>${simpleType ? "1. " : ""}${esc(t("what_found"))}</h3>
     <p>${esc(r.summary || "")}</p>
     ${keyItems.length ? `<table class="report-table">${keyItems.map((i) =>
       `<tr><td>${esc(i.label)}</td><td>${esc(i.value)}</td></tr>`).join("")}</table>` : ""}
     ${(r.source_status || []).length ? `<p class="muted" data-source-counters="${counters.total}">${esc(sourceCounterText(r.source_status || []))}</p>` : ""}
+    ${platformCounterText(inv, r) ? `<p class="muted">${esc(platformCounterText(inv, r))}</p>` : ""}
     ${seen}</div>`;
   const pivotStepItems = inv.id && (inv.pivots || []).length
     ? inv.pivots.map((p) => pivotRow(p)) : [];
@@ -5035,7 +5160,7 @@ function renderInvestigation(inv) {
       ${manualFlow}</div>` : "";
   const detailsBox = `<details class="details-box"><summary>${esc(t("details_title"))}</summary>
     ${badges}${sections}${caveats}${manualChecks}${hashMatches}${watchHistory}
-    <p class="muted">${esc(t("sources_label", { sources: (inv.sources || []).map((x) => (typeof x === "string" ? x : (x.name || x.id || ""))).filter(Boolean).join(", ") }))}</p>
+    <p class="muted">${esc(t("sources_label", { sources: (r.sources || inv.sources || []).map((x) => (typeof x === "string" ? x : (x.name || x.id || ""))).filter(Boolean).join(", ") }))}</p>
     </details>`;
   const sharePanel = inv.id && inv.can_share ? `<details class="share-panel" data-share-panel="${inv.id}">
       <summary>${esc(t("share_btn"))}</summary>
@@ -5116,6 +5241,7 @@ function pivotRow(p) {
   return `<div class="pivotitem" data-pivotrow="${p.id}">
     <span class="badge">${esc(typeLabel(p.type))}</span> <b>${esc(p.value)}</b> ${statusBadge}
     <span class="muted">${esc(t("pivot_from", { source: p.source_entity || "—" }))}</span>
+    ${p.score !== undefined ? `<span class="muted">· ${esc(t("pivot_score", { score: p.score }))} (${esc(p.why)})</span>` : ""}
     ${p.status === "pending" ? `<span class="row" style="display:inline-flex">
       <button data-pivotrun="${p.id}" class="primary">${esc(t("run_btn"))}</button>
       <button data-pivotdismiss="${p.id}">${esc(t("pivot_dismiss"))}</button></span>` : ""}
@@ -5170,6 +5296,8 @@ async function loadPivots() {
     const badge = $("pivotcount");
     badge.textContent = pending.length;
     badge.classList.toggle("hidden", pending.length === 0);
+    // Pending first, best score on top.
+    pivots.sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity));
     $("pivotlist").innerHTML = pivots.length
       ? pivots.map((p) => pivotRow(p)).join("")
       : `<p class="muted">${esc(t("no_pivots"))}</p>`;
@@ -5574,6 +5702,14 @@ function isAbortError(e) {
   return e && (e.name === "AbortError" || /abort/i.test(e.message || ""));
 }
 // --- Quick search and full investigation ---
+// The Name/Company card locks "person"; a legal form or a VAT number says
+// which of the two it really is.
+function selectedType(value) {
+  const chosen = $("type").value || null;
+  if (chosen !== "person" || activeSearchCard !== "person") return chosen;
+  const detected = detectTypeJS(value);
+  return ["company", "taxid"].includes(detected) ? detected : chosen;
+}
 async function runQuick(target, type, suppliedCtx = null) {
   const ctx = suppliedCtx || beginRun("home");
   const value = String(target ?? $("target").value ?? "").trim();
@@ -5581,7 +5717,7 @@ async function runQuick(target, type, suppliedCtx = null) {
   clearToasts(); clearAllStaleResults();
   const signal = showRunProgress(ctx);
   const country = $("plate_country").value || "GR";
-  const typeValue = type ?? ($("type").value || null);
+  const typeValue = type ?? selectedType(value);
   const profile = scanProfile();
   try {
     const inv = await api("/api/quick", { method: "POST", signal,
@@ -5647,7 +5783,7 @@ async function runInvestigation(force = false, suppliedCtx = null) {
   clearToasts(); clearAllStaleResults();
   const signal = showRunProgress(ctx);
   const payload = {
-    target: value, type: $("type").value || null,
+    target: value, type: selectedType(value),
     case_id: activeCaseId, confidence: $("confidence").value, lang, force,
     country: $("plate_country").value, profile: scanProfile() };
   try {
@@ -5669,10 +5805,10 @@ async function runInvestigation(force = false, suppliedCtx = null) {
     }
     if (e.status === 409 && e.payload && e.payload.existing) {
       const ex = e.payload.existing;
-      $(ctx.duplicateBoxId).innerHTML = `<div class="seenbefore"><b>${esc(t("duplicate_title"))}</b>
-        [${ex.id}] ${esc(typeLabel(ex.type))} — ${esc(ex.target)} <span class="muted">${esc(ex.created_at)} UTC</span>
-        <div class="row"><button type="button" data-dup-open class="primary">${esc(t("duplicate_open"))}</button>
-        <button type="button" data-dup-rerun>${esc(t("duplicate_rerun"))}</button></div></div>`;
+      $(ctx.duplicateBoxId).innerHTML = `<div class="seenbefore"><b data-i18n="duplicate_title">${esc(t("duplicate_title"))}</b>
+        [${ex.id}] <span data-type-label="${esc(ex.type)}">${esc(typeLabel(ex.type))}</span> — ${esc(ex.target)} <span class="muted">${esc(ex.created_at)} UTC</span>
+        <div class="row"><button type="button" data-dup-open class="primary" data-i18n="duplicate_open">${esc(t("duplicate_open"))}</button>
+        <button type="button" data-dup-rerun data-i18n="duplicate_rerun">${esc(t("duplicate_rerun"))}</button></div></div>`;
       const dupBox = $(ctx.duplicateBoxId);
       dupBox.querySelector("[data-dup-open]").onclick = () => {
         if (currentView !== ctx.view) return;
@@ -5717,6 +5853,7 @@ $("run").onclick = () => runInvestigation(false);
     const b = document.createElement("button");
     b.type = "button"; b.className = "help-btn"; b.textContent = "?";
     b.title = t(key); b.setAttribute("aria-label", t(key));
+    b.dataset.i18nTitle = key; b.dataset.i18nAria = key;
     b.onclick = (e) => { e.preventDefault(); showToast(t(key)); };
     label.appendChild(b);
   };
@@ -6273,7 +6410,7 @@ $("runbulk").onclick = async () => {
       if (e.status === 409) {
         duplicates += 1;
         rows.push(`<div class="invitem" style="cursor:default">🔁 ${esc(target)}
-          <span class="muted">${esc(t("duplicate_title"))}</span></div>`);
+          <span class="muted" data-i18n="duplicate_title">${esc(t("duplicate_title"))}</span></div>`);
       } else {
         rows.push(`<div class="invitem" style="cursor:default">✗ ${esc(target)}
           <span class="error">${esc(e.message)}</span></div>`);

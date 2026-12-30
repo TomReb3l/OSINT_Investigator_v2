@@ -29,7 +29,7 @@ from typing import Annotated
 from . import (admin_users, api_usage, auth, backup as backup_mod, capability,
                capture, collab,
                connectivity, correlation, db, entities, geo_timeline, guide,
-               guidance, i18n, keyed_sources, lookups, modules,
+               guidance, i18n, keyed_sources, lookups, modules, pivot_engine,
                monitoring, privacy, redaction, reports,
                retention, security, workspace)
 from .paths import VERSION, resource_base
@@ -532,10 +532,11 @@ def create_pivots(candidates: list[dict], case_id, actor: str,
             cur = conn.execute(
                 """INSERT INTO pivots (case_id, source_investigation_id, source_evidence_id,
                        source_entity, type, value, normalized, status, created_by,
-                       created_at, updated_at)
-                   VALUES (?,?,?,?,?,?,?,'pending',?,?,?)""",
+                       created_at, updated_at, source)
+                   VALUES (?,?,?,?,?,?,?,'pending',?,?,?,?)""",
                 (case_id, source_investigation_id, source_evidence_id, source_entity,
-                 cand["type"], cand["value"], cand["normalized"], actor, now, now),
+                 cand["type"], cand["value"], cand["normalized"], actor, now, now,
+                 str(cand.get("source") or "")[:120]),
             )
             row = conn.execute("SELECT * FROM pivots WHERE id=?", (cur.lastrowid,)).fetchone()
             created.append(dict(row))
@@ -573,6 +574,16 @@ def ephemeral_investigation(result: dict, user: dict,
     }
 
 
+def _stored_variants(inv: dict) -> dict:
+    """Display variants of a stored investigation, in both languages if known."""
+    variants = i18n.result_variants(inv["result"])
+    if inv["result"].get("lang") == "en":
+        greek = db.greek_copy(inv["id"])
+        if greek:
+            variants["el"] = greek
+    return variants
+
+
 # Persists a lookup result: stores it with a SHA-256 of its content for later
 # integrity checks, writes the audit entry and, unless disabled, creates pivot
 # suggestions from entities found in the result. Demo accounts are refused.
@@ -588,12 +599,14 @@ def store_investigation(result: dict, case_id, confidence: str, actor: str,
         cur = conn.execute(
             """INSERT INTO investigations
                (case_id, target, type, confidence, result_json, sources_json, sha256,
-                created_by, created_at, normalized_target)
-               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                created_by, created_at, normalized_target, result_el_json)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
             (case_id, result["target"], result["type"],
              i18n.canonical_confidence(confidence),
              json.dumps(result, ensure_ascii=False), json.dumps(result.get("sources", []), ensure_ascii=False),
-             payload_hash, actor, db.utcnow(), normalized),
+             payload_hash, actor, db.utcnow(), normalized,
+             json.dumps(variants["el"], ensure_ascii=False)
+             if result.get("lang") == "en" and "el" in variants else ""),
         )
         inv_id = cur.lastrowid
         row = conn.execute("SELECT * FROM investigations WHERE id=?", (inv_id,)).fetchone()
@@ -618,7 +631,8 @@ def store_investigation(result: dict, case_id, confidence: str, actor: str,
             key = (entity["type"], ent_norm)
             if key != (result["type"], normalized) and key not in seen_candidates:
                 candidates.append({"type": entity["type"], "value": entity["value"],
-                                   "normalized": ent_norm})
+                                   "normalized": ent_norm,
+                                   "source": entity.get("source", "")})
                 seen_candidates.add(key)
         inv["pivots"] = create_pivots(
             candidates, case_id, actor, source_investigation_id=inv_id,
@@ -951,9 +965,18 @@ class QuickSaveIn(BaseModel):
 
 
 class DeepPivotIn(BaseModel):
-    confirm_count: int = Field(default=-1, ge=-1, le=100)
+    # The number of pending pivots the user confirmed. No upper bound: a case
+    # can hold far more than one run executes (see ``max_runs``).
+    confirm_count: int = Field(default=-1, ge=-1)
     lang: str = Field(default="el", max_length=5)
     profile: str = Field(default="full", max_length=20)
+    max_depth: int = Field(default=1, ge=1, le=pivot_engine.MAX_DEPTH)
+    max_runs: int = Field(default=pivot_engine.MAX_RUNS, ge=1, le=pivot_engine.MAX_RUNS)
+    max_seconds: int = Field(default=pivot_engine.MAX_SECONDS,
+                             ge=pivot_engine.MIN_SECONDS, le=pivot_engine.MAX_SECONDS)
+    # Return at once and report through /deep-pivot/status: a long run would
+    # otherwise outlive the timeout of a reverse proxy.
+    background: bool = False
 
 
 class ModuleToggleIn(BaseModel):
@@ -3136,7 +3159,7 @@ def list_investigations(request: Request, case_id: int | None = None,
     for inv in out:
         inv["tags"] = tag_map.get(inv["id"], [])
         # the list shows the summary in the UI language (stored row unchanged)
-        inv["result_i18n"] = i18n.result_variants(inv["result"])
+        inv["result_i18n"] = _stored_variants(inv)
     if expiring:
         expiring_ids = {i["id"] for i in
                         retention.preview()["warning"]}
@@ -3178,7 +3201,7 @@ def get_investigation(inv_id: int, request: Request, write: bool = False):
         raise HTTPException(
             403, "Έχεις ρόλο μόνο ανάγνωσης σε αυτή την έρευνα.")
     inv = db.investigation_to_dict(row)
-    inv["result_i18n"] = i18n.result_variants(inv["result"])
+    inv["result_i18n"] = _stored_variants(inv)
     inv["my_level"] = level
     inv["can_share"] = privacy.can_manage_investigation_shares(
         user, dict(row))
@@ -3548,64 +3571,146 @@ def add_manual_check(inv_id: int, body: ManualCheckIn, request: Request):
     return get_investigation(inv_id, request, write=True)
 
 
+# Pivot runs by case (progress and outcome), kept until the next run starts,
+# and the cases whose user asked a running one to stop.
+_pivot_runs: dict[int, dict] = {}
+_pivot_cancels: set[int] = set()
+
+
+def _ranked_pivots(pivots: list[dict], actor: str) -> list[dict]:
+    """Best next pivots first; "seen before" only counts accessible cases."""
+    return pivot_engine.rank(
+        pivots, lambda p: len(seen_before(p["type"], p["value"], actor=actor)))
+
+
+def _mark_investigated(pivot_id: int, investigation_id: int | None) -> None:
+    with db.connect() as conn:
+        conn.execute(
+            """UPDATE pivots SET status='investigated',
+               investigated_investigation_id=?, updated_at=? WHERE id=?""",
+            (investigation_id, db.utcnow(), pivot_id))
+
+
+async def _investigate_stored_pivot(pivot: dict, user: dict, lang: str,
+                                    profile: str) -> tuple[dict, dict]:
+    """Look up one pivot, store it with its provenance and mark it done."""
+    provenance = pivot_engine.provenance_section(pivot_engine.chain(pivot))
+    result = await lookups.investigate(
+        pivot["value"], pivot["type"], lang=lang, profile=profile,
+        username=user["username"], provenance=provenance)
+    inv = store_investigation(result, pivot["case_id"], "ανεπιβεβαίωτο",
+                              user["username"])
+    # No await since the store: a cancelled run never leaves them apart.
+    _mark_investigated(pivot["id"], inv["id"])
+    return inv, result
+
+
 @app.post("/api/cases/{case_id}/deep-pivot")
 async def deep_pivot(case_id: int, body: DeepPivotIn, request: Request):
-    """Run all pending pivots of a case one level deep (count confirmed)."""
+    """Run the pending pivots of a case, and theirs, within a budget."""
     user = require_write(request)
     get_case_for_user(user, case_id, write=True)
     pending = case_pivots(case_id, status="pending")
     if body.confirm_count != len(pending):
         return {"needs_confirmation": True, "pending": len(pending),
                 "pending_count": len(pending),
-                "pivots": [{"id": p["id"], "type": p["type"],
-                            "value": p["value"]} for p in pending]}
-    rate_check(f"bulk:{user['username']}", cost=max(1, len(pending)))
-    results = []
-    for pivot in pending[:30]:
-        try:
-            if pivot["type"] == "url" and modules.normalize_profile(body.profile) != "passive":
-                evidence = await run_capture(
-                    pivot["value"], case_id, "Deep pivot",
-                    user["username"], lang=request_lang(request, body.lang),
-                    profile=body.profile)
-                results.append({"pivot_id": pivot["id"], "ok": True,
-                                "evidence_id": evidence["id"],
-                                "profile": modules.normalize_profile(body.profile),
-                                "modules_used": ["capture"],
-                                "modules_skipped": []})
-                inv_id = None
-            else:
-                result = await lookups.investigate(
-                    pivot["value"], pivot["type"],
-                    lang=request_lang(request, body.lang),
-                    profile=body.profile, username=user["username"])
-                inv = store_investigation(result, case_id, "ανεπιβεβαίωτο",
-                                          user["username"])
-                inv_id = inv["id"]
-                scan = result.get("scan") or {}
-                results.append({"pivot_id": pivot["id"], "ok": True,
-                                "investigation_id": inv_id,
-                                "profile": scan.get("profile"),
-                                "modules_used": [m["id"] for m in scan.get("modules_used", [])],
-                                "modules_skipped": scan.get("modules_skipped", [])})
-            with db.connect() as conn:
-                conn.execute(
-                    """UPDATE pivots SET status='investigated',
-                       investigated_investigation_id=?, updated_at=? WHERE id=?""",
-                    (inv_id, db.utcnow(), pivot["id"]))
-        except Exception as e:
-            results.append({"pivot_id": pivot["id"], "ok": False,
-                            "error": str(e)})
+                "pivots": [{"id": p["id"], "type": p["type"], "value": p["value"],
+                            "score": p["score"],
+                            "why": i18n.translate_text(p["why"], request_lang(request, body.lang))}
+                           for p in _ranked_pivots(pending, user["username"])]}
+    if _pivot_runs.get(case_id, {}).get("running"):
+        raise HTTPException(409, "Τρέχει ήδη εκτέλεση pivots σε αυτή την υπόθεση.")
+    rate_check(f"bulk:{user['username']}",
+               cost=max(1, min(len(pending), body.max_runs)))
+    lang = request_lang(request, body.lang)
+
+    state = {"running": True, "done": 0, "outcome": None, "error": ""}
+
+    async def investigate(pivot: dict) -> dict:
+        report = {}
+        if pivot["type"] == "url" and modules.normalize_profile(body.profile) != "passive":
+            evidence = await run_capture(
+                pivot["value"], case_id, "Deep pivot",
+                user["username"], lang=lang, profile=body.profile)
+            _mark_investigated(pivot["id"], None)
+            report.update(evidence_id=evidence["id"],
+                          profile=modules.normalize_profile(body.profile),
+                          modules_used=["capture"], modules_skipped=[])
+        else:
+            inv, result = await _investigate_stored_pivot(
+                pivot, user, lang, body.profile)
+            scan = result.get("scan") or {}
+            report.update(investigation_id=inv["id"], new=inv.get("pivots", []),
+                          profile=scan.get("profile"),
+                          modules_used=[m["id"] for m in scan.get("modules_used", [])],
+                          modules_skipped=scan.get("modules_skipped", []))
+        state["done"] += 1
         await asyncio.sleep(0.2)
-    db.audit(user["username"], "deep_pivot_run", case_id=case_id,
-             details=f"{sum(1 for r in results if r['ok'])}/{len(results)} pivots")
+        return report
+
+    async def cancelled() -> bool:
+        if case_id in _pivot_cancels:
+            return True
+        return not body.background and await request.is_disconnected()
+
+    async def execute() -> dict:
+        try:
+            outcome = await pivot_engine.run(
+                pending, investigate=investigate, cancelled=cancelled,
+                order=lambda pivots: _ranked_pivots(pivots, user["username"]),
+                max_depth=body.max_depth, max_runs=body.max_runs,
+                max_seconds=body.max_seconds)
+            state["outcome"] = _pivot_report(case_id, user, body.profile, outcome)
+            return state["outcome"]
+        except Exception as e:
+            state["error"] = str(e)
+            raise
+        finally:
+            state["running"] = False
+            _pivot_cancels.discard(case_id)
+
+    _pivot_runs[case_id] = state
+    _pivot_cancels.discard(case_id)
+    if not body.background:
+        return await execute()
+    state["task"] = asyncio.create_task(execute())
+    return {"needs_confirmation": False, "started": True}
+
+
+def _pivot_report(case_id: int, user: dict, profile: str, outcome: dict) -> dict:
+    """Audit a finished run and summarise it for the client."""
+    results = outcome["results"]
     done = sum(1 for r in results if r["ok"])
+    db.audit(user["username"], "deep_pivot_run", case_id=case_id,
+             details=f"{done}/{len(results)} pivots, {outcome['stop_reason']}")
+    left = len(case_pivots(case_id, status="pending"))
     return {"needs_confirmation": False, "total": len(results),
-            "succeeded": done, "done": done,
-            "failed": len(results) - done,
-            "pending_count": 0, "pending": 0,
-            "profile": modules.normalize_profile(body.profile),
+            "succeeded": done, "done": done, "failed": len(results) - done,
+            "pending_count": left, "pending": left,
+            "stop_reason": outcome["stop_reason"], "seconds": outcome["seconds"],
+            "profile": modules.normalize_profile(profile),
             "results": results}
+
+
+@app.get("/api/cases/{case_id}/deep-pivot/status")
+def deep_pivot_status(case_id: int, request: Request):
+    """Progress of the case's pivot run, and its outcome once finished."""
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    state = _pivot_runs.get(case_id, {})
+    return {"running": state.get("running", False), "done": state.get("done", 0),
+            "outcome": state.get("outcome"), "error": state.get("error", "")}
+
+
+@app.post("/api/cases/{case_id}/deep-pivot/cancel")
+def cancel_deep_pivot(case_id: int, request: Request):
+    """Stop the running pivot run after the lookup it is on."""
+    user = require_write(request)
+    get_case_for_user(user, case_id, write=True)
+    if not _pivot_runs.get(case_id, {}).get("running"):
+        return {"cancelling": False}
+    _pivot_cancels.add(case_id)
+    return {"cancelling": True}
 
 
 # Recomputes all hashes of a case: investigations and captured web evidence.
@@ -5224,8 +5329,19 @@ def list_pivots(request: Request, case_id: int | None = None,
                 query += " WHERE status=?"
                 params.append(status)
             rows = conn.execute(query + " ORDER BY id DESC LIMIT 1000", params).fetchall()
-        return filter_accessible(user, [dict(r) for r in rows])[:300]
-    return filter_accessible(user, case_pivots(case_id, status=status))
+        visible = filter_accessible(user, [dict(r) for r in rows])[:300]
+    else:
+        visible = filter_accessible(user, case_pivots(case_id, status=status))
+    return _with_ranking(visible, user["username"], request_lang(request))
+
+
+def _with_ranking(pivots: list[dict], actor: str, lang: str) -> list[dict]:
+    """The same list, pending pivots carrying their score and its reason."""
+    ranked = {p["id"]: p for p in _ranked_pivots(
+        [p for p in pivots if p["status"] == "pending"], actor)}
+    return [{**p, "score": ranked[p["id"]]["score"],
+             "why": i18n.translate_text(ranked[p["id"]]["why"], lang)}
+            if p["id"] in ranked else p for p in pivots]
 
 
 def get_pivot_or_404(pivot_id: int) -> dict:
@@ -5260,13 +5376,11 @@ async def investigate_pivot(pivot_id: int, request: Request,
         result_payload = {"evidence": evidence}
     else:
         try:
-            result = await lookups.investigate(
-                pivot["value"], pivot["type"],
-                lang=request_lang(request, body.lang if body else None),
-                profile=profile, username=user["username"])
+            inv, _result = await _investigate_stored_pivot(
+                pivot, user, request_lang(request, body.lang if body else None),
+                profile)
         except lookups.LookupError_ as e:
             raise HTTPException(400, str(e))
-        inv = store_investigation(result, pivot["case_id"], "ανεπιβεβαίωτο", user["username"])
         investigation_id = inv["id"]
         result_payload = {"investigation": inv}
     with db.connect() as conn:

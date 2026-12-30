@@ -148,6 +148,8 @@ def normalize_target(type_: str, value: str) -> str:
         try:
             p = urlparse(v)
             host = (p.hostname or "").lower()
+            if ":" in host:
+                host = f"[{host}]"
             port = f":{p.port}" if p.port and p.port not in (80, 443) else ""
             path = p.path.rstrip("/") or "/"
             return f"{p.scheme.lower()}://{host}{port}{path}" + (f"?{p.query}" if p.query else "")
@@ -386,7 +388,7 @@ def investigation_text(result: dict) -> str:
         # v2.31.0: manual/dork/dark-web/scan links and third-party pulse
         # or scan-history names are not documented pivots. Only reported
         # entities + finding item text feed extraction; raw URLs hidden.
-        if section.get("kind") == "darkweb" or re.search(r"dork|προφίλ σάρωσης|scan profile|χειροκίνητ|manual|αναζητήσεις|search links|σύνδεσμοι επαλήθευσης|verification links|social|προφίλ|profile|δημόσια στοιχεία|otx|pulsedive|urlscan|φήμη|reputation|passive dns", title, re.I):
+        if section.get("kind") in ("darkweb", "provenance") or re.search(r"dork|προφίλ σάρωσης|scan profile|χειροκίνητ|manual|αναζητήσεις|search links|σύνδεσμοι επαλήθευσης|verification links|social|προφίλ|profile|δημόσια στοιχεία|otx|pulsedive|urlscan|φήμη|reputation|passive dns", title, re.I):
             continue
         for item in section.get("items", []) or []:
             label = str(item.get("label", ""))

@@ -29,7 +29,7 @@ LAST_VERIFIED = {
 # Our own minimum spacing between requests to one provider, in seconds. Each
 # value stays below the provider's published limit (GLEIF: 60 per minute).
 MIN_INTERVAL = {"GLEIF": 1.1, "Bluesky API": 0.2, "GitHub API": 1.0,
-                "Telegram": 1.0, "TED": 1.0}
+                "Telegram": 1.0, "TED": 1.0, "Common Crawl": 1.5}
 # Earliest moment (monotonic clock) at which each provider may be called again.
 _next_slot: dict[str, float] = {}
 
@@ -51,9 +51,10 @@ def source_item(provider: str, module: str, provider_state: str, label: str,
     "failed", ...). An optional ``status`` in ``extra`` is what the answer says
     about the target ("found", "possible", "not-found", "unknown").
     """
+    verified = LAST_VERIFIED.get(provider)
     return {"label": label, "value": value, "provider": provider,
             "module": module, "provider_status": provider_state,
-            "verified": LAST_VERIFIED[provider], **extra}
+            **({"verified": verified} if verified else {}), **extra}
 
 
 def unanswered(provider: str, module: str, label: str, caveats: list,

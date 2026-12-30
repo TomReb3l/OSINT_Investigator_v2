@@ -2446,3 +2446,59 @@ EN.update({
     'Διαύγεια — ΑΦΜ δίπλα στην ίδια επωνυμία': 'Diavgeia — VAT number next to the same name',
     'ΑΦΜ δίπλα στην ίδια επωνυμία σε απόφαση — πιθανό, επαλήθευσέ το': 'VAT number next to the same name in a decision — probable, verify it',
 })
+
+
+# 1.3.0: favicon fingerprint and Common Crawl.
+EN.update({
+    'Favicon — αποτύπωμα': 'Favicon — fingerprint',
+    'Δεν βρέθηκε favicon στο /favicon.ico': 'No favicon found at /favicon.ico',
+    'Common Crawl — αρχείο ιστού': 'Common Crawl — web archive',
+    '{} καταγραφές στο {}': '{} captures in {}',
+    'Καμία καταγραφή στο ευρετήριο {} (καλύπτει μόνο ένα διάστημα συλλογής)':
+        'No captures in index {} (it covers one crawl period only)',
+    'Common Crawl — hosts που εμφανίζονται': 'Common Crawl — hosts seen',
+    'Common Crawl (δημόσιο ευρετήριο)': 'Common Crawl (public index)',
+    'Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io / Common Crawl)':
+        'History & public scans (Wayback / urlscan.io / Common Crawl)',
+})
+
+
+# 1.4.0: extended username platforms.
+EN.update({
+    'Εκτεταμένος έλεγχος πλατφορμών': 'Extended platform check',
+    'Εκτεταμένος έλεγχος πλατφορμών (κατάλογος Sherlock, MIT)':
+        'Extended platform check (Sherlock list, MIT)',
+    'Προφίλ σε άλλες πλατφόρμες (εκτεταμένος έλεγχος)':
+        'Profiles on other platforms (extended check)',
+    'Επιπλέον χειροκίνητοι έλεγχοι': 'Further manual checks',
+    'εκτεταμένος έλεγχος βρήκε {} προφίλ σε σύνολο {} ακόμη σελίδων':
+        'extended check: {} profiles on {} further sites',
+    'Άγνωστο ({})': 'Unknown ({})',
+    'Δεν βρέθηκε ({})': 'Not found ({})',
+    '{}/{} απάντησαν': '{}/{} answered',
+})
+
+# 1.5.0: pivot engine (budget, ranking and provenance chain).
+EN.update({
+    'Προέλευση (αλυσίδα pivot)': 'Provenance (pivot chain)',
+    'Βήμα {}': 'Step {}',
+    'πηγή: {}': 'source: {}',
+    'αναμενόμενο κέρδος {}, κόστος {}': 'expected gain {}, cost {}',
+    'αναμενόμενο κέρδος {}, κόστος {}, ήδη σε {} προηγούμενες έρευνες':
+        'expected gain {}, cost {}, already in {} earlier investigations',
+    'Τρέχει ήδη εκτέλεση pivots σε αυτή την υπόθεση.':
+        'A pivot run is already in progress for this case.',
+})
+EN.update({
+    'Αντιφάσεις χρονολογίου (πιθανές)': 'Timeline contradictions (possible)',
+    'Αντίφαση χρονολογίου': 'Timeline contradiction',
+    'πριν την καταχώρηση {}': 'before the registration of {}',
+    'πιθανή επανακαταχώρηση ή προηγούμενος κάτοχος': 'possibly re-registered or previously owned',
+})
+# 1.5.1: hits confirmed through a site's API.
+EN.update({
+    'απόδειξη: η απάντηση του API του site, η σελίδα προφίλ δεν δείχνει τον λογαριασμό':
+        "evidence: the site's API answer; the profile page does not show the account",
+    'επιβεβαίωση από το API του site, η σελίδα ίσως δεν δείχνει προφίλ':
+        "confirmed by the site's API, its page may not show a profile",
+})

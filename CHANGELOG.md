@@ -1,5 +1,77 @@
 # Changelog — OSINT Investigator
 
+## 1.5.7 — Bottom navigation icons
+
+- The icons of the phone navigation bar are no longer clipped at the top.
+
+## 1.5.6 — Narrow phones
+
+- The app name and the case filter labels are no longer cut on narrow screens.
+
+## 1.5.5 — Lead count after a deep pivot
+
+- "Next items" is refreshed before the deep pivot status line appears, so both
+  state the same number of pending leads.
+
+## 1.5.4 — Deep pivot reruns, evidence links, duplicate notice
+
+- A deep pivot starts again in a case with more than 100 pending pivots.
+- Duolingo, Freelancer and Topcoder finds link to the site's API answer, since
+  their profile pages show no account.
+- The "already investigated" notice follows the language switch.
+
+## 1.5.3 — Language switch and username counts
+
+- Switching language redraws the results and the case list at once, without
+  waiting for the server.
+- Username results also count the core platform checks one by one; the source
+  counters say that a group of checks counts once.
+
+## 1.5.2 — Language and counters
+
+- Deep pivot buttons are released as soon as the run ends.
+- Profile API answers (Bluesky, Telegram and others) lead "What we found".
+- Source counters name partial and local checks, so they add up.
+- Results recorded in English now keep a Greek display copy; badges, draft
+  note and help texts follow the language switch.
+
+## 1.5.1 — Fixes from testing
+
+- Deep pivot runs in the background, so a reverse proxy no longer answers 502;
+  progress is shown, Stop works and pending pivots show their score.
+- Bracketed IPv6 addresses and IPv6 URLs are accepted.
+- The Name/Company card sends a company when the name carries a legal form.
+- The Social Media counter no longer mixes API rows into platform checks.
+- Username hits confirmed only through a site's API say so.
+
+## 1.5.0 — Deeper pivoting
+
+- Deep pivot follows new leads up to three levels, within limits on depth,
+  lookups and time, ranked by expected gain and cost. It can be stopped.
+- Every investigation started from a pivot records its provenance chain.
+- Similar names (Greek/Latin spelling) and timeline contradictions are
+  reported as probable; nothing is merged automatically.
+
+## 1.4.0 — Many more username platforms
+
+- Extended username check: over 250 further platforms verified automatically,
+  and further manual links. A module you can switch off.
+- A hit counts only if the same site does not also "find" a made-up username.
+- Site list derived from the Sherlock Project (MIT).
+
+## 1.3.0 — Favicon fingerprint and Common Crawl
+
+- Fingerprint of a site's favicon (Shodan hash and SHA-256) as a pivot to
+  related hosts.
+- Pages and hosts of a domain in the newest Common Crawl index.
+
+## 1.2.1 — Export masking fixes
+
+- A URL with a bracketed IPv6 address no longer makes a protected export fail.
+- Tax ids, VINs, plates, wallet and MAC addresses next to "_" are masked.
+- The username "id" no longer blocks a protected export.
+- The macOS app shows the version in "Get Info".
+
 ## 1.2.0 — EU sanctions, procurement and Telegram
 
 - EU consolidated sanctions list, downloaded and searched locally.

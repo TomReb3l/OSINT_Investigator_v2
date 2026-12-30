@@ -259,7 +259,7 @@ footer { padding: 1rem var(--page-pad) 1.4rem; border-top: 1px solid var(--borde
     background: transparent; color: var(--muted); font-size: .72rem;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: .12rem; padding: .35rem .1rem; }
-  .bottomnav button .navicon { font-size: 1.15rem; line-height: 1; }
+  .bottomnav button .navicon { font-size: 1.15rem; line-height: 1.3; }
   .bottomnav button.active { color: var(--accent); background: var(--accent-soft);
     box-shadow: inset 0 2px 0 var(--accent); font-weight: 650; }
 
@@ -1065,7 +1065,9 @@ footer { line-height: 1.5; }
     font-size: .88rem; }
   .settings-tabs button { min-height: 52px; }
   .bottomnav button { white-space: nowrap; overflow: hidden; }
-  .bottomnav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* Only the label is cut: an emoji is taller than its font size, and clipping
+     its box shaved the top of the icons on iOS. */
+  .bottomnav button span:not(.navicon) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .case-row { grid-template-columns: minmax(0,1fr); align-items: stretch; }
   .case-row select, .case-row button { width: 100%; }
   .case-row #detectedtype { justify-self: start; min-height: 36px; }
@@ -1560,3 +1562,25 @@ label.export-redacted{display:inline-flex;align-items:center;gap:.45rem;width:au
 /* FIX-12: no flash of the Greek static defaults before the first i18n pass. */
 html:not(.i18n-ready) body { visibility: hidden; animation: i18n-reveal 0s 3s forwards; }
 @keyframes i18n-reveal { to { visibility: visible; } }
+
+/* Summaries may hold one line per group of checks. */
+.what-found > p { white-space: pre-line; }
+
+/* ==== v1.5.6 narrow phones: the name of the app stays readable ====
+   The account chip keeps only its icon (its tooltip and label still name the
+   user), so that the title fits, on two lines if it has to. */
+@media(max-width:480px){
+  #userbox .userbadge{min-width:44px;justify-content:center}
+  #userbox .username{display:none}
+  #headermenu{font-size:.82rem}
+  .brand{gap:.45rem}
+  .brand h1{white-space:normal;line-height:1.15;font-size:.95rem}
+  /* Two filters side by side cut their Greek labels. */
+  .case-filters{grid-template-columns:1fr}
+}
+@media(max-width:400px){
+  .brand-logo{width:32px;height:32px;flex-basis:32px}
+  .header-controls{gap:.25rem}
+  #headermenu{padding-inline:.35rem}
+  .brand h1{font-size:.88rem}
+}

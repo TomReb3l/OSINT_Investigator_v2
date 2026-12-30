@@ -1,4 +1,5 @@
-"""Live, key-less research sources: GLEIF, Bluesky, GitHub, TED and Telegram.
+"""Live, key-less research sources: GLEIF, Bluesky, GitHub, TED, Telegram and
+Common Crawl.
 
 Every source reports an authoritative provider status, a failure is "unknown"
 (never "not found") and our own request rate is capped per provider. Sanctions
@@ -7,8 +8,9 @@ lists, which are searched locally, live in :mod:`app.sanctions`.
 from __future__ import annotations
 
 import html
+import json
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -289,3 +291,82 @@ async def telegram_lookup(client: httpx.AsyncClient, username: str,
     except Exception as exc:
         return [unanswered("Telegram", "profile_apis", label, caveats,
                             exc=exc)], ""
+
+
+# ------------------------------------------------------------- Common Crawl
+# A public web archive. Its index lists the pages of a domain that a crawl
+# saw, including hosts that certificates and DNS do not show.
+CC_COLLECTIONS_URL = "https://index.commoncrawl.org/collinfo.json"
+CC_LIMIT = 200
+
+
+def parse_commoncrawl(text: str, domain: str) -> dict:
+    """Index answer (one JSON object per line) -> captures, hosts, dates."""
+    hosts: set[str] = set()
+    dates: list[str] = []
+    captures = 0
+    for line in (text or "").splitlines():
+        try:
+            row = json.loads(line)
+            host = urlsplit(row["url"]).hostname or ""
+        except (ValueError, KeyError, TypeError):
+            continue
+        captures += 1
+        if host == domain or host.endswith("." + domain):
+            hosts.add(host)
+        dates.append(str(row.get("timestamp") or "")[:8])
+    dates = sorted(d for d in dates if d)
+    return {"captures": captures, "hosts": sorted(hosts),
+            "first": dates[0] if dates else "",
+            "last": dates[-1] if dates else ""}
+
+
+async def commoncrawl_items(client: httpx.AsyncClient, domain: str,
+                            caveats: list) -> tuple[list[dict], list[str]]:
+    """(items, hosts seen) for a domain in the newest Common Crawl index."""
+    if not modules.allowed("commoncrawl"):
+        return [], []
+    label = "Common Crawl — αρχείο ιστού"
+    provider = "Common Crawl"
+
+    def failed(**how):
+        return [unanswered(provider, "commoncrawl", label, caveats, **how)], []
+
+    try:
+        await throttle(provider)
+        response = await client.get(CC_COLLECTIONS_URL)
+        if response.status_code != 200:
+            return failed(response=response)
+        newest = response.json()[0]
+        await throttle(provider)
+        response = await client.get(newest["cdx-api"], params={
+            "url": domain, "matchType": "domain", "output": "json",
+            "limit": str(CC_LIMIT)})
+        # The index answers 404 «No Captures found» for an unseen domain.
+        if response.status_code == 404 and \
+                "no captures" in (response.text or "").lower():
+            found = parse_commoncrawl("", domain)
+        elif response.status_code != 200:
+            return failed(response=response)
+        else:
+            found = parse_commoncrawl(response.text, domain)
+    except Exception as exc:
+        return failed(exc=exc)
+    index = str(newest.get("id") or "")
+    if not found["captures"]:
+        return [source_item(
+            provider, "commoncrawl", "no-result", label,
+            f"Καμία καταγραφή στο ευρετήριο {index} (καλύπτει μόνο ένα "
+            "διάστημα συλλογής)", status="not-found")], []
+    more = "+" if found["captures"] >= CC_LIMIT else ""
+    summary = (f"{found['captures']}{more} καταγραφές στο {index} · "
+               f"{found['first']}–{found['last']}")
+    link = f"{newest['cdx-api']}?url={quote(domain)}&matchType=domain&output=json"
+    items = [source_item(provider, "commoncrawl", "success", label, summary,
+                         url=link)]
+    if found["hosts"]:
+        items.append(source_item(
+            provider, "commoncrawl", "success",
+            "Common Crawl — hosts που εμφανίζονται",
+            ", ".join(found["hosts"][:30])))
+    return items, found["hosts"]

@@ -9,10 +9,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH)
+sys.path.insert(0, str(ROOT))
+from app.paths import VERSION  # noqa: E402  (shown in macOS «Get Info»)
 
 datas = [
     (str(ROOT / "static"), "static"),
     (str(ROOT / "assets"), "assets"),
+    # The extended username catalogue and the notice for its source.
+    (str(ROOT / "app" / "platforms.json"), "app"),
+    (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),
 ]
 
 hiddenimports = [
@@ -74,6 +79,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleName": "OSINT Investigator",
             "CFBundleDisplayName": "OSINT Investigator",
+            "CFBundleShortVersionString": VERSION,
+            "CFBundleVersion": VERSION,
             "NSHighResolutionCapable": True,
         },
     )
