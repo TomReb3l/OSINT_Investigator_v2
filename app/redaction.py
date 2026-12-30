@@ -250,7 +250,12 @@ _HTTP_DATE_RE = re.compile(
 _MEDIA_NAME_RE = re.compile(
     r"(?<![\w\-.%])(?!screenshot\.png\b)[\w\-.()]*\w[\w\-.()]*"
     r"\.(webp|png|jpe?g|gif|bmp|tiff?|heic|heif|avif)(?![\w])", re.IGNORECASE)
-_URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.IGNORECASE)
+# A URL may carry a bracketed IPv6 host («http://[2001:db8::1]/a»); any other
+# "]" ends it.
+_URL_RE = re.compile(
+    r"https?://(?=[^\s<>\"'\)\]])"
+    r"(?:[^\s<>\"'\)\]\[/?#]*@)?(?:\[[0-9A-Za-z:.%_~\-]*\])?"
+    r"[^\s<>\"'\)\]]*", re.IGNORECASE)
 _EMAIL_ENCODED_RE = re.compile(
     r"([A-Za-z0-9._%+\-]{1,64})(?:%40|&#0*64;|&#x0*40;|@)"
     r"([A-Za-z0-9.\-]+\.[A-Za-z]{2,})", re.IGNORECASE)
@@ -262,11 +267,14 @@ _IBAN_RE = re.compile(
     r"(?<![A-Za-z0-9])([A-Za-z]{2}\d{2}(?:(?:[ \-]|%20)?[A-Za-z0-9]{4}){2,7}"
     r"(?:(?:[ \-]|%20)?[A-Za-z0-9]{1,3})?)(?![A-Za-z0-9])")
 _ONION_RE = re.compile(r"[a-z2-7]{16,56}(?:\.|%2E)onion\b", re.IGNORECASE)
-_ETH_RE = re.compile(r"\b0x[0-9a-fA-F]{40}\b")
+# Identifiers end where letters and digits end. "\b" would treat "_" as part
+# of the word and miss «wallet_0x…» or «VIN_…» in file names and slugs.
+_START, _END = r"(?<![^\W_])", r"(?![^\W_])"
+_ETH_RE = re.compile(_START + r"0x[0-9a-fA-F]{40}" + _END)
 _BTC_RE = re.compile(
-    r"\b(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}|"
-    r"[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b", re.IGNORECASE)
-_VIN_RE = re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b")
+    _START + r"(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}|"
+    r"[13][a-km-zA-HJ-NP-Z1-9]{25,34})" + _END, re.IGNORECASE)
+_VIN_RE = re.compile(_START + r"[A-HJ-NPR-Z0-9]{17}" + _END)
 # A dot next to an address only continues it when a digit is on its other
 # side: the full stop of a sentence must not hide it (FIX-18).
 _IPV4_RE = re.compile(r"(?<!\d)(?<!\d\.)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\."
@@ -319,14 +327,15 @@ def _split_ipv6(token: str) -> tuple[str, str, str] | None:
 # Matching any two letters also flagged fragments of search operators such as
 # «site:» that a PDF layout wraps as «si»/«te:linkedin.com».
 _PLATE_CANON_RE = re.compile(
-    r"\b(?:" + "|".join(sorted(_PLATE_COUNTRIES)) + r"):([A-Za-z0-9]{4,10})\b",
+    _START + r"(?:" + "|".join(sorted(_PLATE_COUNTRIES))
+    + r"):([A-Za-z0-9]{4,10})" + _END,
     re.IGNORECASE)
 _PLATE_RE = re.compile(
     r"(?<![A-Za-zΑ-Ωα-ω0-9])([A-Za-zΑ-Ωα-ω]{3})[\s\-]?(\d{4})"
     r"(?![0-9])")
 _TAX_RE = re.compile(
-    r"\b(?:EL|GR)\d{9}\b|\b(?:DE|FR|IT|ES|NL|BE|AT|CY|BG|RO|PL|GB)"
-    r"\d{8,12}\b")
+    _START + r"(?:(?:EL|GR)\d{9}|(?:DE|FR|IT|ES|NL|BE|AT|CY|BG|RO|PL|GB)"
+    r"\d{8,12})" + _END)
 _PHONE_INTL_RE = re.compile(
     r"(?:%2B|\+|00)(\d{1,3})[\s\-.]?(\d[\d\s\-.]{6,14}\d)(?!\d)")
 _PHONE_GR_RE = re.compile(
@@ -338,7 +347,15 @@ _HANDLE_RE = re.compile(r"(?<![A-Za-z0-9._%+\-*])@([A-Za-z0-9._]{2,64})\b")
 _COORD_PAIR_RE = re.compile(
     r"(?<!\d)(?<!\d\.)(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})"
     r"(?!\d|\.\d)")
-_MAC_RE = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
+_MAC_RE = re.compile(
+    _START + r"(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}" + _END)
+
+
+# Parameter names of the search and profile links the tool builds. They are
+# fixed vocabulary, so the username «id» does not "survive" in «?id=i***».
+_URL_PARAMETER_RE = re.compile(
+    r"(?:(?<=[?&])|(?<=&amp;))"
+    r"(?:id|u|q|s|p|v|user|username|name|query|search|text)(?==)")
 
 
 def _iban_compact(value: str) -> str:
@@ -636,14 +653,20 @@ class Redactor:
                 ("http://", "https://")) else head + self.redact_text(rest)
         try:
             parts = urlsplit(text)
+            port = parts.port
         except ValueError:
-            return self.redact_text(text)
+            return self._redact_malformed_url(text)
         if not parts.netloc:
-            return self.redact_text(text)
+            return self._redact_malformed_url(text)
         host = parts.hostname or ""
         # A bare IP / onion host is itself an identifier.
         host_out = host
-        if _IPV4_RE.fullmatch(host) or host.endswith(".onion"):
+        if ":" in host:  # IPv6 literal: the mask must stay a parseable host
+            first = host.split(":")[0]
+            host_out = "[removed]" if self.mode == "strict" else \
+                (f"{first}." if first else "") + "ipv6.masked"
+            self._count("ip")
+        elif _IPV4_RE.fullmatch(host) or host.endswith(".onion"):
             host_out = self.redact_text(host)
             if self.mode == "strict":
                 host_out = "[removed]"
@@ -656,8 +679,8 @@ class Redactor:
             host_out = self._scrub_persons(self._scrub_known(
                 self._scrub_targets(host, "redacted"))).replace(REMOVED,
                                                                 "redacted")
-        if parts.port:
-            host_out = f"{host_out}:{parts.port}"
+        if port:
+            host_out = f"{host_out}:{port}"
         if self.mode == "strict":
             self._count("url")
             return urlunsplit((parts.scheme, host_out, "/[removed]",
@@ -700,6 +723,20 @@ class Redactor:
         # userinfo (user:pass@) never survives partial/strict.
         return urlunsplit((parts.scheme, host_out, "/".join(segments),
                            query, ""))
+
+    def _redact_malformed_url(self, text: str) -> str:
+        """Something that looks like a URL but cannot be parsed.
+
+        The part after the scheme is masked as plain text; passing the whole
+        string to ``redact_text`` would find the URL again and never return.
+        """
+        scheme, separator, rest = text.partition("://")
+        if not separator:
+            return self.redact_text(text)
+        if self.mode == "strict":
+            self._count("url")
+            return scheme + separator + REMOVED
+        return scheme + separator + self.redact_text(rest)
 
     def _scrub_targets(self, text: str, token: str | None = None) -> str:
         """Remove known company/domain/hash targets (strict mode only)."""
@@ -1117,8 +1154,10 @@ class Redactor:
             findings.append("ip")
         if _COORD_PAIR_RE.search(scan):
             findings.append("coordinates")
+        without_parameters = _URL_PARAMETER_RE.sub("\ue000", scan)
         for user in self.known_usernames:
-            if len(user) >= 2 and _username_regex(user).search(scan):
+            if len(user) >= 2 and \
+                    _username_regex(user).search(without_parameters):
                 findings.append("username")
         for name in self.known_names:
             if name.lower() in scan.lower():

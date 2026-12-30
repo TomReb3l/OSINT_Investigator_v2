@@ -1,8 +1,9 @@
 """FIX-13 regression tests: a blocked export is not logged as exported.
 
-Synthetic data, offline. A username target "id" collides with the "?id="
-syntax of profile links, so partial exports of its case fail validation; the
-paths that do not collide are blocked by making their producer raise."""
+Synthetic data, offline. Exports are blocked either by making the residual
+validator report a finding, or by making their producer raise. (The username
+target "id" used to block them by itself, until «?id=» stopped counting as a
+surviving username.)"""
 import json
 import os
 import tempfile
@@ -30,6 +31,14 @@ async def _offline(self, request, *args, **kwargs):
 
 def _blocked(*args, **kwargs):
     raise redaction.RedactionValidationError(["username"], "partial")
+
+
+def _residual_found():
+    """The real validation path, with a finding in every protected export."""
+    return mock.patch.object(
+        redaction.Redactor, "find_residuals",
+        lambda self, value, _key="": [] if self.mode == "standard"
+        else ["username"])
 
 
 def _broken(*args, **kwargs):
@@ -125,13 +134,15 @@ class BlockedExportAudit(unittest.TestCase):
         self.assertEqual(rows[0]["details"],
                          f"μορφή: {fmt} protection=partial", label)
 
-    def test_username_id_blocked_attempts_are_not_logged_as_exports(self):
-        natural = {"stix", "csv", "map csv", "map geojson"}
-        for label, send, _, fmt in self.paths("partial"):
-            if label in natural:
-                continue
-            with self.subTest(label):
-                self.assert_blocked(label, *self.call(send), fmt)
+    def test_validator_findings_are_not_logged_as_exports(self):
+        # These four have no rendered document to validate.
+        unvalidated = {"stix", "csv", "map csv", "map geojson"}
+        with _residual_found():
+            for label, send, _, fmt in self.paths("partial"):
+                if label in unvalidated:
+                    continue
+                with self.subTest(label):
+                    self.assert_blocked(label, *self.call(send), fmt)
 
     def test_every_path_when_validation_fails(self):
         patches = [mock.patch.object(reports, n, _blocked) for n in (
@@ -170,7 +181,8 @@ class BlockedExportAudit(unittest.TestCase):
 
     def test_blocked_attempt_is_displayed_in_both_languages(self):
         url = f"/api/cases/{self.cid}/report?format=pdf&protection=partial"
-        response, rows = self.call(self.get(url))
+        with _residual_found():
+            response, rows = self.call(self.get(url))
         self.assert_blocked("pdf", response, rows, "pdf")
         for lang, expected in (("el", "μορφή: pdf protection=partial"),
                                ("en", "format: pdf protection=partial")):
@@ -191,8 +203,9 @@ class BlockedExportAudit(unittest.TestCase):
 
     def test_existing_records_are_not_modified(self):
         before = _rows()
-        self.call(self.get(
-            f"/api/cases/{self.cid}/report?format=txt&protection=partial"))
+        with _residual_found():
+            self.call(self.get(
+                f"/api/cases/{self.cid}/report?format=txt&protection=partial"))
         self.assertEqual(_rows()[:len(before)], before)
 
 

@@ -131,7 +131,7 @@ function deferred(){let resolve,reject;const promise=new Promise((res,rej)=>{res
 
 class Qa23118Tests(unittest.TestCase):
     def test_version_and_js_wiring(self):
-        self.assertEqual(VERSION, "1.2.0")
+        self.assertEqual(VERSION, "1.2.1")
         for token in ("const RESULT_ROUTES", "function beginRun", "function isCurrentRun",
                       "function invalidateRun", "normalizeApiError(data, res.status)",
                       "validateRunTarget(ctx, value)"):

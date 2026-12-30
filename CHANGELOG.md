@@ -1,5 +1,12 @@
 # Changelog — OSINT Investigator
 
+## 1.2.1 — Export masking fixes
+
+- A URL with a bracketed IPv6 address no longer makes a protected export fail.
+- Tax ids, VINs, plates, wallet and MAC addresses next to "_" are masked.
+- The username "id" no longer blocks a protected export.
+- The macOS app shows the version in "Get Info".
+
 ## 1.2.0 — EU sanctions, procurement and Telegram
 
 - EU consolidated sanctions list, downloaded and searched locally.
