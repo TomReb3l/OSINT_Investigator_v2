@@ -1,5 +1,13 @@
 # Changelog — OSINT Investigator
 
+## 1.9.1 — Protected exports and labels
+
+- Shortened wallet addresses in summaries are removed (strict) or shortened
+  further (partial).
+- A redacted URL no longer ends in a doubled bracket.
+- Lookalike domain and FBI rows say that the match is only possible.
+- The dossier checklist follows a language change.
+
 ## 1.9.0 — More username platforms
 
 - 98 further sites, from the Maigret list, are checked automatically.
