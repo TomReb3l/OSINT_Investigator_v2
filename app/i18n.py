@@ -2414,7 +2414,8 @@ EN.update({
 
 
 # 1.2.0 research sources (EU list, TED, Telegram, Diavgeia tax ids).
-_LISTS = (("OFAC SDN", "OFAC SDN"), ("Λίστα ΕΕ", "EU list"))
+_LISTS = (("OFAC SDN", "OFAC SDN"), ("Λίστα ΕΕ", "EU list"),
+          ("Λίστα ΟΗΕ", "UN list"), ("Λίστα Ην. Βασιλείου", "UK list"))
 for _el, _en in _LISTS:
     EN.update({
         f"{_el} — έλεγχος λίστας κυρώσεων": f"{_en} — sanctions list check",
@@ -2425,9 +2426,14 @@ for _el, _en in _LISTS:
     })
 EN.update({
     'Λίστα ΕΕ': 'EU list',
+    'Λίστα ΟΗΕ': 'UN list',
+    'Λίστα Ην. Βασιλείου': 'UK list',
+    'Λίστα κυρώσεων ΟΗΕ': 'UN sanctions list',
+    'Λίστα κυρώσεων Ην. Βασιλείου': 'UK sanctions list',
     'Λίστα κυρώσεων (OFAC SDN)': 'Sanctions list (OFAC SDN)',
     'Λίστα κυρώσεων ΕΕ': 'EU sanctions list',
     'Λίστες κυρώσεων (OFAC, ΕΕ)': 'Sanctions lists (OFAC, EU)',
+    'Λίστες κυρώσεων (OFAC, ΕΕ, ΟΗΕ, Ην. Βασίλειο)': 'Sanctions lists (OFAC, EU, UN, UK)',
     'διεύθυνση σε λίστα κυρώσεων': 'address on a sanctions list',
     'πιθανή ταύτιση σε λίστα κυρώσεων': 'possible match on a sanctions list',
     'TED (ευρωπαϊκές προμήθειες)': 'TED (EU procurement)',

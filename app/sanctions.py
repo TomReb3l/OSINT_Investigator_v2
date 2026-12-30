@@ -1,4 +1,4 @@
-"""Sanctions screening against local copies of the OFAC SDN and EU lists.
+"""Sanctions screening against local copies of the OFAC, EU, UN and UK lists.
 
 Each list is downloaded whole and searched on this computer, so the
 investigation target is never sent to its publisher. A name match is never an
@@ -8,6 +8,7 @@ the OFAC list is reported as "found".
 from __future__ import annotations
 
 import asyncio
+import csv
 import os
 import threading
 import time
@@ -26,6 +27,11 @@ OFAC_URL = "https://www.treasury.gov/ofac/downloads/sdn.xml"
 # feed: https://webgate.ec.europa.eu/fsd/fsf/public/rss
 EU_URL = ("https://webgate.ec.europa.eu/fsd/fsf/public/files/"
           "xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw")
+UN_URL = "https://scsanctions.un.org/resources/xml/en/consolidated.xml"
+UK_URL = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv"
+_UN_PAGE = "https://main.un.org/securitycouncil/en/content/un-sc-consolidated-list"
+_UK_PAGE = "https://www.gov.uk/government/publications/the-uk-sanctions-list"
+_UK_NAME_COLUMNS = tuple(f"Name {i}" for i in range(1, 7))
 LIST_MAX_BYTES = 80 * 1024 * 1024
 LIST_REFRESH_SECONDS = 24 * 3600
 # After a failed download, do not retry on every investigation.
@@ -150,12 +156,93 @@ def parse_eu(source) -> dict:
     return {"published": published, "names": names, "wallets": {}}
 
 
+def _index_aliases(names: dict, entry: dict, aliases: list) -> None:
+    """Add every ``(alias, is_weak)`` spelling of an entry to the name index."""
+    for alias, weak in aliases:
+        key = name_key(alias)
+        if key and (entry, weak) not in names.get(key, []):
+            names.setdefault(key, []).append((entry, weak))
+
+
+def _un_name(element, parts) -> str:
+    return " ".join(x for x in (_child(element, part) for part in parts) if x)
+
+
+def parse_un(source) -> dict:
+    """Stream the UN Security Council consolidated list (XML)."""
+    names: dict[str, list] = {}
+    published = ""
+    count = 0
+    for event, element in ET.iterparse(source, events=("start", "end")):
+        kind = _tag_name(element)
+        if event == "start":
+            if kind == "CONSOLIDATED_LIST":
+                published = str(element.get("dateGenerated") or "")[:10]
+            continue
+        if kind not in ("INDIVIDUAL", "ENTITY"):
+            continue
+        count += 1
+        primary = _un_name(element, ("FIRST_NAME", "SECOND_NAME",
+                                     "THIRD_NAME", "FOURTH_NAME"))
+        entry = {"ref": _child(element, "REFERENCE_NUMBER") or
+                        f"id {_child(element, 'DATAID')}",
+                 "name": primary, "person": kind == "INDIVIDUAL",
+                 "type": kind.capitalize(),
+                 "programs": [x for x in (_child(element, "UN_LIST_TYPE"),) if x],
+                 "url": _UN_PAGE}
+        aliases = [(primary, False)] + [
+            (_child(sub, "ALIAS_NAME"), _child(sub, "QUALITY") == "Low")
+            for sub in element if _tag_name(sub) == f"{kind}_ALIAS"]
+        _index_aliases(names, entry, aliases)
+        element.clear()
+    if not count:
+        raise ValueError("no UN list entries")
+    return {"published": published, "names": names, "wallets": {}}
+
+
+def parse_uk(source) -> dict:
+    """Read the UK Sanctions List (CSV, one row per name and address).
+
+    The first line is a report date and the second the column headers.
+    """
+    entries: dict[str, dict] = {}
+    aliases: dict[str, list] = {}
+    with open(source, encoding="utf-8-sig", errors="replace", newline="") as fh:
+        published = fh.readline().partition(":")[2].strip().strip(",")
+        rows = csv.DictReader(fh)
+        if not {"Unique ID", "Name 6", "Name type"} <= set(rows.fieldnames or ()):
+            raise ValueError("not the UK sanctions list")
+        for row in rows:
+            ref = (row.get("Unique ID") or "").strip()
+            name = " ".join(x for x in ((row.get(c) or "").strip()
+                                        for c in _UK_NAME_COLUMNS) if x)
+            if not ref or not name:
+                continue
+            kind = (row.get("Designation Type") or "").strip()
+            entry = entries.setdefault(ref, {
+                "ref": ref, "name": name, "person": kind == "Individual",
+                "type": kind,
+                "programs": [x for x in (
+                    (row.get("Regime Name") or "").strip(),) if x],
+                "url": _UK_PAGE})
+            if (row.get("Name type") or "").strip().lower() == "primary name":
+                entry["name"] = name
+            weak = (row.get("Alias strength") or "").startswith("Low")
+            aliases.setdefault(ref, []).append((name, weak))
+    if not entries:
+        raise ValueError("no UK list entries")
+    names: dict[str, list] = {}
+    for ref, entry in entries.items():
+        _index_aliases(names, entry, aliases[ref])
+    return {"published": published, "names": names, "wallets": {}}
+
+
 class LocalList:
     """A public list kept as a local file and searched on this computer."""
 
     def __init__(self, module: str, provider: str, url: str, filename: str,
                  parse):
-        """Describe one list; ``parse`` turns its XML into the search index."""
+        """Describe one list; ``parse`` turns the file into the search index."""
         self.module, self.provider, self.url = module, provider, url
         self.filename, self.parse = filename, parse
         self._lock = threading.Lock()
@@ -226,6 +313,10 @@ class LocalList:
 OFAC = LocalList("ofac", "OFAC SDN", OFAC_URL, "ofac_sdn.xml", parse_ofac)
 EU = LocalList("eu_sanctions", "Λίστα ΕΕ", EU_URL, "eu_sanctions.xml",
                parse_eu)
+UN = LocalList("un_sanctions", "Λίστα ΟΗΕ", UN_URL, "un_sanctions.xml",
+               parse_un)
+UK = LocalList("uk_sanctions", "Λίστα Ην. Βασιλείου", UK_URL,
+               "uk_sanctions.csv", parse_uk)
 
 
 def _entry_items(source: LocalList, entry: dict, note: str,
@@ -297,9 +388,9 @@ async def list_items(source: LocalList, caveats: list, *, names=(),
 
 async def sanctions_items(caveats: list, *, names=(), person: bool = False
                           ) -> list[dict]:
-    """Name check against the OFAC and EU lists."""
+    """Name check against the OFAC, EU, UN and UK lists."""
     items: list[dict] = []
-    for source in (OFAC, EU):
+    for source in (OFAC, EU, UN, UK):
         items += await list_items(source, caveats, names=names, person=person)
     return items
 

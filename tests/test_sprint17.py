@@ -160,7 +160,7 @@ class IntegrationTests(Base):
         self.assertIn("credits", quota["value"])
 
     def test_modules_providers_capability(self):
-        self.assertEqual(len(modules.MODULES), 50)
+        self.assertEqual(len(modules.MODULES), 52)
         for provider in ("abstractapi", "ipqualityscore"):
             meta = modules.PROVIDERS[provider]
             self.assertEqual(meta["tier"], "free_limits")

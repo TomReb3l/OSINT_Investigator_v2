@@ -368,7 +368,7 @@ async def lookup_person(target: str) -> dict:
              "items": [], "links": platform_links},
             {"title": "Διαύγεια (δημόσιες αποφάσεις)", "items": dia_items,
              "links": []},
-            *([{"title": "Λίστες κυρώσεων (OFAC, ΕΕ)", "items": listed,
+            *([{"title": "Λίστες κυρώσεων (OFAC, ΕΕ, ΟΗΕ, Ην. Βασίλειο)", "items": listed,
                 "links": []}] if listed else []),
             {"title": "Dorks & δημόσιες αναφορές", "items": [], "links": dorks},
             {"title": "Ελληνικές πηγές", "items": [], "links": greek_links},

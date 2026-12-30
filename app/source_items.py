@@ -25,6 +25,8 @@ LAST_VERIFIED = {
     "TED": "2026-12-29",
     "OFAC SDN": "2026-12-29",
     "Λίστα ΕΕ": "2026-12-29",
+    "Λίστα ΟΗΕ": "2026-12-30",
+    "Λίστα Ην. Βασιλείου": "2026-12-30",
 }
 
 # Our own minimum spacing between requests to one provider, in seconds. Each
