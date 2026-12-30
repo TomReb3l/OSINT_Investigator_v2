@@ -20,9 +20,9 @@ CSS = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
 
 class RemainingDemo3112(unittest.TestCase):
     def test_version_and_guide(self):
-        self.assertEqual(VERSION, "1.5.7")
+        self.assertEqual(VERSION, "1.6.0")
         for lang in ("el", "en"):
-            self.assertIn("v1.5.7", str(guide.guide_view(lang)))
+            self.assertIn("v1.6.0", str(guide.guide_view(lang)))
 
     def test_image_button_reenabled_after_sample(self):
         # Re-enabled right after render, before follow-up reloads, and

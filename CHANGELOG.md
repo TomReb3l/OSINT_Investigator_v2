@@ -1,5 +1,14 @@
 # Changelog — OSINT Investigator
 
+## 1.6.0 — Transfers, recorded findings, page fingerprint
+
+- TRON wallets show their recent USDT (TRC20) transfers.
+- What a search or a link showed can be recorded on the investigation; it is
+  audited and included in exports.
+- Domain results add technology indications and analytics ids from the HTML.
+- Protected exports also mask TRON, LTC, DOGE and XRP addresses in free text.
+- More than 300 handled leads no longer hide pending ones.
+
 ## 1.5.7 — Bottom navigation icons
 
 - The icons of the phone navigation bar are no longer clipped at the top.

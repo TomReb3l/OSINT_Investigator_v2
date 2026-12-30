@@ -420,7 +420,8 @@ def case_pivots(case_id: int | None, status: str | None = None) -> list[dict]:
     if status:
         query += " AND status=?"
         params.append(status)
-    query += " ORDER BY id DESC LIMIT 300"
+    # Pending first: handled leads must never push open ones past the limit.
+    query += " ORDER BY status='pending' DESC, id DESC LIMIT 300"
     with db.connect() as conn:
         rows = conn.execute(query, params).fetchall()
     return [dict(r) for r in rows]

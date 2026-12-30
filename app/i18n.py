@@ -2521,3 +2521,9 @@ EN.update({
     'Ο σύνδεσμος πρέπει να αρχίζει με http:// ή https://': 'The link must start with http:// or https://',
     'Χειροκίνητοι έλεγχοι': 'Manual checks',
 })
+
+# What a homepage's HTML says about how it was built.
+EN.update({
+    'Ενδείξεις τεχνολογίας (HTML)': 'Technology indications (HTML)',
+    'Αναγνωριστικά analytics/tag manager': 'Analytics/tag manager ids',
+})

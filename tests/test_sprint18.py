@@ -229,7 +229,7 @@ class IntegrationTests(Base):
     def test_guide_parity_and_section(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "1.5.7")
+        self.assertEqual(el["version"], "1.6.0")
         ids_el = [s["id"] for s in el["sections"]]
         ids_en = [s["id"] for s in en["sections"]]
         self.assertEqual(ids_el, ids_en)
@@ -242,7 +242,7 @@ class IntegrationTests(Base):
 
     def test_docs_version(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 1.5.7", readme)
+        self.assertIn("Version 1.6.0", readme)
         self.assertIn("Dark Web — mentions only", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")
