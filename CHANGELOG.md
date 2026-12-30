@@ -1,5 +1,10 @@
 # Changelog — OSINT Investigator
 
+## 1.5.5 — Lead count after a deep pivot
+
+- "Next items" is refreshed before the deep pivot status line appears, so both
+  state the same number of pending leads.
+
 ## 1.5.4 — Deep pivot reruns, evidence links, duplicate notice
 
 - A deep pivot starts again in a case with more than 100 pending pivots.

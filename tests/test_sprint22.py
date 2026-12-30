@@ -110,10 +110,10 @@ class TestGuideAndVersion(unittest.TestCase):
 
     def test_version_docs(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "1.5.4")
-        self.assertIn("Version 1.5.4",
+        self.assertEqual(VERSION, "1.5.5")
+        self.assertIn("Version 1.5.5",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.5.4",
+        self.assertIn("## 1.5.5",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github" / "workflows" / "build-local.yml").read_text(
             encoding="utf-8")

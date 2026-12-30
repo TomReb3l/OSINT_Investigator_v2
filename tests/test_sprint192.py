@@ -42,9 +42,9 @@ class AlignmentTokens(unittest.TestCase):
 
     def test_version_2192(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "1.5.4")
-        self.assertIn("Version 1.5.4", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.5.4", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "1.5.5")
+        self.assertIn("Version 1.5.5", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 1.5.5", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(encoding="utf-8")
         self.assertIn("tools/release_tools.py preflight", wf)  # BUILD-004 shared naming
 

@@ -4419,13 +4419,16 @@ $("deeppivotbtn").onclick = async () => {
     const r = await waitForPivotRun(deepRunCase);
     // Release the buttons now; refreshing a large case below takes a while.
     resetPivotControls();
+    // Before the status line: it states how many leads are left, and the
+    // "Next items" count must already agree with it.
+    await loadPivots();
     const used = (r.results || []).reduce((n, x) => n + (x.modules_used || []).length, 0);
     const skipped = (r.results || []).reduce((n, x) => n + (x.modules_skipped || []).length, 0);
     $("exportmsg").textContent =
       t("deep_modules", { profile: r.profile || profile, done: r.done, failed: r.failed })
       + " · " + t("bulk_modules", { used, skipped })
       + " · " + t(`deep_stop_${r.stop_reason}`, { left: r.pending_count });
-    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadPivots(); loadEvidence();
+    await loadInvestigations(); loadGraph(); loadTimeline(); loadCases(); loadEvidence();
     loadSummary();
   } catch (e) {
     $("exportmsg").textContent = e.message;

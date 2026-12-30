@@ -27,7 +27,9 @@ class DeepPivotWithManyPending(unittest.TestCase):
         no_auth = mock.patch.dict(os.environ, {"AUTH_ENABLED": "false"})
         engine = mock.patch.object(main.pivot_engine, "run",
                                    mock.AsyncMock(return_value=finished))
-        with no_auth, engine, TestClient(main.app) as client:
+        # The limiter is shared by the whole suite; this test is not about it.
+        no_limit = mock.patch.object(main, "rate_check")
+        with no_auth, no_limit, engine, TestClient(main.app) as client:
             case = client.post("/api/cases", json={"title": "many"}).json()
             main.store_investigation(
                 {"type": "domain", "target": "many.example", "summary": "",
@@ -63,6 +65,14 @@ class DuplicateNoticeFollowsTheLanguage(unittest.TestCase):
         for key in ("duplicate_title", "duplicate_open", "duplicate_rerun"):
             self.assertIn(f'data-i18n="{key}"', js)
         self.assertIn('querySelectorAll("[data-type-label]")', js)
+
+class StopStatusAgreesWithNextItems(unittest.TestCase):
+    def test_the_lead_list_is_refreshed_before_the_status_line(self):
+        """RUN 04b: 124 leads in the status line, still 92 under Next items."""
+        js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        body = js[js.index("const r = await waitForPivotRun(deepRunCase);"):]
+        self.assertLess(body.index("await loadPivots();"),
+                        body.index('t("deep_modules"'))
 
 
 if __name__ == "__main__":

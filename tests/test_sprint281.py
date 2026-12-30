@@ -51,15 +51,15 @@ class CardsUiTest(unittest.TestCase):
             self.assertIn(token, CSS)
 
     def test_version_and_docs(self):
-        self.assertEqual(VERSION, "1.5.4")
-        self.assertIn("v1.5.4", str(guide.guide_view("el")))
-        self.assertIn("v1.5.4", str(guide.guide_view("en")))
-        self.assertIn("Version 1.5.4",
+        self.assertEqual(VERSION, "1.5.5")
+        self.assertIn("v1.5.5", str(guide.guide_view("el")))
+        self.assertIn("v1.5.5", str(guide.guide_view("en")))
+        self.assertIn("Version 1.5.5",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.5.4",
+        self.assertIn("## 1.5.5",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=1.5.4", HTML)
-        self.assertIn("/static/app.js?v=1.5.4", HTML)
+        self.assertIn("/static/styles.css?v=1.5.5", HTML)
+        self.assertIn("/static/app.js?v=1.5.5", HTML)
 
 
 if __name__ == "__main__":
