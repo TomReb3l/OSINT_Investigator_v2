@@ -1,5 +1,11 @@
 # Changelog — OSINT Investigator
 
+## 1.9.2 — Wallet summaries and mobile navigation
+
+- Remove wallet previews from both Strict and Partial summaries.
+- Fit navigation labels on narrow screens.
+- Remove StackOverflow username searches that matched partial names.
+
 ## 1.9.1 — Protected exports and labels
 
 - Shortened wallet addresses in summaries are removed (strict) or shortened

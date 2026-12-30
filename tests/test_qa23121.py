@@ -20,7 +20,7 @@ const fs=require('fs'); const src=fs.readFileSync(process.argv[1],'utf8');
 function extract(a,b){const i=src.indexOf(a),j=src.indexOf(b,i);
   if(i<0||j<0){console.error('missing',a);process.exit(2)}return src.slice(i,j)}
 let failures=0; const check=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)failures++};
-let lang='el'; let me={version:'1.9.1'};
+let lang='el'; let me={version:'1.9.2'};
 const STR={el:{sum_title:'Σύνοψη',sum_target:'Στόχος',sum_type:'Τύπος',sum_time:'Χρόνος (UTC)',
  sum_findings:'Κύρια ευρήματα',sum_details:'Λεπτομέρειες',sum_sources:'Κατάσταση πηγών',
  sum_caveats:'Επιφυλάξεις',sum_version:'Έκδοση',sum_demo:'DEMO',sum_redacted:'Ανωνυμοποιημένη',
@@ -61,7 +61,7 @@ check('target present',el.includes('Στόχος: example.com'));
 check('findings present',el.includes('A: 104.20.23.154'));
 check('kv separator',el.includes('- MX: Καμία — null MX')&&!el.includes('MXΚαμία'));
 check('auth status',el.includes('Pulsedive: σφάλμα κλειδιού (HTTP 401)'));
-check('demo+version+utc',el.includes('DEMO')&&el.includes('1.9.1')&&el.includes('UTC'));
+check('demo+version+utc',el.includes('DEMO')&&el.includes('1.9.2')&&el.includes('UTC'));
 check('no secret',!el.includes('SECRET-SHOULD-NOT-COPY'));
 lang='en';
 const en=buildInvestigationSummary(inv);
@@ -167,7 +167,7 @@ class LanguageVariantTests(unittest.TestCase):
         self.assertEqual(set(variants), {"en"})
 
     def test_js_wiring(self):
-        self.assertEqual(VERSION, "1.9.1")
+        self.assertEqual(VERSION, "1.9.2")
         for tok in ("function rerenderResultsForLang()",
                     "function buildInvestigationSummary(inv",
                     "async function copyWithFeedback(btn",
@@ -182,7 +182,7 @@ class LanguageVariantTests(unittest.TestCase):
         rt = (ROOT / "tools/release_tools.py").read_text(encoding="utf-8")
         self.assertIn("OSINT-Investigator-v{version}-{key}", rt)
         self.assertIn("tools/release_tools.py preflight", WF)
-        self.assertNotIn("OSINT-Investigator-v1.9.1-", WF)
+        self.assertNotIn("OSINT-Investigator-v1.9.2-", WF)
 
     def test_node_clipboard_and_copy_feedback(self):
         node = shutil.which("node")
