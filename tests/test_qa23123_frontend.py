@@ -98,7 +98,7 @@ eval(extract('const SOCIAL_PLATFORMS =', 'function renderSocialPlatforms()') + '
 function displayResult(inv) {
   return (inv && inv.result_i18n && inv.result_i18n[lang]) || (inv && inv.result) || {};
 }
-let me = {version:'1.7.0', social_enabled:true};
+let me = {version:'1.8.0', social_enabled:true};
 let profile = 'standard';
 const scanProfile = () => profile;
 const cfg = socialConfigSnapshot();
@@ -136,7 +136,7 @@ const copiedAt = new Date('2026-12-26T12:00:00Z');
 const full = buildInvestigationSummary(inv, {protection:'standard', copiedAt});
 check('clipboard traceability', full.includes('42') && full.includes('Case Alpha')
   && full.includes('investigator1') && full.includes('abc123')
-  && full.includes('1.7.0') && full.includes('(standard)'));
+  && full.includes('1.8.0') && full.includes('(standard)'));
 check('clipboard UTC+local', full.includes('2026-12-26 10:00:00 UTC')
   && full.includes(I18N.el.sum_created_local)
   && full.includes('2026-12-26 12:00:00 UTC')
@@ -285,9 +285,9 @@ const rphotoCandidates = globalThis.__rphotoCandidates;
 
 class Frontend23123Tests(unittest.TestCase):
     def test_version_and_wiring(self):
-        self.assertIn("v1.7.0", HTML)
-        self.assertIn("/static/app.js?v=1.7.0", HTML)
-        self.assertIn("/static/styles.css?v=1.7.0", HTML)
+        self.assertIn("v1.8.0", HTML)
+        self.assertIn("/static/app.js?v=1.8.0", HTML)
+        self.assertIn("/static/styles.css?v=1.8.0", HTML)
         for token in ('id="social_config_before"',
                       'id="case_export_protection"',
                       'id="image_retry"', 'id="image_cancel"'):

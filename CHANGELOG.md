@@ -1,5 +1,11 @@
 # Changelog — OSINT Investigator
 
+## 1.8.0 — FBI Wanted and lookalike domains
+
+- Names are checked against a local copy of the FBI Wanted list; a match is
+  only "possible" and states its category.
+- Domain results list lookalike domains that resolve in DNS.
+
 ## 1.7.0 — UN, UK and local network lists
 
 - Names are also screened against the UN and UK sanctions lists.
