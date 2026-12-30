@@ -2474,6 +2474,8 @@ EN.update({
     'Εκτεταμένος έλεγχος πλατφορμών': 'Extended platform check',
     'Εκτεταμένος έλεγχος πλατφορμών (κατάλογος Sherlock, MIT)':
         'Extended platform check (Sherlock list, MIT)',
+    'Εκτεταμένος έλεγχος πλατφορμών (κατάλογοι Sherlock & Maigret, MIT)':
+        'Extended platform check (Sherlock & Maigret lists, MIT)',
     'Προφίλ σε άλλες πλατφόρμες (εκτεταμένος έλεγχος)':
         'Profiles on other platforms (extended check)',
     'Επιπλέον χειροκίνητοι έλεγχοι': 'Further manual checks',

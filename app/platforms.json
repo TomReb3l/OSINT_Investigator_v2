@@ -1,5 +1,5 @@
 {
- "source": "Sherlock Project (MIT)",
+ "source": "Sherlock Project (MIT), Maigret (MIT)",
  "checked": "2026-12-30",
  "sites": [
   {
@@ -3050,6 +3050,715 @@
    "headers": {
     "Accept-Language": "en-US,en;q=0.9"
    },
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "StackOverflow",
+   "url": "https://stackoverflow.com/users/filter?search={u}",
+   "probe": "https://api.stackexchange.com/2.3/users?order=desc&sort=name&inname={u}&site=stackoverflow",
+   "missing_text": [
+    "\"items\":[]"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Xing",
+   "url": "https://www.xing.com/profile/{u}",
+   "missing_text": [
+    "404 - Not Found | XING"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Gofundme",
+   "url": "https://www.gofundme.com/f/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "W3Schools",
+   "url": "https://pathfinder-api.kai.w3spaces.com/public-profile-api/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Engadget",
+   "url": "https://www.engadget.com/author/{u}/",
+   "missing_text": [
+    "content=\" - Engadget\""
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "DigitalOcean",
+   "url": "https://www.digitalocean.com/community/users/{u}",
+   "pattern": "^[^\\.]+$",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "IBM Video",
+   "url": "https://video.ibm.com/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "LiveInternet",
+   "url": "https://www.liveinternet.ru/users/{u}/profile",
+   "missing_redirect": "/top/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Pbase",
+   "url": "https://pbase.com/{u}/profile",
+   "missing_text": [
+    "Unknown Artist</title>"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Diigo",
+   "url": "https://www.diigo.com/interact_api/load_profile_info?name={u}",
+   "missing_text": [
+    "{}"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Codecanyon",
+   "url": "https://codecanyon.net/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "HackerNoon",
+   "url": "https://hackernoon.com/u/{u}",
+   "probe": "https://us-central1-hackernoon-app.cloudfunctions.net/profilesApi/?handle={u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "VC.ru",
+   "url": "https://vc.ru/{u}",
+   "missing_text": [
+    "<h1>Аккаунт удален</h1>"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Medal.tv",
+   "url": "https://medal.tv/u/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Max",
+   "url": "https://max.ru/{u}",
+   "missing_text": [
+    "Не нашли чат по этой ссылке"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Matrix",
+   "url": "https://matrix.to/#/@{u}:matrix.org",
+   "probe": "https://matrix-client.matrix.org/_matrix/client/v3/profile/@{u}:matrix.org",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "GamesRadar",
+   "url": "https://www.gamesradar.com/uk/author/{u}/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Donorbox",
+   "url": "https://donorbox.org/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "iNaturalist",
+   "url": "https://www.inaturalist.org/people/{u}",
+   "probe": "https://api.inaturalist.org/v1/users/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Teletype",
+   "url": "https://teletype.in/@{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Steemit",
+   "url": "https://steemit.com/@{u}",
+   "missing_text": [
+    "NotFound__menu"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Canva Sites",
+   "url": "https://{u}.my.canva.site/",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Hatena Blog",
+   "url": "https://{u}.hatenablog.com/",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Yuque",
+   "url": "https://www.yuque.com/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Framer",
+   "url": "https://www.framer.com/@{u}/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Skool",
+   "url": "https://www.skool.com/@{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Whatnot",
+   "url": "https://www.whatnot.com/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Ccmixter",
+   "url": "https://ccmixter.org/people/{u}/profile",
+   "missing_text": [
+    "ERROR(2)",
+    "Sorry, we don't know who that is..."
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "DTF",
+   "url": "https://dtf.ru/{u}",
+   "missing_text": [
+    "<h1>Аккаунт удален</h1>"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "JouwWeb",
+   "url": "https://{u}.jouwweb.nl",
+   "pattern": "^[a-zA-Z0-9-]+$",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Fine Art America",
+   "url": "https://fineartamerica.com/profiles/{u}",
+   "missing_text": [
+    "<title>Visual Artists Directory"
+   ],
+   "missing_redirect": "/artistdirectory",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Jigsawplanet",
+   "url": "https://www.jigsawplanet.com/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "GTA5-Mods",
+   "url": "https://www.gta5-mods.com/users/{u}",
+   "missing_text": [
+    "doesn't exist."
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "TheOdysseyOnline",
+   "url": "https://www.theodysseyonline.com/user/@{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Fotki",
+   "url": "https://members.fotki.com/{u}/about/",
+   "headers": {
+    "User-Agent": "curl/8.7.1"
+   },
+   "missing_text": [
+    "'404 - Member Not Found'"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Ccm",
+   "url": "https://ccm.net/profile/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Globalvoices",
+   "url": "https://globalvoices.org/author/{u}/",
+   "missing_text": [
+    "404 ERROR: PAGE NOT FOUND"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Webador",
+   "url": "https://{u}.webador.com",
+   "pattern": "^[a-zA-Z0-9-]+$",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "LyricsTranslate",
+   "url": "https://lyricstranslate.com/sco/translator/{u}",
+   "missing_text": [
+    "Page not found | Lyrics Translate"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Bring a Trailer",
+   "url": "https://bringatrailer.com/member/{u}/",
+   "missing_text": [
+    "<title>Not Found"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "N4g",
+   "url": "https://n4g.com/user/home/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Paragraph",
+   "url": "https://paragraph.com/@{u}",
+   "probe": "https://paragraph.com/api/blogs/@{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "telescope.ac",
+   "url": "https://telescope.ac/{u}",
+   "missing_text": [
+    ">Not found</h1>"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Vivino",
+   "url": "https://www.vivino.com/users/{u}",
+   "probe": "https://api.vivino.com/users/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Goldderby",
+   "url": "https://www.goldderby.com/members/{u}/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Acomics",
+   "url": "https://acomics.ru/-{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "gizchina.com",
+   "url": "https://www.gizchina.com/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Brusheezy",
+   "url": "https://www.brusheezy.com/members/{u}",
+   "missing_redirect": "/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Advego",
+   "url": "https://advego.com/profile/{u}/author/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Overclockers",
+   "url": "https://overclockers.ru/cpubase/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "alsa-project.org",
+   "url": "https://alsa-project.org/wiki/User:{u}",
+   "probe": "https://alsa-project.org/main/api.php?action=query&list=users&ususers={u}&usprop=editcount|registration|groups|gender&format=json",
+   "missing_text": [
+    "\"missing\":",
+    "\"invalid\":"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "shor.by",
+   "url": "https://shor.by/{u}",
+   "missing_text": [
+    "page-not-found"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Hypothesis",
+   "url": "https://hypothes.is/users/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "TidyCal",
+   "url": "https://tidycal.com/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Tripline",
+   "url": "https://www.tripline.net/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Wishlistr",
+   "url": "https://www.wishlistr.com/{u}/",
+   "missing_text": [
+    "Page Not Found"
+   ],
+   "missing_redirect": "/404.php",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Cosmos",
+   "url": "https://www.cosmos.so/{u}",
+   "missing_text": [
+    "<title>Content not found"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "mel.fm",
+   "url": "https://mel.fm/blog/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "DeepDreamGenerator",
+   "url": "https://deepdreamgenerator.com/u/{u}",
+   "missing_text": [
+    "Page not found"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "many.link",
+   "url": "https://many.link/{u}",
+   "missing_text": [
+    "Couldn't find a profile"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Faceit",
+   "url": "https://www.faceit.com/en/players/{u}",
+   "probe": "https://www.faceit.com/api/users/v1/nicknames/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Infourok",
+   "url": "https://infourok.ru/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "partnerkin.com",
+   "url": "https://partnerkin.com/user/{u}",
+   "missing_text": [
+    "<title></title>"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Hardcover",
+   "url": "https://hardcover.app/@{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Stan Store",
+   "url": "https://stan.store/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Moxfield",
+   "url": "https://moxfield.com/users/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "phatwalletforums.com",
+   "url": "https://phatwalletforums.com/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "c3.hu",
+   "url": "https://www.c3.hu/~{u}/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Illustrators",
+   "url": "https://illustrators.ru/users/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Tuchong",
+   "url": "https://{u}.tuchong.com/",
+   "pattern": "^[a-zA-Z0-9]+$",
+   "missing_redirect": "/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "paperblog.fr",
+   "url": "https://www.paperblog.fr/users/{u}/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "idpf.org/forums",
+   "url": "https://idpf.org/users/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "wirtube.de",
+   "url": "https://wirtube.de/a/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "glitter-graphics.com",
+   "url": "https://www.glitter-graphics.com/users/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "clarity.fm",
+   "url": "https://clarity.fm/{u}",
+   "missing_text": [
+    "On Demand Business Advice</title"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "smart-lab.ru",
+   "url": "https://smart-lab.ru/profile/{u}/",
+   "missing_text": [
+    "<title>404"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Runkeeper",
+   "url": "https://runkeeper.com/user/{u}/profile",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "profi.ru",
+   "url": "https://profi.ru/profile/{u}/",
+   "missing_text": [
+    "page-404__paragraph"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Zora",
+   "url": "https://zora.co/@{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "KingMods",
+   "url": "https://www.kingmods.net/nl/profile/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "ncnews.co",
+   "url": "https://ncnews.co/profile/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "pokemondb.net",
+   "url": "https://pokemondb.net/pokebase/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "news2.ru",
+   "url": "https://www.news2.ru/profile/{u}/",
+   "missing_redirect": "/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "pixelfed.de",
+   "url": "https://pixelfed.de/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "fusionauth.io/community/forum",
+   "url": "https://fusionauth.io/community/forum/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Kakuyomu",
+   "url": "https://kakuyomu.jp/users/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Mywed",
+   "url": "https://mywed.com/ru/photographer/{u}/",
+   "missing_text": [
+    "<title>Страница не найдена</title>"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "wevolver.com",
+   "url": "https://www.wevolver.com/profile/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "pxlmo.com",
+   "url": "https://pxlmo.com/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "numer.ai",
+   "url": "https://numer.ai/~{u}/",
+   "missing_text": [
+    "Page Not Found - Numerai"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "PurplePort",
+   "url": "https://purpleport.com/portfolio/{u}/",
+   "missing_text": [
+    "Portfolio not found"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Audius",
+   "url": "https://audius.co/{u}",
+   "probe": "https://api.audius.co/v1/users/handle/{u}?app_name=maigret",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "wer-weiss-was.de",
+   "url": "https://www.wer-weiss-was.de/u/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "TheSimsResource",
+   "url": "https://www.thesimsresource.com/members/{u}/",
+   "missing_redirect": "/",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "Vgtimes",
+   "url": "https://vgtimes.ru/user/{u}",
+   "missing_text": [
+    "Пользователь с таким именем не найден"
+   ],
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "wox.cc",
+   "url": "https://wox.cc/user/{u}",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "StudyGolang",
+   "url": "https://studygolang.com/user/{u}",
+   "missing_redirect": "/users",
+   "tier": "auto",
+   "verified": "2026-12-30"
+  },
+  {
+   "name": "grassrootsmotorsports.com",
+   "url": "https://grassrootsmotorsports.com/members/{u}/",
    "tier": "auto",
    "verified": "2026-12-30"
   }

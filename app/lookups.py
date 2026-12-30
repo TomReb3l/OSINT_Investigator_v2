@@ -1299,7 +1299,7 @@ async def lookup_username(target: str) -> dict:
             **http_client_kwargs()) as client:
         extended = await platforms.extended_lookup(client, username)
     if extended["items"]:
-        sources.append("Εκτεταμένος έλεγχος πλατφορμών (κατάλογος Sherlock, MIT)")
+        sources.append("Εκτεταμένος έλεγχος πλατφορμών (κατάλογοι Sherlock & Maigret, MIT)")
     order = {"found": 0, "possible": 1, "unknown": 2, "not-found": 3}
     items = sorted(items, key=lambda i: order[i["status"]])
     if items and all(i["status"] == "unknown" for i in items):

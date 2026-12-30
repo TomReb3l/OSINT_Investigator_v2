@@ -2,8 +2,8 @@
 
 ``app/platforms.json`` lists each site with the signals that were observed to
 separate an existing profile from a missing one. It is produced and refreshed
-by ``tools/verify_platforms.py``; the site list is derived from the Sherlock
-Project (MIT licence, see ``THIRD_PARTY_NOTICES.md``).
+by ``tools/verify_platforms.py``; the site list is derived from the Sherlock and
+Maigret projects (MIT licence, see ``THIRD_PARTY_NOTICES.md``).
 
 A site is checked automatically ("auto") only if, at verification time, a
 known account was recognised and two made-up usernames were not. All others
