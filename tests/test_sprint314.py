@@ -40,15 +40,15 @@ class Sprint314(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text); return c
 
     def test_version_visible_header_footer_guide(self):
-        self.assertEqual(VERSION, "1.5.5")
+        self.assertEqual(VERSION, "1.5.6")
         self.assertIn('id="appversion"', HTML)
         self.assertIn('id="footerversion"', HTML)
-        self.assertIn("v1.5.5", HTML)
+        self.assertIn("v1.5.6", HTML)
         self.assertIn('$("appversion").textContent = "v" + me.version', JS)
         for lang in ("el", "en"):
             view = guide.guide_view(lang)
-            self.assertEqual(view["version"], "1.5.5")
-            self.assertIn("v1.5.5", str(view))
+            self.assertEqual(view["version"], "1.5.6")
+            self.assertIn("v1.5.6", str(view))
 
     def test_demo_api_locked_actions_403_normal_ok(self):
         demo = self.client("demo314", "demo-password-123")

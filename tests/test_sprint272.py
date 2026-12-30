@@ -12,13 +12,13 @@ HTML = (ROOT / "static/index.html").read_text(encoding="utf-8")
 
 class FullWidthTest(unittest.TestCase):
     def test_version_and_docs(self):
-        self.assertEqual(VERSION, "1.5.5")
-        self.assertIn("v1.5.5", str(guide.guide_view("el")))
-        self.assertIn("v1.5.5", str(guide.guide_view("en")))
-        self.assertIn("Version 1.5.5", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.5.5", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=1.5.5", HTML)
-        self.assertIn("/static/app.js?v=1.5.5", HTML)
+        self.assertEqual(VERSION, "1.5.6")
+        self.assertIn("v1.5.6", str(guide.guide_view("el")))
+        self.assertIn("v1.5.6", str(guide.guide_view("en")))
+        self.assertIn("Version 1.5.6", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 1.5.6", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("/static/styles.css?v=1.5.6", HTML)
+        self.assertIn("/static/app.js?v=1.5.6", HTML)
 
     def test_no_narrow_caps(self):
         block = CSS.split("v2.27.2 full-width responsive", 1)[1]

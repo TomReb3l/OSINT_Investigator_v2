@@ -31,7 +31,7 @@ class Sprint317Tests(unittest.TestCase):
  def test_sample_preview_before_analysis(self):
   self.assertLess(JS.index('rphotoPreview(file'),JS.index("if (runAnalysis) return runImageAnalysis()"))
  def test_version(self):
-  self.assertEqual(VERSION,"1.5.5"); self.assertIn("app.js?v=1.5.5",HTML)
-  self.assertIn("## 1.5.5",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-  for lang in ("el","en"): self.assertIn("v1.5.5",str(guide.guide_view(lang)))
+  self.assertEqual(VERSION,"1.5.6"); self.assertIn("app.js?v=1.5.6",HTML)
+  self.assertIn("## 1.5.6",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+  for lang in ("el","en"): self.assertIn("v1.5.6",str(guide.guide_view(lang)))
 if __name__=="__main__": unittest.main()

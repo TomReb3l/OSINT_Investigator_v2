@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.5.6 — Narrow phones
+
+- The app name and the case filter labels are no longer cut on narrow screens.
+
 ## 1.5.5 — Lead count after a deep pivot
 
 - "Next items" is refreshed before the deep pivot status line appears, so both

@@ -74,6 +74,15 @@ class StopStatusAgreesWithNextItems(unittest.TestCase):
         self.assertLess(body.index("await loadPivots();"),
                         body.index('t("deep_modules"'))
 
+class NarrowPhoneLayout(unittest.TestCase):
+    def test_the_header_and_the_case_filters_make_room_for_greek(self):
+        """At 360px the title shrank to one letter and a filter label was cut."""
+        css = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
+        narrow = css[css.index("v1.5.6 narrow phones"):]
+        self.assertIn("#userbox .username{display:none}", narrow)
+        self.assertIn(".brand h1{white-space:normal", narrow)
+        self.assertIn(".case-filters{grid-template-columns:1fr}", narrow)
+
 
 if __name__ == "__main__":
     unittest.main()
