@@ -6,7 +6,7 @@ from app.paths import VERSION
 ROOT=Path(__file__).resolve().parent.parent
 class SafetyGuideTests(unittest.TestCase):
     def test_version_and_placement(self):
-        self.assertEqual(VERSION,"1.8.0")
+        self.assertEqual(VERSION,"1.9.0")
         for lang in ("el","en"):
             ids=[s["id"] for s in guide.guide_view(lang)["sections"]]
             self.assertEqual(ids[:4],["welcome","limits","osint-safety","first-steps"])
@@ -26,7 +26,7 @@ class SafetyGuideTests(unittest.TestCase):
     def test_first_steps_and_whats_new(self):
         self.assertIn("ουδέτερος λογαριασμός έρευνας",str(guide.guide_view("el")))
         self.assertIn("neutral research account",str(guide.guide_view("en")))
-        self.assertIn("v1.8.0",str(guide.guide_view("el")))
-        self.assertIn("## 1.8.0",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("Version 1.8.0",(ROOT/"README.md").read_text(encoding="utf-8"))
+        self.assertIn("v1.9.0",str(guide.guide_view("el")))
+        self.assertIn("## 1.9.0",(ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("Version 1.9.0",(ROOT/"README.md").read_text(encoding="utf-8"))
 if __name__=="__main__": unittest.main()

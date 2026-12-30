@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.9.0 — More username platforms
+
+- 98 further sites, from the Maigret list, are checked automatically.
+
 ## 1.8.0 — FBI Wanted and lookalike domains
 
 - Names are checked against a local copy of the FBI Wanted list; a match is
