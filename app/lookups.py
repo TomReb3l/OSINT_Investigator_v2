@@ -1852,6 +1852,13 @@ async def lookup_domain(target: str) -> dict:
         history_items += _urlscan
         if "urlscan" in modules.current().used:
             sources.append("urlscan.io (δημόσια αναζήτηση)")
+        crawl_items, crawl_hosts = await extra_sources.commoncrawl_items(
+            client, domain, caveats)
+        history_items += crawl_items
+        deep.add_san_pivots(entities, crawl_hosts, domain,
+                            source="Common Crawl")
+        if crawl_items:
+            sources.append("Common Crawl (δημόσιο ευρετήριο)")
     vt_items = await _run_keyed(
         "virustotal", "VirusTotal",
         lambda: keyed_sources.virustotal_items("domain", domain))
@@ -1898,7 +1905,7 @@ async def lookup_domain(target: str) -> dict:
         {"title": "DNS εγγραφές", "items": dns_items, "links": []},
         {"title": "Καταχώρηση (RDAP/WHOIS)", "items": rdap_items, "links": []},
         {"title": "Υποτομείς (certificate transparency)", "items": sub_items, "links": []},
-        {"title": "Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io)",
+        {"title": "Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io / Common Crawl)",
          "items": history_items, "links": []},
     ]
     sections.append({"title": "TLS, headers & επιφάνεια επίθεσης",

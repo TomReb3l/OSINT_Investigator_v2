@@ -2446,3 +2446,18 @@ EN.update({
     'Διαύγεια — ΑΦΜ δίπλα στην ίδια επωνυμία': 'Diavgeia — VAT number next to the same name',
     'ΑΦΜ δίπλα στην ίδια επωνυμία σε απόφαση — πιθανό, επαλήθευσέ το': 'VAT number next to the same name in a decision — probable, verify it',
 })
+
+
+# 1.3.0: favicon fingerprint and Common Crawl.
+EN.update({
+    'Favicon — αποτύπωμα': 'Favicon — fingerprint',
+    'Δεν βρέθηκε favicon στο /favicon.ico': 'No favicon found at /favicon.ico',
+    'Common Crawl — αρχείο ιστού': 'Common Crawl — web archive',
+    '{} καταγραφές στο {}': '{} captures in {}',
+    'Καμία καταγραφή στο ευρετήριο {} (καλύπτει μόνο ένα διάστημα συλλογής)':
+        'No captures in index {} (it covers one crawl period only)',
+    'Common Crawl — hosts που εμφανίζονται': 'Common Crawl — hosts seen',
+    'Common Crawl (δημόσιο ευρετήριο)': 'Common Crawl (public index)',
+    'Ιστορικό & δημόσιες σαρώσεις (Wayback / urlscan.io / Common Crawl)':
+        'History & public scans (Wayback / urlscan.io / Common Crawl)',
+})

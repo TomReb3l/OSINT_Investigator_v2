@@ -1,5 +1,11 @@
 # Changelog — OSINT Investigator
 
+## 1.3.0 — Favicon fingerprint and Common Crawl
+
+- Fingerprint of a site's favicon (Shodan hash and SHA-256) as a pivot to
+  related hosts.
+- Pages and hosts of a domain in the newest Common Crawl index.
+
 ## 1.2.1 — Export masking fixes
 
 - A URL with a bracketed IPv6 address no longer makes a protected export fail.

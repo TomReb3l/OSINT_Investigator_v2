@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import modules, provider_status
+from . import favicon, modules, provider_status
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -119,8 +119,9 @@ def _cert_name(pairs) -> str:
 
 
 def add_san_pivots(entities: list[dict], sans: list[str], domain: str,
-                   limit: int = 10) -> None:
-    """Certificate names as domain pivots: no wildcards, no duplicates."""
+                   limit: int = 10, source: str = "TLS SAN") -> None:
+    """Host names (by default certificate names) as domain pivots: no
+    wildcards, no duplicates."""
     known = {e.get("value") for e in entities if e.get("type") == "domain"}
     added = 0
     for name in sans:
@@ -129,8 +130,7 @@ def add_san_pivots(entities: list[dict], sans: list[str], domain: str,
             break
         if not name or "*" in name or name == domain.lower() or name in known:
             continue
-        entities.append({"type": "domain", "value": name,
-                         "source": "TLS SAN"})
+        entities.append({"type": "domain", "value": name, "source": source})
         known.add(name)
         added += 1
 
@@ -165,7 +165,7 @@ async def domain_deep_items(domain: str, cname_values: list[str],
                             caveats: list[str],
                             entities: list[dict] | None = None) -> list[dict]:
     """TLS certificate, security headers, robots/sitemap/security.txt,
-    takeover hints. Certificate names are added to ``entities`` as pivots.
+    favicon fingerprint and takeover hints. Certificate names are added to ``entities`` as pivots.
 
     Homepage/robots fetches go through capture.fetch_url, which re-validates
     every redirect hop against SSRF policy (public addresses only).
@@ -271,6 +271,7 @@ async def domain_deep_items(domain: str, cname_values: list[str],
         except Exception as exc:
             items.append(_unknown(label, "robots.txt/sitemap.xml", exc=exc))
     items.append(await security_txt_item(domain))
+    items.append(await favicon.favicon_item(domain))
     items += takeover_hints(cname_values, a_values)
     return items
 
