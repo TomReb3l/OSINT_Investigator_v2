@@ -1,5 +1,13 @@
 # Changelog — OSINT Investigator
 
+## 1.5.2 — Language and counters
+
+- Deep pivot buttons are released as soon as the run ends.
+- Profile API answers (Bluesky, Telegram and others) lead "What we found".
+- Source counters name partial and local checks, so they add up.
+- Results recorded in English now keep a Greek display copy; badges, draft
+  note and help texts follow the language switch.
+
 ## 1.5.1 — Fixes from testing
 
 - Deep pivot runs in the background, so a reverse proxy no longer answers 502;

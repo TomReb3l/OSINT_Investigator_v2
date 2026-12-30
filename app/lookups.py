@@ -3188,17 +3188,21 @@ async def lookup_darkweb(target: str, lang: str = "el") -> dict:
     if section:
         result["sections"].append(section)
     else:
-        result["sections"].append({
-            "title": darkweb.SECTION_TITLE_EL, "kind": "darkweb",
-            "warning": darkweb.WARNING_EL,
-            "items": [{"label": "Dark Web αναφορές",
-                       "value": "Άγνωστο — καμία πηγή αναφορών δεν "
-                                "απάντησε/δεν είναι ενεργή για αυτόν τον "
-                                "selector (όχι «δεν βρέθηκε»).",
-                       "status": "unknown"}],
-            "links": darkweb.manual_links(target, selector_type, lang),
-            "ready_queries": darkweb.ready_queries(target, selector_type),
-            "timeline": []})
+        def unanswered_section(lang: str) -> dict:
+            return {
+                "title": darkweb.SECTION_TITLE_EL, "kind": "darkweb",
+                "warning": darkweb.WARNING_EL,
+                "items": [{"label": "Dark Web αναφορές",
+                           "value": "Άγνωστο — καμία πηγή αναφορών δεν "
+                                    "απάντησε/δεν είναι ενεργή για αυτόν τον "
+                                    "selector (όχι «δεν βρέθηκε»).",
+                           "status": "unknown"}],
+                "links": darkweb.manual_links(target, selector_type, lang),
+                "ready_queries": darkweb.ready_queries(target, selector_type),
+                "timeline": []}
+
+        result["sections"].append({**unanswered_section("el"),
+                                   "english": unanswered_section("en")})
         result["provider_status"] = [provider_status.manual_entry(
             "Ahmia/Intelligence X/ransomware.live",
             detail="χειροκίνητοι σύνδεσμοι αναφορών",
@@ -3215,7 +3219,7 @@ async def _darkweb_section(result: dict, target: str, type_: str,
     profile). Ahmia/IntelX/ransomware.live are manual links per their
     terms. Findings stay in this section, marked possible/unverified.
     """
-    items, links, sources = [], [], []
+    hudson_failure, hudson_status, sources = None, "", []
     parsed = None
     checked = __import__("datetime").datetime.now(
         __import__("datetime").timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -3233,82 +3237,95 @@ async def _darkweb_section(result: dict, target: str, type_: str,
                     **http_client_kwargs()) as client:
                 parsed = await darkweb.hudsonrock_lookup(
                     client, result.get("target", target), type_)
-            hudson_items = darkweb.hudsonrock_items(parsed, lang)
+            hudson_items = darkweb.hudsonrock_items(parsed, "el")
             hudson_status = ("no-result" if hudson_items and all(
                 i.get("status") in ("not-found", "unknown")
                 for i in hudson_items) else "success")
-            for item in hudson_items:
-                item.update({"provider": "Hudson Rock Cavalier",
-                             "module": "hudsonrock_infostealer",
-                             "provider_status": hudson_status})
-            items += hudson_items
         except Exception as exc:
             status = getattr(getattr(exc, "response", None),
                              "status_code", None)
             detail = (f"HTTP {status}" if status else
                       "δίκτυο/timeout/όριο")
-            items.append({
+            hudson_failure = {
                 "label": "Hudson Rock Cavalier (infostealer logs)",
                 "value": f"Άγνωστο — η Hudson Rock δεν απάντησε "
                          f"({detail}). Όχι «δεν βρέθηκε».",
                 "status": "unknown", "provider": "Hudson Rock Cavalier",
                 "module": "hudsonrock_infostealer",
-                "provider_status": _provider_error_status(exc)})
+                "provider_status": _provider_error_status(exc)}
             result.setdefault("caveats", []).append(
                 _source_failed_caveat("Hudson Rock Cavalier"))
-    if modules.allowed("darkweb_mentions"):
-        candidates = result.get("entities") or []
-        links = darkweb.manual_links(result.get("target", target), type_,
-                                     lang, candidates=candidates)
-        if not darkweb.intelx_selector(result.get("target", target),
-                                       type_):
-            suggested = darkweb.intelx_suggestion(candidates)
-            guidance = (darkweb.INTELX_GUIDANCE_EN if lang == "en"
-                        else darkweb.INTELX_GUIDANCE_EL)
-            if suggested:
-                guidance += (f" Suggested selector from findings: "
-                             f"{suggested}." if lang == "en" else
-                             f" Προτεινόμενος selector από ευρήματα: "
-                             f"{suggested}.")
+    mentions = modules.allowed("darkweb_mentions")
+    value = result.get("target", target)
+
+    def render(lang: str) -> dict | None:
+        """The section with the texts darkweb.py provides in ``lang``."""
+        items, links = [], []
+        if parsed is not None:
+            items = darkweb.hudsonrock_items(parsed, lang)
+            for item in items:
+                item.update({"provider": "Hudson Rock Cavalier",
+                             "module": "hudsonrock_infostealer",
+                             "provider_status": hudson_status})
+        elif hudson_failure:
+            items = [dict(hudson_failure)]
+        if mentions:
+            candidates = result.get("entities") or []
+            links = darkweb.manual_links(value, type_, lang,
+                                         candidates=candidates)
+            if not darkweb.intelx_selector(value, type_):
+                suggested = darkweb.intelx_suggestion(candidates)
+                guidance = (darkweb.INTELX_GUIDANCE_EN if lang == "en"
+                            else darkweb.INTELX_GUIDANCE_EL)
+                if suggested:
+                    guidance += (f" Suggested selector from findings: "
+                                 f"{suggested}." if lang == "en" else
+                                 f" Προτεινόμενος selector από ευρήματα: "
+                                 f"{suggested}.")
+                items.append({
+                    "label": "Intelligence X",
+                    "value": guidance,
+                    "status": "unknown",
+                    "provider": "Ahmia/Intelligence X/ransomware.live",
+                    "module": "darkweb_mentions",
+                    "provider_status": "manual"})
             items.append({
-                "label": "Intelligence X",
-                "value": guidance,
-                "status": "unknown",
                 "provider": "Ahmia/Intelligence X/ransomware.live",
-                "module": "darkweb_mentions",
-                "provider_status": "manual"})
+                "module": "darkweb_mentions", "provider_status": "manual",
+                "label": "Χειροκίνητοι έλεγχοι αναφορών",
+                "value": "Ahmia/Intelligence X/ransomware.live μόνο με κλικ "
+                         "ερευνητή (χωρίς API/scraping κατά τους όρους τους)· "
+                         "το ερώτημα φεύγει τότε σε τρίτο. Ισχυρισμοί "
+                         "ransomware = ανεπιβεβαίωτοι.",
+                "status": "unknown"})
+        if not items and not links:
+            return None
+        return {
+            "title": darkweb.SECTION_TITLE_EL, "kind": "darkweb",
+            "warning": darkweb.WARNING_EL,
+            "checked_at": checked,
+            "items": items, "links": links,
+            "ready_queries": darkweb.ready_queries(value, type_),
+            "timeline": darkweb.mention_timeline(parsed, checked, lang),
+            "tor_links": [{
+                "label": link["label_en" if lang == "en" else "label_el"],
+                "url": link["url"], "source": "Tor Project",
+                "confidence": "unknown",
+                "caveat": (darkweb.MENTION_CAVEAT_EN if lang == "en"
+                           else darkweb.MENTION_CAVEAT_EL),
+            } for link in darkweb.TOR_OFFICIAL_LINKS],
+        }
+
+    section = render("el")
+    if section is None:
+        return None
+    if mentions:
         sources.append("Ahmia/Intelligence X/ransomware.live "
                        "(χειροκίνητοι σύνδεσμοι)")
-        items.append({
-            "provider": "Ahmia/Intelligence X/ransomware.live",
-            "module": "darkweb_mentions", "provider_status": "manual",
-            "label": "Χειροκίνητοι έλεγχοι αναφορών",
-            "value": "Ahmia/Intelligence X/ransomware.live μόνο με κλικ "
-                     "ερευνητή (χωρίς API/scraping κατά τους όρους τους)· "
-                     "το ερώτημα φεύγει τότε σε τρίτο. Ισχυρισμοί "
-                     "ransomware = ανεπιβεβαίωτοι.",
-            "status": "unknown"})
-    if not items and not links:
-        return None
     for src in sources:
         if src not in result.setdefault("sources", []):
             result["sources"].append(src)
-    return {
-        "title": darkweb.SECTION_TITLE_EL, "kind": "darkweb",
-        "warning": darkweb.WARNING_EL,
-        "checked_at": checked,
-        "items": items, "links": links,
-        "ready_queries": darkweb.ready_queries(
-            result.get("target", target), type_),
-        "timeline": darkweb.mention_timeline(parsed, checked, lang),
-        "tor_links": [{
-            "label": link["label_en" if lang == "en" else "label_el"],
-            "url": link["url"], "source": "Tor Project",
-            "confidence": "unknown",
-            "caveat": (darkweb.MENTION_CAVEAT_EN if lang == "en"
-                       else darkweb.MENTION_CAVEAT_EL),
-        } for link in darkweb.TOR_OFFICIAL_LINKS],
-    }
+    return {**section, "english": render("en")}
 
 
 LOOKUP_FUNCS = {
@@ -3385,6 +3402,8 @@ async def investigate(target: str, type_: str | None = None,
             result = await LOOKUP_FUNCS[resolved](target)
     except LookupError_ as e:
         raise LookupError_(i18n.translate_text(str(e), lang)) from e
+    # Sections are added below; a lookup's own list is left as it was.
+    result = {**result, "sections": list(result.get("sections", []))}
     # Dork packs + dark-web mention links (manual links only).
     if not darkweb_standalone and resolved != "onion" and modules.allowed("dork_packs"):
         result.setdefault("sections", []).append({
@@ -3427,9 +3446,16 @@ async def investigate(target: str, type_: str | None = None,
     # QA-005: both display variants from the canonical result, so the UI
     # can re-render in EL/EN without repeating any external request.
     # Scan metadata is language-specific; rebuild it per variant.
+    # The dark web section also carries darkweb.py's own English texts.
+    sections = result["sections"]
+    canonical = {"el": [{k: v for k, v in x.items() if k != "english"}
+                        for x in sections],
+                 "en": [x.get("english") or x for x in sections]}
+    result["sections"] = canonical["el"]
     variants = {}
     for variant_lang in ("el", "en"):
-        variant = i18n.translate_result(result, variant_lang)
+        variant = i18n.translate_result(
+            {**result, "sections": canonical[variant_lang]}, variant_lang)
         variant_scan = ctx.summary(variant_lang)
         variant_scan["api_usage_warnings"] = scan["api_usage_warnings"]
         variant_scan["api_key_sources"] = scan["api_key_sources"]

@@ -871,7 +871,7 @@ const I18N = {
     social_config_auto_note: "Μόνο οι αυτόματες πλατφόρμες επικοινωνούνται τώρα, για δημόσιο προφίλ με αυτό το username.",
     social_config_manual_note: "Οι χειροκίνητες πλατφόρμες δεν ελέγχθηκαν και δεν επικοινωνήθηκαν· το username φεύγει μόνο αν ανοίξεις σύνδεσμο.",
     social_config_no_credentials: "Δεν ζητούνται/αποθηκεύονται κωδικοί social· ίδιο username δεν αποδεικνύει ίδιο πρόσωπο.",
-    social_after_summary: "Αυτόματα: {found} βρέθηκαν · {notfound} δεν βρέθηκαν · {unknown} άγνωστο/παραλείφθηκε · Χειροκίνητα: {manual} δεν ελέγχθηκαν",
+    social_after_summary: "Αυτόματοι έλεγχοι πλατφορμών: {found} βρέθηκαν · {notfound} δεν βρέθηκαν · {unknown} άγνωστο/παραλείφθηκε · Χειροκίνητα: {manual} δεν ελέγχθηκαν",
     social_manual_not_checked: "δεν ελέγχθηκε χειροκίνητα",
     search_cancelled_user: "Ακύρωσες την αναζήτηση. Δεν αποθηκεύτηκε νέο αποτέλεσμα από αυτή την προσπάθεια.",
     search_superseded: "Η προηγούμενη αναζήτηση αντικαταστάθηκε από νεότερη· το παλιό αποτέλεσμα απορρίφθηκε.",
@@ -879,7 +879,7 @@ const I18N = {
     search_timed_out: "Η αναζήτηση έληξε χρονικά· αυτό είναι άγνωστο, όχι «δεν βρέθηκε». Δοκίμασε ξανά.",
     search_network_failed: "Αποτυχία δικτύου/σύνδεσης· αυτό είναι άγνωστο, όχι «δεν βρέθηκε».",
     invalid_target: "Μη έγκυρος στόχος για αυτόν τον τύπο αναζήτησης. Διόρθωσέ τον και δοκίμασε ξανά.",
-    sources_counter_detail: "Πηγές τοπικά: {total} σύνολο · {answered} απάντησαν · {failed} απέτυχαν/timeout · {auth} σφάλμα κλειδιού · {quota} όριο/credits · {skipped} παραλείφθηκαν · {unknown} άγνωστο · {link} μόνο σύνδεσμος",
+    sources_counter_detail: "Πηγές τοπικά: {total} σύνολο · {answered} απάντησαν ({partial} μερικώς) · {failed} απέτυχαν/timeout · {auth} σφάλμα κλειδιού · {quota} όριο/credits · {skipped} παραλείφθηκαν · {unknown} άγνωστο · {link} μόνο σύνδεσμος · {local} τοπικοί έλεγχοι",
     status_found: "βρέθηκε", status_not_found: "δεν βρέθηκε", status_unknown: "άγνωστο",
     status_possible: "πιθανό", status_confirmed: "επιβεβαιωμένο", status_unverified: "ανεπιβεβαίωτο",
     sum_id: "ID έρευνας", sum_case: "Υπόθεση", sum_created_utc: "Δημιουργία (UTC)",
@@ -2118,7 +2118,7 @@ const I18N = {
     social_config_auto_note: "Only the automatic platforms are contacted now, for a public profile with this username.",
     social_config_manual_note: "Manual platforms were not checked or contacted; the username leaves only if you open a link.",
     social_config_no_credentials: "No social passwords are requested/stored; the same username does not prove the same person.",
-    social_after_summary: "Automatic: {found} found · {notfound} not found · {unknown} unknown/skipped · Manual: {manual} not checked",
+    social_after_summary: "Automatic platform checks: {found} found · {notfound} not found · {unknown} unknown/skipped · Manual: {manual} not checked",
     social_manual_not_checked: "not manually checked",
     search_cancelled_user: "You cancelled the search. No new result from this attempt was stored.",
     search_superseded: "The previous search was superseded by a newer one; its old result was discarded.",
@@ -2126,7 +2126,7 @@ const I18N = {
     search_timed_out: "The search timed out; this is unknown, not “not found”. Try again.",
     search_network_failed: "Network/connection failure; this is unknown, not “not found”.",
     invalid_target: "Invalid target for this search type. Correct it and try again.",
-    sources_counter_detail: "Local source counters: {total} total · {answered} answered · {failed} failed/timeout · {auth} key error · {quota} quota/credits · {skipped} skipped · {unknown} unknown · {link} link only",
+    sources_counter_detail: "Local source counters: {total} total · {answered} answered ({partial} partly) · {failed} failed/timeout · {auth} key error · {quota} quota/credits · {skipped} skipped · {unknown} unknown · {link} link only · {local} local checks",
     status_found: "found", status_not_found: "not found", status_unknown: "unknown",
     status_possible: "possible", status_confirmed: "confirmed", status_unverified: "unverified",
     sum_id: "Investigation ID", sum_case: "Case", sum_created_utc: "Created (UTC)",
@@ -2653,18 +2653,19 @@ function manualFieldLabel(key) {
   return (I18N[lang] && I18N[lang][i18nKey]) ? t(i18nKey) : key;
 }
 function sourceCounters(statuses) {
-  const c = { total: 0, answered: 0, failed: 0, auth: 0, quota: 0,
-    skipped: 0, unknown: 0, link: 0 };
+  const c = { total: 0, answered: 0, partial: 0, failed: 0, auth: 0, quota: 0,
+    skipped: 0, unknown: 0, link: 0, local: 0 };
   for (const row of (statuses || [])) {
     c.total += 1;
     const status = canonicalStatus(row && row.status);
+    if (status === "partial") c.partial += 1;
     if (["success", "partial", "no-result", "answered", "found", "not-found"].includes(status)) c.answered += 1;
     else if (["failed", "timeout", "unavailable", "error"].includes(status)) c.failed += 1;
     else if (status === "authentication-error") c.auth += 1;
     else if (status === "quota-exceeded") c.quota += 1;
     else if (["skipped", "disabled", "skipped-profile", "requires-key"].includes(status)) c.skipped += 1;
     else if (["link-only", "manual"].includes(status)) c.link += 1;
-    else if (status === "local") c.local = (c.local || 0) + 1;
+    else if (status === "local") c.local += 1;
     else c.unknown += 1;
   }
   return c;
@@ -2741,6 +2742,8 @@ async function setLang(next) {
   try { localStorage.setItem("osint-lang", lang); } catch { /* storage unavailable */ }
   clearToasts();
   applyStaticI18n();
+  updateTypeBadge();
+  renderDraftSaved();
   renderAuthState();
   renderUserbox();
   updateActiveCaseLabel();
@@ -3332,10 +3335,17 @@ function saveDraft(name, value) {
   try {
     if (value) localStorage.setItem(draftKey(name), value);
     else localStorage.removeItem(draftKey(name));
-    const el = $("draftsaved");
-    if (el && value) el.textContent = t("draft_saved",
-      { time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+    if (value) {
+      draftSavedAt = new Date();
+      renderDraftSaved();
+    }
   } catch { /* storage unavailable */ }
+}
+function renderDraftSaved() {
+  const el = $("draftsaved");
+  if (el && draftSavedAt) el.textContent = t("draft_saved",
+    { time: draftSavedAt.toLocaleTimeString(lang === "en" ? "en-GB" : "el-GR",
+                                            { hour: "2-digit", minute: "2-digit" }) });
 }
 function loadDraft(name) {
   if (isDemoUser()) { clearDrafts(); return ""; }
@@ -4330,6 +4340,11 @@ $("deepcancelbtn").onclick = async () => {
     await api(`/api/cases/${deepRunCase}/deep-pivot/cancel`, { method: "POST" });
   } catch (e) { $("exportmsg").textContent = e.message; }
 };
+function resetPivotControls() {
+  deepRunCase = null;
+  $("deepcancelbtn").classList.add("hidden");
+  $("deeppivotbtn").disabled = false;
+}
 $("deeppivotbtn").onclick = async () => {
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   const profile = scanProfile("deep_profile");
@@ -4364,6 +4379,8 @@ $("deeppivotbtn").onclick = async () => {
       return;
     }
     const r = await waitForPivotRun(deepRunCase);
+    // Release the buttons now; refreshing a large case below takes a while.
+    resetPivotControls();
     const used = (r.results || []).reduce((n, x) => n + (x.modules_used || []).length, 0);
     const skipped = (r.results || []).reduce((n, x) => n + (x.modules_skipped || []).length, 0);
     $("exportmsg").textContent =
@@ -4376,9 +4393,7 @@ $("deeppivotbtn").onclick = async () => {
     $("exportmsg").textContent = e.message;
     loadInvestigations(); loadPivots();
   } finally {
-    deepRunCase = null;
-    $("deepcancelbtn").classList.add("hidden");
-    $("deeppivotbtn").disabled = false;
+    resetPivotControls();
   }
 };
 $("case_select").onchange = () => {
@@ -4483,6 +4498,7 @@ function lockedShownType(explicit, suggested) {
    suggestion badge and never blocks. Ambiguous bare Latin word gets
    Name/Username chips instead of an error. Greek name => person. */
 let explicitType = "";
+let draftSavedAt = null;
 function isAmbiguousNameUsername(v) {
   return /^[a-z]{2,64}$/.test((v || "").trim());
 }
@@ -5092,8 +5108,12 @@ function renderInvestigation(inv) {
     .flatMap((x) => x.items || [])
     .filter((i) => i.label && i.value && !i.compact && !/^modules/i.test(i.label)) : [];
   const priority = /(zerion|alchemy|etherscan|portfolio|token|usd|σύνολο|υπόλοιπο|balance|δίκτυο|network|διεύθυνση|address|συναλλαγ|transaction|checksum|χώρα|country|τύπος|type|πάροχ|carrier|εκχώρηση|εγκυρότητα|valid|voip|prepaid|risk|ρίσκ|spam|fraud|περιοχή|location|ζώνη|timezone|mx|domain|προφίλ|profile|όνομα|λατιν|υποψήφια|στένεμα|name|latin|candidate|narrow)/i;
-  const keyItems = [...allItems.filter((i) => priority.test(i.label + " " + i.value)),
-    ...allItems.filter((i) => !priority.test(i.label + " " + i.value))].slice(0, inv.type === "username" ? 40 : 18);
+  // Answers of profile APIs carry the most detail; hundreds of platform hits
+  // must not push them out of the box.
+  const isProfileData = (i) => i.module === "profile_apis" && i.provider_status === "success";
+  const rankOf = (i) => (isProfileData(i) ? 0 : priority.test(i.label + " " + i.value) ? 1 : 2);
+  const keyItems = [...allItems].sort((a, b) => rankOf(a) - rankOf(b))
+    .slice(0, inv.type === "username" ? 40 : 18);
   const whatFound = `<div class="what-found"><h3>${simpleType ? "1. " : ""}${esc(t("what_found"))}</h3>
     <p>${esc(r.summary || "")}</p>
     ${keyItems.length ? `<table class="report-table">${keyItems.map((i) =>
@@ -5115,7 +5135,7 @@ function renderInvestigation(inv) {
       ${manualFlow}</div>` : "";
   const detailsBox = `<details class="details-box"><summary>${esc(t("details_title"))}</summary>
     ${badges}${sections}${caveats}${manualChecks}${hashMatches}${watchHistory}
-    <p class="muted">${esc(t("sources_label", { sources: (inv.sources || []).map((x) => (typeof x === "string" ? x : (x.name || x.id || ""))).filter(Boolean).join(", ") }))}</p>
+    <p class="muted">${esc(t("sources_label", { sources: (r.sources || inv.sources || []).map((x) => (typeof x === "string" ? x : (x.name || x.id || ""))).filter(Boolean).join(", ") }))}</p>
     </details>`;
   const sharePanel = inv.id && inv.can_share ? `<details class="share-panel" data-share-panel="${inv.id}">
       <summary>${esc(t("share_btn"))}</summary>
@@ -5808,6 +5828,7 @@ $("run").onclick = () => runInvestigation(false);
     const b = document.createElement("button");
     b.type = "button"; b.className = "help-btn"; b.textContent = "?";
     b.title = t(key); b.setAttribute("aria-label", t(key));
+    b.dataset.i18nTitle = key; b.dataset.i18nAria = key;
     b.onclick = (e) => { e.preventDefault(); showToast(t(key)); };
     label.appendChild(b);
   };

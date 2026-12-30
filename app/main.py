@@ -574,6 +574,16 @@ def ephemeral_investigation(result: dict, user: dict,
     }
 
 
+def _stored_variants(inv: dict) -> dict:
+    """Display variants of a stored investigation, in both languages if known."""
+    variants = i18n.result_variants(inv["result"])
+    if inv["result"].get("lang") == "en":
+        greek = db.greek_copy(inv["id"])
+        if greek:
+            variants["el"] = greek
+    return variants
+
+
 # Persists a lookup result: stores it with a SHA-256 of its content for later
 # integrity checks, writes the audit entry and, unless disabled, creates pivot
 # suggestions from entities found in the result. Demo accounts are refused.
@@ -589,12 +599,14 @@ def store_investigation(result: dict, case_id, confidence: str, actor: str,
         cur = conn.execute(
             """INSERT INTO investigations
                (case_id, target, type, confidence, result_json, sources_json, sha256,
-                created_by, created_at, normalized_target)
-               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                created_by, created_at, normalized_target, result_el_json)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
             (case_id, result["target"], result["type"],
              i18n.canonical_confidence(confidence),
              json.dumps(result, ensure_ascii=False), json.dumps(result.get("sources", []), ensure_ascii=False),
-             payload_hash, actor, db.utcnow(), normalized),
+             payload_hash, actor, db.utcnow(), normalized,
+             json.dumps(variants["el"], ensure_ascii=False)
+             if result.get("lang") == "en" and "el" in variants else ""),
         )
         inv_id = cur.lastrowid
         row = conn.execute("SELECT * FROM investigations WHERE id=?", (inv_id,)).fetchone()
@@ -3145,7 +3157,7 @@ def list_investigations(request: Request, case_id: int | None = None,
     for inv in out:
         inv["tags"] = tag_map.get(inv["id"], [])
         # the list shows the summary in the UI language (stored row unchanged)
-        inv["result_i18n"] = i18n.result_variants(inv["result"])
+        inv["result_i18n"] = _stored_variants(inv)
     if expiring:
         expiring_ids = {i["id"] for i in
                         retention.preview()["warning"]}
@@ -3187,7 +3199,7 @@ def get_investigation(inv_id: int, request: Request, write: bool = False):
         raise HTTPException(
             403, "Έχεις ρόλο μόνο ανάγνωσης σε αυτή την έρευνα.")
     inv = db.investigation_to_dict(row)
-    inv["result_i18n"] = i18n.result_variants(inv["result"])
+    inv["result_i18n"] = _stored_variants(inv)
     inv["my_level"] = level
     inv["can_share"] = privacy.can_manage_investigation_shares(
         user, dict(row))

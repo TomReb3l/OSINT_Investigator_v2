@@ -65,13 +65,13 @@ class TestV2240(unittest.TestCase):
     def test_version_and_guide(self):
         from app import guide
         from app.paths import VERSION
-        self.assertEqual(VERSION, "1.5.1")
-        self.assertIn("Version 1.5.1", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.5.1", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(VERSION, "1.5.2")
+        self.assertIn("Version 1.5.2", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## 1.5.2", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         for lang in ("el", "en"):
             blob = str(guide.guide_view(lang))
             self.assertIn("Truecaller", blob)
-            self.assertIn("1.5.1", blob)
+            self.assertIn("1.5.2", blob)
 
 
 if __name__ == "__main__":

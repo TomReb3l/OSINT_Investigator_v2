@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 
 from . import i18n
-from .db import utcnow
+from .db import greek_copy, utcnow
 from .paths import VERSION, resource_base
 from .redaction import (_DATE_RE, _SHA_RE, _TYPE_CATEGORY, _UUID_RE, _WAYBACK_RE,
                         InvalidProtectionError, RedactionValidationError,
@@ -286,6 +286,14 @@ def _note_sep(label: str) -> str:
     return "" if label.rstrip().endswith(":") else ":"
 
 
+def _in_greek(investigation: dict) -> dict:
+    """The investigation with its Greek display copy, where one was stored."""
+    if (investigation.get("result") or {}).get("lang") != "en":
+        return investigation
+    greek = greek_copy(investigation["id"])
+    return {**investigation, "result": greek} if greek else investigation
+
+
 def _localize_for_export(investigations, audit, lang):
     """Display copies of stored investigations/audit rows in ``lang``.
 
@@ -296,7 +304,7 @@ def _localize_for_export(investigations, audit, lang):
     stored rows, hashes and the machine-readable JSON record are untouched.
     """
     if i18n.normalize_lang(lang) != "en":
-        return investigations, audit
+        return [_in_greek(i) for i in investigations or []], audit
     localized = i18n.display_investigations(investigations, lang)
     rows = [({**a, "details": i18n.translate_text(a.get("details") or "", "en")}
              if isinstance(a, dict) else a) for a in audit or []]

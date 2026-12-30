@@ -258,6 +258,10 @@ def init_db() -> None:
         ):
             if col not in link_cols:
                 conn.execute(f"ALTER TABLE entity_links ADD COLUMN {col} {ddl}")
+        # 1.5.2: Greek display copy of a result recorded in English.
+        inv_columns = {row[1] for row in conn.execute("PRAGMA table_info(investigations)")}
+        if "result_el_json" not in inv_columns:
+            conn.execute("ALTER TABLE investigations ADD COLUMN result_el_json TEXT DEFAULT ''")
         # 1.5.0: which source reported a pivot, for its provenance chain.
         pivot_cols = {row[1] for row in conn.execute("PRAGMA table_info(pivots)")}
         if "source" not in pivot_cols:
@@ -551,9 +555,22 @@ def audit(actor: str, action: str, case_id=None, investigation_id=None, details:
         )
 
 
+def greek_copy(investigation_id: int) -> dict | None:
+    """Greek display version of a result that was recorded in English.
+
+    The stored record and its hash stay as produced; this copy is only for
+    showing the findings to a Greek-speaking reader.
+    """
+    with connect() as conn:
+        row = conn.execute("SELECT result_el_json FROM investigations WHERE id=?",
+                           (investigation_id,)).fetchone()
+    return json.loads(row[0]) if row and row[0] else None
+
+
 def investigation_to_dict(row) -> dict:
     d = dict(row)
     d["result"] = json.loads(d.pop("result_json"))
+    d.pop("result_el_json", None)  # display only: see greek_copy()
     d["sources"] = json.loads(d.pop("sources_json"))
     for key in ("starred_findings_json", "manual_checks_json"):
         raw = d.pop(key, "[]") or "[]"
