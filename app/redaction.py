@@ -593,7 +593,10 @@ class Redactor:
         parts = value.split(" · ")
         identifiers = []
         if row.get("module") == "gleif" and len(parts) >= 2 and parts[1].startswith("LEI "):
-            self._learn_company(parts[0])
+            self.known_targets.setdefault(parts[0], "registry")
+            for word in parts[0].split():
+                if len(word) >= 4 and word.casefold() not in _LEGAL_FORMS:
+                    self.known_targets.setdefault(word, "registry_word")
             identifiers.append(parts[1][4:])
             identifiers.extend(part[2:] for part in parts[2:] if part.startswith("№ "))
         if row.get("module") == "ted":
@@ -883,7 +886,7 @@ class Redactor:
             decoded = candidate
         if decoded != text and (self.persons.found_in(decoded) or any(
                 self._target_pattern(value, kind).search(decoded)
-                for value, kind in self.known_targets.items() if kind in ("company", "registry")) or _LEI.search(decoded) or _REGISTER.search(decoded)):
+                for value, kind in self.known_targets.items() if kind in ("company", "registry", "registry_word")) or _LEI.search(decoded) or _REGISTER.search(decoded)):
             return decoded
         return text
 
@@ -893,7 +896,7 @@ class Redactor:
             text, hits = pattern.subn(token or "[registry removed]", text)
             self._count("registry", hits)
         for value, kind in sorted(self.known_targets.items(),
-                                  key=lambda kv: -len(kv[0])):
+                                  key=lambda kv: (kv[1] == "registry_word", -len(kv[0]))):
             replacement = _mask_first(value) if self.mode == "partial" else f"[{kind} removed]"
             text, n = self._target_pattern(value, kind).subn(token or replacement, text)
             self._count(kind, n)
