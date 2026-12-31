@@ -1584,3 +1584,8 @@ html:not(.i18n-ready) body { visibility: hidden; animation: i18n-reveal 0s 3s fo
   #headermenu{padding-inline:.35rem}
   .brand h1{font-size:.88rem}
 }
+
+@media (max-width:599px) {
+  .bottomnav button { flex:1 0 auto; min-width:44px; }
+  #target { text-overflow:ellipsis; }
+}

@@ -56,6 +56,20 @@ class Matching(unittest.TestCase):
         names.add(target)
         return names
 
+    def test_username_pattern_reused_without_skipping_validation(self):
+        for mode in ("partial", "strict"):
+            redactor = redaction.Redactor(mode, known_usernames={"samplev_test"})
+            with mock.patch.object(redaction, "_username_regex",
+                                   wraps=redaction._username_regex) as compile_user:
+                for _ in range(3):
+                    self.assertNotIn("samplev", redactor.redact_text("samplev_test"))
+                with self.assertRaises(redaction.RedactionValidationError):
+                    redactor.validate("samplev_test")
+                compile_user.assert_called_once_with("samplev_test")
+                redactor.collect_context({"type": "username", "target": "other_test"})
+                with self.assertRaises(redaction.RedactionValidationError):
+                    redactor.validate("other_test")
+
     def test_variants_are_masked_in_both_modes(self):
         investigation = {"type": "person", "target": TARGET,
                          "result": {"notes": list(VARIANTS)}}

@@ -24,6 +24,7 @@ import asyncio
 import hashlib
 import ipaddress
 import re
+from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import httpx
@@ -31,7 +32,8 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, geocoder, timezone as pn_timezone
 
 from . import api_usage, darkweb, deep, i18n, keyed_sources, modules, plate as plate_mod, provider_status, registry, social
-from . import extra_sources, entity_resolution, platforms, sanctions
+from . import (address_lists, extra_sources, entity_resolution, lookalikes,
+               platforms, sanctions, tron)
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 try:
@@ -1297,7 +1299,7 @@ async def lookup_username(target: str) -> dict:
             **http_client_kwargs()) as client:
         extended = await platforms.extended_lookup(client, username)
     if extended["items"]:
-        sources.append("Εκτεταμένος έλεγχος πλατφορμών (κατάλογος Sherlock, MIT)")
+        sources.append("Εκτεταμένος έλεγχος πλατφορμών (κατάλογοι Sherlock & Maigret, MIT)")
     order = {"found": 0, "possible": 1, "unknown": 2, "not-found": 3}
     items = sorted(items, key=lambda i: order[i["status"]])
     if items and all(i["status"] == "unknown" for i in items):
@@ -1383,10 +1385,12 @@ async def lookup_username(target: str) -> dict:
 FREE_PROVIDERS = {"gmail.com", "yahoo.com", "yahoo.gr", "hotmail.com", "outlook.com", "live.com",
                   "icloud.com", "me.com", "proton.me", "protonmail.com", "aol.com", "gmx.com",
                   "yandex.com", "mail.com", "zoho.com", "tutanota.com", "freemail.gr", "in.gr"}
-DISPOSABLE = {"mailinator.com", "tempmail.com", "temp-mail.org", "guerrillamail.com",
-              "10minutemail.com", "yopmail.com", "throwawaymail.com", "getnada.com",
-              "sharklasers.com", "maildrop.cc", "dispostable.com", "fakeinbox.com",
-              "trashmail.com", "mohmal.com", "emailondeck.com"}
+# Temporary-mail domains: the CC0 list of the disposable-email-domains project
+# (copied 2026-12-30), plus the few this app knew that the list lacks.
+DISPOSABLE = frozenset(
+    (Path(__file__).with_name("disposable_domains.txt")
+     .read_text(encoding="utf-8").split())
+) | {"tempmail.com", "temp-mail.org", "throwawaymail.com", "emailondeck.com"}
 
 
 def parse_gravatar_profile(data: dict) -> list[dict]:
@@ -1960,6 +1964,11 @@ async def lookup_domain(target: str) -> dict:
                 {"label": "SecurityTrails — DNS history",
                  "url": f"https://securitytrails.com/domain/{quote(domain)}/history/a"},
             ]})
+    similar = await lookalikes.lookalike_items(domain,
+                                               dns_records_provider_status)
+    if similar:
+        sections.append({"title": "Παρόμοια domains (typosquatting)",
+                         "items": similar, "links": []})
     conflicts = entity_resolution.timeline_conflicts(sections)
     if conflicts:
         sections.append({"title": "Αντιφάσεις χρονολογίου (πιθανές)",
@@ -2291,6 +2300,9 @@ async def lookup_ip(target: str) -> dict:
         {"label": "RIPEstat", "url": f"https://stat.ripe.net/{quote(str(ip))}"},
     ]
     deep_ip_items = await deep.ip_deep_items(str(ip), caveats)
+    list_items = await address_lists.ip_list_items(str(ip), caveats)
+    sources += [f"{p} (τοπική λίστα)"
+                for p in dict.fromkeys(i["provider"] for i in list_items)]
     if "ip_geo" in modules.current().used:
         sources.append("ip-api (ενδείξεις proxy/hosting)")
     if "tor_flags" in modules.current().used:
@@ -2302,6 +2314,9 @@ async def lookup_ip(target: str) -> dict:
                  "items": internetdb_items, "links": []},
                 {"title": "Δίκτυο & επαφή abuse (RIPEstat)",
                  "items": ripestat_items, "links": []}]
+    if list_items:
+        sections.append({"title": "Τοπικές λίστες δικτύων",
+                         "items": list_items, "links": []})
     if shodan_items:
         sections.append({"title": "Εκτεθειμένες υπηρεσίες (Shodan API)", "items": shodan_items, "links": []})
     if vt_items:
@@ -2638,6 +2653,18 @@ async def _generic_wallet_items(kind: str, addr: str) -> tuple[list, str]:
                 "Solana public RPC")
 
 
+async def _tron_transfer_section(addr: str, caveats: list) -> tuple[dict, dict]:
+    """``(result section, source row)`` of the address's USDT transfers."""
+    async with httpx.AsyncClient(timeout=TIMEOUT, headers=UA,
+                                 **http_client_kwargs()) as client:
+        items, state = await tron.usdt_transfers(
+            lambda url: _get_json(client, url), addr,
+            lambda other: classify_wallet(other) == "trx", caveats)
+    return ({"title": "Πρόσφατες μεταφορές USDT (TRC20)", "items": items,
+             "links": []},
+            {"name": tron.PROVIDER, "status": state, "module": tron.MODULE})
+
+
 async def _lookup_generic_wallet(kind: str, addr: str,
                                  caveats: list) -> dict:
     name, unit, explorers = WALLET_CHAINS[kind]
@@ -2683,6 +2710,11 @@ async def _lookup_generic_wallet(kind: str, addr: str,
             caveats.append(_source_failed_caveat(name))
     links = [{"label": label, "url": tpl.format(a=quote(addr))}
              for label, tpl in explorers] + _links_search(f'"{addr}"')
+    transfer_sections, transfer_entries = [], []
+    if kind == "trx" and modules.allowed(tron.MODULE):
+        section, entry = await _tron_transfer_section(addr, caveats)
+        transfer_sections, transfer_entries = [section], [entry]
+        sources.append(tron.PROVIDER)
     return {
         "target": addr, "type": "wallet",
         "summary": f"{unit} · {addr[:12]}…{addr[-6:]}",
@@ -2690,6 +2722,7 @@ async def _lookup_generic_wallet(kind: str, addr: str,
             {"title": f"Διεύθυνση {name}", "items": items, "links": []},
             {"title": "On-chain στοιχεία (δημόσια)", "items": chain_items,
              "links": []},
+            *transfer_sections,
             {"title": "Explorers & αναζητήσεις", "items": [], "links": links},
         ],
         "caveats": caveats,
@@ -2699,6 +2732,7 @@ async def _lookup_generic_wallet(kind: str, addr: str,
                 detail=f"{name} μορφή/checksum χωρίς δίκτυο",
                 module="local_analysis", method="wallet-checksum"),
             chain_entry,
+            *transfer_entries,
             provider_status.manual_entry(
                 "Explorers wallet (χειροκίνητα)", count=len(links),
                 detail="χειροκίνητος έλεγχος explorer")],
@@ -2714,8 +2748,8 @@ async def lookup_wallet(target: str) -> dict:
     # The synthetic DEMO address is never checked anywhere.
     if result["target"] == DEMO_WALLET:
         return result
-    # Only OFAC publishes wallet addresses. The section goes before the last
-    # one (explorer links).
+    # Of the sanctions lists only OFAC publishes wallet addresses. Extra
+    # sections go before the last one (explorer links).
     matches = await sanctions.list_items(
         sanctions.OFAC, result["caveats"], wallet=result["target"])
     if matches:
@@ -2723,7 +2757,21 @@ async def lookup_wallet(target: str) -> dict:
                                        "items": matches, "links": []})
         result["sources"] += sanctions.list_sources(matches)
         result["summary"] += sanctions.sanctions_headline(matches)
+    if classify_wallet(result["target"]) == "btc":
+        await _add_ransomware_section(result)
     return result
+
+
+async def _add_ransomware_section(result: dict) -> None:
+    items = await address_lists.ransomware_items(result["target"],
+                                                 result["caveats"])
+    if not items:
+        return
+    result["sections"].insert(-1, {"title": "Αναφορές ransomware",
+                                   "items": items, "links": []})
+    result["sources"].append("Ransomwhere (τοπική λίστα)")
+    if items[0]["status"] == "found":
+        result["summary"] += " · διεύθυνση σε αναφορά ransomware"
 
 
 async def _lookup_wallet_chain(target: str) -> dict:

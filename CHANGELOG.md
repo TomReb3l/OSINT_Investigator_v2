@@ -1,5 +1,86 @@
 # Changelog — OSINT Investigator
 
+## 1.9.11 — Registry identity redaction
+
+- Protect related legal names and registry identifiers in exports.
+
+## 1.9.10 — Generated name variants
+
+- Mask and validate reordered, joined, abbreviated and encoded name variants across protected exports.
+
+## 1.9.9 — Protected export corrections
+
+- Mask and validate company and person labels even without the original investigation.
+- Hide recorded finding hosts in Strict exports. Partial still retains domains.
+
+## 1.9.8 — Company privacy and case translations
+
+- Mask and validate company names throughout Partial exports.
+- Respect the Company selection and refresh case labels and templates on language changes.
+
+## 1.9.7 — Search type selection
+
+- Preserve typed text when switching search cards and offer Person for full names.
+
+## 1.9.6 — Case ZIP and person results
+
+- Reuse username patterns during export and show ZIP preparation and errors.
+- Show the manual INTERPOL link above the collapsed search sections.
+
+## 1.9.5 — INTERPOL Red Notices
+
+- Add a manual Red Notices link to person-name investigations.
+
+## 1.9.4 — Cases translations
+
+- Localize the empty dossier prompt and Cases tablist label.
+
+## 1.9.3 — Protected wallet exports and Cases translations
+
+- Remove wallet targets and shortened previews from Partial reports and ZIP files.
+- Translate cached case rows immediately when the interface language changes.
+
+## 1.9.2 — Wallet summaries and mobile navigation
+
+- Remove wallet previews from both Strict and Partial summaries.
+- Fit navigation labels on narrow screens.
+- Remove StackOverflow username searches that matched partial names.
+
+## 1.9.1 — Protected exports and labels
+
+- Shortened wallet addresses in summaries are removed (strict) or shortened
+  further (partial).
+- A redacted URL no longer ends in a doubled bracket.
+- Lookalike domain and FBI rows say that the match is only possible.
+- The dossier checklist follows a language change.
+
+## 1.9.0 — More username platforms
+
+- 98 further sites, from the Maigret list, are checked automatically.
+
+## 1.8.0 — FBI Wanted and lookalike domains
+
+- Names are checked against a local copy of the FBI Wanted list; a match is
+  only "possible" and states its category.
+- Domain results list lookalike domains that resolve in DNS.
+
+## 1.7.0 — UN, UK and local network lists
+
+- Names are also screened against the UN and UK sanctions lists.
+- Bitcoin addresses are checked against Ransomwhere reports.
+- IP addresses are checked against Spamhaus DROP and the AWS/Cloudflare ranges.
+- The temporary-mail domain list is much wider.
+- All lists are searched locally; the target is not sent to their publishers.
+
+## 1.6.0 — Transfers, recorded findings, page fingerprint
+
+- TRON wallets show their recent USDT (TRC20) transfers.
+- What a search or a link showed can be recorded on the investigation; it is
+  audited and included in exports.
+- Domain results add technology indications and analytics ids from the HTML.
+- Protected exports also mask TRON, LTC, DOGE and XRP addresses in free text.
+- More than 300 handled leads no longer hide pending ones.
+
 ## 1.5.7 — Bottom navigation icons
 
 - The icons of the phone navigation bar are no longer clipped at the top.

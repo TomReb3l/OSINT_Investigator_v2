@@ -98,7 +98,7 @@ eval(extract('const SOCIAL_PLATFORMS =', 'function renderSocialPlatforms()') + '
 function displayResult(inv) {
   return (inv && inv.result_i18n && inv.result_i18n[lang]) || (inv && inv.result) || {};
 }
-let me = {version:'1.5.7', social_enabled:true};
+let me = {version:'1.9.11', social_enabled:true};
 let profile = 'standard';
 const scanProfile = () => profile;
 const cfg = socialConfigSnapshot();
@@ -119,7 +119,10 @@ check('social after transparency', after.includes('data-social-config="after"')
   && after.includes('33 δεν ελέγχθηκαν'));
 
 /* --- clipboard traceability / UTC / local / protection --- */
-eval(extract('function typeLabel(type)', 'function lockedShownType'));
+eval(extract('function typeLabel(type)', '/* v2.29.0: investigator choice'));
+check('explicit company badge', lockedShownType('company', 'person') === 'company');
+check('company VAT override', lockedShownType('company', 'taxid') === 'taxid');
+check('Greek partial description', I18N.el.protection_partial_desc.includes('ονόματα χρήστη'));
 
 eval(extract('function maskSensitiveText', '/* QA-007:'));
 const inv = {id:42, case_id:7, case_title:'Case Alpha', target:'person@example.com',
@@ -136,7 +139,7 @@ const copiedAt = new Date('2026-12-26T12:00:00Z');
 const full = buildInvestigationSummary(inv, {protection:'standard', copiedAt});
 check('clipboard traceability', full.includes('42') && full.includes('Case Alpha')
   && full.includes('investigator1') && full.includes('abc123')
-  && full.includes('1.5.7') && full.includes('(standard)'));
+  && full.includes('1.9.11') && full.includes('(standard)'));
 check('clipboard UTC+local', full.includes('2026-12-26 10:00:00 UTC')
   && full.includes(I18N.el.sum_created_local)
   && full.includes('2026-12-26 12:00:00 UTC')
@@ -188,6 +191,24 @@ const document = { createElement: () => new FakeEl('created') };
 const window = {};
 const renderedInvestigations = new Map();
 let activeCaseId = null, explicitType = '';
+/* Redraw cached case rows even when the API refresh cannot finish. */
+els.caselist = new FakeEl('caselist');
+document.querySelectorAll = () => [];
+eval(extract('const CASE_STATUS_KEYS', '/* QA-009') +
+     extract('function userDisplayName', 'function renderUserbox') +
+     extract('function tagChips', 'function parseTagInput') +
+     extract('function renderCaseList', 'function renderCaseSelect') +
+     extract('function priorityLabel', '// --- Cases ---'));
+for (const language of ['en', 'el', 'en']) {
+  lang = language;
+  renderCaseList([{id:1, title:'QA', status:'ανοικτή', priority:'υψηλή',
+                   created_by:'τοπικός χρήστης', investigation_count:2}]);
+  const labels = lang === 'en'
+    ? ['No case', 'General investigations', 'open', 'high', '2 investigations', 'Edit / close', 'local user']
+    : ['Χωρίς υπόθεση', 'Γενικές έρευνες', 'ανοικτή', 'υψηλή', '2 έρευνες', 'Επεξεργασία / κλείσιμο', 'τοπικός χρήστης'];
+  check('case labels ' + lang, labels.every(label => els.caselist.innerHTML.includes(label)));
+}
+lang = 'el';
 const alert = () => {}; const showToast = () => {};
 const isDemoUser = () => true;
 const activateCaseTab = () => {}; const showView = () => {};
@@ -229,6 +250,19 @@ const imageState = globalThis.__imageState;
 const rphotoCandidates = globalThis.__rphotoCandidates;
 
 (async () => {
+  {
+    let message, status;
+    const alert = value => { message = value; };
+    const fetch = async () => ({ok:false, status:422, text:async () => '{"detail":"blocked"}'});
+    const document = {createElement: () => ({setAttribute(){}, remove(){status=null;}})};
+    const button = {after(el){status=el;}};
+    eval(extract('function normalizeApiError', 'async function api('));
+    eval(extract('async function downloadCaseZip', '$("exportzip").onclick'));
+    const pending = downloadCaseZip(button, 'partial');
+    check('ZIP preparing', button.disabled && status.textContent === t('preparing_export'));
+    await pending;
+    check('ZIP error and cleanup', message === 'blocked' && !button.disabled && !status);
+  }
   const fileA = {name:'a.png', size:10, lastModified:1, type:'image/png',
     content:'data:image/png;base64,AAA'};
   const fileBad = {name:'bad.png', size:11, lastModified:2, type:'image/png',
@@ -285,9 +319,9 @@ const rphotoCandidates = globalThis.__rphotoCandidates;
 
 class Frontend23123Tests(unittest.TestCase):
     def test_version_and_wiring(self):
-        self.assertIn("v1.5.7", HTML)
-        self.assertIn("/static/app.js?v=1.5.7", HTML)
-        self.assertIn("/static/styles.css?v=1.5.7", HTML)
+        self.assertIn("v1.9.11", HTML)
+        self.assertIn("/static/app.js?v=1.9.11", HTML)
+        self.assertIn("/static/styles.css?v=1.9.11", HTML)
         for token in ('id="social_config_before"',
                       'id="case_export_protection"',
                       'id="image_retry"', 'id="image_cancel"'):
@@ -310,6 +344,60 @@ class Frontend23123Tests(unittest.TestCase):
         self.assertIn("logo-osint-128.png", HTML)
         self.assertNotIn("logo-argos", HTML)
         self.assertIn('let lang = "en"', JS)
+
+    def test_empty_dossier_follows_language_changes(self):
+        self.assertIn('data-i18n="dossier_empty">${esc(t("dossier_empty"))}', JS)
+        self.assertIn('data-i18n-aria="case_workspace"', HTML)
+        for label in ("Επίλεξε υπόθεση για να δεις τον φάκελό της.",
+                      "Select a case to see its dossier."):
+            self.assertIn(f'dossier_empty: "{label}"', JS)
+
+    def test_interpol_visible_above_collapsed_details(self):
+        render = JS.split("function renderInvestigation(inv)")[1]
+        self.assertLess(render.index("esc(interpol.label)"), render.index("${detailsBox}"))
+        self.assertIn("l !== interpol", render)
+        self.assertIn("View-Red-Notices", render)
+
+    def test_type_cards_keep_input_and_offer_person_for_full_names(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not available")
+        script = """
+const assert = require('node:assert/strict');
+const src = require('fs').readFileSync(process.argv[1], 'utf8');
+const read = (a,b) => src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
+const target = {value:'  Iris Samplev  ', dispatchEvent(){}, focus(){}};
+const type = {};
+const $ = id => id === 'target' ? target : type;
+const SEARCH_CARDS = [{id:'all'}, {id:'person',type:'person'}, {id:'file'}];
+const cardInputs = {};
+let activeSearchCard = 'all', explicitType = '';
+const t = key => key;
+const renderSearchCards = () => {}, clearRunMessages = () => {};
+eval(read('function selectSearchCard(', '\\nrenderSearchCards();'));
+eval(read('function shouldOfferPersonType(', 'function updateTypeBadge('));
+for (const card of ['person','file','all']) {
+  selectSearchCard(card, true, {keepResult:true});
+  assert.equal(target.value, '  Iris Samplev  ');
+}
+for (const name of ['Iris Samplev', 'Ίρις Δείγματος', "Iris O’Neil"]) {
+  assert(shouldOfferPersonType(name, 'person'));
+  assert(!shouldOfferPersonType(name, 'company'));
+}
+assert(!shouldOfferPersonType('example.org', 'domain'));
+"""
+        run = subprocess.run([node, "-e", script, str(ROOT / "static/app.js")],
+                             capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_cases_language_refresh(self):
+        switch = JS.split("async function setLang(")[1].split("\n}")[0]
+        self.assertIn("renderInvestigationList()", switch.split("await ")[0])
+        self.assertIn("option.dataset[lang]", switch)
+        self.assertIn("if (requestedLang !== lang) return", JS)
+        rows = JS.split("function renderInvestigationList()")[1].split("\n}")[0]
+        self.assertIn("typeLabel(inv.type)", rows)
+        self.assertIn("esc(inv.target)", rows)
 
     def test_node_regressions(self):
         node = shutil.which("node")

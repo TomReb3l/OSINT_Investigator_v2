@@ -46,6 +46,7 @@ from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 import phonenumbers
 
+from . import darkweb, entity_resolution, source_items
 from .person_names import PersonNames
 from .plate import COUNTRIES as _PLATE_COUNTRIES
 
@@ -104,13 +105,13 @@ _INVESTIGATOR_KEYS = {
 }
 _PRESERVE_KEYS = {
     "id", "ids", "type", "kind", "status", "confidence", "lang", "version",
-    "app_version", "protection", "reference", "priority", "http_status",
+    "app_version", "protection", "priority", "http_status",
     "status_code", "count", "total", "passed", "degree", "betweenness",
     "degree_centrality", "bridge", "approximate", "manual", "pinned",
     "done", "changed", "is_demo", "demo", "redacted", "masked_fields",
     "screenshots_excluded", "validation", "investigation_id", "case_id",
     "entity_id", "ref_id", "investigation_ids", "relation", "action",
-    "profile", "profile_name", "reason", "source", "sources",
+    "profile",
 }
 _URL_KEYS = {"url", "final_url", "href", "link", "source_url",
              "profile_url", "website", "permalink", "canonical_url"}
@@ -129,7 +130,7 @@ _TYPE_CATEGORY = {
     "iban": "iban", "plate": "plate", "vehicle_plate": "plate",
     "vin": "vin", "ip": "ip", "ipv4": "ip", "ipv6": "ip",
     "username": "username", "handle": "username", "social": "username",
-    "person": "name", "name": "name", "domain": "domain",
+    "person": "name", "name": "name", "domain": "domain", "company": "company",
     "url": "url", "website": "url", "wallet": "wallet",
     "crypto": "wallet", "bitcoin": "wallet", "ethereum": "wallet",
     "onion": "onion", "taxid": "taxid", "tax_id": "taxid", "vat": "taxid",
@@ -255,7 +256,20 @@ _MEDIA_NAME_RE = re.compile(
 _URL_RE = re.compile(
     r"https?://(?=[^\s<>\"'\)\]])"
     r"(?:[^\s<>\"'\)\]\[/?#]*@)?(?:\[[0-9A-Za-z:.%_~\-]*\])?"
-    r"[^\s<>\"'\)\]]*", re.IGNORECASE)
+    # the token strict mode leaves in a URL belongs to it, bracket included
+    r"(?:\[removed\]|[^\s<>\"'\)\]])*", re.IGNORECASE)
+# Wallet summaries use a fixed display format, even for letter-only prefixes.
+_WALLET_SUMMARY_RE = re.compile(
+    r"(?<=· )(?:[A-Za-z0-9]{12}|0x[0-9a-fA-F]{8})…[A-Za-z0-9]{6}(?![A-Za-z0-9])")
+# Older Partial exports may already contain six-plus-four wallet previews.
+_WALLET_PREVIEW_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:[T13LMDr][A-Za-z0-9]{5}|bc1[a-z0-9]{3}|ltc1[a-z0-9]{2}|"
+    r"0x[0-9a-fA-F]{4})…[A-Za-z0-9]{4}(?![A-Za-z0-9])")
+# A wallet or similar identifier shortened for display («TR7NHqjeKQxG…gjLj6t»).
+# It needs a digit, so that ordinary words before an ellipsis do not match.
+_SHORTENED_ID_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?=[A-Za-z]*\d)[A-Za-z0-9]{8,}…[A-Za-z0-9]{4,8}"
+    r"(?![A-Za-z0-9])")
 _EMAIL_ENCODED_RE = re.compile(
     r"([A-Za-z0-9._%+\-]{1,64})(?:%40|&#0*64;|&#x0*40;|@)"
     r"([A-Za-z0-9.\-]+\.[A-Za-z]{2,})", re.IGNORECASE)
@@ -274,6 +288,19 @@ _ETH_RE = re.compile(_START + r"0x[0-9a-fA-F]{40}" + _END)
 _BTC_RE = re.compile(
     _START + r"(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71}|"
     r"[13][a-km-zA-HJ-NP-Z1-9]{25,34})" + _END, re.IGNORECASE)
+# TRON, LTC, DOGE and XRP addresses. The shape alone would also match ordinary
+# strings, so a candidate is masked only when its checksum holds.
+_CHAIN_CANDIDATE_RE = re.compile(
+    _START + r"(?:[TLMDr][1-9A-HJ-NP-Za-km-z]{24,34}|"
+    r"ltc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,71})" + _END)
+
+
+def _is_chain_address(token: str) -> bool:
+    # Imported here: the lookup module pulls in every source of the app.
+    from .lookups import classify_wallet
+    return classify_wallet(token) in ("trx", "ltc", "doge", "xrp")
+
+
 _VIN_RE = re.compile(_START + r"[A-HJ-NPR-Z0-9]{17}" + _END)
 # A dot next to an address only continues it when a digit is on its other
 # side: the full stop of a sentence must not hide it (FIX-18).
@@ -409,7 +436,10 @@ def _username_regex(user: str):
 
 # Target types that strict mode removes from every place they reappear
 # (FIX-19); the other identifier types are recognised by their own shape.
-_STRICT_TARGET_TYPES = ("company", "domain", "hash")
+_STRICT_TARGET_TYPES = ("domain", "hash")
+
+# Generated target labels can survive without their parent investigation.
+_TARGET_LINE = re.compile(r"^[ \t]*(company|person):[ \t]+([^\r\n]+)", re.I | re.M)
 
 
 def _url_target_host(value: str) -> str:
@@ -426,11 +456,60 @@ def _url_target_host(value: str) -> str:
     return host
 
 
+_LEI = re.compile(r"(?<![A-Z0-9])[0-9A-Z]{4}00[0-9A-Z]{12}[0-9]{2}(?![A-Z0-9])", re.I)
+_REGISTER = re.compile(r"\bHR[AB][ -]*\d+\b", re.I)
+
+
+_LEGAL_FORMS = frozenset(
+    "ag ae sa se gmbh ltd limited inc incorporated llc llp plc corp corporation "
+    "bv nv sarl sas spa srl kg co αε ικε επε οε εε".split())
+
+
+def _company_pattern(value: str) -> str:
+    """Match runs of target tokens without enumerating their permutations."""
+    parts = re.findall(r"[^\W_]+", value)
+    # Dotted company forms (A.G., S.A., Ι.Κ.Ε.) also occur without dots.
+    for size in (4, 3, 2):
+        suffix = "".join(parts[-size:])
+        if len(parts) > size and len(suffix) == size and suffix.casefold() in _LEGAL_FORMS:
+            parts[-size:] = [suffix]
+            break
+    sep = r"(?:[\s,\-_.+]|%20)*+"
+    original = sep.join(re.escape(p) for p in re.split(r"[\s\-_.+]+", value) if p)
+    if not parts:
+        return original
+    # Keep legal forms in the match, but never require them or mask them alone.
+    core = parts[:]
+    while len(core) > 1 and core[-1].casefold() in _LEGAL_FORMS:
+        core.pop()
+    words = set(parts)
+    words.update(entity_resolution.name_key(value).split())
+    words.update(source_items.name_key(value).split())
+    variants = darkweb.name_variants(value)
+    words.update(variants[0].split())
+    token = "(?>" + "|".join(map(re.escape, sorted(words, key=len, reverse=True))) + ")"
+    # Atomic tokens and possessive separators bound work for joined strings.
+    run = rf"{token}(?:{sep}{token}){{1,{max(1, len(parts) - 1)}}}+"
+    forms = [original, run, re.escape(value.casefold())]
+    # Preserve the exact outputs of the query generator even for punctuation
+    # or overlapping token prefixes that a greedy token scan cannot segment.
+    forms.extend(sep.join(map(re.escape, variant.split()))
+                 for variant in variants if variant.strip())
+    if len(core) == 1:
+        forms.append(re.escape(core[0]))
+        forms.append(re.escape(darkweb.name_variants(core[0])[0]))
+    else:
+        first, last = map(re.escape, (core[0], core[-1]))
+        forms.extend((first + sep + re.escape(core[-1][0]),
+                      re.escape(core[0][0]) + sep + last,
+                      last + sep + re.escape(core[0][0])))
+    return r"(?:the)?(?:" + "|".join(forms) + r")(?:123|1|_official|_?gr)?"
+
+
 def _target_regex(value: str, kind: str):
     """Matcher for a known company/domain/hash target."""
     if kind == "company":
-        body = r"(?:[\s\-_.+]|%20)*".join(
-            re.escape(p) for p in re.split(r"[\s\-_.+]+", value) if p)
+        body = _company_pattern(value)
     else:
         body = re.escape(value.rstrip("."))
     if kind == "hash":
@@ -493,15 +572,50 @@ class Redactor:
         self.mode = mode
         self.categories: Counter = Counter()
         self.masked_fields = 0
+        self._target_patterns = {}
+        self._username_patterns: dict[str, re.Pattern] = {}
         self.known_usernames = {str(u).strip() for u in known_usernames
                                 if str(u).strip()}
         self.known_names = {str(n).strip() for n in known_names
                             if str(n).strip()}
-        self.known_targets: dict[str, str] = {}  # value -> type, strict only
+        self.known_targets: dict[str, str] = {}  # value -> type
         self.known_phones: set[str] = set()  # national-form digits
         self.persons = PersonNames()  # targets of person investigations
 
     # ------------------------------------------------------------ context
+    def _learn_company(self, value: str) -> None:
+        name = value.strip()
+        if self.mode != "standard" and len(name) >= 2 and re.search(r"[^\s_.+\-]", name):
+            self.known_targets[name] = "company"
+
+    def _registry_context(self, row, typ):
+        value = str(row.get("value") or "")
+        parts = value.split(" · ")
+        identifiers = []
+        if row.get("module") == "gleif" and len(parts) >= 2 and parts[1].startswith("LEI "):
+            self.known_targets.setdefault(parts[0], "registry")
+            for word in parts[0].split():
+                if len(word) >= 4 and word.casefold() not in _LEGAL_FORMS:
+                    self.known_targets.setdefault(word, "registry_word")
+            identifiers.append(parts[1][4:])
+            identifiers.extend(part[2:] for part in parts[2:] if part.startswith("№ "))
+        if row.get("module") == "ted":
+            if len(parts) >= 3:
+                self._learn_company(parts[1])
+            url = str(row.get("url") or "")
+            if "/detail/" in url:
+                identifiers.append(unquote(url.rsplit("/", 1)[-1]))
+        if "(ΑΔΑ: " in value:
+            identifiers.append(value.rsplit("(ΑΔΑ: ", 1)[1].rstrip(")"))
+        if typ == "taxid" or "ΑΦΜ δίπλα" in str(row.get("label") or ""):
+            identifiers.append(str(row.get("target") or value))
+        for key in ("lei", "registeredAs", "tax_id", "vat_number", "registration_number"):
+            if isinstance(row.get(key), str):
+                identifiers.append(row[key])
+        for item in identifiers:
+            if len(item.strip()) >= 3:
+                self.known_targets[item.strip()] = "registry"
+
     def _learn_url_target(self, value: str) -> None:
         host = _url_target_host(value.strip())
         if host:
@@ -518,8 +632,14 @@ class Redactor:
         are learned too, so their national form is recognised."""
         if isinstance(value, dict):
             typ = str(value.get("type") or "").lower()
-            # URL targets only («target»), not every link found in results.
+            if self.mode != "standard":
+                self._registry_context(value, typ)
+            if typ == "darkweb" and value.get("selector_type") in ("person", "company"):
+                typ = value["selector_type"]
+            # Protect URL targets and manually recorded sources, not all result links.
             if self.mode == "strict":
+                if isinstance(value.get("finding_url"), str):
+                    self._learn_url_target(value["finding_url"])
                 if typ == "url" and isinstance(value.get("target"), str):
                     self._learn_url_target(value["target"])
                 # the run's audit row outlives a deleted investigation
@@ -534,10 +654,6 @@ class Redactor:
             if value.get("action") == "investigation_run" \
                     and str(value.get("details") or "").startswith("phone: "):
                 self._learn_phone(_national_digits(value["details"][7:]))
-            # the run's audit row outlives a deleted investigation
-            if value.get("action") == "investigation_run" \
-                    and str(value.get("details") or "").startswith("person: "):
-                self.persons.add(value["details"][8:])
             for key, item in value.items():
                 if isinstance(item, str) and item.strip():
                     if _TYPE_CATEGORY.get(typ) == "name" \
@@ -555,7 +671,9 @@ class Redactor:
                         self.known_usernames.add(item.strip().lstrip("@"))
                     if typ == "person" and key in ("target", "value"):
                         self.known_names.add(item.strip())
-                    if self.mode == "strict" and key in ("target", "value") \
+                    if typ == "company" and key in ("target", "value"):
+                        self._learn_company(item)
+                    elif self.mode == "strict" and key in ("target", "value") \
                             and typ in _STRICT_TARGET_TYPES \
                             and len(item.strip()) >= 2:
                         self.known_targets[item.strip()] = typ
@@ -563,6 +681,15 @@ class Redactor:
         elif isinstance(value, (list, tuple)):
             for item in value:
                 self.collect_context(item)
+        elif isinstance(value, str) and self.mode != "standard" and ":" in value:
+            for kind, target in _TARGET_LINE.findall(value):
+                if kind.lower() == "company":
+                    self._learn_company(target)
+                else:
+                    self.persons.add(target)
+                    name = target.partition("|")[0].strip()
+                    if len(name.split()) > 1:
+                        self.known_names.add(name)
 
     # ------------------------------------------------------------- summary
     def summary(self, legacy_redacted: bool = False) -> dict:
@@ -601,7 +728,7 @@ class Redactor:
             return self.redact_url(text)
         if category == "filename":
             return self.redact_filename(text)
-        if self.mode == "strict":
+        if self.mode == "strict" or category == "wallet":
             if category == "domain":
                 self._count("domain")
                 return "[domain removed]"
@@ -625,8 +752,9 @@ class Redactor:
         if self.mode == "standard" or not name:
             return name
         base = name.replace("\\", "/").rsplit("/", 1)[-1]
+        base = self._scrub_targets(self._decode_names(base))
         stem, dot, ext = base.rpartition(".")
-        if not dot or len(ext) > 10 or " " in ext:
+        if not dot or len(ext) > 10 or " " in ext or self.persons.found_in(ext):
             stem, ext = base, ""
         if self.mode == "strict":
             self._count("filename")
@@ -677,7 +805,7 @@ class Redactor:
             # Brackets are illegal in a host name (urlsplit would read an
             # IPv6 literal), so strict uses a bracket-free token.
             host_out = self._scrub_persons(self._scrub_known(
-                self._scrub_targets(host, "redacted"))).replace(REMOVED,
+                self._scrub_targets(self._decode_names(host), "redacted"))).replace(REMOVED,
                                                                 "redacted")
         if port:
             host_out = f"{host_out}:{port}"
@@ -711,6 +839,8 @@ class Redactor:
             pairs = []
             for pair in parts.query.split("&"):
                 k, eq, v = pair.partition("=")
+                if eq:
+                    k = self._scrub_persons(self._scrub_targets(self._decode_names(k)))
                 if eq and k.lower() in _SENSITIVE_QUERY_KEYS:
                     pairs.append(k + "=" + quote(
                         self.redact_text(unquote(v)), safe="*@"))
@@ -718,7 +848,7 @@ class Redactor:
                     pairs.append(k + "=" + quote(
                         self.redact_text(unquote(v)), safe="*:@-._~"))
                 else:
-                    pairs.append(pair)
+                    pairs.append(self._scrub_persons(self._scrub_targets(self._decode_names(pair))))
             query = "&".join(pairs)
         # userinfo (user:pass@) never survives partial/strict.
         return urlunsplit((parts.scheme, host_out, "/".join(segments),
@@ -738,12 +868,37 @@ class Redactor:
             return scheme + separator + REMOVED
         return scheme + separator + self.redact_text(rest)
 
+    def _target_pattern(self, value, kind):
+        key = (value, kind)
+        if key not in self._target_patterns:
+            self._target_patterns[key] = _target_regex(value, kind)
+        return self._target_patterns[key]
+
+    def _decode_names(self, text):
+        """Decode nested escapes only when they hide a name in free text."""
+        if "%" not in text or not (self.persons or self.known_targets):
+            return text
+        decoded = text
+        for _ in range(4):
+            candidate = unquote(decoded)
+            if candidate == decoded:
+                break
+            decoded = candidate
+        if decoded != text and (self.persons.found_in(decoded) or any(
+                self._target_pattern(value, kind).search(decoded)
+                for value, kind in self.known_targets.items() if kind in ("company", "registry", "registry_word")) or _LEI.search(decoded) or _REGISTER.search(decoded)):
+            return decoded
+        return text
+
     def _scrub_targets(self, text: str, token: str | None = None) -> str:
-        """Remove known company/domain/hash targets (strict mode only)."""
+        """Mask known companies and, in Strict, domain and hash targets."""
+        for pattern in (_LEI, _REGISTER):
+            text, hits = pattern.subn(token or "[registry removed]", text)
+            self._count("registry", hits)
         for value, kind in sorted(self.known_targets.items(),
-                                  key=lambda kv: -len(kv[0])):
-            text, n = _target_regex(value, kind).subn(
-                token or f"[{kind} removed]", text)
+                                  key=lambda kv: (kv[1] == "registry_word", -len(kv[0]))):
+            replacement = _mask_first(value) if self.mode == "partial" else f"[{kind} removed]"
+            text, n = self._target_pattern(value, kind).subn(token or replacement, text)
             self._count(kind, n)
         return text
 
@@ -763,6 +918,12 @@ class Redactor:
                 else digits[:3] + " *** **" + digits[-2:], text)
             self._count("phone", n)
         return text
+
+    def _username_pattern_for(self, user: str):
+        # Keep compiled patterns local to this export, including late arrivals.
+        if user not in self._username_patterns:
+            self._username_patterns[user] = _username_regex(user)
+        return self._username_patterns[user]
 
     def _scrub_known(self, text: str) -> str:
         """Mask/remove every known investigator name and target username
@@ -792,7 +953,7 @@ class Redactor:
         for user in sorted(self.known_usernames, key=len, reverse=True):
             if len(user) < 2:
                 continue
-            out = sub(_username_regex(user), mask_username, "username", out)
+            out = sub(self._username_pattern_for(user), mask_username, "username", out)
         return out
 
     # ------------------------------------------------------------ free text
@@ -820,6 +981,8 @@ class Redactor:
         # protect Wayback timestamps / hashes / dates from digit masking.
         out = _URL_RE.sub(lambda m: self.redact_url(m.group(0)), out)
 
+        out = sub(_WALLET_SUMMARY_RE, lambda m: "[wallet removed]", "wallet", out)
+
         def _protect_wayback(m):
             protected.append(m.group(2))
             return (m.group(1) + f"\ue000{len(protected) - 1}\ue001"
@@ -829,7 +992,7 @@ class Redactor:
         if strict:
             out = sub(_MEDIA_NAME_RE,
                       lambda m: "[file removed]." + m.group(1), "filename", out)
-        out = self._scrub_targets(out)  # before hashes are set aside
+        out = self._scrub_targets(self._decode_names(out))  # before hashes are set aside
         out = _SHA_RE.sub(protect, out)
         out = _UUID_RE.sub(protect, out)
         out = _DATE_RE.sub(protect, out)
@@ -858,10 +1021,14 @@ class Redactor:
         out = sub(_ONION_RE,
                   lambda m: "[onion removed]" if strict else
                   m.group(0)[:6] + "…onion", "onion", out)
-        out = sub(_ETH_RE, lambda m: "[wallet removed]" if strict else
-                  m.group(0)[:6] + "…" + m.group(0)[-4:], "wallet", out)
-        out = sub(_BTC_RE, lambda m: "[wallet removed]" if strict else
-                  m.group(0)[:6] + "…" + m.group(0)[-4:], "wallet", out)
+        # Both protected modes remove wallet identifiers in free text.
+        for pattern in (_ETH_RE, _BTC_RE, _WALLET_PREVIEW_RE, _SHORTENED_ID_RE):
+            out = sub(pattern, lambda m: "[wallet removed]", "wallet", out)
+
+        def _chain_address(m):
+            return "[wallet removed]" if _is_chain_address(m.group(0)) else m.group(0)
+
+        out = sub(_CHAIN_CANDIDATE_RE, _chain_address, "wallet", out)
         out = sub(_MAC_RE, lambda m: "[mac removed]" if strict else
                   m.group(0)[:8] + ":**:**:**", "mac", out)
         def _ipv6(m):
@@ -964,7 +1131,8 @@ class Redactor:
             return _mask_name(value) if " " in value.strip() \
                 else _mask_first(value)
         if k == "reference":  # typed by the investigator, may name a target
-            new = self._scrub_phones(self._scrub_targets(value))
+            new = self._scrub_persons(self._scrub_phones(
+                self._scrub_targets(self._decode_names(value))))
             if new != value:
                 self.masked_fields += 1
             return new
@@ -1106,8 +1274,14 @@ class Redactor:
     # Safety net: looks for identifiers that survived masking. Hashes, UUIDs
     # and timestamps are set aside to avoid false positives.
     def _residuals_in_text(self, text: str) -> list[str]:
+        decoded = self._decode_names(text)
         findings = [kind for value, kind in self.known_targets.items()
-                    if _target_regex(value, kind).search(text)]
+                    if self._target_pattern(value, kind).search(text)
+                    or (decoded != text and self._target_pattern(value, kind).search(decoded))]
+        if any(pattern.search(decoded) for pattern in (_LEI, _REGISTER)):
+            findings.append("registry")
+        if decoded != text and self.persons.found_in(decoded):
+            findings.append("name")
         protected: list[str] = []
 
         def protect(match):
@@ -1127,7 +1301,8 @@ class Redactor:
         scan = re.sub(r"\[[a-z]+ removed\]|\[removed\]|\[file removed\]",
                       " ", scan)
         scan = re.sub(r"[A-Za-z0-9]\*\*\*@[A-Za-z0-9.\-]+", " ", scan)
-        scan = re.sub(r"@?[A-Za-z0-9]\*\*\*", " ", scan)
+        # Preserve the same boundary for Partial masks such as "Saw N*** at www.x.gr".
+        scan = re.sub(r"@?[A-Za-z0-9]\*\*\*", "\ue000", scan)
         scan = re.sub(r"[A-Z]{2}\d{2} \*\*\*\* \*\*\*\* \*\*\*\* \d{4}",
                       " ", scan)
         checks = (
@@ -1142,6 +1317,9 @@ class Redactor:
         for category, pattern in checks:
             if pattern.search(scan):
                 findings.append(category)
+        if any(_is_chain_address(m.group(0))
+               for m in _CHAIN_CANDIDATE_RE.finditer(scan)):
+            findings.append("wallet")
         if any(_phone_regex(d).search(scan) for d in self.known_phones):
             findings.append("phone")
         if any(_iban_candidate(m.group(1)) for m in _IBAN_RE.finditer(scan)):
@@ -1157,7 +1335,7 @@ class Redactor:
         without_parameters = _URL_PARAMETER_RE.sub("\ue000", scan)
         for user in self.known_usernames:
             if len(user) >= 2 and \
-                    _username_regex(user).search(without_parameters):
+                    self._username_pattern_for(user).search(without_parameters):
                 findings.append("username")
         for name in self.known_names:
             if name.lower() in scan.lower():

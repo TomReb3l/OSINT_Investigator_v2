@@ -17,6 +17,7 @@ datas = [
     (str(ROOT / "assets"), "assets"),
     # The extended username catalogue and the notice for its source.
     (str(ROOT / "app" / "platforms.json"), "app"),
+    (str(ROOT / "app" / "disposable_domains.txt"), "app"),
     (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),
 ]
 

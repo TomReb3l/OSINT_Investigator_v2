@@ -80,6 +80,7 @@ const I18N = {
     case_cancel: "Ακύρωση",
     export_title: "Εξαγωγή αναφοράς",
     export_for_case: "Για την επιλεγμένη υπόθεση:",
+    preparing_export: "Προετοιμασία εξαγωγής…",
     export_zip: "ZIP υπόθεσης",
     export_zip_note: "Το ZIP περιέχει αναφορές, αποδεικτικά web και manifest με SHA-256 για κάθε αρχείο.",
     admin_users_title: "Χρήστες (admin)",
@@ -178,12 +179,15 @@ const I18N = {
     error_status: "Σφάλμα {status}",
     need_target: "Γράψε πρώτα στοιχείο για έρευνα.",
     src_success: "επιτυχία", src_partial: "μερική απάντηση", src_local: "τοπικός έλεγχος", src_manual: "χειροκίνητη αναφορά", src_no_result: "χωρίς αποτέλεσμα", src_timeout: "timeout", src_unavailable: "μη διαθέσιμη", src_skipped: "παραλείφθηκε", src_authentication_error: "σφάλμα κλειδιού/πιστοποίησης", src_quota_exceeded: "εξαντλήθηκε όριο/credits",
+    local_user: "τοπικός χρήστης",
     no_case: "Χωρίς υπόθεση",
     general_investigations: "Γενικές έρευνες",
     case_investigations_count: "{count} έρευνες",
     edit_close_case: "Επεξεργασία / κλείσιμο",
     active_case: "Ενεργή υπόθεση: {title}",
     select_case_first: "Επίλεξε πρώτα μια υπόθεση.",
+    case_workspace: "Χώρος εργασίας υπόθεσης",
+    dossier_empty: "Επίλεξε υπόθεση για να δεις τον φάκελό της.",
     select_case: "Επίλεξε υπόθεση.",
     seen_before_label: "Έχει ξαναεμφανιστεί:",
     seen_investigation: "έρευνα #{id}",
@@ -378,6 +382,13 @@ const I18N = {
     mc_date: "Ημερομηνία ελέγχου",
     mc_note: "Σημείωση",
     mc_save: "Καταγραφή αποτελέσματος",
+    finding_add: "Κατέγραψε τι βρήκες",
+    finding_source: "Πού το βρήκες (π.χ. Google)",
+    finding_url: "Σύνδεσμος (https://…)",
+    finding_found: "Βρέθηκε",
+    finding_possible: "Πιθανό",
+    finding_not_found: "Δεν βρέθηκε",
+    finding_missing: "Συμπλήρωσε πηγή και σύνδεσμο ή σημείωση.",
     mc_saved: "Καταγράφηκε ✓",
     manual_checks_title: "Χειροκίνητοι έλεγχοι",
     hash_matches_title: "Ταυτίσεις σε αποθηκευμένο υλικό",
@@ -860,7 +871,7 @@ const I18N = {
     protection_standard: "Κανονική εξαγωγή",
     protection_standard_desc: "Όλα τα στοιχεία όπως αποθηκεύτηκαν. Μόνο για εσωτερική/εξουσιοδοτημένη χρήση.",
     protection_partial: "Μερική απόκρυψη",
-    protection_partial_desc: "Email, τηλέφωνα, IBAN, usernames και άλλα αναγνωριστικά καλύπτονται· banner και πλήθος καλυμμένων πεδίων.",
+    protection_partial_desc: "Καλύπτονται διευθύνσεις ηλεκτρονικού ταχυδρομείου, τηλέφωνα, IBAN, ονόματα χρήστη, επωνυμίες και άλλα αναγνωριστικά. Εμφανίζεται ένδειξη με το πλήθος των καλυμμένων πεδίων.",
     protection_strict: "Αυστηρή απόκρυψη",
     protection_strict_desc: "Ισχυρότερη προστασία για κοινοποίηση: κάλυψη αναγνωριστικών και αφαίρεση στοιχείων ταυτοποίησης υπόθεσης/ερευνητή όπου υποστηρίζεται.",
     protection_applied: "Προστασία: {protection}",
@@ -898,7 +909,7 @@ const I18N = {
     image_duplicate_candidate: "Αυτός ο υποψήφιος υπάρχει ήδη· δεν προστέθηκε διπλότυπο.",
     image_analysis_failed_retry: "Η ανάλυση απέτυχε· η ίδια εικόνα/crop είναι έτοιμη για επανάληψη.",
     rphoto_preview_alt: "Προεπισκόπηση εικόνας reverse photo",
-    type_domain: "Domain", type_email: "Email", type_username: "Username", type_wallet: "Wallet",
+    type_domain: "Όνομα τομέα", type_email: "Ηλεκτρονικό ταχυδρομείο", type_username: "Όνομα χρήστη", type_wallet: "Πορτοφόλι",
     manual_field_vehicle_status: "Κατάσταση οχήματος", manual_field_insured: "Ασφαλισμένο",
     manual_field_insurance_from: "Ασφάλιση από", manual_field_insurance_to: "Ασφάλιση έως",
     manual_field_make: "Μάρκα", manual_field_model: "Μοντέλο", manual_field_color: "Χρώμα",
@@ -1328,6 +1339,7 @@ const I18N = {
     case_cancel: "Cancel",
     export_title: "Export report",
     export_for_case: "For the selected case:",
+    preparing_export: "Preparing export…",
     export_zip: "Case ZIP",
     export_zip_note: "The ZIP contains reports, web evidence and a manifest with a SHA-256 for every file.",
     admin_users_title: "Users (admin)",
@@ -1426,12 +1438,15 @@ const I18N = {
     error_status: "Error {status}",
     need_target: "Enter an item to investigate first.",
     src_success: "success", src_partial: "partial response", src_local: "local check", src_manual: "manual reference", src_no_result: "no result", src_timeout: "timeout", src_unavailable: "unavailable", src_skipped: "skipped", src_authentication_error: "key/authentication error", src_quota_exceeded: "quota/credits exceeded",
+    local_user: "local user",
     no_case: "No case",
     general_investigations: "General investigations",
     case_investigations_count: "{count} investigations",
     edit_close_case: "Edit / close",
     active_case: "Active case: {title}",
     select_case_first: "Select a case first.",
+    case_workspace: "Case workspace",
+    dossier_empty: "Select a case to see its dossier.",
     select_case: "Select a case.",
     seen_before_label: "Seen before:",
     seen_investigation: "investigation #{id}",
@@ -1626,6 +1641,13 @@ const I18N = {
     mc_date: "Check date",
     mc_note: "Note",
     mc_save: "Record result",
+    finding_add: "Record what you found",
+    finding_source: "Where you found it (e.g. Google)",
+    finding_url: "Link (https://…)",
+    finding_found: "Found",
+    finding_possible: "Possible",
+    finding_not_found: "Not found",
+    finding_missing: "Fill in the source and a link or a note.",
     mc_saved: "Recorded ✓",
     manual_checks_title: "Manual checks",
     hash_matches_title: "Matches in stored material",
@@ -2774,11 +2796,17 @@ async function setLang(next) {
   try { localStorage.setItem("osint-lang", lang); } catch { /* storage unavailable */ }
   clearToasts();
   applyStaticI18n();
+  const templates = $("case_template");
+  for (const option of templates.options) {
+    if (option.dataset[lang]) option.textContent = option.dataset[lang];
+  }
   updateTypeBadge();
   renderDraftSaved();
   // Redraw what is already on screen before any request: on a slow server the
   // refresh below takes long and the page would stay in two languages.
   renderCaseSelect(casesCache);
+  renderCaseList(casesCache);
+  renderInvestigationList();
   rerenderResultsForLang();
   renderAuthState();
   renderUserbox();
@@ -2786,15 +2814,15 @@ async function setLang(next) {
   if (me && !me.auth_enabled) showAuthDisabledBanner();
   checkConnectivity(true);
   if ($("app").classList.contains("hidden")) return;
-  try { await loadCases(); await loadInvestigations(); } catch { /* auth transitions */ }
+  await Promise.allSettled([loadCases(), loadInvestigations(), loadTemplates()]);
   const jobs = [loadEvidence(), loadPivots(), loadGraph(),
-                loadTimeline(), loadNotes(), loadAudit()];
+                loadTimeline(), loadNotes(), loadAudit(), loadChecklist()];
   if (!$("settingsview").classList.contains("hidden")) {
     jobs.push(loadSettings());
     if (me && me.user && me.user.role === "admin") jobs.push(loadUsers());
     renderSettingsTabs();
   }
-  jobs.push(loadDashboard(), refreshNotifBadge(), loadTemplates());
+  jobs.push(loadDashboard(), refreshNotifBadge(), loadRecent());
   if (!$("guidepanel").classList.contains("hidden")) jobs.push(openGuide(guideSection));
   await Promise.allSettled(jobs);
   if ($("searchresults").innerHTML.trim()
@@ -3458,10 +3486,14 @@ async function gotoTotpEnrollment() {
   const pw = $("totp_pw");
   if (pw) setTimeout(() => pw.focus({ preventScroll: true }), 450);
 }
+function userDisplayName(name) {
+  return name === I18N.el.local_user ? t("local_user") : name;
+}
+
 function renderUserbox() {
   if (!me || !me.user) return;
   const u = me.user;
-  $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(u.username)} · ${esc(roleLabel(u.role))}">👤 <span class="username">${esc(u.username)}</span><span class="userrole"> · ${esc(roleLabel(u.role))}</span></span>`
+  $("userbox").innerHTML = `<span class="badge userbadge" title="${esc(userDisplayName(u.username))} · ${esc(roleLabel(u.role))}">👤 <span class="username">${esc(userDisplayName(u.username))}</span><span class="userrole"> · ${esc(roleLabel(u.role))}</span></span>`
     + (u.is_demo ? ` <span class="badge possible">🧪 ${esc(t("demo_ephemeral_badge"))}</span>` : "");
   if (me.version) {
     if ($("appversion")) $("appversion").textContent = "v" + me.version;
@@ -4180,6 +4212,13 @@ async function loadCases() {
   if ($("case_filter_mine") && $("case_filter_mine").checked) cp.set("mine", "true");
   const cases = await api("/api/cases" + (cp.toString() ? `?${cp}` : ""));
   casesCache = cases;
+  renderCaseList(cases);
+  updateActiveCaseLabel();
+  renderCaseSelect(cases);
+  loadChecklist();
+}
+
+function renderCaseList(cases) {
   if ($("cases-count")) $("cases-count").textContent = cases.length || "";
   $("caselist").innerHTML =
     `<div class="caseitem ${activeCaseId === null ? "active" : ""}" data-case="">
@@ -4188,7 +4227,7 @@ async function loadCases() {
       <div class="caseitem ${activeCaseId === c.id ? "active" : ""}" data-case="${c.id}">
         <b>${esc(c.title)}</b> ${c.is_demo ? `<span class="badge possible">${esc(t("demo_badge"))}</span>` : ""} <span class="badge">${esc(caseStatusLabel(c.status))}</span> ${tagChips(c.tags)}
         ${c.priority && c.priority !== "κανονική" ? `<span class="badge possible">${esc(priorityLabel(c.priority))}</span>` : ""}
-        <div class="meta">${esc(c.reference || "")} · ${esc(t("case_investigations_count", { count: c.investigation_count }))} · ${esc(c.created_by)}${c.assignee ? ` · 👤 ${esc(c.assignee)}` : ""}${c.checklist_progress && c.checklist_progress.total ? ` · ☑ ${c.checklist_progress.percent}%` : ""}</div>
+        <div class="meta">${esc(c.reference || "")} · ${esc(t("case_investigations_count", { count: c.investigation_count }))} · ${esc(userDisplayName(c.created_by))}${c.assignee ? ` · 👤 ${esc(userDisplayName(c.assignee))}` : ""}${c.checklist_progress && c.checklist_progress.total ? ` · ☑ ${c.checklist_progress.percent}%` : ""}</div>
         <button data-edit="${c.id}">${esc(t("edit_close_case"))}</button>
       </div>`).join("");
   document.querySelectorAll("[data-case]").forEach((el) => {
@@ -4212,9 +4251,6 @@ async function loadCases() {
       $("caseform").classList.remove("hidden");
     };
   });
-  updateActiveCaseLabel();
-  renderCaseSelect(cases);
-  loadChecklist();
 }
 
 function renderCaseSelect(cases) {
@@ -4233,12 +4269,18 @@ function priorityLabel(p) {
 async function loadChecklist() {
   const box = $("checklistbox");
   if (!box) return;
-  if (activeCaseId === null) { box.innerHTML = ""; return; }
+  // The dossier tab shows a copy; both must follow every reload.
+  const show = (html) => {
+    box.innerHTML = html;
+    const copy = $("dossier-checklist");
+    if (copy) copy.innerHTML = html;
+  };
+  if (activeCaseId === null) { show(""); return; }
   try {
     const r = await api(`/api/cases/${activeCaseId}/checklist?lang=${lang}`);
-    box.innerHTML = `<h3>${esc(t("checklist_title"))}</h3>` + r.items.map((i) =>
-      `<div class="checklist-item">${i.done ? "✅" : "⬜"} ${esc(i.label)}</div>`).join("");
-  } catch { box.innerHTML = ""; }
+    show(`<h3>${esc(t("checklist_title"))}</h3>` + r.items.map((i) =>
+      `<div class="checklist-item">${i.done ? "✅" : "⬜"} ${esc(i.label)}</div>`).join(""));
+  } catch { show(""); }
 }
 
 function updateActiveCaseLabel() {
@@ -4318,10 +4360,40 @@ document.querySelectorAll("[data-report]").forEach((btn) => {
     window.open(`/api/cases/${activeCaseId}/report?format=${btn.dataset.report}&lang=${lang}&${protectionQuery(caseExportProtection())}`, "_blank");
   };
 });
+async function downloadCaseZip(button, protection) {
+  const id = activeCaseId;
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  status.textContent = t("preparing_export");
+  button.after(status);
+  button.disabled = true;
+  try {
+    const res = await fetch(`/api/cases/${id}/export.zip?lang=${lang}&${protectionQuery(protection)}`);
+    if (!res.ok) {
+      let detail = await res.text();
+      try { detail = JSON.parse(detail); } catch { /* Plain server error. */ }
+      throw new Error(normalizeApiError(typeof detail === "string" ? {detail} : detail, res.status));
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `case-${id}-export${protection === "standard" ? "" : "-" + protection}.zip`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+    status.remove();
+  }
+}
+
 $("exportzip").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
-  window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(caseExportProtection())}`, "_blank");
+  downloadCaseZip($("exportzip"), caseExportProtection());
 };
 $("dossierredacted").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
@@ -4333,7 +4405,7 @@ $("exportzipredacted").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   const protection = setExportProtection(document, "case-export-protection", "partial");
-  window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(protection)}`, "_blank");
+  downloadCaseZip($("exportzipredacted"), protection);
 };
 $("integritybtn").onclick = async () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
@@ -4526,7 +4598,7 @@ function lockedShownType(explicit, suggested) {
     domain: ["domain", "ip"], ip: ["domain", "ip"],
     wallet: ["wallet", "iban"], iban: ["wallet", "iban"],
     person: ["person", "company", "taxid"],
-    company: ["person", "company", "taxid"],
+    company: ["company", "taxid"],
     onion: ["onion", "email", "username", "domain", "ip", "phone",
             "wallet", "iban", "person", "company"],
     darkweb: ["darkweb"],
@@ -4549,6 +4621,10 @@ function setExplicitType(type) {
   $("type").value = explicitType;
   $("target").dispatchEvent(new Event("input"));
 }
+function shouldOfferPersonType(value, suggested) {
+  return suggested === "person" &&
+    /^[\p{L}\p{M}'’\-]+(?:\s+[\p{L}\p{M}'’\-]+)+$/u.test(value);
+}
 function updateTypeBadge() {
   const badge = $("detectedtype");
   const value = $("target").value.trim();
@@ -4567,6 +4643,8 @@ function updateTypeBadge() {
     html += ` <span>${esc(t("ambiguous_type"))}</span>` +
       ` <button type="button" class="type-chip" data-choose-type="person">${esc(t("type_person"))}</button>` +
       ` <button type="button" class="type-chip" data-choose-type="username">Username</button>`;
+  } else if (!explicitType && shouldOfferPersonType(value, suggested)) {
+    html += ` <button type="button" class="type-chip" data-choose-type="person">${esc(t("type_person"))}</button>`;
   }
   badge.innerHTML = html;
   badge.querySelectorAll("[data-choose-type]").forEach((b) => {
@@ -4744,10 +4822,11 @@ function selectSearchCard(id, focusInput, opts = {}) {
     invalidateRun("navigation"); clearToasts(); clearStaleResults();
     setLegacyRunRoute(RESULT_ROUTES[currentView] ? currentView : "home");
   }
-  if ($("target")) cardInputs[activeSearchCard] = $("target").value;
+  const currentValue = $("target").value;
+  cardInputs[activeSearchCard] = currentValue;
   activeSearchCard = c.id;
   clearRunMessages();
-  if ($("target")) $("target").value = c.id === "file" ? "" : (cardInputs[c.id] || "");
+  $("target").value = currentValue || cardInputs[c.id] || "";
   explicitType = c.type || "";
   $("type").value = explicitType;
   $("target").placeholder = c.id === "all" ? t("target_placeholder") : t(`card_${c.id}_ph`);
@@ -4769,7 +4848,48 @@ function scrollToResult() {
 
 /* v2.24.0 simple flow: 1 found -> 2 search elsewhere -> 3 tools -> 4 next.
    Links are manual only; nothing is scraped and no owner is identified. */
-function simpleFlowLinks(inv) {
+// Lets the investigator keep what a search or a link showed, with an audit entry.
+function findingFormHtml(invId, sources) {
+  const listId = `finding-sources-${invId}`;
+  return `<details class="finding-form" data-findingform="${invId}">
+    <summary>${esc(t("finding_add"))}</summary>
+    <div class="manual-grid">
+      <input data-fn="source" list="${listId}" placeholder="${esc(t("finding_source"))}" maxlength="100">
+      <datalist id="${listId}">${sources.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
+      <input data-fn="finding_url" type="url" placeholder="${esc(t("finding_url"))}" maxlength="2048">
+      <select data-fn="finding_result">
+        ${["possible", "found", "not-found"].map((v) =>
+          `<option value="${v}">${esc(findingResultLabel(v))}</option>`).join("")}</select>
+      <input data-fn="note" placeholder="${esc(t("mc_note"))}" maxlength="2000">
+    </div>
+    <div class="row"><button type="button" data-fnsave="${invId}" class="primary">${esc(t("mc_save"))}</button></div>
+  </details>`;
+}
+function findingResultLabel(value) {
+  return t({ found: "finding_found", possible: "finding_possible",
+             "not-found": "finding_not_found" }[value] || "finding_possible");
+}
+function manualCheckHtml(m) {
+  const vehicle = ["vehicle_status","insured","insurance_from","insurance_to","make","model","color","vin","first_registration","kteo_result","kteo_date","kteo_next","mileage"];
+  const parts = [];
+  if (m.kind === "finding") {
+    parts.push(`<b>${esc(findingResultLabel(m.finding_result))}</b>`);
+    if (m.finding_url) parts.push(`<a href="${esc(safeHref(m.finding_url))}" target="_blank" rel="noopener">${esc(m.finding_url)}</a>`);
+  }
+  if (m.portability_provider || m.original_provider) {
+    parts.push(`${esc(t("mc_port_provider"))}: <b>${esc(m.portability_provider || "—")}</b>`,
+      `${esc(t("mc_orig_provider"))}: ${esc(m.original_provider || "—")}`,
+      `${esc(t("mc_ported"))}: ${esc(m.ported === true ? t("mc_yes") : m.ported === false ? t("mc_no") : (m.ported || "—"))}`);
+  }
+  if (m.checked_date) parts.push(esc(m.checked_date));
+  vehicle.filter((k) => m[k]).forEach((k) => parts.push(`${esc(manualFieldLabel(k))}: <b>${esc(m[k])}</b>`));
+  if (m.candidate_username) parts.push(`👤 <b>${esc(m.candidate_username)}</b> (${esc(localizedConfidence(m.candidate_confidence || "possible"))})`);
+  if (m.candidate_url) parts.push(`<a href="${esc(safeHref(m.candidate_url))}" target="_blank" rel="noopener">${esc(m.candidate_url)}</a>`);
+  if (m.note) parts.push(esc(m.note));
+  return `<div class="pivotitem">${esc(m.source || "")} · ${parts.join(" · ")}
+    <span class="muted">(${esc(m.by || "")} ${esc(m.at || "")})</span></div>`;
+}
+function simpleFlowLinks(inv, featuredLink) {
   const type = inv.type, target = String(inv.target || "");
   if (!["phone","email","username","domain","ip","wallet","iban","person","company"].includes(type)) return "";
   let variants;
@@ -4802,7 +4922,8 @@ function simpleFlowLinks(inv) {
        <p class="muted">⚠️ ${esc(t("flow_namesake_warn"))}</p>` : "";
   const searchBox = `<div class="simple-flow"><h3>2. ${esc(t("flow_search_elsewhere"))}</h3>
     <p class="muted">${esc(t("flow_search_note"))}</p>${narrowBox}
-    <div class="flow-grid">${engines.map(([n,u,d]) => card(n,u,t(d))).join("")}</div></div>`;
+    <div class="flow-grid">${engines.map(([n,u,d]) => card(n,u,t(d))).join("")}</div>
+    ${inv.id ? findingFormHtml(inv.id, engines.map(([name]) => name)) : ""}</div>`;
   let tools = [];
   if (type === "phone") {
     const e164 = target.replace(/[^\d+]/g, "");
@@ -4821,7 +4942,7 @@ function simpleFlowLinks(inv) {
     for (const sec of (inv.result.sections || [])) {
       if (sec.kind === "darkweb") continue;
       for (const l of (sec.links || [])) {
-        if (!l.url || seen.has(l.url)) continue;
+        if (!l.url || l === featuredLink || seen.has(l.url)) continue;
         if (/google\.|bing\.|duckduckgo|yandex|wa\.me|t\.me|viber:|signal\.me/.test(l.url)) continue;
         seen.add(l.url); tools.push([l.label, l.url, t("tool_generic_desc")]);
         if (tools.length >= 8) break;
@@ -4998,6 +5119,9 @@ function renderInvestigation(inv) {
   if (inv && inv.ephemeral) currentEphemeralInvestigation = inv;
   pendingRenderedInvestigation = inv;
   const r = displayResult(inv);
+  const interpol = inv.type === "person" && (r.sections || [])
+    .flatMap(s => s.links || []).find(l => l.url ===
+      "https://www.interpol.int/How-we-work/Notices/Red-Notices/View-Red-Notices");
   const renderSection = (s) => {
     const rows = (s.items || []).map((i) => {
       const starred = (inv.starred_findings || []).some(
@@ -5009,7 +5133,7 @@ function renderInvestigation(inv) {
       ${inv.id ? `<button data-star="${inv.id}" data-starlabel="${esc(i.label)}" data-starvalue="${esc(i.value)}" title="${esc(starred ? t("unstar_finding") : t("star_finding"))}">${starred ? "⭐" : "☆"}</button>` : ""}
       </td></tr>`;
     }).join("");
-    const links = (s.links || []).map((l) =>
+    const links = (s.links || []).filter(l => l !== interpol).map((l) =>
       `<li><a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join("");
     if (s.kind === "darkweb") {
       const queries = (s.ready_queries || []).length
@@ -5089,14 +5213,7 @@ function renderInvestigation(inv) {
              : `<p class="muted">${esc(t("oc_save_hint"))}</p>`}
     </div>` : "";
   const manualChecks = (inv.manual_checks || []).length ? `<h3>${esc(t("manual_checks_title"))}</h3>` +
-    inv.manual_checks.map((m) => `<div class="pivotitem">${esc(m.source || "")} ·
-      ${esc(t("mc_port_provider"))}: <b>${esc(m.portability_provider || "—")}</b> ·
-      ${esc(t("mc_orig_provider"))}: ${esc(m.original_provider || "—")} ·
-      ${esc(t("mc_ported"))}: ${esc(m.ported === true ? t("mc_yes") : m.ported === false ? t("mc_no") : (m.ported || "—"))} · ${esc(m.checked_date || m.checked_at || "")}
-      ${["vehicle_status","insured","insurance_from","insurance_to","make","model","color","vin","first_registration","kteo_result","kteo_date","kteo_next","mileage"].filter((k) => m[k]).map((k) => `· ${esc(manualFieldLabel(k))}: <b>${esc(m[k])}</b>`).join(" ")}
-      ${m.candidate_username ? `· 👤 <b>${esc(m.candidate_username)}</b> (${esc(localizedConfidence(m.candidate_confidence || "possible"))})` : ""}
-      ${m.candidate_url ? `· <a href="${esc(safeHref(m.candidate_url))}" target="_blank" rel="noopener">${esc(m.candidate_url)}</a>` : ""}
-      ${m.note ? `· ${esc(m.note)}` : ""} <span class="muted">(${esc(m.by || "")} ${esc(m.at || "")})</span></div>`).join("") : "";
+    inv.manual_checks.map(manualCheckHtml).join("") : "";
   const hashMatches = inv.hash_matches ? `<h3>${esc(t("hash_matches_title"))}</h3>` +
     (inv.hash_matches.length
       ? inv.hash_matches.map((m) => `<div class="pivotitem">#${m.id} ${esc(m.type)} — ${esc(m.target)}
@@ -5150,7 +5267,7 @@ function renderInvestigation(inv) {
   const allStepItems = [...stepItems, ...ephemeralStepItems, ...pivotStepItems];
   const manualFlow = (foritotita || opencar)
     ? `<details class="manual-flow"><summary>${esc(t("manual_step"))}</summary>${foritotita}${opencar}</details>` : "";
-  const flow = simpleFlowLinks({ ...inv, result: r });
+  const flow = simpleFlowLinks({ ...inv, result: r }, interpol);
   const flowHtml = typeof flow === "string" ? flow : flow.html;
   const nextNumber = simpleType ? ((flow && flow.hasTools) ? "4. " : "3. ") : "";
   const whatNext = (allStepItems.length || manualFlow)
@@ -5202,6 +5319,7 @@ function renderInvestigation(inv) {
   return `<div class="invitem result-findings" style="cursor:default">
     <div class="result-target"><b>${inv.ephemeral ? "⚡ " : ""}${esc(inv.target)}</b>
     ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}</div>
+    ${interpol ? `<p><a href="${esc(interpol.url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(interpol.label)} ↗</strong></a></p>` : ""}
     ${whatFound}
     ${socialAfter}
     ${flowHtml}
@@ -5581,6 +5699,25 @@ function bindInvestigationActions(container) {
       } catch (e) { alert(e.message); }
     };
   });
+  container.querySelectorAll("[data-fnsave]").forEach((btn) => {
+    btn.onclick = async () => {
+      const body = {};
+      btn.closest("[data-findingform]").querySelectorAll("[data-fn]")
+        .forEach((el) => { body[el.dataset.fn] = el.value.trim(); });
+      if (!body.source || !(body.finding_url || body.note)) {
+        showToast(t("finding_missing"));
+        return;
+      }
+      try {
+        const inv = await api(`/api/investigations/${btn.dataset.fnsave}/manual-checks`,
+          { method: "POST", body: JSON.stringify(body) });
+        container.innerHTML = renderInvestigation(inv);
+        bindInvestigationActions(container);
+        showToast(t("mc_saved"));
+        loadChecklist();
+      } catch (e) { alert(e.message); }
+    };
+  });
   container.querySelectorAll("[data-mcsave]").forEach((btn) => {
     btn.onclick = async () => {
       const body = {};
@@ -5885,14 +6022,18 @@ async function loadInvestigations() {
   const qs = params.toString();
   const path = "/api/investigations" + (qs ? `?${qs}` : "");
   investigationsCache = await api(path);
+  renderInvestigationList();
+}
+
+function renderInvestigationList() {
   $("invlist").innerHTML = investigationsCache.length
     ? investigationsCache.map((inv) => `
       <div class="invitem" data-inv="${inv.id}">
-        <b>${entityIcon(inv.type)} [${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b> ${tagChips(inv.tags)}
+        <b>${entityIcon(inv.type)} [${inv.id}] ${esc(typeLabel(inv.type))} — ${esc(inv.target)}</b> ${tagChips(inv.tags)}
         ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}
         ${inv.retention && inv.retention.days_remaining <= 30 ? `<span class="badge possible">⏳ ${esc(t("retention_expires_in", { days: Math.max(0, inv.retention.days_remaining), date: inv.retention.expires_at.slice(0, 10) }))}</span>` : ""}
         <span class="badge ${esc(confidenceCanonical(inv.confidence))}">${esc(confidenceLabel(inv.confidence))}</span>
-        <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(displayResult(inv).summary || "")}</div>
+        <div class="meta">${esc(inv.created_at)} UTC · ${esc(userDisplayName(inv.created_by))} · ${esc(displayResult(inv).summary || "")}</div>
         <div class="invitem-actions">${deleteInvBtn(inv)}</div>
       </div>`).join("")
     : `<div class="empty-state">🔎<p>${esc(t("empty_inv_hint"))}</p></div>`;
@@ -5926,7 +6067,7 @@ async function loadRecent() {
     const pinned = all.filter((i) => i.pinned).slice(0, 5);
     const recent = all.slice(0, 5);
     const row = (inv) => `<div class="invitem" data-recent="${inv.id}">
-      <b>[${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b>
+      <b>[${inv.id}] ${esc(typeLabel(inv.type))} — ${esc(inv.target)}</b>
       <div class="meta">${esc(inv.created_at)} UTC · ${esc(displayResult(inv).summary || "")}</div>
       <div class="invitem-actions">${deleteInvBtn(inv)}</div></div>`;
     box.innerHTML = (!pinned.length && !recent.length)
@@ -5990,7 +6131,7 @@ function renderGraphDetail() {
     <h4>${esc(t("tf_title"))}</h4>
     <div class="tf-grid">${transforms}</div>
     <div id="tfresult"></div>` +
-    (invs.length ? invs.map((i) => `<div class="invitem" data-openinv="${i.id}"><b>[${i.id}] ${esc(i.type)} — ${esc(i.target)}</b>
+    (invs.length ? invs.map((i) => `<div class="invitem" data-openinv="${i.id}"><b>[${i.id}] ${esc(typeLabel(i.type))} — ${esc(i.target)}</b>
       <div class="meta">${esc(i.created_at)} UTC · ${esc(confidenceLabel(i.confidence))}</div></div>`).join("")
                  : `<p class="muted">${esc(t("graph_manual_no_inv"))}</p>`) + "</div>";
   $("graphdetail").querySelectorAll("[data-transform]").forEach((btn) => {
@@ -8024,7 +8165,7 @@ async function loadRetention(canEdit) {
       const trash = await api("/api/admin/trash");
       trashHtml = `<h3>${esc(t("trash_title"))} (${trash.length})</h3>` +
         (trash.map((i) => `<div class="invitem" style="cursor:default">
-          <b>[${i.id}] ${esc(i.type)} — ${esc(i.target)}</b>
+          <b>[${i.id}] ${esc(typeLabel(i.type))} — ${esc(i.target)}</b>
           <div class="meta">${esc(i.deleted_at)} · purge ${esc((i.purge_after || "").slice(0, 10))}
             · ${esc(i.created_by)} · SHA-256 ${esc((i.sha256 || "").slice(0, 12))}…</div>
           <div class="row">
@@ -8494,7 +8635,7 @@ function renderDossierTab() {
   const box = $("dossierbox");
   if (!box) return;
   if (activeCaseId === null) {
-    box.innerHTML = `<div class="empty-state">📁<p>${esc(t("select_case"))}</p></div>`;
+    box.innerHTML = `<div class="empty-state">📁<p data-i18n="dossier_empty">${esc(t("dossier_empty"))}</p></div>`;
     return;
   }
   const c = casesCache.find((x) => x.id === activeCaseId);
@@ -8511,7 +8652,7 @@ function renderDossierTab() {
   $("dossier-open").onclick = () =>
     window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}&${protectionQuery(dossierProtection())}`, "_blank");
   $("dossier-zip").onclick = () =>
-    window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(dossierProtection())}`, "_blank");
+    downloadCaseZip($("dossier-zip"), dossierProtection());
   $("dossier-redacted").onclick = () => {
     const protection = setExportProtection(box, "dossier-export-protection", "partial");
     window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}&${protectionQuery(protection)}`, "_blank");
@@ -8523,8 +8664,6 @@ function renderDossierTab() {
       `<span class="badge ${r.ok ? "found" : "unknown"}">${esc(r.summary)}</span>`;
   };
   loadChecklist();
-  const cl = $("checklistbox");
-  if (cl) $("dossier-checklist").innerHTML = cl.innerHTML;
 }
 /* Mirrors the server's require_admin(): an administrator (also the local
    user of an open, no-auth install) who is not a shared DEMO account. The
@@ -9345,14 +9484,16 @@ let usersLiteCache = [];
 // --- Case templates, collaboration and entity exchange ---
 async function loadTemplates() {
   try {
-    const r = await api(`/api/case-templates?lang=${lang}`);
+    const requestedLang = lang;
+    const r = await api(`/api/case-templates?lang=${requestedLang}`);
+    if (requestedLang !== lang) return;
     templatesCache = r.templates || [];
     const sel = $("case_template");
     if (sel) {
       const current = sel.value;
-      sel.innerHTML = `<option value="">${esc(t("template_none"))}</option>` +
+      sel.innerHTML = `<option value="" data-i18n="template_none">${esc(t("template_none"))}</option>` +
         templatesCache.map((x) =>
-          `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+          `<option value="${esc(x.id)}"${x.custom ? "" : ` data-el="${esc(x.name_el)}" data-en="${esc(x.name_en)}"`}>${esc(x.name)}</option>`).join("");
       sel.value = current;
       renderTemplateDetails();
     }
@@ -9368,7 +9509,7 @@ function renderTemplateDetails() {
   box.innerHTML = `<p>${esc(tpl.description)}</p>
     ${(tpl.warnings || []).map((w) =>
       `<p class="error">⚠️ ${esc(w)}</p>`).join("")}
-    <p><b>${esc(t("template_suggested"))}:</b> ${esc((tpl.suggested || []).map((x) => typeof x === "string" ? x : `${x.type}${x.hint ? " — " + x.hint : ""}`).join(" · "))}</p>
+    <p><b>${esc(t("template_suggested"))}:</b> ${esc((tpl.suggested || []).map((x) => typeof x === "string" ? x : `${typeLabel(x.type)}${x.hint ? " — " + x.hint : ""}`).join(" · "))}</p>
     <p><b>${esc(t("template_entities"))}:</b> ${esc((tpl.key_entities || []).join(" · "))}</p>
     <p><b>${esc(t("template_checklist"))} (${(tpl.checklist || []).length}):</b></p>
     <ul>${(tpl.checklist || []).map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;

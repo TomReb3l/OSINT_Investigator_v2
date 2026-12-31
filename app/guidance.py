@@ -206,7 +206,7 @@ def _done_types(*types):
 
 
 def _done_manual(s):
-    return any(i.get("manual_checks") for i in s["investigations"])
+    return any(db.official_checks(i) for i in s["investigations"])
 
 
 _PLAYBOOKS = {
@@ -484,7 +484,7 @@ def _rules(state, lang, correlations, completeness):
         result = inv.get("result") or {}
         t, target = inv["type"], inv["target"]
         if t == "phone" and result.get("foritotita") \
-                and not inv.get("manual_checks"):
+                and not db.official_checks(inv):
             add(_sug(
                 lang, "phone_foritotita", target, 88, "medium", "high",
                 _l(lang, f"Κατάγραψε πάροχο για {target} (foritotita.gr)",
@@ -512,7 +512,7 @@ def _rules(state, lang, correlations, completeness):
                        "the manual recording.")],
                 category="manual"))
         if t == "plate" and result.get("opencar") \
-                and not inv.get("manual_checks"):
+                and not db.official_checks(inv):
             add(_sug(
                 lang, "plate_opencar", target, 88, "medium", "high",
                 _l(lang, f"Κατάγραψε OpenCar για {target}",

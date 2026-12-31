@@ -62,6 +62,16 @@ class PersonDetectTests(unittest.TestCase):
                       result["entities"])
         self.assertTrue(any(e["type"] == "username" for e in result["entities"]))
 
+    def test_interpol_manual_link(self):
+        for lang, label in (("el", "Ερυθρές αγγελίες της INTERPOL (χειροκίνητος έλεγχος)"),
+                            ("en", "INTERPOL Red Notices (manual check)")):
+            with patch("app.registry.diavgeia_items", new=AsyncMock(return_value=[])):
+                result = asyncio.run(lookups.investigate("Iris Samplev", "person", lang=lang))
+            links = [link for section in result["sections"] for link in section["links"]
+                     if "interpol" in link["url"].lower()]
+            self.assertEqual(links, [{"label": label, "url":
+                "https://www.interpol.int/How-we-work/Notices/Red-Notices/View-Red-Notices"}])
+
     def test_person_en_no_greek_chrome(self):
         with patch("app.registry.diavgeia_items",
                    new=AsyncMock(return_value=[])):

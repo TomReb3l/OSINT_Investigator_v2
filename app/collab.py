@@ -209,7 +209,7 @@ def _template_view(t, lang):
     en = lang == "en"
     return {
         "id": tid, "icon": icon, "custom": False,
-        "name": name_en if en else name_el,
+        "name": name_en if en else name_el, "name_el": name_el, "name_en": name_en,
         "description": desc_en if en else desc_el,
         "warnings": warn_en if en else warn_el,
         "checklist": [c[1] if en else c[0] for c in checklist],
@@ -593,8 +593,9 @@ def _en_value(value, lang):
 def _case_targets(case_id: int) -> list[dict]:
     """Investigation targets and run audit rows, for strict target removal."""
     with db.connect() as conn:
-        return [dict(r) for r in conn.execute(
-            "SELECT type, target FROM investigations WHERE case_id=?",
+        return [{"type": r["type"], "target": r["target"], "result": json.loads(r["result_json"])}
+                for r in conn.execute(
+            "SELECT type, target, result_json FROM investigations WHERE case_id=?",
             (case_id,))] + [dict(r) for r in conn.execute(
             "SELECT action, details FROM audit_log WHERE case_id=? "
             "AND action='investigation_run'", (case_id,))]

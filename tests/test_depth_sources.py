@@ -99,8 +99,8 @@ class _ListTestCase(_Base):
                                                "OSINT_LIST_DOWNLOADS": "false"})
         patcher.start()
         self.addCleanup(patcher.stop)
-        sanctions.OFAC.reset()
-        sanctions.EU.reset()
+        for source in (sanctions.OFAC, sanctions.EU, sanctions.UN, sanctions.UK):
+            source.reset()
 
 
 # ------------------------------------------------------------ live sources
@@ -246,6 +246,54 @@ class EuList(_ListTestCase):
         self.assertEqual(items[0]["status"], "possible")
         items = self.check(names=["Example Trading AE"], person=True)
         self.assertEqual(items[0]["status"], "not-found")
+
+
+class UnAndUkLists(_ListTestCase):
+    UN_XML = b"""<?xml version="1.0"?>
+<CONSOLIDATED_LIST dateGenerated="2026-12-30T00:00:00Z"><INDIVIDUALS><INDIVIDUAL>
+<DATAID>1</DATAID><FIRST_NAME>IVAN</FIRST_NAME><SECOND_NAME>SAMPLEV</SECOND_NAME>
+<UN_LIST_TYPE>Test</UN_LIST_TYPE><REFERENCE_NUMBER>TSi.001</REFERENCE_NUMBER>
+<INDIVIDUAL_ALIAS><QUALITY>Low</QUALITY><ALIAS_NAME>Pseudo Vanya</ALIAS_NAME></INDIVIDUAL_ALIAS>
+<INDIVIDUAL_ALIAS><QUALITY/><ALIAS_NAME/></INDIVIDUAL_ALIAS>
+</INDIVIDUAL></INDIVIDUALS><ENTITIES><ENTITY>
+<DATAID>2</DATAID><FIRST_NAME>EXAMPLE TRADING LTD</FIRST_NAME>
+<REFERENCE_NUMBER>TSe.001</REFERENCE_NUMBER>
+</ENTITY></ENTITIES></CONSOLIDATED_LIST>"""
+    UK_CSV = ("Report Date: 30-Dec-2026\n"
+              "Unique ID,Name 6,Name 1,Name type,Alias strength,"
+              "Regime Name,Designation Type\n"
+              "TST0001,SAMPLEV,Ivan,Primary Name,,Test regime,Individual\n"
+              "TST0001,VANYA,Pseudo,Alias,Low quality a.k.a,Test regime,Individual\n"
+              "TST0001,SAMPLEV,Ivan,Primary Name,,Test regime,Individual\n"
+              "TST0002,EXAMPLE TRADING LTD,,Primary name,,Test regime,Entity\n")
+
+    def check(self, source, content, **kwargs):
+        source.path().parent.mkdir(parents=True, exist_ok=True)
+        source.path().write_bytes(content)
+        return run(sanctions.list_items(source, [], **kwargs))
+
+    def test_both_lists_match_names_as_possible(self):
+        for source, content, ref in (
+                (sanctions.UN, self.UN_XML, "TSi.001"),
+                (sanctions.UK, self.UK_CSV.encode("utf-8-sig"), "TST0001")):
+            items = self.check(source, content, names=["Samplev Ivan"],
+                               person=True)
+            self.assertEqual(len(items), 2, source.module)
+            self.assertEqual(items[0]["status"], "possible")
+            self.assertIn(ref, items[0]["value"])
+            items = self.check(source, content, names=["Pseudo Vanya"],
+                               person=True)
+            self.assertIn("ασθενές ψευδώνυμο", items[1]["value"])
+            items = self.check(source, content, names=["Example Trading Ltd"])
+            self.assertEqual(items[0]["status"], "possible")
+            items = self.check(source, content, names=["Nobody Else"])
+            self.assertEqual(items[0]["status"], "not-found")
+
+    def test_wrong_document_is_unknown(self):
+        for source in (sanctions.UN, sanctions.UK):
+            items = self.check(source, b"<html>maintenance</html>",
+                               names=["Anyone Else"])
+            self.assertEqual(items[0]["status"], "unknown", source.module)
 
 
 class Ted(_Base):

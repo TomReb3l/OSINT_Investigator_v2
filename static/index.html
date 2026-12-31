@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <title>OSINT Investigator — Investigation Tool</title>
-<link rel="stylesheet" href="/static/styles.css?v=1.5.7">
+<link rel="stylesheet" href="/static/styles.css?v=1.9.11">
 </head>
 <body>
 <header>
@@ -22,7 +22,7 @@
     <img class="brand-logo" src="/static/logo-osint-128.png" srcset="/static/logo-osint-64.png 64w, /static/logo-osint-128.png 128w, /static/logo-osint-256.png 256w" sizes="44px" width="44" height="44" alt="Σήμα OSINT Investigator" data-i18n-alt="logo_alt">
     <div class="brand-text">
     <h1>OSINT Investigator</h1>
-    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" data-i18n-title="appversion_title" title="Έκδοση εφαρμογής">v1.5.7</span></p>
+    <p class="subtitle"><span data-i18n="subtitle">Εργαλείο ερευνών ανοικτών πηγών · υποθέσεις · αποδεικτικό υλικό · audit</span> · <span id="appversion" class="badge" data-i18n-title="appversion_title" title="Έκδοση εφαρμογής">v1.9.11</span></p>
     </div>
   </div>
   <div class="header-controls">
@@ -373,7 +373,7 @@
       <div id="captureresult"></div>
     </section>
 
-    <nav class="tabs" id="section-tabs" role="tablist" aria-label="Case workspace">
+    <nav class="tabs" id="section-tabs" role="tablist" data-i18n-aria="case_workspace" aria-label="Χώρος εργασίας υπόθεσης">
       <button data-tab="summary" role="tab" data-i18n="tab_summary">Σύνοψη</button>
       <button data-tab="investigations" role="tab" class="active"><span data-i18n="tab_investigations">Έρευνες</span> <span id="badge-investigations" class="badge hidden"></span></button>
       <button data-tab="pivots"><span data-i18n="tab_pivots">Επόμενα στοιχεία</span> <span id="pivotcount" class="badge hidden"></span></button>
@@ -400,17 +400,17 @@
         <input id="f_q" type="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="filter_search_ph" placeholder="Αναζήτηση στόχου/σύνοψης…" style="flex:2">
         <select id="f_type" style="flex:1">
           <option value="" data-i18n="filter_all_types">Όλοι οι τύποι</option>
-          <option value="username">Username</option><option value="email">Email</option>
-          <option value="domain">Domain</option><option value="ip">IP</option>
+          <option value="username" data-type-label="username">Username</option><option value="email" data-type-label="email">Email</option>
+          <option value="domain" data-type-label="domain">Domain</option><option value="ip">IP</option>
           <option value="phone" data-i18n="type_phone">Τηλέφωνο</option><option value="url">URL</option>
-          <option value="wallet">Wallet</option><option value="iban">IBAN</option>
+          <option value="wallet" data-type-label="wallet">Wallet</option><option value="iban">IBAN</option>
           <option value="taxid" data-i18n="type_taxid">ΑΦΜ / VAT</option>
           <option value="company" data-i18n="type_company">Εταιρεία/όνομα</option>
           <option value="hash" data-i18n="type_hash">Hash</option>
           <option value="plate" data-i18n="type_plate">Πινακίδα οχήματος</option>
           <option value="vin">VIN</option>
           <option value="onion" data-i18n="type_onion">🧅 .onion (offline έλεγχος)</option>
-          <option value="image">Image</option><option value="file">File</option>
+          <option value="image" data-type-label="image">Image</option><option value="file" data-type-label="file">File</option>
         </select>
         <select id="f_conf" style="flex:1">
           <option value="" data-i18n="filter_all_conf">Όλες οι βεβαιότητες</option>
@@ -916,7 +916,7 @@
   </div>
 </div>
 
-<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v1.5.7</span></footer>
-<script src="/static/app.js?v=1.5.7"></script>
+<footer class="muted"><span data-i18n="footer_text">Μόνο δημόσιες πηγές. Κάθε εύρημα χρειάζεται επαλήθευση και τεκμηρίωση νομικής βάσης πριν από οποιαδήποτε επιχειρησιακή χρήση.</span> · OSINT Investigator <span id="footerversion">v1.9.11</span></footer>
+<script src="/static/app.js?v=1.9.11"></script>
 </body>
 </html>

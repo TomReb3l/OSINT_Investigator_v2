@@ -106,8 +106,11 @@ class IntegrityTableTargets(unittest.TestCase):
                             self.assertTrue(
                                 label.startswith(f"[{inv_id}] {type_}: "), label)
                             self.assertNotIn(target, label)
-                            self.assertRegex(label, r"removed\]" if level == "strict"
-                                             else r"\*|…")
+                            if type_ == "wallet":
+                                self.assertEqual(label, f"[{inv_id}] wallet: [wallet removed]")
+                            else:
+                                self.assertRegex(label, r"removed\]" if level == "strict"
+                                                 else r"\*|…")
                             self.assertEqual(sha, stored_sha)
 
     def test_standard_and_stored_data_are_unchanged(self):

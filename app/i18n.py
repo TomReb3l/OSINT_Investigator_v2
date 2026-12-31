@@ -122,6 +122,7 @@ EN: dict[str, str] = {
     'IBAN checker (χειροκίνητα)': 'IBAN checker (manual)',
     'InternetDB — ανοικτές θύρες': 'InternetDB — open ports',
     'InternetDB — γνωστά CVEs': 'InternetDB — known CVEs',
+    'Ερυθρές αγγελίες της INTERPOL (χειροκίνητος έλεγχος)': 'INTERPOL Red Notices (manual check)',
     'LinkedIn (χειροκίνητος έλεγχος)': 'LinkedIn (manual check)',
     'MX εγγραφές': 'MX records',
     'Nova (πρώην Q Telecom/Wind)': 'Nova (formerly Q Telecom/Wind)',
@@ -1048,8 +1049,8 @@ EN.update({
     'Αποτέλεσμα OpenCar καταγεγραμμένο για ελληνικές πινακίδες':
         'OpenCar result recorded for Greek plates',
     'Χειροκίνητοι έλεγχοι (foritotita.gr / OpenCar)': 'Manual checks (foritotita.gr / OpenCar)',
-    'Χειροκίνητα καταγεγραμμένο από τον ερευνητή (foritotita.gr ΕΕΤΤ/ΕΒΔΑΦ ή OpenCar gov.gr)· δεν έγινε αυτόματη κλήση.':
-        'Manually recorded by the investigator (foritotita.gr EETT/EBDAF or OpenCar gov.gr); no automated call was made.',
+    'Χειροκίνητα καταγεγραμμένο από τον ερευνητή (π.χ. foritotita.gr, OpenCar ή αναζήτηση)· δεν έγινε αυτόματη κλήση.':
+        'Recorded by hand by the investigator (e.g. foritotita.gr, OpenCar or a search); no automatic call was made.',
     'Αντίγραφο με κάλυψη προσωπικών αναγνωριστικών (τηλέφωνο/email/IBAN/wallet/ΑΦΜ-VAT/πινακίδα/VIN). Τα αποθηκευμένα δεδομένα δεν άλλαξαν.':
         'Copy with personal identifiers masked (phone/email/IBAN/wallet/tax ID-VAT/plate/VIN). Stored data was not changed.',
     'Κατάσταση οχήματος': 'Vehicle status', 'Ασφάλιση': 'Insurance',
@@ -2414,7 +2415,8 @@ EN.update({
 
 
 # 1.2.0 research sources (EU list, TED, Telegram, Diavgeia tax ids).
-_LISTS = (("OFAC SDN", "OFAC SDN"), ("Λίστα ΕΕ", "EU list"))
+_LISTS = (("OFAC SDN", "OFAC SDN"), ("Λίστα ΕΕ", "EU list"),
+          ("Λίστα ΟΗΕ", "UN list"), ("Λίστα Ην. Βασιλείου", "UK list"))
 for _el, _en in _LISTS:
     EN.update({
         f"{_el} — έλεγχος λίστας κυρώσεων": f"{_en} — sanctions list check",
@@ -2425,9 +2427,14 @@ for _el, _en in _LISTS:
     })
 EN.update({
     'Λίστα ΕΕ': 'EU list',
+    'Λίστα ΟΗΕ': 'UN list',
+    'Λίστα Ην. Βασιλείου': 'UK list',
+    'Λίστα κυρώσεων ΟΗΕ': 'UN sanctions list',
+    'Λίστα κυρώσεων Ην. Βασιλείου': 'UK sanctions list',
     'Λίστα κυρώσεων (OFAC SDN)': 'Sanctions list (OFAC SDN)',
     'Λίστα κυρώσεων ΕΕ': 'EU sanctions list',
     'Λίστες κυρώσεων (OFAC, ΕΕ)': 'Sanctions lists (OFAC, EU)',
+    'Λίστες κυρώσεων (OFAC, ΕΕ, ΟΗΕ, Ην. Βασίλειο)': 'Sanctions lists (OFAC, EU, UN, UK)',
     'διεύθυνση σε λίστα κυρώσεων': 'address on a sanctions list',
     'πιθανή ταύτιση σε λίστα κυρώσεων': 'possible match on a sanctions list',
     'TED (ευρωπαϊκές προμήθειες)': 'TED (EU procurement)',
@@ -2468,6 +2475,8 @@ EN.update({
     'Εκτεταμένος έλεγχος πλατφορμών': 'Extended platform check',
     'Εκτεταμένος έλεγχος πλατφορμών (κατάλογος Sherlock, MIT)':
         'Extended platform check (Sherlock list, MIT)',
+    'Εκτεταμένος έλεγχος πλατφορμών (κατάλογοι Sherlock & Maigret, MIT)':
+        'Extended platform check (Sherlock & Maigret lists, MIT)',
     'Προφίλ σε άλλες πλατφόρμες (εκτεταμένος έλεγχος)':
         'Profiles on other platforms (extended check)',
     'Επιπλέον χειροκίνητοι έλεγχοι': 'Further manual checks',
@@ -2501,4 +2510,80 @@ EN.update({
         "evidence: the site's API answer; the profile page does not show the account",
     'επιβεβαίωση από το API του site, η σελίδα ίσως δεν δείχνει προφίλ':
         "confirmed by the site's API, its page may not show a profile",
+})
+
+# Recent USDT transfers of a TRON address.
+EN.update({
+    'Πρόσφατες μεταφορές USDT (TRC20)': 'Recent USDT (TRC20) transfers',
+    'Εισερχόμενη μεταφορά USDT': 'Incoming USDT transfer',
+    'Εξερχόμενη μεταφορά USDT': 'Outgoing USDT transfer',
+    'Μεταφορές USDT': 'USDT transfers',
+    'TronGrid — μεταφορές USDT': 'TronGrid — USDT transfers',
+    'από {}': 'from {}',
+    'προς {}': 'to {}',
+    'Η πηγή δεν επέστρεψε επιβεβαιωμένες μεταφορές USDT': 'The source returned no confirmed USDT transfers',
+    'Άγνωστο — μη αναμενόμενη μορφή απάντησης': 'Unknown — unexpected answer format',
+})
+
+# Findings recorded by hand from a search or a link.
+EN.update({
+    'Ο σύνδεσμος πρέπει να αρχίζει με http:// ή https://': 'The link must start with http:// or https://',
+    'Χειροκίνητοι έλεγχοι': 'Manual checks',
+})
+
+# What a homepage's HTML says about how it was built.
+EN.update({
+    'Ενδείξεις τεχνολογίας (HTML)': 'Technology indications (HTML)',
+    'Αναγνωριστικά analytics/tag manager': 'Analytics/tag manager ids',
+})
+
+
+# 1.7.0: local wallet and IP lists.
+EN.update({
+    'Ransomwhere — αναφορές ransomware': 'Ransomwhere — ransomware reports',
+    'Ransomwhere — διεύθυνση σε αναφορά ransomware': 'Ransomwhere — address in a ransomware report',
+    'Ransomwhere (αναφορές ransomware)': 'Ransomwhere (ransomware reports)',
+    'Ransomwhere (τοπική λίστα)': 'Ransomwhere (local list)',
+    'Αναφορές ransomware': 'Ransomware reports',
+    'Η διεύθυνση δεν υπάρχει στη λίστα — δεν αποδεικνύει ότι είναι καθαρή': 'The address is not in the list — this does not prove it is clean',
+    'άγνωστη οικογένεια': 'unknown family',
+    'διεύθυνση σε αναφορά ransomware': 'address in a ransomware report',
+    'Οι αναφορές Ransomwhere είναι συλλογικές και όχι δικαστικό εύρημα — επιβεβαίωσε με την αρχική πηγή.': 'Ransomwhere reports are crowdsourced, not a judicial finding — confirm with the original source.',
+    'Τοπικές λίστες δικτύων': 'Local network lists',
+    'Spamhaus DROP (τοπική λίστα)': 'Spamhaus DROP (local list)',
+    'AWS / Cloudflare (τοπική λίστα)': 'AWS / Cloudflare (local list)',
+    'Spamhaus DROP — δίκτυα υψηλού κινδύνου': 'Spamhaus DROP — high-risk networks',
+    'Η IP ανήκει στο {}': 'The IP belongs to {}',
+    'Η IP δεν ανήκει σε δίκτυο της λίστας': 'The IP is not in a listed network',
+    'Εύρη IP των AWS / Cloudflare': 'AWS / Cloudflare IP ranges',
+    '{} — υποδομή παρόχου, όχι διεύθυνση τελικού χρήστη': '{} — provider infrastructure, not an end user address',
+    'Η IP δεν ανήκει στα εύρη των AWS ή Cloudflare': 'The IP is not in the AWS or Cloudflare ranges',
+})
+for _name in ("Ransomwhere", "Spamhaus DROP", "AWS / Cloudflare"):
+    EN[f"Η τοπική λίστα {_name} είναι {{}} ημερών (η ανανέωση δεν έγινε) — νεότερες καταχωρήσεις δεν ελέγχθηκαν."] = \
+        f"The local {_name} list is {{}} days old (it was not refreshed) — newer entries were not checked."
+
+
+# 1.8.0: FBI Wanted and lookalike domains.
+EN.update({
+    'FBI Wanted (τοπική λίστα)': 'FBI Wanted (local list)',
+    'Δημόσιες αναζητήσεις FBI': 'FBI public notices',
+    'FBI Wanted — έλεγχος ονόματος': 'FBI Wanted — name check',
+    'FBI Wanted — πιθανή ταύτιση ονόματος': 'FBI Wanted — possible name match',
+    'FBI Wanted — κατηγορία': 'FBI Wanted — category',
+    'καταζητούμενος': 'wanted',
+    'στους δέκα πλέον καταζητούμενους': 'on the ten most wanted list',
+    'αγνοούμενος': 'missing person',
+    'αναζητούνται πληροφορίες (όχι κατηγορούμενος)': 'sought for information (not accused)',
+    'Καμία ακριβής ταύτιση ονόματος στη λίστα του FBI': 'No exact name match on the FBI list',
+    'Ταύτιση ονόματος με λίστα του FBI δεν σημαίνει ίδιο πρόσωπο — σύγκρινε ημερομηνία γέννησης, φωτογραφία και στοιχεία στη σελίδα.': 'A name match on an FBI list does not mean the same person — compare date of birth, photo and the details on the page.',
+    'Η τοπική λίστα FBI Wanted είναι {} ημερών (η ανανέωση δεν έγινε) — νεότερες καταχωρήσεις δεν ελέγχθηκαν.': 'The local FBI Wanted list is {} days old (it was not refreshed) — newer entries were not checked.',
+    'Παρόμοια domains': 'Lookalike domains',
+    'Παραλείφθηκε — οι έλεγχοι DNS είναι απενεργοποιημένοι': 'Skipped — DNS checks are disabled',
+    'Παρόμοια domains (typosquatting)': 'Lookalike domains (typosquatting)',
+    'DNS παρόμοια domains': 'DNS lookalike domains',
+    'Πιθανό παραπλανητικό: παρόμοιο domain στο DNS': 'Possible lookalike: similar domain resolves in DNS',
+    'Παρόμοια domains — χωρίς απάντηση': 'Lookalike domains — no answer',
+    '{} από {} ονόματα': '{} of {} names',
+    'Κανένα από τα {} ονόματα που δοκιμάστηκαν δεν απαντά': 'None of the {} names tried resolves',
 })

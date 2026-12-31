@@ -160,7 +160,7 @@ class IntegrationTests(Base):
         self.assertIn("credits", quota["value"])
 
     def test_modules_providers_capability(self):
-        self.assertEqual(len(modules.MODULES), 50)
+        self.assertEqual(len(modules.MODULES), 57)
         for provider in ("abstractapi", "ipqualityscore"):
             meta = modules.PROVIDERS[provider]
             self.assertEqual(meta["tier"], "free_limits")
@@ -200,7 +200,7 @@ class IntegrationTests(Base):
             self.assertIn("AbstractAPI", blob)
             self.assertIn("IPQualityScore", blob)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 1.5.7", readme)
+        self.assertIn("Version 1.9.11", readme)
         self.assertIn("AbstractAPI Phone", readme)
         self.assertIn("as reported by the source", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(

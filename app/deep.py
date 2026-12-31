@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import favicon, modules, provider_status
+from . import favicon, modules, provider_status, web_fingerprint
 from .paths import VERSION, http_client_kwargs, proxy_from_env
 
 UA = {"User-Agent": f"OSINT-Investigator/{VERSION} (public-source research tool)"}
@@ -236,6 +236,13 @@ async def domain_deep_items(domain: str, cname_values: list[str],
         if tech:
             items.append({"label": "Ενδείξεις τεχνολογίας (headers)",
                           "value": "; ".join(tech)})
+        html_text = payload.get("html_text") or ""
+        if hints := web_fingerprint.technology_hints(html_text):
+            items.append({"label": "Ενδείξεις τεχνολογίας (HTML)",
+                          "value": "; ".join(hints)})
+        if trackers := web_fingerprint.tracker_ids(html_text):
+            items.append({"label": "Αναγνωριστικά analytics/tag manager",
+                          "value": ", ".join(trackers)})
         for item in items:
             if item["label"].startswith(("Αρχική σελίδα", "Security headers",
                                          "Ενδείξεις τεχνολογίας")):

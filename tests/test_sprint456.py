@@ -226,7 +226,10 @@ class ApiFlowTests(unittest.TestCase):
         self.assertEqual(integrity.status_code, 200, integrity.text)
         self.assertTrue(integrity.json()["ok"], integrity.text)
 
-        checklist = self.client.get(f"/api/cases/{case_id}/checklist").json()
+        checklist = self.client.get(f"/api/cases/{case_id}/checklist?lang=el").json()
+        self.assertEqual(len(checklist["items"]), 8)
+        for item in checklist["items"]:
+            self.assertRegex(item["label"], "[Α-Ωα-ω]")
         done = {i["key"]: i["done"] for i in checklist["items"]}
         self.assertTrue(done["foritotita"])
         self.assertTrue(done["findings"])

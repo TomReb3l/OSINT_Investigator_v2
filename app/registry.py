@@ -531,7 +531,7 @@ async def lookup_company(target: str) -> dict:
         for title, items in (
             ("Νομική οντότητα (GLEIF)", lei_items),
             ("Δημόσιες συμβάσεις ΕΕ (TED)", ted_items),
-            ("Λίστες κυρώσεων (OFAC, ΕΕ)", listed))
+            ("Λίστες κυρώσεων (OFAC, ΕΕ, ΟΗΕ, Ην. Βασίλειο)", listed))
         if items]
     links = _search_links(f'"{name}"') + _greek_registry_links(name) + [
         {"label": "11888 — κατάλογος",

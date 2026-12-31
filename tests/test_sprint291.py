@@ -159,14 +159,14 @@ class SocialAuditTests(unittest.TestCase):
         self.assertIn("Hacker News", confirmed)
 
     def test_version_and_whats_new(self):
-        self.assertEqual(VERSION, "1.5.7")
-        self.assertIn("/static/app.js?v=1.5.7", HTML)
-        self.assertIn("/static/styles.css?v=1.5.7", HTML)
-        self.assertIn("v1.5.7", str(guide.guide_view("el")))
-        self.assertIn("v1.5.7", str(guide.guide_view("en")))
-        self.assertIn("Version 1.5.7",
+        self.assertEqual(VERSION, "1.9.11")
+        self.assertIn("/static/app.js?v=1.9.11", HTML)
+        self.assertIn("/static/styles.css?v=1.9.11", HTML)
+        self.assertIn("v1.9.11", str(guide.guide_view("el")))
+        self.assertIn("v1.9.11", str(guide.guide_view("en")))
+        self.assertIn("Version 1.9.11",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.5.7",
+        self.assertIn("## 1.9.11",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

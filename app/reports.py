@@ -142,6 +142,53 @@ def _logo_img(size: int = 72) -> str:
             f'src="{uri}">')
 
 
+# Fields of a manual record and their labels, in the order they are printed.
+_MANUAL_LABELS = (
+    ("portability_provider", "Πάροχος φορητότητας"),
+    ("original_provider", "Πάροχος αρχικής εκχώρησης"),
+    ("vehicle_status", "Κατάσταση οχήματος"),
+    ("insured", "Ασφάλιση"), ("insurance_from", "Ασφάλιση από"),
+    ("insurance_to", "Ασφάλιση έως"), ("make", "Κατασκευαστής"),
+    ("model", "Τύπος/μοντέλο"), ("color", "Χρώμα"), ("vin", "VIN"),
+    ("first_registration", "Πρώτη ταξινόμηση"), ("kteo_result", "ΚΤΕΟ"),
+    ("kteo_date", "Ημερομηνία ΚΤΕΟ"), ("kteo_next", "Επόμενο ΚΤΕΟ"),
+    ("mileage", "Χιλιόμετρα ΚΤΕΟ"),
+)
+_FINDING_RESULTS = {"found": "Βρέθηκε", "possible": "Πιθανό",
+                    "not-found": "Δεν βρέθηκε"}
+
+
+def _manual_detail(check: dict, lang: str) -> str:
+    """The filled-in fields of one manual record, on one line."""
+    parts = []
+    if check.get("finding_result") in _FINDING_RESULTS:
+        parts.append(_t(_FINDING_RESULTS[check["finding_result"]], lang))
+    if check.get("finding_url"):
+        parts.append(check["finding_url"])
+    parts += [f"{_t(label, lang)}: {check[key]}"
+              for key, label in _MANUAL_LABELS if check.get(key)]
+    if check.get("ported") not in (None, "", False):
+        ported = check["ported"] in (True, "yes")
+        parts.append(f"{_t('Σε φορητότητα', lang)}: "
+                     f"{_t('Ναι' if ported else 'Όχι', lang)}")
+    return " · ".join(parts) or "—"
+
+
+def _manual_lines(inv: dict, lang: str = "el") -> list[str]:
+    """What the investigator recorded by hand, for every export format."""
+    checks = inv.get("manual_checks") or []
+    if not checks:
+        return []
+    out = [f"    {_t('Χειροκίνητοι έλεγχοι', lang)}:"]
+    for check in checks:
+        note = f" · {check['note']}" if check.get("note") else ""
+        out.append(
+            f"      - {check.get('source', '')} "
+            f"({format_utc(check.get('at') or check.get('checked_at'))}, "
+            f"{check.get('by') or '—'}): {_manual_detail(check, lang)}{note}")
+    return out
+
+
 def _inv_lines(inv: dict, lang: str = "el") -> list[str]:
     result = inv["result"]
     lines = [
@@ -166,6 +213,7 @@ def _inv_lines(inv: dict, lang: str = "el") -> list[str]:
         lines.append(_t("    Πηγές:", lang) + f" {', '.join(inv['sources'])}")
     lines += _source_status_lines(inv, lang)
     lines += _scan_lines(inv, lang)
+    lines += _manual_lines(inv, lang)
     return lines
 
 
@@ -415,6 +463,9 @@ def _prepare(case, investigations, notes, audit, evidence,
         if title_en:  # tool-made title of a case-less investigation export
             case = {**case, "title": title_en}
     if lang is not None:
+        # Display copies may omit the original target labels and source URLs.
+        if is_redacted(mode):
+            redactor.collect_context((investigations, audit))
         investigations, audit = _localize_for_export(
             investigations, audit, lang)
     for value in (case, investigations, notes, audit, evidence,
@@ -489,6 +540,13 @@ def _body_redactor(redactor):
     on every link destination (``_check_text``)."""
     body = Redactor(redactor.mode, (), redactor.known_names)
     body.known_phones = redactor.known_phones
+    # Also check derived spellings in prose. The template supplies the literal
+    # type "person" itself. Raw fields and destinations retain all fragments.
+    body.persons.words.update(redactor.persons.words - {"person"})
+    body.persons.inside.update(redactor.persons.inside - {"person"})
+    body.persons.initials.update(redactor.persons.initials)
+    body.known_targets = {name: kind for name, kind in redactor.known_targets.items()
+                          if kind in ("company", "registry", "registry_word")}
     return body
 
 
@@ -809,6 +867,7 @@ def report_html(case: dict, investigations: list, notes: list, audit: list,
           <p class="meta">{e(_t('Πηγές', lang))}: {e(', '.join(inv.get('sources', [])))}<br>
           {e(' · '.join(line.strip() for line in _source_status_lines(inv, lang)))}<br>
           {e(' · '.join(line.strip() for line in _scan_lines(inv, lang)))}</p>
+          {"".join(f"<p class='meta'>{e(line.strip())}</p>" for line in _manual_lines(inv, lang))}
         </section>"""
     evidence = evidence or []
     evidence_html = ""
@@ -1125,6 +1184,9 @@ def report_pdf(case: dict, investigations: list, notes: list, audit: list,
         for line in _scan_lines(inv, lang):
             label, _, value = line.strip().partition(":")
             meta_rows.append((label, value.strip()))
+        for line in _manual_lines(inv, lang)[1:]:
+            meta_rows.append((_t("Χειροκίνητος έλεγχος", lang),
+                              line.strip().lstrip("- ")))
         if meta_rows:
             story.append(Spacer(1, 4))
             story.append(kv_table(meta_rows))
@@ -1288,7 +1350,7 @@ def _mask_integrity_targets(integrity: dict, originals: list,
     """Integrity rows are labelled «[id] type: target»; in partial/strict the
     target is masked for every type (FIX-15). The value already masked for the
     investigation heading is reused; where the protection policy leaves a type
-    readable (e.g. domain in partial, company) it is masked here. Only the
+    readable (e.g. domain in partial) it is masked here. Only the
     label changes: stored data and hashes are untouched."""
     labels = {}
     for before, after in zip(originals, shown):
@@ -1467,27 +1529,9 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
             f"<li>{'✓' if item.get('done') else '☐'} "
             f"{e(_t(item.get('label', ''), lang))}</li>"
             for item in checklist) + "</ul>"
-    def _manual_detail(c):
-        parts = []
-        labels = [("portability_provider", "Πάροχος φορητότητας"),
-                  ("original_provider", "Πάροχος αρχικής εκχώρησης"),
-                  ("vehicle_status", "Κατάσταση οχήματος"),
-                  ("insured", "Ασφάλιση"), ("insurance_from", "Ασφάλιση από"),
-                  ("insurance_to", "Ασφάλιση έως"), ("make", "Κατασκευαστής"),
-                  ("model", "Τύπος/μοντέλο"), ("color", "Χρώμα"),
-                  ("vin", "VIN"), ("first_registration", "Πρώτη ταξινόμηση"),
-                  ("kteo_result", "ΚΤΕΟ"), ("kteo_date", "Ημερομηνία ΚΤΕΟ"),
-                  ("kteo_next", "Επόμενο ΚΤΕΟ"), ("mileage", "Χιλιόμετρα ΚΤΕΟ")]
-        for key, label in labels:
-            if c.get(key):
-                parts.append(f"{_t(label, lang)}: {c[key]}")
-        if c.get("ported") not in (None, "", False):
-            parts.append(f"{_t('Σε φορητότητα', lang)}: "
-                         f"{_t('Ναι', lang) if c.get('ported') in (True, 'yes') else _t('Όχι', lang)}")
-        return " · ".join(parts) or "—"
     manual_rows = "".join(
         f"<tr><td>{R(inv['target'])}</td><td>{R(c.get('source', ''))}</td>"
-        f"<td colspan=\"3\">{R(_manual_detail(c))}</td>"
+        f"<td colspan=\"3\">{R(_manual_detail(c, lang))}</td>"
         f"<td>{e(c.get('checked_at') or c.get('checked_date', ''))}</td>"
         f"<td>{R(c.get('note', ''))}</td></tr>"
         for inv, c in manual)
@@ -1622,7 +1666,7 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
 <table><tr><th>{e(_t('Στοιχείο', lang))}</th><th>{e(_t('Στόχος/URL', lang))}</th><th>SHA-256</th></tr>{inventory_rows}</table>
 <h2>{e(_t('Χειροκίνητοι έλεγχοι (foritotita.gr / OpenCar)', lang))}</h2>
 {f'''<table><tr><th>{e(_t('Αριθμός', lang))}</th><th>{e(_t('Πηγή', lang))}</th><th>{e(_t('Πάροχος φορητότητας', lang))}</th><th>{e(_t('Πάροχος αρχικής εκχώρησης', lang))}</th><th>{e(_t('Σε φορητότητα', lang))}</th><th>{e(_t('Ημερομηνία ελέγχου', lang))}</th><th>{e(_t('Σημείωση', lang))}</th></tr>{manual_rows}</table>
-<p class="meta">{e(_t('Χειροκίνητα καταγεγραμμένο από τον ερευνητή (foritotita.gr ΕΕΤΤ/ΕΒΔΑΦ ή OpenCar gov.gr)· δεν έγινε αυτόματη κλήση.', lang))}</p>''' if manual_rows else f"<p>{e(_t('Κανένας χειροκίνητος έλεγχος.', lang))}</p>"}
+<p class="meta">{e(_t('Χειροκίνητα καταγεγραμμένο από τον ερευνητή (π.χ. foritotita.gr, OpenCar ή αναζήτηση)· δεν έγινε αυτόματη κλήση.', lang))}</p>''' if manual_rows else f"<p>{e(_t('Κανένας χειροκίνητος έλεγχος.', lang))}</p>"}
 <h2>{e(_t('Παρακολούθηση αλλαγών', lang))}</h2>
 <table><tr><th>{e(_t('Χρόνος (UTC)', lang))}</th><th>{e(_t('Έρευνα', lang))}</th><th>{e(_t('Αποτέλεσμα', lang))}</th><th>{e(_t('Σύνοψη', lang))}</th></tr>{watch_rows}</table>
 <h2>{e(_t('Έλεγχος ακεραιότητας', lang))}</h2>{integrity_html}

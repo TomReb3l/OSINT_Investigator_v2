@@ -296,6 +296,13 @@ def _unaccented(value: str) -> str:
                    if not unicodedata.combining(c))
 
 
+def name_variants(target: str) -> list[str]:
+    """The same spellings must be recognised by protected exports."""
+    plain = _unaccented(target)
+    words = plain.split()
+    return [plain, " ".join(reversed(words))] if len(words) >= 2 else [plain]
+
+
 def ready_queries(target: str, type_: str = "") -> list[str]:
     """Ready exact-mention queries for manual clearnet indexes.
 
@@ -319,11 +326,7 @@ def ready_queries(target: str, type_: str = "") -> list[str]:
         local, domain = t.rsplit("@", 1)
         values += [local, domain]
     elif type_ in ("person", "company"):
-        plain = _unaccented(t)
-        values.append(plain)
-        parts = plain.split()
-        if len(parts) >= 2:
-            values.append(" ".join(reversed(parts)))
+        values.extend(name_variants(t))
     elif type_ == "username":
         values.append(t.lstrip("@"))
     elif type_ == "onion":
