@@ -1,5 +1,10 @@
 # Changelog — OSINT Investigator
 
+## 1.9.8 — Company privacy and case translations
+
+- Mask and validate company names throughout Partial exports.
+- Respect the Company selection and refresh case labels and templates on language changes.
+
 ## 1.9.7 — Search type selection
 
 - Preserve typed text when switching search cards and offer Person for full names.
