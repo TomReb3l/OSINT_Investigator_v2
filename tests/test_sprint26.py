@@ -122,20 +122,20 @@ class DarkwebSectionTests(unittest.TestCase):
     def test_guide_darkweb_tor_el_en(self):
         for lang in ("el", "en"):
             view = guide.guide_view(lang)
-            self.assertEqual(view["version"], "1.9.6")
+            self.assertEqual(view["version"], "1.9.7")
             blob = str(view)
             self.assertIn("https://www.torproject.org/download", blob)
             self.assertIn("Safest", blob)
             self.assertIn("SHA-256", blob)
 
     def test_version_docs(self):
-        self.assertEqual(VERSION, "1.9.6")
-        self.assertIn("Version 1.9.6",
+        self.assertEqual(VERSION, "1.9.7")
+        self.assertIn("Version 1.9.7",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.9.6",
+        self.assertIn("## 1.9.7",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=1.9.6", HTML)
-        self.assertIn("/static/app.js?v=1.9.6", HTML)
+        self.assertIn("/static/styles.css?v=1.9.7", HTML)
+        self.assertIn("/static/app.js?v=1.9.7", HTML)
 
 
 if __name__ == "__main__":

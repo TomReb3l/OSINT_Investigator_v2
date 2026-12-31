@@ -98,7 +98,7 @@ eval(extract('const SOCIAL_PLATFORMS =', 'function renderSocialPlatforms()') + '
 function displayResult(inv) {
   return (inv && inv.result_i18n && inv.result_i18n[lang]) || (inv && inv.result) || {};
 }
-let me = {version:'1.9.6', social_enabled:true};
+let me = {version:'1.9.7', social_enabled:true};
 let profile = 'standard';
 const scanProfile = () => profile;
 const cfg = socialConfigSnapshot();
@@ -136,7 +136,7 @@ const copiedAt = new Date('2026-12-26T12:00:00Z');
 const full = buildInvestigationSummary(inv, {protection:'standard', copiedAt});
 check('clipboard traceability', full.includes('42') && full.includes('Case Alpha')
   && full.includes('investigator1') && full.includes('abc123')
-  && full.includes('1.9.6') && full.includes('(standard)'));
+  && full.includes('1.9.7') && full.includes('(standard)'));
 check('clipboard UTC+local', full.includes('2026-12-26 10:00:00 UTC')
   && full.includes(I18N.el.sum_created_local)
   && full.includes('2026-12-26 12:00:00 UTC')
@@ -316,9 +316,9 @@ const rphotoCandidates = globalThis.__rphotoCandidates;
 
 class Frontend23123Tests(unittest.TestCase):
     def test_version_and_wiring(self):
-        self.assertIn("v1.9.6", HTML)
-        self.assertIn("/static/app.js?v=1.9.6", HTML)
-        self.assertIn("/static/styles.css?v=1.9.6", HTML)
+        self.assertIn("v1.9.7", HTML)
+        self.assertIn("/static/app.js?v=1.9.7", HTML)
+        self.assertIn("/static/styles.css?v=1.9.7", HTML)
         for token in ('id="social_config_before"',
                       'id="case_export_protection"',
                       'id="image_retry"', 'id="image_cancel"'):
@@ -354,6 +354,38 @@ class Frontend23123Tests(unittest.TestCase):
         self.assertLess(render.index("esc(interpol.label)"), render.index("${detailsBox}"))
         self.assertIn("l !== interpol", render)
         self.assertIn("View-Red-Notices", render)
+
+    def test_type_cards_keep_input_and_offer_person_for_full_names(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not available")
+        script = """
+const assert = require('node:assert/strict');
+const src = require('fs').readFileSync(process.argv[1], 'utf8');
+const read = (a,b) => src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
+const target = {value:'  Iris Samplev  ', dispatchEvent(){}, focus(){}};
+const type = {};
+const $ = id => id === 'target' ? target : type;
+const SEARCH_CARDS = [{id:'all'}, {id:'person',type:'person'}, {id:'file'}];
+const cardInputs = {};
+let activeSearchCard = 'all', explicitType = '';
+const t = key => key;
+const renderSearchCards = () => {}, clearRunMessages = () => {};
+eval(read('function selectSearchCard(', '\\nrenderSearchCards();'));
+eval(read('function shouldOfferPersonType(', 'function updateTypeBadge('));
+for (const card of ['person','file','all']) {
+  selectSearchCard(card, true, {keepResult:true});
+  assert.equal(target.value, '  Iris Samplev  ');
+}
+for (const name of ['Iris Samplev', 'Ίρις Δείγματος', "Iris O’Neil"]) {
+  assert(shouldOfferPersonType(name, 'person'));
+  assert(!shouldOfferPersonType(name, 'company'));
+}
+assert(!shouldOfferPersonType('example.org', 'domain'));
+"""
+        run = subprocess.run([node, "-e", script, str(ROOT / "static/app.js")],
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_node_regressions(self):
         node = shutil.which("node")

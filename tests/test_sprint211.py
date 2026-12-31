@@ -293,10 +293,10 @@ class MenuAutoCloseWiring(unittest.TestCase):
 
     def test_version_2211(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "1.9.6")
-        self.assertIn("Version 1.9.6",
+        self.assertEqual(VERSION, "1.9.7")
+        self.assertIn("Version 1.9.7",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.9.6",
+        self.assertIn("## 1.9.7",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")

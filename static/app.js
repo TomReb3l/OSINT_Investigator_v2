@@ -4616,6 +4616,10 @@ function setExplicitType(type) {
   $("type").value = explicitType;
   $("target").dispatchEvent(new Event("input"));
 }
+function shouldOfferPersonType(value, suggested) {
+  return suggested === "person" &&
+    /^[\p{L}\p{M}'’\-]+(?:\s+[\p{L}\p{M}'’\-]+)+$/u.test(value);
+}
 function updateTypeBadge() {
   const badge = $("detectedtype");
   const value = $("target").value.trim();
@@ -4634,6 +4638,8 @@ function updateTypeBadge() {
     html += ` <span>${esc(t("ambiguous_type"))}</span>` +
       ` <button type="button" class="type-chip" data-choose-type="person">${esc(t("type_person"))}</button>` +
       ` <button type="button" class="type-chip" data-choose-type="username">Username</button>`;
+  } else if (!explicitType && shouldOfferPersonType(value, suggested)) {
+    html += ` <button type="button" class="type-chip" data-choose-type="person">${esc(t("type_person"))}</button>`;
   }
   badge.innerHTML = html;
   badge.querySelectorAll("[data-choose-type]").forEach((b) => {
@@ -4811,10 +4817,11 @@ function selectSearchCard(id, focusInput, opts = {}) {
     invalidateRun("navigation"); clearToasts(); clearStaleResults();
     setLegacyRunRoute(RESULT_ROUTES[currentView] ? currentView : "home");
   }
-  if ($("target")) cardInputs[activeSearchCard] = $("target").value;
+  const currentValue = $("target").value;
+  cardInputs[activeSearchCard] = currentValue;
   activeSearchCard = c.id;
   clearRunMessages();
-  if ($("target")) $("target").value = c.id === "file" ? "" : (cardInputs[c.id] || "");
+  $("target").value = currentValue || cardInputs[c.id] || "";
   explicitType = c.type || "";
   $("type").value = explicitType;
   $("target").placeholder = c.id === "all" ? t("target_placeholder") : t(`card_${c.id}_ph`);

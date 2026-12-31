@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.9.7 — Search type selection
+
+- Preserve typed text when switching search cards and offer Person for full names.
+
 ## 1.9.6 — Case ZIP and person results
 
 - Reuse username patterns during export and show ZIP preparation and errors.
