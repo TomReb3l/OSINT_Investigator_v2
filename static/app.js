@@ -80,6 +80,7 @@ const I18N = {
     case_cancel: "Ακύρωση",
     export_title: "Εξαγωγή αναφοράς",
     export_for_case: "Για την επιλεγμένη υπόθεση:",
+    preparing_export: "Προετοιμασία εξαγωγής…",
     export_zip: "ZIP υπόθεσης",
     export_zip_note: "Το ZIP περιέχει αναφορές, αποδεικτικά web και manifest με SHA-256 για κάθε αρχείο.",
     admin_users_title: "Χρήστες (admin)",
@@ -1338,6 +1339,7 @@ const I18N = {
     case_cancel: "Cancel",
     export_title: "Export report",
     export_for_case: "For the selected case:",
+    preparing_export: "Preparing export…",
     export_zip: "Case ZIP",
     export_zip_note: "The ZIP contains reports, web evidence and a manifest with a SHA-256 for every file.",
     admin_users_title: "Users (admin)",
@@ -4353,10 +4355,40 @@ document.querySelectorAll("[data-report]").forEach((btn) => {
     window.open(`/api/cases/${activeCaseId}/report?format=${btn.dataset.report}&lang=${lang}&${protectionQuery(caseExportProtection())}`, "_blank");
   };
 });
+async function downloadCaseZip(button, protection) {
+  const id = activeCaseId;
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  status.textContent = t("preparing_export");
+  button.after(status);
+  button.disabled = true;
+  try {
+    const res = await fetch(`/api/cases/${id}/export.zip?lang=${lang}&${protectionQuery(protection)}`);
+    if (!res.ok) {
+      let detail = await res.text();
+      try { detail = JSON.parse(detail); } catch { /* Plain server error. */ }
+      throw new Error(normalizeApiError(typeof detail === "string" ? {detail} : detail, res.status));
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `case-${id}-export${protection === "standard" ? "" : "-" + protection}.zip`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+    status.remove();
+  }
+}
+
 $("exportzip").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
-  window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(caseExportProtection())}`, "_blank");
+  downloadCaseZip($("exportzip"), caseExportProtection());
 };
 $("dossierredacted").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
@@ -4368,7 +4400,7 @@ $("exportzipredacted").onclick = () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
   if (activeCaseId === null) { alert(t("select_case_first")); return; }
   const protection = setExportProtection(document, "case-export-protection", "partial");
-  window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(protection)}`, "_blank");
+  downloadCaseZip($("exportzipredacted"), protection);
 };
 $("integritybtn").onclick = async () => {
   if (isDemoUser()) { showToast(t("demo_locked_action")); return; }
@@ -4845,7 +4877,7 @@ function manualCheckHtml(m) {
   return `<div class="pivotitem">${esc(m.source || "")} · ${parts.join(" · ")}
     <span class="muted">(${esc(m.by || "")} ${esc(m.at || "")})</span></div>`;
 }
-function simpleFlowLinks(inv) {
+function simpleFlowLinks(inv, featuredLink) {
   const type = inv.type, target = String(inv.target || "");
   if (!["phone","email","username","domain","ip","wallet","iban","person","company"].includes(type)) return "";
   let variants;
@@ -4898,7 +4930,7 @@ function simpleFlowLinks(inv) {
     for (const sec of (inv.result.sections || [])) {
       if (sec.kind === "darkweb") continue;
       for (const l of (sec.links || [])) {
-        if (!l.url || seen.has(l.url)) continue;
+        if (!l.url || l === featuredLink || seen.has(l.url)) continue;
         if (/google\.|bing\.|duckduckgo|yandex|wa\.me|t\.me|viber:|signal\.me/.test(l.url)) continue;
         seen.add(l.url); tools.push([l.label, l.url, t("tool_generic_desc")]);
         if (tools.length >= 8) break;
@@ -5075,6 +5107,9 @@ function renderInvestigation(inv) {
   if (inv && inv.ephemeral) currentEphemeralInvestigation = inv;
   pendingRenderedInvestigation = inv;
   const r = displayResult(inv);
+  const interpol = inv.type === "person" && (r.sections || [])
+    .flatMap(s => s.links || []).find(l => l.url ===
+      "https://www.interpol.int/How-we-work/Notices/Red-Notices/View-Red-Notices");
   const renderSection = (s) => {
     const rows = (s.items || []).map((i) => {
       const starred = (inv.starred_findings || []).some(
@@ -5086,7 +5121,7 @@ function renderInvestigation(inv) {
       ${inv.id ? `<button data-star="${inv.id}" data-starlabel="${esc(i.label)}" data-starvalue="${esc(i.value)}" title="${esc(starred ? t("unstar_finding") : t("star_finding"))}">${starred ? "⭐" : "☆"}</button>` : ""}
       </td></tr>`;
     }).join("");
-    const links = (s.links || []).map((l) =>
+    const links = (s.links || []).filter(l => l !== interpol).map((l) =>
       `<li><a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join("");
     if (s.kind === "darkweb") {
       const queries = (s.ready_queries || []).length
@@ -5220,7 +5255,7 @@ function renderInvestigation(inv) {
   const allStepItems = [...stepItems, ...ephemeralStepItems, ...pivotStepItems];
   const manualFlow = (foritotita || opencar)
     ? `<details class="manual-flow"><summary>${esc(t("manual_step"))}</summary>${foritotita}${opencar}</details>` : "";
-  const flow = simpleFlowLinks({ ...inv, result: r });
+  const flow = simpleFlowLinks({ ...inv, result: r }, interpol);
   const flowHtml = typeof flow === "string" ? flow : flow.html;
   const nextNumber = simpleType ? ((flow && flow.hasTools) ? "4. " : "3. ") : "";
   const whatNext = (allStepItems.length || manualFlow)
@@ -5272,6 +5307,7 @@ function renderInvestigation(inv) {
   return `<div class="invitem result-findings" style="cursor:default">
     <div class="result-target"><b>${inv.ephemeral ? "⚡ " : ""}${esc(inv.target)}</b>
     ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}</div>
+    ${interpol ? `<p><a href="${esc(interpol.url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(interpol.label)} ↗</strong></a></p>` : ""}
     ${whatFound}
     ${socialAfter}
     ${flowHtml}
@@ -8600,7 +8636,7 @@ function renderDossierTab() {
   $("dossier-open").onclick = () =>
     window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}&${protectionQuery(dossierProtection())}`, "_blank");
   $("dossier-zip").onclick = () =>
-    window.open(`/api/cases/${activeCaseId}/export.zip?lang=${lang}&${protectionQuery(dossierProtection())}`, "_blank");
+    downloadCaseZip($("dossier-zip"), dossierProtection());
   $("dossier-redacted").onclick = () => {
     const protection = setExportProtection(box, "dossier-export-protection", "partial");
     window.open(`/api/cases/${activeCaseId}/report?format=dossier&lang=${lang}&${protectionQuery(protection)}`, "_blank");

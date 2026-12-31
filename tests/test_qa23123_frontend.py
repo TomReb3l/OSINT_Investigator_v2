@@ -247,6 +247,19 @@ const imageState = globalThis.__imageState;
 const rphotoCandidates = globalThis.__rphotoCandidates;
 
 (async () => {
+  {
+    let message, status;
+    const alert = value => { message = value; };
+    const fetch = async () => ({ok:false, status:422, text:async () => '{"detail":"blocked"}'});
+    const document = {createElement: () => ({setAttribute(){}, remove(){status=null;}})};
+    const button = {after(el){status=el;}};
+    eval(extract('function normalizeApiError', 'async function api('));
+    eval(extract('async function downloadCaseZip', '$("exportzip").onclick'));
+    const pending = downloadCaseZip(button, 'partial');
+    check('ZIP preparing', button.disabled && status.textContent === t('preparing_export'));
+    await pending;
+    check('ZIP error and cleanup', message === 'blocked' && !button.disabled && !status);
+  }
   const fileA = {name:'a.png', size:10, lastModified:1, type:'image/png',
     content:'data:image/png;base64,AAA'};
   const fileBad = {name:'bad.png', size:11, lastModified:2, type:'image/png',
@@ -335,6 +348,12 @@ class Frontend23123Tests(unittest.TestCase):
         for label in ("Επίλεξε υπόθεση για να δεις τον φάκελό της.",
                       "Select a case to see its dossier."):
             self.assertIn(f'dossier_empty: "{label}"', JS)
+
+    def test_interpol_visible_above_collapsed_details(self):
+        render = JS.split("function renderInvestigation(inv)")[1]
+        self.assertLess(render.index("esc(interpol.label)"), render.index("${detailsBox}"))
+        self.assertIn("l !== interpol", render)
+        self.assertIn("View-Red-Notices", render)
 
     def test_node_regressions(self):
         node = shutil.which("node")
