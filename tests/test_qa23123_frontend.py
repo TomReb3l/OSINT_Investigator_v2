@@ -119,7 +119,10 @@ check('social after transparency', after.includes('data-social-config="after"')
   && after.includes('33 δεν ελέγχθηκαν'));
 
 /* --- clipboard traceability / UTC / local / protection --- */
-eval(extract('function typeLabel(type)', 'function lockedShownType'));
+eval(extract('function typeLabel(type)', '/* v2.29.0: investigator choice'));
+check('explicit company badge', lockedShownType('company', 'person') === 'company');
+check('company VAT override', lockedShownType('company', 'taxid') === 'taxid');
+check('Greek partial description', I18N.el.protection_partial_desc.includes('ονόματα χρήστη'));
 
 eval(extract('function maskSensitiveText', '/* QA-007:'));
 const inv = {id:42, case_id:7, case_title:'Case Alpha', target:'person@example.com',
@@ -386,6 +389,15 @@ assert(!shouldOfferPersonType('example.org', 'domain'));
         run = subprocess.run([node, "-e", script, str(ROOT / "static/app.js")],
                              capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_cases_language_refresh(self):
+        switch = JS.split("async function setLang(")[1].split("\n}")[0]
+        self.assertIn("renderInvestigationList()", switch.split("await ")[0])
+        self.assertIn("option.dataset[lang]", switch)
+        self.assertIn("if (requestedLang !== lang) return", JS)
+        rows = JS.split("function renderInvestigationList()")[1].split("\n}")[0]
+        self.assertIn("typeLabel(inv.type)", rows)
+        self.assertIn("esc(inv.target)", rows)
 
     def test_node_regressions(self):
         node = shutil.which("node")

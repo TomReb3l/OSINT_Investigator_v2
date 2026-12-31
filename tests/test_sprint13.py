@@ -61,6 +61,9 @@ class Templates(Base):
         for expected in ("fraud", "missing", "cyber", "vehicle",
                          "extortion", "trafficking", "general"):
             self.assertIn(expected, ids)
+        for greek, english in zip(el, en):
+            self.assertEqual(greek["name_en"], english["name"])
+            self.assertEqual(english["name_el"], greek["name"])
         for t in el + en:
             self.assertTrue(t["description"])
             self.assertTrue(t["checklist"])
@@ -109,6 +112,8 @@ class Templates(Base):
         templates = c.get("/api/case-templates").json()["templates"]
         custom = [t for t in templates if t["custom"]]
         self.assertEqual(len(custom), 1)
+        english = c.get("/api/case-templates?lang=en").json()["templates"]
+        self.assertEqual([t["name"] for t in english if t["custom"]], ["Πρότυπο ομάδας"])
         case2 = self.make_case(c, title="Από custom",
                                template_id=custom[0]["id"])
         self.assertGreater(case2["checklist_progress"]["total"], 0)

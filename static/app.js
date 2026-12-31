@@ -871,7 +871,7 @@ const I18N = {
     protection_standard: "Κανονική εξαγωγή",
     protection_standard_desc: "Όλα τα στοιχεία όπως αποθηκεύτηκαν. Μόνο για εσωτερική/εξουσιοδοτημένη χρήση.",
     protection_partial: "Μερική απόκρυψη",
-    protection_partial_desc: "Email, τηλέφωνα, IBAN, usernames και άλλα αναγνωριστικά καλύπτονται· banner και πλήθος καλυμμένων πεδίων.",
+    protection_partial_desc: "Καλύπτονται διευθύνσεις ηλεκτρονικού ταχυδρομείου, τηλέφωνα, IBAN, ονόματα χρήστη, επωνυμίες και άλλα αναγνωριστικά. Εμφανίζεται ένδειξη με το πλήθος των καλυμμένων πεδίων.",
     protection_strict: "Αυστηρή απόκρυψη",
     protection_strict_desc: "Ισχυρότερη προστασία για κοινοποίηση: κάλυψη αναγνωριστικών και αφαίρεση στοιχείων ταυτοποίησης υπόθεσης/ερευνητή όπου υποστηρίζεται.",
     protection_applied: "Προστασία: {protection}",
@@ -909,7 +909,7 @@ const I18N = {
     image_duplicate_candidate: "Αυτός ο υποψήφιος υπάρχει ήδη· δεν προστέθηκε διπλότυπο.",
     image_analysis_failed_retry: "Η ανάλυση απέτυχε· η ίδια εικόνα/crop είναι έτοιμη για επανάληψη.",
     rphoto_preview_alt: "Προεπισκόπηση εικόνας reverse photo",
-    type_domain: "Domain", type_email: "Email", type_username: "Username", type_wallet: "Wallet",
+    type_domain: "Όνομα τομέα", type_email: "Ηλεκτρονικό ταχυδρομείο", type_username: "Όνομα χρήστη", type_wallet: "Πορτοφόλι",
     manual_field_vehicle_status: "Κατάσταση οχήματος", manual_field_insured: "Ασφαλισμένο",
     manual_field_insurance_from: "Ασφάλιση από", manual_field_insurance_to: "Ασφάλιση έως",
     manual_field_make: "Μάρκα", manual_field_model: "Μοντέλο", manual_field_color: "Χρώμα",
@@ -2796,12 +2796,17 @@ async function setLang(next) {
   try { localStorage.setItem("osint-lang", lang); } catch { /* storage unavailable */ }
   clearToasts();
   applyStaticI18n();
+  const templates = $("case_template");
+  for (const option of templates.options) {
+    if (option.dataset[lang]) option.textContent = option.dataset[lang];
+  }
   updateTypeBadge();
   renderDraftSaved();
   // Redraw what is already on screen before any request: on a slow server the
   // refresh below takes long and the page would stay in two languages.
   renderCaseSelect(casesCache);
   renderCaseList(casesCache);
+  renderInvestigationList();
   rerenderResultsForLang();
   renderAuthState();
   renderUserbox();
@@ -2809,7 +2814,7 @@ async function setLang(next) {
   if (me && !me.auth_enabled) showAuthDisabledBanner();
   checkConnectivity(true);
   if ($("app").classList.contains("hidden")) return;
-  await Promise.allSettled([loadCases(), loadInvestigations()]);
+  await Promise.allSettled([loadCases(), loadInvestigations(), loadTemplates()]);
   const jobs = [loadEvidence(), loadPivots(), loadGraph(),
                 loadTimeline(), loadNotes(), loadAudit(), loadChecklist()];
   if (!$("settingsview").classList.contains("hidden")) {
@@ -2817,7 +2822,7 @@ async function setLang(next) {
     if (me && me.user && me.user.role === "admin") jobs.push(loadUsers());
     renderSettingsTabs();
   }
-  jobs.push(loadDashboard(), refreshNotifBadge(), loadTemplates());
+  jobs.push(loadDashboard(), refreshNotifBadge(), loadRecent());
   if (!$("guidepanel").classList.contains("hidden")) jobs.push(openGuide(guideSection));
   await Promise.allSettled(jobs);
   if ($("searchresults").innerHTML.trim()
@@ -4593,7 +4598,7 @@ function lockedShownType(explicit, suggested) {
     domain: ["domain", "ip"], ip: ["domain", "ip"],
     wallet: ["wallet", "iban"], iban: ["wallet", "iban"],
     person: ["person", "company", "taxid"],
-    company: ["person", "company", "taxid"],
+    company: ["company", "taxid"],
     onion: ["onion", "email", "username", "domain", "ip", "phone",
             "wallet", "iban", "person", "company"],
     darkweb: ["darkweb"],
@@ -6017,14 +6022,18 @@ async function loadInvestigations() {
   const qs = params.toString();
   const path = "/api/investigations" + (qs ? `?${qs}` : "");
   investigationsCache = await api(path);
+  renderInvestigationList();
+}
+
+function renderInvestigationList() {
   $("invlist").innerHTML = investigationsCache.length
     ? investigationsCache.map((inv) => `
       <div class="invitem" data-inv="${inv.id}">
-        <b>${entityIcon(inv.type)} [${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b> ${tagChips(inv.tags)}
+        <b>${entityIcon(inv.type)} [${inv.id}] ${esc(typeLabel(inv.type))} — ${esc(inv.target)}</b> ${tagChips(inv.tags)}
         ${inv.pinned ? '<span class="badge">📌</span>' : ""}${inv.watched ? '<span class="badge">👁</span>' : ""}${inv.legal_hold ? '<span class="badge possible">⚖️</span>' : ""}
         ${inv.retention && inv.retention.days_remaining <= 30 ? `<span class="badge possible">⏳ ${esc(t("retention_expires_in", { days: Math.max(0, inv.retention.days_remaining), date: inv.retention.expires_at.slice(0, 10) }))}</span>` : ""}
         <span class="badge ${esc(confidenceCanonical(inv.confidence))}">${esc(confidenceLabel(inv.confidence))}</span>
-        <div class="meta">${esc(inv.created_at)} UTC · ${esc(inv.created_by)} · ${esc(displayResult(inv).summary || "")}</div>
+        <div class="meta">${esc(inv.created_at)} UTC · ${esc(userDisplayName(inv.created_by))} · ${esc(displayResult(inv).summary || "")}</div>
         <div class="invitem-actions">${deleteInvBtn(inv)}</div>
       </div>`).join("")
     : `<div class="empty-state">🔎<p>${esc(t("empty_inv_hint"))}</p></div>`;
@@ -6058,7 +6067,7 @@ async function loadRecent() {
     const pinned = all.filter((i) => i.pinned).slice(0, 5);
     const recent = all.slice(0, 5);
     const row = (inv) => `<div class="invitem" data-recent="${inv.id}">
-      <b>[${inv.id}] ${esc(inv.type)} — ${esc(inv.target)}</b>
+      <b>[${inv.id}] ${esc(typeLabel(inv.type))} — ${esc(inv.target)}</b>
       <div class="meta">${esc(inv.created_at)} UTC · ${esc(displayResult(inv).summary || "")}</div>
       <div class="invitem-actions">${deleteInvBtn(inv)}</div></div>`;
     box.innerHTML = (!pinned.length && !recent.length)
@@ -6122,7 +6131,7 @@ function renderGraphDetail() {
     <h4>${esc(t("tf_title"))}</h4>
     <div class="tf-grid">${transforms}</div>
     <div id="tfresult"></div>` +
-    (invs.length ? invs.map((i) => `<div class="invitem" data-openinv="${i.id}"><b>[${i.id}] ${esc(i.type)} — ${esc(i.target)}</b>
+    (invs.length ? invs.map((i) => `<div class="invitem" data-openinv="${i.id}"><b>[${i.id}] ${esc(typeLabel(i.type))} — ${esc(i.target)}</b>
       <div class="meta">${esc(i.created_at)} UTC · ${esc(confidenceLabel(i.confidence))}</div></div>`).join("")
                  : `<p class="muted">${esc(t("graph_manual_no_inv"))}</p>`) + "</div>";
   $("graphdetail").querySelectorAll("[data-transform]").forEach((btn) => {
@@ -8156,7 +8165,7 @@ async function loadRetention(canEdit) {
       const trash = await api("/api/admin/trash");
       trashHtml = `<h3>${esc(t("trash_title"))} (${trash.length})</h3>` +
         (trash.map((i) => `<div class="invitem" style="cursor:default">
-          <b>[${i.id}] ${esc(i.type)} — ${esc(i.target)}</b>
+          <b>[${i.id}] ${esc(typeLabel(i.type))} — ${esc(i.target)}</b>
           <div class="meta">${esc(i.deleted_at)} · purge ${esc((i.purge_after || "").slice(0, 10))}
             · ${esc(i.created_by)} · SHA-256 ${esc((i.sha256 || "").slice(0, 12))}…</div>
           <div class="row">
@@ -9475,14 +9484,16 @@ let usersLiteCache = [];
 // --- Case templates, collaboration and entity exchange ---
 async function loadTemplates() {
   try {
-    const r = await api(`/api/case-templates?lang=${lang}`);
+    const requestedLang = lang;
+    const r = await api(`/api/case-templates?lang=${requestedLang}`);
+    if (requestedLang !== lang) return;
     templatesCache = r.templates || [];
     const sel = $("case_template");
     if (sel) {
       const current = sel.value;
-      sel.innerHTML = `<option value="">${esc(t("template_none"))}</option>` +
+      sel.innerHTML = `<option value="" data-i18n="template_none">${esc(t("template_none"))}</option>` +
         templatesCache.map((x) =>
-          `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+          `<option value="${esc(x.id)}"${x.custom ? "" : ` data-el="${esc(x.name_el)}" data-en="${esc(x.name_en)}"`}>${esc(x.name)}</option>`).join("");
       sel.value = current;
       renderTemplateDetails();
     }
@@ -9498,7 +9509,7 @@ function renderTemplateDetails() {
   box.innerHTML = `<p>${esc(tpl.description)}</p>
     ${(tpl.warnings || []).map((w) =>
       `<p class="error">⚠️ ${esc(w)}</p>`).join("")}
-    <p><b>${esc(t("template_suggested"))}:</b> ${esc((tpl.suggested || []).map((x) => typeof x === "string" ? x : `${x.type}${x.hint ? " — " + x.hint : ""}`).join(" · "))}</p>
+    <p><b>${esc(t("template_suggested"))}:</b> ${esc((tpl.suggested || []).map((x) => typeof x === "string" ? x : `${typeLabel(x.type)}${x.hint ? " — " + x.hint : ""}`).join(" · "))}</p>
     <p><b>${esc(t("template_entities"))}:</b> ${esc((tpl.key_entities || []).join(" · "))}</p>
     <p><b>${esc(t("template_checklist"))} (${(tpl.checklist || []).length}):</b></p>
     <ul>${(tpl.checklist || []).map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;

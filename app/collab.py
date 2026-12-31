@@ -209,7 +209,7 @@ def _template_view(t, lang):
     en = lang == "en"
     return {
         "id": tid, "icon": icon, "custom": False,
-        "name": name_en if en else name_el,
+        "name": name_en if en else name_el, "name_el": name_el, "name_en": name_en,
         "description": desc_en if en else desc_el,
         "warnings": warn_en if en else warn_el,
         "checklist": [c[1] if en else c[0] for c in checklist],
