@@ -155,6 +155,8 @@ class StrictTargets(unittest.TestCase):
                 masked = guard.redact_structure(raw)
                 self.assertNotRegex(str(masked), "Deutsche|Siemens|Zoravia|Kelvinar")
                 guard.validate(masked)
+                with self.assertRaises(redaction.RedactionValidationError):
+                    reports._validate_rendered("<p>Zoravia Kelvinar</p>", guard)
                 for row in rows:
                     with self.assertRaises(redaction.RedactionValidationError):
                         guard.validate(row)

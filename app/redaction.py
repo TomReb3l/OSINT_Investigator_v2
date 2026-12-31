@@ -604,6 +604,9 @@ class Redactor:
                     self._learn_company(target)
                 else:
                     self.persons.add(target)
+                    name = target.partition("|")[0].strip()
+                    if len(name.split()) > 1:
+                        self.known_names.add(name)
 
     # ------------------------------------------------------------- summary
     def summary(self, legacy_redacted: bool = False) -> dict:

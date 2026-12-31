@@ -540,7 +540,8 @@ def _body_redactor(redactor):
     on every link destination (``_check_text``)."""
     body = Redactor(redactor.mode, (), redactor.known_names)
     body.known_phones = redactor.known_phones
-    body.persons = redactor.persons
+    # Person fragments can match template labels ("person:"). Check full names
+    # here and keep fragment checks on the data and all link destinations.
     body.known_targets = {name: kind for name, kind in redactor.known_targets.items()
                           if kind == "company"}
     return body
