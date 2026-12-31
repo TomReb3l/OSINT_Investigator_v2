@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from pypdf import PdfReader  # noqa: E402
 
 from app import (auth, darkweb, db, entities, entity_resolution, lookups,  # noqa: E402
-                 main, redaction, reports, social, source_items)
+                 main, redaction, reports, social, source_items, extra_sources)
 
 DOMAIN = "nineteen-target.example.org"
 COMPANY = "Deutsche Telekom AG"
@@ -94,6 +94,12 @@ class StrictTargets(unittest.TestCase):
         assert cls.client.post("/api/auth/login", json={
             "username": "f19admin",
             "password": "f19admin-password-123"}).status_code == 200
+        registry_items = extra_sources.parse_gleif({"data": [{"id": "549300V9QSIG4WX4GJ96",
+            "attributes": {"entity": {"legalName": {"name": "Deutsche Rückversicherung AG"},
+                                      "registeredAs": "HRB 30119"}}}]})
+        registry = mock.patch.object(extra_sources, "gleif_items", return_value=registry_items)
+        registry.start()
+        cls.addClassCleanup(registry.stop)
         cls.cid = cls.client.post("/api/cases", json={
             "title": f"Case on {COMPANY}", "description": NOTE,
             "reference": f"REF {DOMAIN}"}).json()["id"]
@@ -146,7 +152,7 @@ class StrictTargets(unittest.TestCase):
     def assert_no_variants(self, text):
         for _ in range(3):
             text = unquote(text)
-        self.assertNotRegex(text.casefold(), r"deutsche|telekom|tervalon|linus")
+        self.assertNotRegex(text.casefold(), r"deutsche|telekom|tervalon|linus|rückversicherung|549300v9qsig4wx4gj96|30119")
 
     def test_generated_queries_present_before_redaction(self):
         raw = self.get(f"/api/cases/{self.cid}/report?format=json&protection=standard").json()
@@ -168,6 +174,24 @@ class StrictTargets(unittest.TestCase):
             for mode in ("partial", "strict"):
                 out = reports.report_json(*args, protection=mode)
                 self.assertNotRegex(unquote(out).casefold(), needle)
+
+    def test_registry_context(self):
+        item = {"module": "gleif", "value": "Synthetic Mutual AG · LEI 549300V9QSIG4WX4GJ96 · № HRB 30119"}
+        rows = [item, {"module": "ted", "value": "2026-01-01 · Sample Buyer AG · Purchase",
+                       "url": "https://ted.europa.eu/en/notice/-/detail/12345-2026"},
+                {"label": "Διαύγεια — απόφαση", "value": "Decision (ΑΔΑ: ΨΑΒ-123)"},
+                {"type": "taxid", "value": "DE123456789"}]
+        for mode in ("partial", "strict"):
+            guard = redaction.Redactor(mode)
+            guard.collect_context(rows)
+            for identity in ("Synthetic Mutual AG", "549300V9QSIG4WX4GJ96", "HRB 30119",
+                             "12345-2026", "Sample Buyer AG", "ΨΑΒ-123", "DE123456789"):
+                with self.assertRaises(redaction.RedactionValidationError):
+                    guard.validate(identity)
+                self.assertNotIn(identity, guard.redact_text(identity))
+        standard = self.get(f"/api/cases/{self.cid}/report?format=json")
+        self.assertIn("549300V9QSIG4WX4GJ96", standard.text)
+        self.assertIn("HRB 30119", standard.text)
 
     def test_variant_validator(self):
         for mode in ("partial", "strict"):

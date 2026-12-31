@@ -456,6 +456,10 @@ def _url_target_host(value: str) -> str:
     return host
 
 
+_LEI = re.compile(r"(?<![A-Z0-9])[0-9A-Z]{4}00[0-9A-Z]{12}[0-9]{2}(?![A-Z0-9])", re.I)
+_REGISTER = re.compile(r"\bHR[AB][ -]*\d+\b", re.I)
+
+
 _LEGAL_FORMS = frozenset(
     "ag ae sa se gmbh ltd limited inc incorporated llc llp plc corp corporation "
     "bv nv sarl sas spa srl kg co αε ικε επε οε εε".split())
@@ -584,6 +588,31 @@ class Redactor:
         if self.mode != "standard" and len(name) >= 2 and re.search(r"[^\s_.+\-]", name):
             self.known_targets[name] = "company"
 
+    def _registry_context(self, row, typ):
+        value = str(row.get("value") or "")
+        parts = value.split(" · ")
+        identifiers = []
+        if row.get("module") == "gleif" and len(parts) >= 2 and parts[1].startswith("LEI "):
+            self._learn_company(parts[0])
+            identifiers.append(parts[1][4:])
+            identifiers.extend(part[2:] for part in parts[2:] if part.startswith("№ "))
+        if row.get("module") == "ted":
+            if len(parts) >= 3:
+                self._learn_company(parts[1])
+            url = str(row.get("url") or "")
+            if "/detail/" in url:
+                identifiers.append(unquote(url.rsplit("/", 1)[-1]))
+        if "(ΑΔΑ: " in value:
+            identifiers.append(value.rsplit("(ΑΔΑ: ", 1)[1].rstrip(")"))
+        if typ == "taxid" or "ΑΦΜ δίπλα" in str(row.get("label") or ""):
+            identifiers.append(str(row.get("target") or value))
+        for key in ("lei", "registeredAs", "tax_id", "vat_number", "registration_number"):
+            if isinstance(row.get(key), str):
+                identifiers.append(row[key])
+        for item in identifiers:
+            if len(item.strip()) >= 3:
+                self.known_targets[item.strip()] = "registry"
+
     def _learn_url_target(self, value: str) -> None:
         host = _url_target_host(value.strip())
         if host:
@@ -600,6 +629,8 @@ class Redactor:
         are learned too, so their national form is recognised."""
         if isinstance(value, dict):
             typ = str(value.get("type") or "").lower()
+            if self.mode != "standard":
+                self._registry_context(value, typ)
             if typ == "darkweb" and value.get("selector_type") in ("person", "company"):
                 typ = value["selector_type"]
             # Protect URL targets and manually recorded sources, not all result links.
@@ -852,12 +883,15 @@ class Redactor:
             decoded = candidate
         if decoded != text and (self.persons.found_in(decoded) or any(
                 self._target_pattern(value, kind).search(decoded)
-                for value, kind in self.known_targets.items() if kind == "company")):
+                for value, kind in self.known_targets.items() if kind in ("company", "registry")) or _LEI.search(decoded) or _REGISTER.search(decoded)):
             return decoded
         return text
 
     def _scrub_targets(self, text: str, token: str | None = None) -> str:
         """Mask known companies and, in Strict, domain and hash targets."""
+        for pattern in (_LEI, _REGISTER):
+            text, hits = pattern.subn(token or "[registry removed]", text)
+            self._count("registry", hits)
         for value, kind in sorted(self.known_targets.items(),
                                   key=lambda kv: -len(kv[0])):
             replacement = _mask_first(value) if self.mode == "partial" else f"[{kind} removed]"
@@ -1241,6 +1275,8 @@ class Redactor:
         findings = [kind for value, kind in self.known_targets.items()
                     if self._target_pattern(value, kind).search(text)
                     or (decoded != text and self._target_pattern(value, kind).search(decoded))]
+        if any(pattern.search(decoded) for pattern in (_LEI, _REGISTER)):
+            findings.append("registry")
         if decoded != text and self.persons.found_in(decoded):
             findings.append("name")
         protected: list[str] = []

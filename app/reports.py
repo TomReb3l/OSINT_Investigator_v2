@@ -546,7 +546,7 @@ def _body_redactor(redactor):
     body.persons.inside.update(redactor.persons.inside - {"person"})
     body.persons.initials.update(redactor.persons.initials)
     body.known_targets = {name: kind for name, kind in redactor.known_targets.items()
-                          if kind == "company"}
+                          if kind in ("company", "registry")}
     return body
 
 
