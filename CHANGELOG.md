@@ -1,5 +1,10 @@
 # Changelog — OSINT Investigator
 
+## 1.9.6 — Case ZIP and person results
+
+- Reuse username patterns during export and show ZIP preparation and errors.
+- Show the manual INTERPOL link above the collapsed search sections.
+
 ## 1.9.5 — INTERPOL Red Notices
 
 - Add a manual Red Notices link to person-name investigations.
