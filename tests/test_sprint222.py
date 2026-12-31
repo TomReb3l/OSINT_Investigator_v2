@@ -44,8 +44,8 @@ class TestLayout222(unittest.TestCase):
             TAIL)
 
     def test_versioned_static_assets(self):
-        self.assertIn("/static/styles.css?v=1.9.3", HTML)
-        self.assertIn("/static/app.js?v=1.9.3", HTML)
+        self.assertIn("/static/styles.css?v=1.9.4", HTML)
+        self.assertIn("/static/app.js?v=1.9.4", HTML)
 
     def test_static_no_cache_header(self):
         os.environ.setdefault(
@@ -54,8 +54,8 @@ class TestLayout222(unittest.TestCase):
         from fastapi.testclient import TestClient
         from app import main
         client = TestClient(main.app)
-        for path in ("/", "/static/styles.css?v=1.9.3",
-                     "/static/app.js?v=1.9.3"):
+        for path in ("/", "/static/styles.css?v=1.9.4",
+                     "/static/app.js?v=1.9.4"):
             r = client.get(path)
             self.assertEqual(r.status_code, 200, path)
             self.assertEqual(r.headers.get("cache-control"), "no-cache",
@@ -63,10 +63,10 @@ class TestLayout222(unittest.TestCase):
 
     def test_version(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "1.9.3")
-        self.assertIn("Version 1.9.3",
+        self.assertEqual(VERSION, "1.9.4")
+        self.assertIn("Version 1.9.4",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.9.3",
+        self.assertIn("## 1.9.4",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
             encoding="utf-8")

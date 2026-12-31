@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.9.4 — Cases translations
+
+- Localize the empty dossier prompt and Cases tablist label.
+
 ## 1.9.3 — Protected wallet exports and Cases translations
 
 - Remove wallet targets and shortened previews from Partial reports and ZIP files.
