@@ -519,6 +519,7 @@ class Redactor:
         self.mode = mode
         self.categories: Counter = Counter()
         self.masked_fields = 0
+        self._username_patterns: dict[str, re.Pattern] = {}
         self.known_usernames = {str(u).strip() for u in known_usernames
                                 if str(u).strip()}
         self.known_names = {str(n).strip() for n in known_names
@@ -790,6 +791,12 @@ class Redactor:
             self._count("phone", n)
         return text
 
+    def _username_pattern_for(self, user: str):
+        # Keep compiled patterns local to this export, including late arrivals.
+        if user not in self._username_patterns:
+            self._username_patterns[user] = _username_regex(user)
+        return self._username_patterns[user]
+
     def _scrub_known(self, text: str) -> str:
         """Mask/remove every known investigator name and target username
         (any separator, case-insensitive) in ``text``."""
@@ -818,7 +825,7 @@ class Redactor:
         for user in sorted(self.known_usernames, key=len, reverse=True):
             if len(user) < 2:
                 continue
-            out = sub(_username_regex(user), mask_username, "username", out)
+            out = sub(self._username_pattern_for(user), mask_username, "username", out)
         return out
 
     # ------------------------------------------------------------ free text
@@ -1192,7 +1199,7 @@ class Redactor:
         without_parameters = _URL_PARAMETER_RE.sub("\ue000", scan)
         for user in self.known_usernames:
             if len(user) >= 2 and \
-                    _username_regex(user).search(without_parameters):
+                    self._username_pattern_for(user).search(without_parameters):
                 findings.append("username")
         for name in self.known_names:
             if name.lower() in scan.lower():
