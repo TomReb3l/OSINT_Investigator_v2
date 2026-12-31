@@ -1259,6 +1259,9 @@ class Redactor:
                     places = 2 if self.mode == "partial" else 1
                     if round(float(item), places) != float(item):
                         findings.append("coordinates")
+                if k in ("source_entity", "target_entity", "entity_ref") \
+                        and isinstance(item, str) and ":" in item:
+                    item = item.partition(":")[2]
                 findings += self.find_residuals(item, str(key))
         elif isinstance(value, (list, tuple)):
             for item in value:

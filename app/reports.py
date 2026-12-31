@@ -542,8 +542,9 @@ def _body_redactor(redactor):
     body.known_phones = redactor.known_phones
     # Also check derived spellings in prose. The template supplies the literal
     # type "person" itself. Raw fields and destinations retain all fragments.
-    body.persons.words.update(redactor.persons.words - {"person"})
-    body.persons.inside.update(redactor.persons.inside - {"person"})
+    template_words = {"person", "demo"}
+    body.persons.words.update(redactor.persons.words - template_words)
+    body.persons.inside.update(redactor.persons.inside - template_words)
     body.persons.initials.update(redactor.persons.initials)
     body.known_targets = {name: kind for name, kind in redactor.known_targets.items()
                           if kind in ("company", "registry", "registry_word")}
