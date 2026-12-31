@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.9.5 — INTERPOL Red Notices
+
+- Add a manual Red Notices link to person-name investigations.
+
 ## 1.9.4 — Cases translations
 
 - Localize the empty dossier prompt and Cases tablist label.

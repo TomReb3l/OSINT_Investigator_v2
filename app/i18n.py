@@ -122,6 +122,7 @@ EN: dict[str, str] = {
     'IBAN checker (χειροκίνητα)': 'IBAN checker (manual)',
     'InternetDB — ανοικτές θύρες': 'InternetDB — open ports',
     'InternetDB — γνωστά CVEs': 'InternetDB — known CVEs',
+    'Ερυθρές αγγελίες της INTERPOL (χειροκίνητος έλεγχος)': 'INTERPOL Red Notices (manual check)',
     'LinkedIn (χειροκίνητος έλεγχος)': 'LinkedIn (manual check)',
     'MX εγγραφές': 'MX records',
     'Nova (πρώην Q Telecom/Wind)': 'Nova (formerly Q Telecom/Wind)',

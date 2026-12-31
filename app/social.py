@@ -305,7 +305,10 @@ async def lookup_person(target: str) -> dict:
     else:
         items.append({"label": "Στένεμα (προαιρετικό)",
                       "value": "Πρόσθεσε πόλη/επάγγελμα: «Όνομα Επώνυμο | Πόλη | Επάγγελμα» ή στα πεδία του αποτελέσματος"})
-    platform_links: list[dict] = []
+    platform_links = _search_links([
+        ("Ερυθρές αγγελίες της INTERPOL (χειροκίνητος έλεγχος)",
+         "https://www.interpol.int/How-we-work/Notices/Red-Notices/View-Red-Notices"),
+    ])
     for q in queries_el + queries_en:
         qq = quote(q)
         platform_links += _search_links([
