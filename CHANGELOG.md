@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.9.10 — Generated name variants
+
+- Mask and validate reordered, joined, abbreviated and encoded name variants across protected exports.
+
 ## 1.9.9 — Protected export corrections
 
 - Mask and validate company and person labels even without the original investigation.
