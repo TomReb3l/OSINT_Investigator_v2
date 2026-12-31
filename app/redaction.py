@@ -129,7 +129,7 @@ _TYPE_CATEGORY = {
     "iban": "iban", "plate": "plate", "vehicle_plate": "plate",
     "vin": "vin", "ip": "ip", "ipv4": "ip", "ipv6": "ip",
     "username": "username", "handle": "username", "social": "username",
-    "person": "name", "name": "name", "domain": "domain",
+    "person": "name", "name": "name", "domain": "domain", "company": "company",
     "url": "url", "website": "url", "wallet": "wallet",
     "crypto": "wallet", "bitcoin": "wallet", "ethereum": "wallet",
     "onion": "onion", "taxid": "taxid", "tax_id": "taxid", "vat": "taxid",
@@ -435,7 +435,7 @@ def _username_regex(user: str):
 
 # Target types that strict mode removes from every place they reappear
 # (FIX-19); the other identifier types are recognised by their own shape.
-_STRICT_TARGET_TYPES = ("company", "domain", "hash")
+_STRICT_TARGET_TYPES = ("domain", "hash")
 
 
 def _url_target_host(value: str) -> str:
@@ -524,11 +524,16 @@ class Redactor:
                                 if str(u).strip()}
         self.known_names = {str(n).strip() for n in known_names
                             if str(n).strip()}
-        self.known_targets: dict[str, str] = {}  # value -> type, strict only
+        self.known_targets: dict[str, str] = {}  # value -> type
         self.known_phones: set[str] = set()  # national-form digits
         self.persons = PersonNames()  # targets of person investigations
 
     # ------------------------------------------------------------ context
+    def _learn_company(self, value: str) -> None:
+        name = value.strip()
+        if self.mode != "standard" and len(name) >= 2 and re.search(r"[^\s_.+\-]", name):
+            self.known_targets[name] = "company"
+
     def _learn_url_target(self, value: str) -> None:
         host = _url_target_host(value.strip())
         if host:
@@ -565,6 +570,11 @@ class Redactor:
             if value.get("action") == "investigation_run" \
                     and str(value.get("details") or "").startswith("person: "):
                 self.persons.add(value["details"][8:])
+            # An audit entry can survive deletion of its investigation.
+            if self.mode != "standard" and value.get("action") == "investigation_run":
+                details = str(value.get("details") or "")
+                if details.startswith("company: "):
+                    self._learn_company(details[9:])
             for key, item in value.items():
                 if isinstance(item, str) and item.strip():
                     if _TYPE_CATEGORY.get(typ) == "name" \
@@ -582,7 +592,9 @@ class Redactor:
                         self.known_usernames.add(item.strip().lstrip("@"))
                     if typ == "person" and key in ("target", "value"):
                         self.known_names.add(item.strip())
-                    if self.mode == "strict" and key in ("target", "value") \
+                    if typ == "company" and key in ("target", "value"):
+                        self._learn_company(item)
+                    elif self.mode == "strict" and key in ("target", "value") \
                             and typ in _STRICT_TARGET_TYPES \
                             and len(item.strip()) >= 2:
                         self.known_targets[item.strip()] = typ
@@ -766,11 +778,11 @@ class Redactor:
         return scheme + separator + self.redact_text(rest)
 
     def _scrub_targets(self, text: str, token: str | None = None) -> str:
-        """Remove known company/domain/hash targets (strict mode only)."""
+        """Mask known companies and, in Strict, domain and hash targets."""
         for value, kind in sorted(self.known_targets.items(),
                                   key=lambda kv: -len(kv[0])):
-            text, n = _target_regex(value, kind).subn(
-                token or f"[{kind} removed]", text)
+            replacement = _mask_first(value) if self.mode == "partial" else f"[{kind} removed]"
+            text, n = _target_regex(value, kind).subn(token or replacement, text)
             self._count(kind, n)
         return text
 
@@ -1166,7 +1178,8 @@ class Redactor:
         scan = re.sub(r"\[[a-z]+ removed\]|\[removed\]|\[file removed\]",
                       " ", scan)
         scan = re.sub(r"[A-Za-z0-9]\*\*\*@[A-Za-z0-9.\-]+", " ", scan)
-        scan = re.sub(r"@?[A-Za-z0-9]\*\*\*", " ", scan)
+        # Preserve the same boundary for Partial masks such as "Saw N*** at www.x.gr".
+        scan = re.sub(r"@?[A-Za-z0-9]\*\*\*", "\ue000", scan)
         scan = re.sub(r"[A-Z]{2}\d{2} \*\*\*\* \*\*\*\* \*\*\*\* \d{4}",
                       " ", scan)
         checks = (

@@ -537,6 +537,8 @@ def _body_redactor(redactor):
     on every link destination (``_check_text``)."""
     body = Redactor(redactor.mode, (), redactor.known_names)
     body.known_phones = redactor.known_phones
+    body.known_targets = {name: kind for name, kind in redactor.known_targets.items()
+                          if kind == "company"}
     return body
 
 
@@ -1340,7 +1342,7 @@ def _mask_integrity_targets(integrity: dict, originals: list,
     """Integrity rows are labelled «[id] type: target»; in partial/strict the
     target is masked for every type (FIX-15). The value already masked for the
     investigation heading is reused; where the protection policy leaves a type
-    readable (e.g. domain in partial, company) it is masked here. Only the
+    readable (e.g. domain in partial) it is masked here. Only the
     label changes: stored data and hashes are untouched."""
     labels = {}
     for before, after in zip(originals, shown):

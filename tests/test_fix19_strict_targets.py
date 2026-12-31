@@ -1,5 +1,5 @@
 """FIX-19 regression tests: strict exports remove company, hash and domain
-targets everywhere. Partial policy and stored data are unchanged.
+targets everywhere. Partial also masks company names.
 
 Synthetic data, offline."""
 import io
@@ -18,15 +18,15 @@ import httpx  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from pypdf import PdfReader  # noqa: E402
 
-from app import auth, db, main, redaction  # noqa: E402
+from app import auth, db, main, redaction, reports  # noqa: E402
 
 DOMAIN = "nineteen-target.example.org"
 COMPANY = "Nineteen Synthetic Trading AE"
 MD5 = "0123456789abcdef0123456789abcdef"
 SHA = "19" * 32
-TARGETS = (("domain", DOMAIN), ("company", COMPANY), ("hash", MD5),
+TARGETS = (("domain", DOMAIN), ("company", COMPANY), ("company", "Siemens"), ("hash", MD5),
            ("hash", SHA))
-NEEDLES = ("nineteen-target", "nineteen synthetic", "nineteen+synthetic",
+NEEDLES = ("siemens", "nineteen-target", "nineteen synthetic", "nineteen+synthetic",
            "nineteen%20synthetic", "nineteen-synthetic", MD5, SHA)
 NOTE = (f"Saw {COMPANY.upper()} at www.{DOMAIN}. Hashes {MD5} and {SHA}. "
         f"Link https://{DOMAIN}/path and https://mail.{DOMAIN}/x")
@@ -131,10 +131,30 @@ class StrictTargets(unittest.TestCase):
                         with self.subTest((lang, name, member, needle)):
                             self.assertNotIn(needle, low)
 
+    def test_partial_company_exports(self):
+        for lang in ("el", "en"):
+            for name, response in self.exports("partial", lang):
+                for member, text in texts(name, response.content):
+                    with self.subTest(lang=lang, file=name, member=member):
+                        self.assertNotRegex(text.lower(), r"siemens|nineteen(?:[ +_-]|%20)*synthetic")
+                        if member == "manifest.json":
+                            self.assertIn("S***", text)
+
+    def test_company_validator_and_audit_only(self):
+        for source in ({"type": "company", "target": "Siemens"},
+                       {"action": "investigation_run", "details": "company: Siemens"}):
+            guard = redaction.Redactor("partial")
+            guard.collect_context(source)
+            self.assertEqual(guard.redact_text("company: Siemens"), "company: S***")
+            with self.assertRaises(redaction.RedactionValidationError):
+                guard.validate("company: SIEMENS")
+            with self.assertRaises(redaction.RedactionValidationError):
+                reports._validate_rendered("<p>Siemens</p>", guard)
+
     def test_partial_policy_and_stored_data_are_unchanged(self):
         report = self.get(f"/api/cases/{self.cid}/report?format=txt"
                           "&protection=partial").text
-        for visible in (DOMAIN, COMPANY, MD5):
+        for visible in (DOMAIN, MD5):
             self.assertIn(visible, report)
         self.get(f"/api/cases/{self.cid}/report?format=txt&protection=strict")
         self.assertEqual(self.snapshot(), self.stored)
