@@ -384,7 +384,7 @@ for (const name of ['Iris Samplev', 'Ίρις Δείγματος', "Iris O’Nei
 assert(!shouldOfferPersonType('example.org', 'domain'));
 """
         run = subprocess.run([node, "-e", script, str(ROOT / "static/app.js")],
-                             capture_output=True, text=True, timeout=30)
+                             capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_node_regressions(self):
