@@ -104,13 +104,13 @@ _INVESTIGATOR_KEYS = {
 }
 _PRESERVE_KEYS = {
     "id", "ids", "type", "kind", "status", "confidence", "lang", "version",
-    "app_version", "protection", "reference", "priority", "http_status",
+    "app_version", "protection", "priority", "http_status",
     "status_code", "count", "total", "passed", "degree", "betweenness",
     "degree_centrality", "bridge", "approximate", "manual", "pinned",
     "done", "changed", "is_demo", "demo", "redacted", "masked_fields",
     "screenshots_excluded", "validation", "investigation_id", "case_id",
     "entity_id", "ref_id", "investigation_ids", "relation", "action",
-    "profile", "profile_name", "reason", "source", "sources",
+    "profile",
 }
 _URL_KEYS = {"url", "final_url", "href", "link", "source_url",
              "profile_url", "website", "permalink", "canonical_url"}
@@ -437,6 +437,9 @@ def _username_regex(user: str):
 # (FIX-19); the other identifier types are recognised by their own shape.
 _STRICT_TARGET_TYPES = ("domain", "hash")
 
+# Generated target labels can survive without their parent investigation.
+_TARGET_LINE = re.compile(r"^[ \t]*(company|person):[ \t]+([^\r\n]+)", re.I | re.M)
+
 
 def _url_target_host(value: str) -> str:
     """Host that strict mode removes for a URL target (FIX-22); «www.» is
@@ -566,15 +569,6 @@ class Redactor:
             if value.get("action") == "investigation_run" \
                     and str(value.get("details") or "").startswith("phone: "):
                 self._learn_phone(_national_digits(value["details"][7:]))
-            # the run's audit row outlives a deleted investigation
-            if value.get("action") == "investigation_run" \
-                    and str(value.get("details") or "").startswith("person: "):
-                self.persons.add(value["details"][8:])
-            # An audit entry can survive deletion of its investigation.
-            if self.mode != "standard" and value.get("action") == "investigation_run":
-                details = str(value.get("details") or "")
-                if details.startswith("company: "):
-                    self._learn_company(details[9:])
             for key, item in value.items():
                 if isinstance(item, str) and item.strip():
                     if _TYPE_CATEGORY.get(typ) == "name" \
@@ -602,6 +596,12 @@ class Redactor:
         elif isinstance(value, (list, tuple)):
             for item in value:
                 self.collect_context(item)
+        elif isinstance(value, str) and self.mode != "standard" and ":" in value:
+            for kind, target in _TARGET_LINE.findall(value):
+                if kind.lower() == "company":
+                    self._learn_company(target)
+                else:
+                    self.persons.add(target)
 
     # ------------------------------------------------------------- summary
     def summary(self, legacy_redacted: bool = False) -> dict:
@@ -1015,7 +1015,7 @@ class Redactor:
             return _mask_name(value) if " " in value.strip() \
                 else _mask_first(value)
         if k == "reference":  # typed by the investigator, may name a target
-            new = self._scrub_phones(self._scrub_targets(value))
+            new = self._scrub_persons(self._scrub_phones(self._scrub_targets(value)))
             if new != value:
                 self.masked_fields += 1
             return new

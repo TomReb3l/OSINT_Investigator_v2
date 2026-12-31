@@ -3,6 +3,7 @@ targets everywhere. Partial also masks company names.
 
 Synthetic data, offline."""
 import io
+import itertools
 import json
 import os
 import tempfile
@@ -21,14 +22,14 @@ from pypdf import PdfReader  # noqa: E402
 from app import auth, db, main, redaction, reports  # noqa: E402
 
 DOMAIN = "nineteen-target.example.org"
-COMPANY = "Nineteen Synthetic Trading AE"
+COMPANY = "Deutsche Telekom AG"
 MD5 = "0123456789abcdef0123456789abcdef"
 SHA = "19" * 32
 TARGETS = (("domain", DOMAIN), ("company", COMPANY), ("company", "Siemens"), ("hash", MD5),
-           ("hash", SHA))
-NEEDLES = ("siemens", "nineteen-target", "nineteen synthetic", "nineteen+synthetic",
-           "nineteen%20synthetic", "nineteen-synthetic", MD5, SHA)
-NOTE = (f"Saw {COMPANY.upper()} at www.{DOMAIN}. Hashes {MD5} and {SHA}. "
+           ("hash", SHA), ("person", "Zoravia Kelvinar"))
+NEEDLES = ("zoravia", "kelvinar", "siemens", "nineteen-target", "deutsche telekom", "deutsche+telekom",
+           "deutsche%20telekom", "deutsche-telekom", MD5, SHA)
+NOTE = (f"Zoravia Kelvinar, Siemens. Saw {COMPANY.upper()} at www.{DOMAIN}. Hashes {MD5} and {SHA}. "
         f"Link https://{DOMAIN}/path and https://mail.{DOMAIN}/x")
 
 
@@ -136,9 +137,27 @@ class StrictTargets(unittest.TestCase):
             for name, response in self.exports("partial", lang):
                 for member, text in texts(name, response.content):
                     with self.subTest(lang=lang, file=name, member=member):
-                        self.assertNotRegex(text.lower(), r"siemens|nineteen(?:[ +_-]|%20)*synthetic")
+                        self.assertNotRegex(text.lower(), r"siemens|deutsche(?:[ +_-]|%20)*telekom|zoravia|kelvinar")
                         if member == "manifest.json":
                             self.assertIn("S***", text)
+
+    def test_detached_target_labels_in_any_order(self):
+        rows = [{"details": f"company: {COMPANY}"},
+                {"id": "place-42-1", "title": f"company: {COMPANY}", "note": "Seat/address"},
+                {"summary": "company: Siemens"},
+                {"text": "person: Zoravia Kelvinar"}]
+        for order in itertools.permutations(rows):
+            for mode in ("partial", "strict"):
+                guard = redaction.Redactor(mode)
+                raw = [{"nested": [{key: f"{COMPANY}, Siemens, Zoravia Kelvinar"
+                                    for key in ("reference", "source", "reason", "body")}]}, *order]
+                guard.collect_context(raw)
+                masked = guard.redact_structure(raw)
+                self.assertNotRegex(str(masked), "Deutsche|Siemens|Zoravia|Kelvinar")
+                guard.validate(masked)
+                for row in rows:
+                    with self.assertRaises(redaction.RedactionValidationError):
+                        guard.validate(row)
 
     def test_company_validator_and_audit_only(self):
         for source in ({"type": "company", "target": "Siemens"},

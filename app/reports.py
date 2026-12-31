@@ -463,6 +463,9 @@ def _prepare(case, investigations, notes, audit, evidence,
         if title_en:  # tool-made title of a case-less investigation export
             case = {**case, "title": title_en}
     if lang is not None:
+        # Display copies may omit the original target labels and source URLs.
+        if is_redacted(mode):
+            redactor.collect_context((investigations, audit))
         investigations, audit = _localize_for_export(
             investigations, audit, lang)
     for value in (case, investigations, notes, audit, evidence,
@@ -537,6 +540,7 @@ def _body_redactor(redactor):
     on every link destination (``_check_text``)."""
     body = Redactor(redactor.mode, (), redactor.known_names)
     body.known_phones = redactor.known_phones
+    body.persons = redactor.persons
     body.known_targets = {name: kind for name, kind in redactor.known_targets.items()
                           if kind == "company"}
     return body
