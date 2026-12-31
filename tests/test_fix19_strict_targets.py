@@ -2,14 +2,19 @@
 targets everywhere. Partial also masks company names.
 
 Synthetic data, offline."""
+import asyncio
 import io
 import itertools
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 from unittest import mock
+from urllib.parse import unquote
 
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="osint-fix19-"))
 os.environ.setdefault("AUTH_ENABLED", "true")
@@ -19,18 +24,33 @@ import httpx  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from pypdf import PdfReader  # noqa: E402
 
-from app import auth, db, main, redaction, reports  # noqa: E402
+from app import (auth, darkweb, db, entities, entity_resolution, lookups,  # noqa: E402
+                 main, redaction, reports, social, source_items)
 
 DOMAIN = "nineteen-target.example.org"
 COMPANY = "Deutsche Telekom AG"
 MD5 = "0123456789abcdef0123456789abcdef"
 SHA = "19" * 32
 TARGETS = (("domain", DOMAIN), ("company", COMPANY), ("company", "Siemens"), ("hash", MD5),
-           ("hash", SHA), ("person", "Zoravia Kelvinar"))
+           ("hash", SHA), ("person", "Zoravia Kelvinar"), ("person", "Linus Tervalon"))
 NEEDLES = ("zoravia", "kelvinar", "siemens", "nineteen-target", "deutsche telekom", "deutsche+telekom",
            "deutsche%20telekom", "deutsche-telekom", MD5, SHA)
+VARIANTS = [
+    entities.normalize_target("company", COMPANY), source_items.name_key(COMPANY),
+    entity_resolution.name_key(COMPANY), entity_resolution.name_key("Linus Tervalon"),
+    *darkweb.ready_queries(COMPANY, "company"),
+    *darkweb.ready_queries("Linus Tervalon", "person"),
+    *social.person_usernames("Linus", "Tervalon"),
+    *social.username_variants("linus.tervalon"),
+    *social.username_variants("deutsche.telekom"),
+    "Linus T***", "Tervalon L***", "DTELEKOM", "Deutsche.T",
+    *(" ".join(order) for order in itertools.permutations(COMPANY.split())),
+    "Telekom Deutsche", "TelekomAGDeutsche", "AG_TELEKOM-DEUTSCHE",
+    "AG%2520Telekom%2520Deutsche", "%44eutsche%20Telekom", "%4Cinus%20T***",
+    "https://example.org/a/TelekomDeutsche?q=AG%20Telekom%20Deutsche",
+]
 NOTE = (f"Zoravia Kelvinar, Siemens. Saw {COMPANY.upper()} at www.{DOMAIN}. Hashes {MD5} and {SHA}. "
-        f"Link https://{DOMAIN}/path and https://mail.{DOMAIN}/x")
+        f"Link https://{DOMAIN}/path and https://mail.{DOMAIN}/x. " + " ; ".join(VARIANTS))
 
 
 async def _offline(self, request, *args, **kwargs):
@@ -123,10 +143,66 @@ class StrictTargets(unittest.TestCase):
                           ("m.geojson", "map/export?format=geojson&")):
             yield name, self.get(f"{case}/{url}{q}")
 
+    def assert_no_variants(self, text):
+        for _ in range(3):
+            text = unquote(text)
+        self.assertNotRegex(text.casefold(), r"deutsche|telekom|tervalon|linus")
+
+    def test_generated_queries_present_before_redaction(self):
+        raw = self.get(f"/api/cases/{self.cid}/report?format=json&protection=standard").json()
+        sections = [section for inv in raw["investigations"]
+                    for section in inv["result"]["sections"]]
+        queries = [q for section in sections for q in section.get("ready_queries", [])]
+        self.assertIn('"AG Telekom Deutsche"', queries)
+        self.assertIn('"Tervalon Linus"', queries)
+        self.assertIn("ltervalon", str(sections))
+
+    def test_standalone_darkweb_fallback(self):
+        for name, needle in (("Téstria Vesper Ltd", r"t[ée]stria|vesper"),
+                             ("Linus Tervalon", r"linus|tervalon")):
+            with mock.patch.object(lookups, "_darkweb_section", return_value=None):
+                result = asyncio.run(lookups.lookup_darkweb(name))
+            inv = {"id": 1, "type": "darkweb", "target": name, "result": result}
+            args = ({"title": "Synthetic"}, [inv], [], [])
+            self.assertRegex(reports.report_json(*args).casefold(), needle)
+            for mode in ("partial", "strict"):
+                out = reports.report_json(*args, protection=mode)
+                self.assertNotRegex(unquote(out).casefold(), needle)
+
+    def test_variant_validator(self):
+        for mode in ("partial", "strict"):
+            guard = redaction.Redactor(mode)
+            guard.collect_context([{"type": kind, "target": name} for kind, name in TARGETS])
+            for value in VARIANTS:
+                with self.subTest(mode=mode, value=value):
+                    with self.assertRaises(redaction.RedactionValidationError):
+                        guard.validate({"nested": [{"arbitrary_text": value}]})
+                    with self.assertRaises(redaction.RedactionValidationError):
+                        reports._validate_rendered(f"<p>{value}</p>", guard)
+                    self.assert_no_variants(guard.redact_text(value))
+
+    @unittest.skipUnless(shutil.which("node"), "Node required for browser query generator")
+    def test_browser_queries_in_real_reports(self):
+        js = (Path(__file__).resolve().parents[1] / "static/app.js").read_text("utf-8")
+        fn = js[js.index("function darkwebReadyQueries("):js.index("function renderDarkwebQueries(")]
+        code = fn + """console.log(JSON.stringify([
+            ...darkwebReadyQueries("Deutsche Telekom AG", "company"),
+            ...darkwebReadyQueries("Linus Tervalon", "person")]))"""
+        queries = json.loads(subprocess.check_output(["node", "-e", code], encoding="utf-8"))
+        self.assertIn('"AG Telekom Deutsche"', queries)
+        self.assertIn('"Tervalon Linus"', queries)
+        # NOTE embeds the same strings in a user field outside ready_queries.
+        for query in queries:
+            self.assertIn(query, NOTE)
+        for mode in ("partial", "strict"):
+            body = self.get(f"/api/cases/{self.cid}/report?format=json&protection={mode}")
+            self.assert_no_variants(body.text)
+
     def test_strict_exports_never_show_the_targets(self):
         for lang in ("el", "en"):
             for name, response in self.exports("strict", lang):
                 for member, text in texts(name, response.content):
+                    self.assert_no_variants(text)
                     low = text.lower()
                     for needle in NEEDLES:
                         with self.subTest((lang, name, member, needle)):
@@ -137,6 +213,7 @@ class StrictTargets(unittest.TestCase):
             for name, response in self.exports("partial", lang):
                 for member, text in texts(name, response.content):
                     with self.subTest(lang=lang, file=name, member=member):
+                        self.assert_no_variants(text)
                         self.assertNotRegex(text.lower(), r"siemens|deutsche(?:[ +_-]|%20)*telekom|zoravia|kelvinar")
                         if member == "manifest.json":
                             self.assertIn("S***", text)

@@ -46,6 +46,7 @@ from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 import phonenumbers
 
+from . import darkweb, entity_resolution, source_items
 from .person_names import PersonNames
 from .plate import COUNTRIES as _PLATE_COUNTRIES
 
@@ -455,11 +456,56 @@ def _url_target_host(value: str) -> str:
     return host
 
 
+_LEGAL_FORMS = frozenset(
+    "ag ae sa se gmbh ltd limited inc incorporated llc llp plc corp corporation "
+    "bv nv sarl sas spa srl kg co αε ικε επε οε εε".split())
+
+
+def _company_pattern(value: str) -> str:
+    """Match runs of target tokens without enumerating their permutations."""
+    parts = re.findall(r"[^\W_]+", value)
+    # Dotted company forms (A.G., S.A., Ι.Κ.Ε.) also occur without dots.
+    for size in (4, 3, 2):
+        suffix = "".join(parts[-size:])
+        if len(parts) > size and len(suffix) == size and suffix.casefold() in _LEGAL_FORMS:
+            parts[-size:] = [suffix]
+            break
+    sep = r"(?:[\s,\-_.+]|%20)*+"
+    original = sep.join(re.escape(p) for p in re.split(r"[\s\-_.+]+", value) if p)
+    if not parts:
+        return original
+    # Keep legal forms in the match, but never require them or mask them alone.
+    core = parts[:]
+    while len(core) > 1 and core[-1].casefold() in _LEGAL_FORMS:
+        core.pop()
+    words = set(parts)
+    words.update(entity_resolution.name_key(value).split())
+    words.update(source_items.name_key(value).split())
+    variants = darkweb.name_variants(value)
+    words.update(variants[0].split())
+    token = "(?>" + "|".join(map(re.escape, sorted(words, key=len, reverse=True))) + ")"
+    # Atomic tokens and possessive separators bound work for joined strings.
+    run = rf"{token}(?:{sep}{token}){{1,{max(1, len(parts) - 1)}}}+"
+    forms = [original, run, re.escape(value.casefold())]
+    # Preserve the exact outputs of the query generator even for punctuation
+    # or overlapping token prefixes that a greedy token scan cannot segment.
+    forms.extend(sep.join(map(re.escape, variant.split()))
+                 for variant in variants if variant.strip())
+    if len(core) == 1:
+        forms.append(re.escape(core[0]))
+        forms.append(re.escape(darkweb.name_variants(core[0])[0]))
+    else:
+        first, last = map(re.escape, (core[0], core[-1]))
+        forms.extend((first + sep + re.escape(core[-1][0]),
+                      re.escape(core[0][0]) + sep + last,
+                      last + sep + re.escape(core[0][0])))
+    return r"(?:the)?(?:" + "|".join(forms) + r")(?:123|1|_official|_?gr)?"
+
+
 def _target_regex(value: str, kind: str):
     """Matcher for a known company/domain/hash target."""
     if kind == "company":
-        body = r"(?:[\s\-_.+]|%20)*".join(
-            re.escape(p) for p in re.split(r"[\s\-_.+]+", value) if p)
+        body = _company_pattern(value)
     else:
         body = re.escape(value.rstrip("."))
     if kind == "hash":
@@ -522,6 +568,7 @@ class Redactor:
         self.mode = mode
         self.categories: Counter = Counter()
         self.masked_fields = 0
+        self._target_patterns = {}
         self._username_patterns: dict[str, re.Pattern] = {}
         self.known_usernames = {str(u).strip() for u in known_usernames
                                 if str(u).strip()}
@@ -553,6 +600,8 @@ class Redactor:
         are learned too, so their national form is recognised."""
         if isinstance(value, dict):
             typ = str(value.get("type") or "").lower()
+            if typ == "darkweb" and value.get("selector_type") in ("person", "company"):
+                typ = value["selector_type"]
             # Protect URL targets and manually recorded sources, not all result links.
             if self.mode == "strict":
                 if isinstance(value.get("finding_url"), str):
@@ -669,8 +718,9 @@ class Redactor:
         if self.mode == "standard" or not name:
             return name
         base = name.replace("\\", "/").rsplit("/", 1)[-1]
+        base = self._scrub_targets(self._decode_names(base))
         stem, dot, ext = base.rpartition(".")
-        if not dot or len(ext) > 10 or " " in ext:
+        if not dot or len(ext) > 10 or " " in ext or self.persons.found_in(ext):
             stem, ext = base, ""
         if self.mode == "strict":
             self._count("filename")
@@ -721,7 +771,7 @@ class Redactor:
             # Brackets are illegal in a host name (urlsplit would read an
             # IPv6 literal), so strict uses a bracket-free token.
             host_out = self._scrub_persons(self._scrub_known(
-                self._scrub_targets(host, "redacted"))).replace(REMOVED,
+                self._scrub_targets(self._decode_names(host), "redacted"))).replace(REMOVED,
                                                                 "redacted")
         if port:
             host_out = f"{host_out}:{port}"
@@ -755,6 +805,8 @@ class Redactor:
             pairs = []
             for pair in parts.query.split("&"):
                 k, eq, v = pair.partition("=")
+                if eq:
+                    k = self._scrub_persons(self._scrub_targets(self._decode_names(k)))
                 if eq and k.lower() in _SENSITIVE_QUERY_KEYS:
                     pairs.append(k + "=" + quote(
                         self.redact_text(unquote(v)), safe="*@"))
@@ -762,7 +814,7 @@ class Redactor:
                     pairs.append(k + "=" + quote(
                         self.redact_text(unquote(v)), safe="*:@-._~"))
                 else:
-                    pairs.append(pair)
+                    pairs.append(self._scrub_persons(self._scrub_targets(self._decode_names(pair))))
             query = "&".join(pairs)
         # userinfo (user:pass@) never survives partial/strict.
         return urlunsplit((parts.scheme, host_out, "/".join(segments),
@@ -782,12 +834,34 @@ class Redactor:
             return scheme + separator + REMOVED
         return scheme + separator + self.redact_text(rest)
 
+    def _target_pattern(self, value, kind):
+        key = (value, kind)
+        if key not in self._target_patterns:
+            self._target_patterns[key] = _target_regex(value, kind)
+        return self._target_patterns[key]
+
+    def _decode_names(self, text):
+        """Decode nested escapes only when they hide a name in free text."""
+        if "%" not in text or not (self.persons or self.known_targets):
+            return text
+        decoded = text
+        for _ in range(4):
+            candidate = unquote(decoded)
+            if candidate == decoded:
+                break
+            decoded = candidate
+        if decoded != text and (self.persons.found_in(decoded) or any(
+                self._target_pattern(value, kind).search(decoded)
+                for value, kind in self.known_targets.items() if kind == "company")):
+            return decoded
+        return text
+
     def _scrub_targets(self, text: str, token: str | None = None) -> str:
         """Mask known companies and, in Strict, domain and hash targets."""
         for value, kind in sorted(self.known_targets.items(),
                                   key=lambda kv: -len(kv[0])):
             replacement = _mask_first(value) if self.mode == "partial" else f"[{kind} removed]"
-            text, n = _target_regex(value, kind).subn(token or replacement, text)
+            text, n = self._target_pattern(value, kind).subn(token or replacement, text)
             self._count(kind, n)
         return text
 
@@ -881,7 +955,7 @@ class Redactor:
         if strict:
             out = sub(_MEDIA_NAME_RE,
                       lambda m: "[file removed]." + m.group(1), "filename", out)
-        out = self._scrub_targets(out)  # before hashes are set aside
+        out = self._scrub_targets(self._decode_names(out))  # before hashes are set aside
         out = _SHA_RE.sub(protect, out)
         out = _UUID_RE.sub(protect, out)
         out = _DATE_RE.sub(protect, out)
@@ -1020,7 +1094,8 @@ class Redactor:
             return _mask_name(value) if " " in value.strip() \
                 else _mask_first(value)
         if k == "reference":  # typed by the investigator, may name a target
-            new = self._scrub_persons(self._scrub_phones(self._scrub_targets(value)))
+            new = self._scrub_persons(self._scrub_phones(
+                self._scrub_targets(self._decode_names(value))))
             if new != value:
                 self.masked_fields += 1
             return new
@@ -1162,8 +1237,12 @@ class Redactor:
     # Safety net: looks for identifiers that survived masking. Hashes, UUIDs
     # and timestamps are set aside to avoid false positives.
     def _residuals_in_text(self, text: str) -> list[str]:
+        decoded = self._decode_names(text)
         findings = [kind for value, kind in self.known_targets.items()
-                    if _target_regex(value, kind).search(text)]
+                    if self._target_pattern(value, kind).search(text)
+                    or (decoded != text and self._target_pattern(value, kind).search(decoded))]
+        if decoded != text and self.persons.found_in(decoded):
+            findings.append("name")
         protected: list[str] = []
 
         def protect(match):

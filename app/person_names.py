@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from .entity_resolution import name_key
 from .social import transliterate_variants
 
 # A word, or words joined as usernames and host names join them.
@@ -65,6 +66,9 @@ class PersonNames:
     def add(self, target: str) -> None:
         """Learn a person target («Name Surname | City | Profession»)."""
         name = str(target or "").split("|")[0]
+        # Include the phonetic form used by similar-name correlations.
+        self.words.update(w for w in name_key(name).split()
+                          if len(w) >= 2 and w not in _PARTICLES)
         for part in re.findall(r"[^\W\d_]+", name):
             folded = _fold(part)
             if len(folded) < 2 or folded in _PARTICLES:

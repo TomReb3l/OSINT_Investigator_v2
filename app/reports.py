@@ -540,8 +540,11 @@ def _body_redactor(redactor):
     on every link destination (``_check_text``)."""
     body = Redactor(redactor.mode, (), redactor.known_names)
     body.known_phones = redactor.known_phones
-    # Person fragments can match template labels ("person:"). Check full names
-    # here and keep fragment checks on the data and all link destinations.
+    # Also check derived spellings in prose. The template supplies the literal
+    # type "person" itself. Raw fields and destinations retain all fragments.
+    body.persons.words.update(redactor.persons.words - {"person"})
+    body.persons.inside.update(redactor.persons.inside - {"person"})
+    body.persons.initials.update(redactor.persons.initials)
     body.known_targets = {name: kind for name, kind in redactor.known_targets.items()
                           if kind == "company"}
     return body
