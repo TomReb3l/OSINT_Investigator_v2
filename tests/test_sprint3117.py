@@ -9,7 +9,7 @@ JS=(ROOT/'static/app.js').read_text(encoding='utf-8')
 CSS=(ROOT/'static/styles.css').read_text(encoding='utf-8')
 class Demo3117Tests(unittest.TestCase):
     def test_version_counts_classification(self):
-        self.assertEqual(VERSION,'1.9.11')
+        self.assertEqual(VERSION,'1.9.12')
         self.assertEqual(len(lookups.PLATFORMS),13)
         self.assertEqual(len(lookups.MANUAL_PROFILE_LINKS),33)
         self.assertIn('Roblox',[p[0] for p in lookups.PLATFORMS])

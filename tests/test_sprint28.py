@@ -132,15 +132,15 @@ class UiTest(unittest.TestCase):
         self.assertIn("grid-template-columns: minmax(0, 1fr);", CSS)
 
     def test_version_and_docs(self):
-        self.assertEqual(VERSION, "1.9.11")
-        self.assertIn("v1.9.11", str(guide.guide_view("el")))
-        self.assertIn("v1.9.11", str(guide.guide_view("en")))
-        self.assertIn("Version 1.9.11",
+        self.assertEqual(VERSION, "1.9.12")
+        self.assertIn("v1.9.12", str(guide.guide_view("el")))
+        self.assertIn("v1.9.12", str(guide.guide_view("en")))
+        self.assertIn("Version 1.9.12",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.9.11",
+        self.assertIn("## 1.9.12",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("/static/styles.css?v=1.9.11", HTML)
-        self.assertIn("/static/app.js?v=1.9.11", HTML)
+        self.assertIn("/static/styles.css?v=1.9.12", HTML)
+        self.assertIn("/static/app.js?v=1.9.12", HTML)
 
 
 if __name__ == "__main__":
