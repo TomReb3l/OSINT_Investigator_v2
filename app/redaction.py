@@ -553,8 +553,10 @@ class Redactor:
         are learned too, so their national form is recognised."""
         if isinstance(value, dict):
             typ = str(value.get("type") or "").lower()
-            # URL targets only («target»), not every link found in results.
+            # Protect URL targets and manually recorded sources, not all result links.
             if self.mode == "strict":
+                if isinstance(value.get("finding_url"), str):
+                    self._learn_url_target(value["finding_url"])
                 if typ == "url" and isinstance(value.get("target"), str):
                     self._learn_url_target(value["target"])
                 # the run's audit row outlives a deleted investigation

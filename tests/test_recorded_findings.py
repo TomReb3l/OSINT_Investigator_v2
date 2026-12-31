@@ -70,6 +70,22 @@ class RecordedFindings(unittest.TestCase):
                 "&protection=strict")
             self.assertEqual(body.status_code, 200, body.text[:200])
             self.assertNotIn(b"jane.roe", body.content, fmt)
+            from test_fix19_strict_targets import texts
+            for _, text in texts("report." + fmt, body.content):
+                self.assertNotIn("example.org", text)
+
+    def test_finding_domain_policy_in_zip(self):
+        from test_fix19_strict_targets import texts
+        self.record()
+        for mode in ("strict", "partial"):
+            body = self.client.get(f"/api/cases/{self.case}/export.zip?protection={mode}")
+            self.assertEqual(body.status_code, 200)
+            files = dict(texts("case.zip", body.content))
+            if mode == "strict":
+                self.assertEqual(set(files), {"dossier.html", "manifest.json"})
+                self.assertNotIn("example.org", str(files))
+            else:
+                self.assertIn("example.org", files["report.json"])
 
 
 class RecordFormInTheUi(unittest.TestCase):
