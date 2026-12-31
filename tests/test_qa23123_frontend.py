@@ -329,6 +329,13 @@ class Frontend23123Tests(unittest.TestCase):
         self.assertNotIn("logo-argos", HTML)
         self.assertIn('let lang = "en"', JS)
 
+    def test_empty_dossier_follows_language_changes(self):
+        self.assertIn('data-i18n="dossier_empty">${esc(t("dossier_empty"))}', JS)
+        self.assertIn('data-i18n-aria="case_workspace"', HTML)
+        for label in ("Επίλεξε υπόθεση για να δεις τον φάκελό της.",
+                      "Select a case to see its dossier."):
+            self.assertIn(f'dossier_empty: "{label}"', JS)
+
     def test_node_regressions(self):
         node = shutil.which("node")
         if not node:

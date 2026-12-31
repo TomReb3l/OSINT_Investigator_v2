@@ -185,6 +185,8 @@ const I18N = {
     edit_close_case: "Επεξεργασία / κλείσιμο",
     active_case: "Ενεργή υπόθεση: {title}",
     select_case_first: "Επίλεξε πρώτα μια υπόθεση.",
+    case_workspace: "Χώρος εργασίας υπόθεσης",
+    dossier_empty: "Επίλεξε υπόθεση για να δεις τον φάκελό της.",
     select_case: "Επίλεξε υπόθεση.",
     seen_before_label: "Έχει ξαναεμφανιστεί:",
     seen_investigation: "έρευνα #{id}",
@@ -1441,6 +1443,8 @@ const I18N = {
     edit_close_case: "Edit / close",
     active_case: "Active case: {title}",
     select_case_first: "Select a case first.",
+    case_workspace: "Case workspace",
+    dossier_empty: "Select a case to see its dossier.",
     select_case: "Select a case.",
     seen_before_label: "Seen before:",
     seen_investigation: "investigation #{id}",
@@ -8579,7 +8583,7 @@ function renderDossierTab() {
   const box = $("dossierbox");
   if (!box) return;
   if (activeCaseId === null) {
-    box.innerHTML = `<div class="empty-state">📁<p>${esc(t("select_case"))}</p></div>`;
+    box.innerHTML = `<div class="empty-state">📁<p data-i18n="dossier_empty">${esc(t("dossier_empty"))}</p></div>`;
     return;
   }
   const c = casesCache.find((x) => x.id === activeCaseId);
