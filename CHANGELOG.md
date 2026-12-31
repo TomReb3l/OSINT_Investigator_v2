@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.9.11 — Registry identity redaction
+
+- Protect related legal names and registry identifiers in exports.
+
 ## 1.9.10 — Generated name variants
 
 - Mask and validate reordered, joined, abbreviated and encoded name variants across protected exports.

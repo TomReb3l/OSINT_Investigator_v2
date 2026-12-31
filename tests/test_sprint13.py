@@ -328,7 +328,7 @@ class GuideAndFrontend(Base):
     def test_guide_section_parity_and_version(self):
         el = guide.guide_view("el")
         en = guide.guide_view("en")
-        self.assertEqual(el["version"], "1.9.10")
+        self.assertEqual(el["version"], "1.9.11")
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
         self.assertIn("templates-collab-stix",
@@ -354,7 +354,7 @@ class GuideAndFrontend(Base):
 
     def test_health_version(self):
         c = self.admin()
-        self.assertEqual(c.get("/api/health").json()["version"], "1.9.10")
+        self.assertEqual(c.get("/api/health").json()["version"], "1.9.11")
         self.assertTrue(collab._T)
 
 
