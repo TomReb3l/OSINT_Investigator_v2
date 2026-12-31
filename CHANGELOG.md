@@ -1,5 +1,10 @@
 # Changelog — OSINT Investigator
 
+## 1.9.9 — Protected export corrections
+
+- Mask and validate company and person labels even without the original investigation.
+- Hide recorded finding hosts in Strict exports. Partial still retains domains.
+
 ## 1.9.8 — Company privacy and case translations
 
 - Mask and validate company names throughout Partial exports.
