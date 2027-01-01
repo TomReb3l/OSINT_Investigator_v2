@@ -62,7 +62,7 @@ jobs:
           python -m pip install -r requirements-capture.txt
           python -m pip install pyinstaller==6.11.1
 
-      - name: Generate PWA icons (binary assets are not in the repo)
+      - name: Generate PWA icons and collect PDF fonts
         shell: bash
         run: |
           python tools/make_icons.py

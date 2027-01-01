@@ -66,6 +66,32 @@ SOFTWARE.
 [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains)
 project, dedicated to the public domain.
 
+## Python dependencies
+
+Installed with `pip` and bundled into the release executables. Each package
+remains under its own licence; exact versions are pinned or bounded in
+`requirements.txt` and `requirements-capture.txt`.
+
+| Package | Licence |
+|---|---|
+| FastAPI | MIT |
+| Uvicorn | BSD-3-Clause |
+| HTTPX | BSD-3-Clause |
+| dnspython | ISC |
+| phonenumbers | Apache-2.0 |
+| Pillow | MIT-CMU |
+| ReportLab | BSD |
+| python-multipart | Apache-2.0 |
+| cryptography | Apache-2.0 OR BSD-3-Clause |
+| Segno | BSD |
+| pypdf | BSD-3-Clause |
+| Playwright (screenshot capture) | Apache-2.0 |
+
+## DejaVu fonts
+
+`assets/fonts/` holds DejaVu Sans, used for PDF reports. Its copyright and
+permission notice is in [assets/fonts/LICENSE.txt](assets/fonts/LICENSE.txt).
+
 ## Lists downloaded at run time
 
 These are fetched by each installation into its data directory and are not part

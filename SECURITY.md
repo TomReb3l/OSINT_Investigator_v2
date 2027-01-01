@@ -16,7 +16,7 @@ Use the repository's private vulnerability reporting feature if available, or co
 
 ## Known dependency advisories
 
-- **Pillow, CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9):** a crash in the `ImageMath` divide and modulo operators, affecting releases up to 13.0.0. OSINT Investigator does not use `ImageMath`, so the affected code is not reachable through the application. Pillow will be upgraded once a fixed release is published (checked 2026-12-29: none yet).
+- **Pillow, CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9):** a crash in the `ImageMath` divide and modulo operators, affecting releases up to 13.0.0. OSINT Investigator does not use `ImageMath`, so the affected code is not reachable through the application. Pillow will be upgraded once a fixed release is published (checked 2027-01-01: none yet).
 
 ## Assurance scope
 
