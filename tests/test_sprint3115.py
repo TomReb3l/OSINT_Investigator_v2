@@ -34,9 +34,9 @@ class Soft200ManualOnlyTests(unittest.TestCase):
         for frag in ("bsky.app/profile/kofas13","tiktok.com/@kofas13","youtube.com/@kofas13","twitch.tv/kofas13","steamcommunity.com/id/kofas13","t.me/kofas13","x.com/kofas13"):
             self.assertTrue(any(frag in l["url"] for l in links),frag)
     def test_version_ui_guide(self):
-        self.assertEqual(VERSION,"1.9.12")
+        self.assertEqual(VERSION,"1.9.13")
         self.assertIn("13 αυτόματα + 33 χειροκίνητα",HTML)
         self.assertNotIn("  probable: [",JS)
-        self.assertIn("v1.9.12",str(guide.guide_view("el")))
-        self.assertIn("v1.9.12",str(guide.guide_view("en")))
+        self.assertIn("v1.9.13",str(guide.guide_view("el")))
+        self.assertIn("v1.9.13",str(guide.guide_view("en")))
 if __name__=="__main__": unittest.main()

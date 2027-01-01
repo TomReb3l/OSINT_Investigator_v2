@@ -167,9 +167,9 @@ class ExportAudit(unittest.TestCase):
         self.assertEqual(r.json()["type"], "file")
 
     def test_version_whats_new(self):
-        self.assertEqual(VERSION, "1.9.12")
+        self.assertEqual(VERSION, "1.9.13")
         for lang in ("el", "en"):
-            self.assertIn("v1.9.12", str(guide.guide_view(lang)))
+            self.assertIn("v1.9.13", str(guide.guide_view(lang)))
 
 
 if __name__ == "__main__":

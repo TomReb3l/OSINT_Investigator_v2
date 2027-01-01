@@ -1,5 +1,11 @@
 # Changelog — OSINT Investigator
 
+## 1.9.13 — Case QA fixes
+
+- Recheck company boundaries after masking adjacent identifiers.
+- Distinguish extracted leads from confirmed matches and deduplicate bridge anchors.
+- Fix Greek correlation labels, case tag filtering, search submission and checklist status.
+
 ## 1.9.12 — DEMO export validation
 
 - Allow protected DEMO exports while checking person names in data and links.
