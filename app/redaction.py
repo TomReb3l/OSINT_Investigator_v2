@@ -465,6 +465,33 @@ _LEGAL_FORMS = frozenset(
     "bv nv sarl sas spa srl kg co αε ικε επε οε εε".split())
 
 
+# Initials and connectives identify nobody on their own: «i.d.OPf.» must not
+# turn the ordinary words "id" and "did" into parts of a company name.
+_GLUE_WORDS = frozenset(
+    "de da di del el al la le van von der bin of the and for und in an am im zu "
+    "του της των και".split())
+
+
+def _token(words: set) -> str:
+    """Atomic alternation of ``words``, longest first."""
+    return "(?>" + "|".join(map(re.escape, sorted(words, key=len, reverse=True))) + ")"
+
+
+def _token_run(words: set, sep: str, length: int) -> str:
+    """Two to ``length + 1`` name tokens written together, in any order, at
+    least one of which is distinctive (not an initial or connective)."""
+    glue = {w for w in words if len(w) == 1 or w.casefold() in _GLUE_WORDS}
+    distinctive = words - glue
+    if not distinctive:
+        return ""
+    # Atomic tokens and possessive separators bound work for joined strings.
+    any_token, anchor = _token(words), _token(distinctive)
+    run = rf"{anchor}(?:{sep}{any_token}){{1,{length}}}+"
+    if glue:
+        run = rf"(?:{run}|(?:{_token(glue)}{sep}){{1,{length}}}{anchor}(?:{sep}{any_token}){{0,{length}}}+)"
+    return run
+
+
 def _company_pattern(value: str) -> str:
     """Match runs of target tokens without enumerating their permutations."""
     parts = re.findall(r"[^\W_]+", value)
@@ -487,10 +514,8 @@ def _company_pattern(value: str) -> str:
     words.update(source_items.name_key(value).split())
     variants = darkweb.name_variants(value)
     words.update(variants[0].split())
-    token = "(?>" + "|".join(map(re.escape, sorted(words, key=len, reverse=True))) + ")"
-    # Atomic tokens and possessive separators bound work for joined strings.
-    run = rf"{token}(?:{sep}{token}){{1,{max(1, len(parts) - 1)}}}+"
-    forms = [original, run, re.escape(value.casefold())]
+    run = _token_run(words, sep, max(1, len(parts) - 1))
+    forms = [original, *([run] if run else []), re.escape(value.casefold())]
     # Preserve the exact outputs of the query generator even for punctuation
     # or overlapping token prefixes that a greedy token scan cannot segment.
     forms.extend(sep.join(map(re.escape, variant.split()))
