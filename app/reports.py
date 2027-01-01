@@ -21,6 +21,7 @@ import re
 from pathlib import Path
 
 from . import i18n
+from .correlation import LABELS_EL
 from .db import greek_copy, utcnow
 from .paths import VERSION, resource_base
 from .redaction import (_DATE_RE, _SHA_RE, _TYPE_CATEGORY, _UUID_RE, _WAYBACK_RE,
@@ -1547,13 +1548,16 @@ def dossier_html(case: dict, investigations: list, notes: list, audit: list,
         + f"{_note_sep(R(_note_label(n, lang)))} {R(n['body'])}</li>"
         for n in notes) or "<li>—</li>"
 
+    def correlation_label(key):
+        return LABELS_EL.get(key, key) if lang == "el" else key
+
     corr_rows = ""
     for corr in correlations or []:
-        ents = ", ".join(f"{en.get('type')}: {en.get('value')}"
+        ents = ", ".join(f"{correlation_label(en.get('type'))}: {en.get('value')}"
                          for en in corr.get("entities", []))
         expl = corr.get("explanation_en") if lang == "en" else corr.get("explanation_el")
         corr_rows += (
-            f"<tr><td>{R(corr.get('kind', ''))}</td><td>{R(ents)}</td>"
+            f"<tr><td>{R(correlation_label(corr.get('kind', '')))}</td><td>{R(ents)}</td>"
             f"<td>{e(i18n.display_confidence(corr.get('confidence', ''), lang))}</td>"
             f"<td>{R(expl or '')}</td>"
             f"<td>{e(', '.join('#' + str(i) for i in corr.get('investigation_ids', [])))}</td></tr>")

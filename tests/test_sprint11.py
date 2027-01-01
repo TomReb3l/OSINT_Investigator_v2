@@ -222,7 +222,7 @@ class FrontendGuideTest(Base):
             self.assertEqual([x["type"] for x in a["blocks"]],
                              [x["type"] for x in b["blocks"]], a["id"])
         health = self.admin().get("/api/health").json()
-        self.assertEqual(health["version"], "1.9.12")
+        self.assertEqual(health["version"], "1.9.13")
 
 
 if __name__ == "__main__":

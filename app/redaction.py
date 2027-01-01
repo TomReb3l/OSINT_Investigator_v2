@@ -1095,6 +1095,10 @@ class Redactor:
         out = self._scrub_persons(out)
         for i, original in enumerate(protected):
             out = out.replace(f"\ue000{i}\ue001", original)
+        # A later mask can expose a company boundary (e.g. Name***Siemens).
+        # Check the final text, including restored and encoded fragments.
+        if out != text and self.known_targets:
+            out = self._scrub_targets(self._decode_names(out))
         return out
 
     # ------------------------------------------------------------ structure
