@@ -1,4 +1,4 @@
-"""Offline regression cases for 1.9.14: dotted abbreviations in company names."""
+"""Offline regression cases for 1.9.15: dotted abbreviations in company names."""
 import io
 import os
 import tempfile

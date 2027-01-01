@@ -65,7 +65,7 @@ console.log(failures?`FAILURES ${failures}`:'ALL PASS'); process.exit(failures?1
 
 class Qa23119Tests(unittest.TestCase):
     def test_version_and_central_lifecycle_wiring(self):
-        self.assertEqual(VERSION, "1.9.14")
+        self.assertEqual(VERSION, "1.9.15")
         for tok in ("function syncRunButtons()", "function settleRunButtons(ctx)",
                     "syncRunButtons();\n  return ctx;",
                     "imageAnalysisRunning", 'btn.setAttribute("aria-busy", mine ? "true" : "false")'):
