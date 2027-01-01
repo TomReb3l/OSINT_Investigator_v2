@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.9.12 — DEMO export validation
+
+- Allow protected DEMO exports while checking person names in data and links.
+
 ## 1.9.11 — Registry identity redaction
 
 - Protect related legal names and registry identifiers in exports.
