@@ -3,6 +3,15 @@ services:
     build: .
     container_name: osint-investigator
     restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+      - /home/appuser:size=64m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 3g
+    pids_limit: 512
     # Bound to localhost only: put a reverse proxy (Caddy/Nginx/Traefik) with
     # HTTPS in front before anyone else can reach it. Never expose port 3000 to
     # the internet without HTTPS: this is an investigation tool holding personal data.
