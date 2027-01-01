@@ -570,6 +570,7 @@ class Redactor:
             raise InvalidProtectionError(
                 "Protection must be one of: standard, partial, strict.")
         self.mode = mode
+        self.demo_case = False
         self.categories: Counter = Counter()
         self.masked_fields = 0
         self._target_patterns = {}
@@ -1260,8 +1261,10 @@ class Redactor:
                     if round(float(item), places) != float(item):
                         findings.append("coordinates")
                 if k in ("source_entity", "target_entity", "entity_ref") \
-                        and isinstance(item, str) and ":" in item:
-                    item = item.partition(":")[2]
+                        and isinstance(item, str):
+                    prefix, separator, rest = item.partition(":")
+                    if separator and prefix.strip().lower() in _TYPE_CATEGORY:
+                        item = rest
                 findings += self.find_residuals(item, str(key))
         elif isinstance(value, (list, tuple)):
             for item in value:

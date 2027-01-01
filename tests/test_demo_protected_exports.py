@@ -83,6 +83,20 @@ class DemoProtectedExports(unittest.TestCase):
         with self.assertRaises(redaction.RedactionValidationError):
             redactor.validate({"source_entity": "person: Demo Person"})
 
+    def test_untyped_prefix_of_an_entity_reference_is_still_checked(self):
+        redactor = redaction.Redactor("strict")
+        redactor.collect_context({"type": "person", "target": "Nikos Samplev"})
+        for value in ("Nikos Samplev: met", "john@example.gr: x", "fe80::1"):
+            with self.subTest(value=value), \
+                    self.assertRaises(redaction.RedactionValidationError):
+                redactor.validate({"entity_ref": value})
+
+    def test_demo_word_is_checked_outside_demo_cases(self):
+        redactor = redaction.Redactor("strict")
+        redactor.collect_context({"type": "person", "target": "John Demo"})
+        with self.assertRaises(redaction.RedactionValidationError):
+            reports._check_text("Met Demo yesterday", redactor)
+
 
 if __name__ == "__main__":
     unittest.main()

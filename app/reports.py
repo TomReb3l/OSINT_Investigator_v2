@@ -457,6 +457,7 @@ def _prepare(case, investigations, notes, audit, evidence,
     partial/strict export (the export is then blocked)."""
     mode, legacy = resolve_protection(protection, redacted)
     redactor = Redactor(mode)
+    redactor.demo_case = case.get("is_demo") == 1
     extra = extra or {}
     if lang is not None and i18n.normalize_lang(lang) == "en":
         title_en = i18n.auto_case_title_en(case)
@@ -542,7 +543,7 @@ def _body_redactor(redactor):
     body.known_phones = redactor.known_phones
     # Also check derived spellings in prose. The template supplies the literal
     # type "person" itself. Raw fields and destinations retain all fragments.
-    template_words = {"person", "demo"}
+    template_words = {"person", "demo"} if redactor.demo_case else {"person"}
     body.persons.words.update(redactor.persons.words - template_words)
     body.persons.inside.update(redactor.persons.inside - template_words)
     body.persons.initials.update(redactor.persons.initials)
