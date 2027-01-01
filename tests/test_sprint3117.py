@@ -22,10 +22,14 @@ class Demo3117Tests(unittest.TestCase):
             if name=='Roblox':
                 return {'label':'Roblox','value':'Βρέθηκε · Demo · ID 1','status':'found','url':'https://www.roblox.com/users/1/profile'}
             return {'label':name,'value':'Δεν βρέθηκε','status':'not-found','url':url}
+        # The extended catalogue queries real sites; a live hit there would
+        # join the headline and make this test depend on the network.
+        no_extended={'items':[],'links':[],'summary':'','status':None}
         with patch.object(lookups.modules,'allowed',return_value=True), \
              patch.object(lookups,'_check_profile',side_effect=fake_check), \
              patch.object(lookups.deep,'username_metadata_items',new=AsyncMock(return_value=[])), \
-             patch.object(lookups.social,'social_metadata_items',new=AsyncMock(return_value=([],[]))):
+             patch.object(lookups.social,'social_metadata_items',new=AsyncMock(return_value=([],[]))), \
+             patch.object(lookups.platforms,'extended_lookup',new=AsyncMock(return_value=no_extended)):
             r=asyncio.run(lookups.lookup_username('kofas13'))
         self.assertIn('1 βρέθηκε προφίλ: Roblox',r['summary'])
         self.assertIn('13 αυτόματοι',r['summary']); self.assertIn('33 χειροκίνητοι = 46',r['summary'])
