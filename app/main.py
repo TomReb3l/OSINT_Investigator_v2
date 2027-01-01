@@ -2247,7 +2247,7 @@ def list_cases(request: Request, tag: str = "", priority: str = "",
         params += [f"%{q.strip()}%"] * 2
     if tag.strip():
         clauses.append("EXISTS (SELECT 1 FROM entity_tags et WHERE "
-                       "et.kind='case' AND et.ref_id=c.id AND et.name=?)")
+                       "et.kind='case' AND et.ref_id=c.id AND et.name=? COLLATE NOCASE)")
         params.append(tag.strip())
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     with db.connect() as conn:
@@ -3778,6 +3778,8 @@ def case_checklist(case_id: int) -> list[dict]:
     investigations = case_investigations(case_id)
     audit = case_audit(case_id)
     actions = {a["action"] for a in audit}
+    greek_plates = [i for i in investigations if i["type"] == "plate"
+                    and i["result"].get("opencar")]
     greek_phones = [i for i in investigations if i["type"] == "phone"
                     and (i["result"].get("foritotita"))]
     with db.connect() as conn:
@@ -3796,12 +3798,10 @@ def case_checklist(case_id: int) -> list[dict]:
                                  "report_exported"})},
         {"key": "foritotita",
          "label": "Αποτέλεσμα foritotita καταγεγραμμένο για ελληνικούς αριθμούς",
-         "done": all(db.official_checks(i) for i in greek_phones)},
+         "done": bool(greek_phones) and all(db.official_checks(i) for i in greek_phones)},
         {"key": "opencar",
          "label": "Αποτέλεσμα OpenCar καταγεγραμμένο για ελληνικές πινακίδες",
-         "done": all(db.official_checks(i) for i in investigations
-                     if i["type"] == "plate"
-                     and (i["result"].get("opencar")))},
+         "done": bool(greek_plates) and all(db.official_checks(i) for i in greek_plates)},
         {"key": "watch", "label": "Παρακολουθούμενα στοιχεία επανελεγμένα",
          "done": watch_count > 0 or not any(i.get("watched")
                                             for i in investigations)},

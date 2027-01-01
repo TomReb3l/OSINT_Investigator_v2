@@ -86,7 +86,7 @@ const I18N = {
     admin_users_title: "Χρήστες (admin)",
     admin_name: "Όνομα",
     admin_role: "Ρόλος",
-    role_investigator: "investigator (ερευνητής)",
+    role_investigator: "Ερευνητής",
     role_viewer: "viewer (μόνο ανάγνωση)",
     role_admin: "admin (διαχειριστής)",
     create_user: "Δημιουργία χρήστη",
@@ -3740,7 +3740,7 @@ function updateUserActionPanel() {
     extra.innerHTML = `<label>${esc(t("user_new_role"))}
       <select id="user_action_role">
         ${["investigator", "viewer", "admin"].map((r) =>
-          `<option value="${r}" ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}
+          `<option value="${r}" ${r === u.role ? "selected" : ""}>${esc(roleLabel(r))}</option>`).join("")}
       </select></label>`;
     $("user_action_role").onchange = updateUserActionPanel;
   } else if (act === "expiry") {
@@ -4204,13 +4204,16 @@ async function loadApiKeys(backend, scope) {
 }
 
 /* ----------------------------------------------------------------- cases */
+let caseListRequest = 0;
 async function loadCases() {
+  const request = ++caseListRequest;
   const cp = new URLSearchParams();
   if ($("case_filter_priority") && $("case_filter_priority").value) cp.set("priority", $("case_filter_priority").value);
   if ($("case_filter_status") && $("case_filter_status").value) cp.set("status", $("case_filter_status").value);
   if ($("case_filter_tag") && $("case_filter_tag").value.trim()) cp.set("tag", $("case_filter_tag").value.trim());
   if ($("case_filter_mine") && $("case_filter_mine").checked) cp.set("mine", "true");
   const cases = await api("/api/cases" + (cp.toString() ? `?${cp}` : ""));
+  if (request !== caseListRequest) return;
   casesCache = cases;
   renderCaseList(cases);
   updateActiveCaseLabel();
@@ -4534,7 +4537,10 @@ document.querySelectorAll("[data-example]").forEach((btn) => {
     explicitType = ""; $("type").value = "";
     $("target").dispatchEvent(new Event("input")); };
 });
-$("target").addEventListener("keydown", (e) => { if (e.key === "Enter") $("run").click(); });
+$("main-search").addEventListener("submit", (event) => {
+  event.preventDefault();
+  $("run").click();
+});
 
 // Guesses the target type while typing, as a preview of the server's
 // detect_type().
@@ -6050,6 +6056,9 @@ function renderInvestigationList() {
   });
 }
 
+$("f_q").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.isComposing) $("f_apply").click();
+});
 $("f_apply").onclick = () => loadInvestigations();
 
 async function loadRecent() {
@@ -6208,40 +6217,56 @@ async function runTransform(node, action) {
 }
 
 async function loadCorrelations(confidence = "") {
-  const box = $("correlations");
-  if (activeCaseId === null) { box.innerHTML = ""; return; }
+  const boxes = [$("correlations"), $("correlations-tab")];
+  const caseId = activeCaseId;
+  const label = (key) => lang === "en" ? key.replaceAll("_", " ") : ({
+    vin: "Αριθμός πλαισίου", bridge: "Γέφυρα", shared_entity: "Κοινή οντότητα", similar_name: "Παρόμοιο όνομα",
+    same_hash: "Ίδιο αποτύπωμα", avatar_url: "Εικόνα προφίλ", profile_url: "Σύνδεσμος προφίλ",
+    target: "Στόχος", reported: "Αναφορά πηγής", extracted: "Εξαγωγή από κείμενο",
+    candidate: "Υποψήφιο στοιχείο"
+  }[key] || typeLabel(key));
+  if (activeCaseId === null) { boxes.forEach((box) => { box.innerHTML = ""; }); return; }
   try {
     const data = await api(`/api/cases/${activeCaseId}/correlations` +
       (confidence ? `?confidence=${encodeURIComponent(confidence)}` : ""));
+    if (caseId !== activeCaseId) return;
     correlationsCache = data.correlations;
     const rows = data.correlations.map((c) => {
-      const ents = c.entities.map((e) => `${e.type}: ${e.value}`).join(" · ");
+      const ents = c.entities.map((e) => `${label(e.type)}: ${e.value}`).join(" · ");
       const expl = lang === "en" ? c.explanation_en : c.explanation_el;
       const evidence = c.evidence.map((ev) =>
         `<div class="invitem" data-openinv="${ev.investigation_id}">
-           <b>[${ev.investigation_id}] ${esc(ev.type)} — ${esc(ev.target)}</b>
-           <div class="meta">${esc(ev.case_title || "")} · ${esc(ev.created_at)} UTC · ${esc(ev.via)}</div></div>`).join("");
+           <b>[${ev.investigation_id}] ${esc(label(ev.type))} — ${esc(ev.target)}</b>
+           <div class="meta">${esc(ev.case_title || "")} · ${esc(ev.created_at)} UTC · ${esc(label(ev.via))}</div></div>`).join("");
       return `<details class="corritem">
         <summary><span class="badge ${esc(confidenceCanonical(c.confidence))}">${esc(confidenceLabel(c.confidence))}</span>
         <b>${esc(ents)}</b>${c.cross_case ? ` <span class="badge">${esc(t("corr_cross_case"))}</span>` : ""}
-        <span class="muted">${esc(c.kind)}</span></summary>
+        <span class="muted">${esc(label(c.kind))}</span></summary>
         <p>${esc(expl)}</p>
         <h4>${esc(t("corr_evidence"))}</h4>${evidence}</details>`;
     }).join("");
-    box.innerHTML = `<h3>${esc(t("corr_title"))} <span class="badge">${data.count}</span></h3>
+    const html = `<h3>${esc(t("corr_title"))} <span class="badge">${data.count}</span></h3>
       <p class="muted">${esc(t("corr_note"))}</p>
       <div class="row">
-        <select id="corrfilter">
+        <select class="corrfilter">
           <option value="">${esc(t("corr_filter_all"))}</option>
           ${["επιβεβαιωμένο", "πιθανό"].map((c) =>
             `<option value="${c}" ${c === confidence ? "selected" : ""}>${esc(confidenceLabel(c))}</option>`).join("")}
         </select>
       </div>` + (rows || `<p class="muted">${esc(t("corr_none"))}</p>`);
-    $("corrfilter").onchange = () => loadCorrelations($("corrfilter").value);
-    box.querySelectorAll("[data-openinv]").forEach((el) => {
-      el.onclick = () => openInvestigation(Number(el.dataset.openinv));
+    for (const box of boxes) {
+      box.innerHTML = html;
+      box.querySelector(".corrfilter").onchange = (event) => loadCorrelations(event.target.value);
+      box.querySelectorAll("[data-openinv]").forEach((el) => {
+        el.onclick = () => openInvestigation(Number(el.dataset.openinv));
+      });
+    }
+    setBadge("badge-correlations", data.count);
+  } catch (e) {
+    if (caseId === activeCaseId) boxes.forEach((box) => {
+      box.innerHTML = `<p class="error">${esc(e.message)}</p>`;
     });
-  } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  }
 }
 
 function renderLinkList() {
@@ -6322,7 +6347,7 @@ async function loadGraph() {
   if (activeCaseId === null) {
     graphCache = null; renderGraphDetail();
     box.innerHTML = `<p class="muted">${esc(t("graph_select_case"))}</p>`;
-    $("correlations").innerHTML = ""; $("linklist").innerHTML = ""; return;
+    loadCorrelations(); $("linklist").innerHTML = ""; return;
   }
   const g = await api(`/api/cases/${activeCaseId}/graph`);
   graphCache = g;
@@ -8625,11 +8650,7 @@ async function loadCorrelationsTab() {
     return;
   }
   box.innerHTML = `<div class="skeleton"></div>`;
-  await loadGraph();
-  const src = $("correlations");
-  box.innerHTML = src && src.innerHTML.trim() ? src.innerHTML
-    : `<div class="empty-state">🕸️<p>${esc(t("corr_none"))}</p></div>`;
-  setBadge("badge-correlations", (correlationsCache || []).length);
+  await loadCorrelations();
 }
 function renderDossierTab() {
   const box = $("dossierbox");
@@ -8696,6 +8717,9 @@ async function createDemoCase() {
   } catch (e) { demoCaseError(e); }
 }
 if ($("democasebtn")) $("democasebtn").onclick = createDemoCase;
+$("case_filter_tag").addEventListener("input", (event) => {
+  if (!event.target.value.trim()) loadCases();
+});
 ["case_filter_priority", "case_filter_status", "case_filter_tag"].forEach((id) => {
   if ($(id)) $(id).addEventListener("change", () => loadCases());
 });
