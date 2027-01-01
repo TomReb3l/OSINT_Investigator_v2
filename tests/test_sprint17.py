@@ -200,7 +200,7 @@ class IntegrationTests(Base):
             self.assertIn("AbstractAPI", blob)
             self.assertIn("IPQualityScore", blob)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Version 1.9.13", readme)
+        self.assertIn("Version 1.9.14", readme)
         self.assertIn("AbstractAPI Phone", readme)
         self.assertIn("as reported by the source", readme)
         wf = (ROOT / ".github/workflows/build-local.yml").read_text(
