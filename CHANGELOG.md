@@ -1,5 +1,9 @@
 # Changelog — OSINT Investigator
 
+## 1.9.14 — Protected exports with abbreviated company names
+
+- Initials and connectives alone (the «i.d.» in a TED buyer name) no longer count as a company name.
+
 ## 1.9.13 — Case QA fixes
 
 - Recheck company boundaries after masking adjacent identifiers.
