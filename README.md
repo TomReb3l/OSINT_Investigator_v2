@@ -27,6 +27,33 @@ for a case file.
 > not perform facial recognition. Findings always require independent
 > verification before operational use.
 
+**Jump to:** [Public sources](#public-sources) · [Features](#features) ·
+[Installation](#installation) · [First run](#first-run--first-steps-do-these-in-order) ·
+[Security and privacy](#security-privacy-and-data-handling) ·
+[Architecture](docs/ARCHITECTURE.md) · [Ελληνικά](#ελληνικά-σύνοψη)
+
+## Screenshots
+
+| Start an investigation | Entity graph (fictitious DEMO case) |
+|---|---|
+| ![Home screen with the search bar and search-type cards](docs/images/home.png) | ![Entity graph of the built-in DEMO training case](docs/images/entity-graph.png) |
+
+## Public sources
+
+A selection of what works without any API key. A match against a list is a
+lead to verify, never an identification.
+
+| Area | Sources |
+|---|---|
+| Sanctions and wanted lists | EU, UN, UK and OFAC SDN sanctions, FBI Wanted (searched locally); INTERPOL Red Notices (manual link) |
+| Companies and procurement | GLEIF, EU VIES, TED procurement notices, Diavgeia |
+| Domains and IP addresses | RDAP, DNS, TLS certificate names, `security.txt`, lookalike domains, Common Crawl, Spamhaus DROP, AWS/Cloudflare ranges |
+| Accounts and usernames | Core platforms plus a verified catalogue (Sherlock and Maigret), Bluesky, GitHub, Telegram public previews |
+| Crypto wallets | Bitcoin, Ethereum and TRON activity, Ransomwhere reports |
+
+Downloaded lists are searched on your machine, so the target is not sent to
+their publishers. Live sources receive the item being looked up.
+
 ## Features
 
 ### Investigations and sources
@@ -38,7 +65,7 @@ for a case file.
   closed details, with technical metadata/SHA/manual forms collapsed.
 - One "paste anything" bar with live type detection. Target types: username
   (46 core platforms: 13 automatically confirmed + 33 manual-only, plus an
-  extended check of 260+ verified sites and further manual links; soft-200 platforms such as Bluesky/TikTok/YouTube/Twitch/Steam/Telegram/X never report automatic possible/found), e-mail (incl.
+  extended check of 360+ verified sites and further manual links; soft-200 platforms such as Bluesky/TikTok/YouTube/Twitch/Steam/Telegram/X never report automatic possible/found), e-mail (incl.
   connected social accounts via public proofs), domain, IP, phone, URL,
   crypto wallet (BTC/ETH), IBAN, tax ID / VAT (Greek AFM check digit + live
   EU VIES), vehicle plate / VIN (incl. Netherlands RDW open data; Greek
