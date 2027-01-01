@@ -19,6 +19,15 @@ EXACT_TYPES = {"email", "phone", "domain", "ip", "wallet", "iban", "taxid",
 # .onion: same address across cases is only a possible mention link,
 # never identity/ownership (v2.18.0).
 PROBABLE_TYPES = {"username", "person", "company", "onion"}
+LABELS_EL = {
+    "phone": "Τηλέφωνο", "domain": "Όνομα τομέα", "ip": "IP", "wallet": "Πορτοφόλι",
+    "iban": "IBAN", "taxid": "ΑΦΜ", "email": "Ηλεκτρονικό ταχυδρομείο", "plate": "Πινακίδα",
+    "vin": "Αριθμός πλαισίου", "hash": "Αποτύπωμα", "url": "URL", "username": "Όνομα χρήστη",
+    "person": "Πρόσωπο", "company": "Εταιρεία", "onion": "Διεύθυνση .onion",
+    "image": "Εικόνα", "file": "Αρχείο", "bridge": "Γέφυρα", "shared_entity": "Κοινή οντότητα",
+    "similar_name": "Παρόμοιο όνομα", "same_hash": "Ίδιο αποτύπωμα",
+    "avatar_url": "Εικόνα προφίλ", "profile_url": "Σύνδεσμος προφίλ",
+}
 ENTITY_TYPES = EXACT_TYPES | PROBABLE_TYPES | {"image", "file"}
 _SERVICE_HOSTS = ("sig" + "nal.me", "vib" + "er.com")
 
@@ -133,7 +142,14 @@ def observations(investigations: list[dict]) -> dict[str, dict]:
         result = inv.get("result") or {}
         for ent in result.get("entities", []) or []:
             if isinstance(ent, dict) and ent.get("type") and ent.get("value"):
-                add(ent["type"], ent["value"], inv, "reported")
+                if ent.get("pivot") is False:
+                    continue
+                if (inv["type"] == "company" and ent["type"] == "person"
+                        and entities.normalize_target("person", ent["value"])
+                        == entities.normalize_target("company", inv["target"])):
+                    continue
+                via = "candidate" if ent.get("status") in ("pending", "possible") else "reported"
+                add(ent["type"], ent["value"], inv, via)
         for cand in entities.extract_entities(
                 entities.investigation_text(result), limit=60):
             if cand["type"] in ("domain", "url") and any(
@@ -233,7 +249,10 @@ def find_correlations(case_id: int, investigations: list[dict],
         if not in_case or len(inv_ids) < 2:
             continue
         cross_case = len(slot["case_ids"]) > 1
-        bridges = sorted(cooccur.get(eid, set()))
+        # A name searched under both types is not two independent anchors.
+        anchors = cooccur.get(eid, set())
+        bridges = sorted(a for a in anchors if not (
+            a.startswith("person:") and "company:" + a.partition(":")[2] in anchors))
         is_bridge = cross_case or len(bridges) >= 2
         if ent["type"] in ("avatar_url", "profile_url"):
             kind = ent["type"]
@@ -244,22 +263,27 @@ def find_correlations(case_id: int, investigations: list[dict],
         else:
             kind = "shared_entity"
         conf = _confidence_for(ent["type"])
+        # Text matches are pivot suggestions, not exact evidence for a link.
+        if (not any(ev["via"] == "target" for ev in slot["evidence"])
+                or any(ev["via"] in ("extracted", "candidate") for ev in slot["evidence"])):
+            conf = "πιθανό"
         label = f"{ent['type']}: {ent['value']}"
+        label_el = f"{LABELS_EL[ent['type']]}: {ent['value']}"
         if kind == "bridge" and cross_case:
-            expl_el = (f"Η οντότητα {label} εμφανίζεται σε έρευνες "
+            expl_el = (f"Η οντότητα {label_el} εμφανίζεται σε έρευνες "
                        f"{len(slot['case_ids'])} διαφορετικών υποθέσεων — "
                        "πιθανή γέφυρα μεταξύ τους. Δεν αποδεικνύει ταυτότητα.")
             expl_en = (f"Entity {label} appears in investigations of "
                        f"{len(slot['case_ids'])} different cases — a possible "
                        "bridge between them. It does not prove identity.")
         elif kind == "bridge":
-            expl_el = (f"Η οντότητα {label} συνδέει {len(bridges)} "
+            expl_el = (f"Η οντότητα {label_el} συνδέει {len(bridges)} "
                        "πρόσωπα/εταιρείες μέσα στην υπόθεση. "
                        "Δεν αποδεικνύει ταυτότητα.")
             expl_en = (f"Entity {label} links {len(bridges)} persons/companies "
                        "inside the case. It does not prove identity.")
         elif kind in ("avatar_url", "profile_url"):
-            what_el = "avatar" if kind == "avatar_url" else "URL προφίλ"
+            what_el = "εικονίδιο προφίλ" if kind == "avatar_url" else "URL προφίλ"
             what_en = "avatar" if kind == "avatar_url" else "profile URL"
             expl_el = (f"Ίδιο {what_el} ({ent['value']}) σε {len(inv_ids)} "
                        "έρευνες — πιθανή ένδειξη ίδιου λογαριασμού, "
@@ -268,12 +292,12 @@ def find_correlations(case_id: int, investigations: list[dict],
                        "investigations — a probable sign of the same account, "
                        "not proof of identity.")
         elif conf == "επιβεβαιωμένο":
-            expl_el = (f"Ακριβής ταύτιση κανονικοποιημένης τιμής {label} σε "
+            expl_el = (f"Ακριβής ταύτιση κανονικοποιημένης τιμής {label_el} σε "
                        f"{len(inv_ids)} έρευνες.")
             expl_en = (f"Exact match of normalized value {label} in "
                        f"{len(inv_ids)} investigations.")
         else:
-            expl_el = (f"Ίδια τιμή {label} σε {len(inv_ids)} έρευνες — "
+            expl_el = (f"Ίδια τιμή {label_el} σε {len(inv_ids)} έρευνες — "
                        "πιθανή συσχέτιση, απαιτεί επιβεβαίωση· "
                        "δεν αποδεικνύει ταυτότητα.")
             expl_en = (f"Same value {label} in {len(inv_ids)} investigations — "
