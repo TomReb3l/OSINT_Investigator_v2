@@ -23,7 +23,7 @@ and a SQLite database. There is no front-end build step and no ORM.
 | `app/favicon.py` | Favicon fingerprint (Shodan-compatible hash) |
 | `app/person_names.py` | Finds a person target's name in any order, spelling or username |
 | `app/reports.py` | TXT, JSON, HTML, PDF and dossier output |
-| `app/i18n.py`, `guide.py` | Greek to English text, and the user manual |
+| `app/i18n.py`, `guide.py` | Greek to English text, and the user manual (`tools/export_guide.py` copies it to `docs/`) |
 | `app/auth.py`, `security.py`, `admin_users.py`, `privacy.py` | Login, 2FA, user management, who may see what |
 | `app/collab.py`, `workspace.py`, `guidance.py`, `correlation.py`, `geo_timeline.py`, `entities.py` | Cases, notes, suggestions, graph, map and timeline |
 | `app/capture.py` | Web evidence capture with SSRF protection |

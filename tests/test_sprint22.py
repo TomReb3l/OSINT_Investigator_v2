@@ -100,7 +100,7 @@ class TestGuideAndVersion(unittest.TestCase):
     def test_guide_section_parity(self):
         from app import guide
         el, en = guide.guide_view("el"), guide.guide_view("en")
-        self.assertEqual(len(el["sections"]), 36)  # +demo-ephemeral v2.31.15
+        self.assertEqual(len(el["sections"]), 39)  # +public-lists, privacy, licence-ai v1.9.15
         self.assertIn("search-cards", [s["id"] for s in el["sections"]])
         self.assertEqual([s["id"] for s in el["sections"]],
                          [s["id"] for s in en["sections"]])
@@ -110,10 +110,10 @@ class TestGuideAndVersion(unittest.TestCase):
 
     def test_version_docs(self):
         from app.paths import VERSION
-        self.assertEqual(VERSION, "1.9.14")
-        self.assertIn("Version 1.9.14",
+        self.assertEqual(VERSION, "1.9.15")
+        self.assertIn("Version 1.9.15",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## 1.9.14",
+        self.assertIn("## 1.9.15",
                       (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         wf = (ROOT / ".github" / "workflows" / "build-local.yml").read_text(
             encoding="utf-8")

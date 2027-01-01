@@ -2,7 +2,7 @@
 
 <p align="center"><img src="static/logo-osint-256.png" alt="OSINT Investigator badge" width="180"></p>
 
-**Version 1.9.14** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
+**Version 1.9.15** · Bilingual (Greek / English) · Windows · macOS · Linux · Docker
 
 OSINT Investigator is a local-first open-source intelligence (OSINT) workbench
 built for professional investigators, including law-enforcement analysts. It
@@ -28,7 +28,8 @@ for a case file.
 > verification before operational use.
 
 **Jump to:** [Public sources](#public-sources) · [Features](#features) ·
-[Installation](#installation) · [First run](#first-run--first-steps-do-these-in-order) ·
+[Installation](#installation) ·
+[User guide](docs/USER_GUIDE_EN.md) · [Οδηγός χρήσης](docs/USER_GUIDE_EL.md) · [First run](#first-run--first-steps-do-these-in-order) ·
 [Security and privacy](#security-privacy-and-data-handling) ·
 [Architecture](docs/ARCHITECTURE.md) · [Ελληνικά](#ελληνικά-σύνοψη)
 
@@ -67,7 +68,7 @@ their publishers. Live sources receive the item being looked up.
   (46 core platforms: 13 automatically confirmed + 33 manual-only, plus an
   extended check of 360+ verified sites and further manual links; soft-200 platforms such as Bluesky/TikTok/YouTube/Twitch/Steam/Telegram/X never report automatic possible/found), e-mail (incl.
   connected social accounts via public proofs), domain, IP, phone, URL,
-  crypto wallet (BTC/ETH), IBAN, tax ID / VAT (Greek AFM check digit + live
+  crypto wallet (BTC, ETH, TRON, LTC, DOGE, XRP, SOL), IBAN, tax ID / VAT (Greek AFM check digit + live
   EU VIES), vehicle plate / VIN (incl. Netherlands RDW open data; Greek
   OpenCar as a guided manual flow), company/name (Greek Diavgeia live, GEMI
   link), person (Greek transliteration variants), hash, and image/file
@@ -194,7 +195,10 @@ their publishers. Live sources receive the item being looked up.
   step by step with official free-key links, live test-and-save of keys
   (rejected keys are not stored), one-click fixes and skip/later memory.
 - Full **in-app user guide** (Greek/English, searchable, printable) covering
-  every target type, profiles, modules, external APIs and troubleshooting.
+  every target type, profiles, modules, public lists, external APIs, privacy,
+  licence and troubleshooting. The same text is in
+  [docs/USER_GUIDE_EN.md](docs/USER_GUIDE_EN.md) and
+  [docs/USER_GUIDE_EL.md](docs/USER_GUIDE_EL.md).
 - Mobile-first responsive UI / PWA (no service-worker caching of case or auth
   data), English by default on first run with a persisted EL/EN switch (Greek available). Stored evidence keeps
   the language it was produced in.
@@ -331,6 +335,12 @@ available offline; only source lookups need the internet.
   7-day warnings, a 30-day trash, and exemptions for pinned items, starred
   findings and legal hold. Open cases are never auto-deleted.
 
+The guide has the full [privacy notice](docs/USER_GUIDE_EN.md#privacy-notice).
+
+**Artificial intelligence:** at run time the application neither runs nor
+calls any AI or machine-learning model; guidance, correlations and ranking are
+fixed rules. AI tools were used as programming assistants during development.
+
 ## Optional API keys
 
 All core features work without any key. Free-plan keys (checked on
@@ -370,7 +380,7 @@ MONITORING_SCHEDULER=false python -m unittest discover -s tests
 node --check static/app.js
 ```
 
-The v1.9.14 suite contains **1062 tests** (with the monitoring scheduler
+The v1.9.15 suite contains **1062 tests** (with the monitoring scheduler
 disabled during the run, as above). The frontend is dependency-free
 (no CDN), so the UI works offline apart from the lookups themselves.
 
